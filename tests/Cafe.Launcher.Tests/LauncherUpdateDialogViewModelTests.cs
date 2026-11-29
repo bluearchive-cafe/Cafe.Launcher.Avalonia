@@ -289,6 +289,19 @@ public sealed class LauncherUpdateDialogViewModelTests
     }
 
     [Fact]
+    public void MarkReady_ForPackageManager_TellsUsersWhereToEnterTheirPassword()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.Show("1.2.0", CreateFiles(), LauncherUpdateInAppAvailability.Available);
+        viewModel.BeginApply();
+
+        viewModel.MarkReady(opensPackageManagerTerminal: true);
+
+        Assert.True(viewModel.CanConfirm);
+        Assert.Equal(new LocalizationService().T(LocalizationKeys.LauncherUpdateReadyForPackageManager), viewModel.StatusText);
+    }
+
+    [Fact]
     public void Confirm_WhenReady_RaisesApply()
     {
         var viewModel = CreateViewModel();

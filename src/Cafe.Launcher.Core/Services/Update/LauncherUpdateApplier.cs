@@ -44,10 +44,18 @@ internal sealed class LauncherUpdateApplier : ILauncherUpdateApplier
     }
 
     /// <inheritdoc />
-    public bool IsAvailable => File.Exists(Path.Combine(installDirectory,
-        OperatingSystem.IsLinux()
-            ? UpdateHelperCommand.LinuxHelperExecutableName
-            : UpdateHelperCommand.HelperExecutableName));
+    public bool IsAvailable
+    {
+        get
+        {
+            var target = LinuxPackageUpdate.InstalledTarget(installDirectory);
+            return target != LauncherUpdateTarget.ExternalDownload
+                ? LinuxPackageUpdate.IsAvailable(target)
+                : File.Exists(Path.Combine(installDirectory, OperatingSystem.IsLinux()
+                    ? UpdateHelperCommand.LinuxHelperExecutableName
+                    : UpdateHelperCommand.HelperExecutableName));
+        }
+    }
 
     /// <inheritdoc />
     public void CleanupAbandonedHelperDirectories()
@@ -91,6 +99,11 @@ internal sealed class LauncherUpdateApplier : ILauncherUpdateApplier
             || preparation.Target == LauncherUpdateTarget.ExternalDownload)
         {
             return false;
+        }
+
+        if (LinuxPackageUpdate.PackageSuffix(preparation.Target) is not null)
+        {
+            return TryStartPackageUpdate(preparation);
         }
 
         var isAppImage = preparation.Target == LauncherUpdateTarget.LinuxAppImage;
@@ -171,6 +184,27 @@ internal sealed class LauncherUpdateApplier : ILauncherUpdateApplier
                     ReportFailure($"Failed to remove the temporary update helper: {exception.Message}");
                 }
             }
+        }
+    }
+
+    private bool TryStartPackageUpdate(LauncherSelfUpdatePreparation preparation)
+    {
+        if (LinuxPackageUpdate.InstalledTarget(installDirectory) != preparation.Target
+            || LinuxPackageUpdate.CreateStartInfo(preparation, Environment.ProcessId, File.Exists) is not { } start)
+        {
+            ReportFailure("The package, package manager, sudo, or terminal needed for the update is unavailable.");
+            return false;
+        }
+
+        try
+        {
+            using var terminal = Process.Start(start);
+            return terminal is not null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            ReportFailure($"Failed to open the update terminal: {exception.Message}");
+            return false;
         }
     }
 

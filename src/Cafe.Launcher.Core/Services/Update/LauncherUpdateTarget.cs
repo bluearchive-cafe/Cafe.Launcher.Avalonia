@@ -15,5 +15,14 @@ public enum LauncherUpdateTarget
     WindowsPortable,
 
     /// <summary>Replace the running Linux AppImage file from the release AppImage.</summary>
-    LinuxAppImage
+    LinuxAppImage,
+
+    /// <summary>Install the verified release package with APT.</summary>
+    LinuxDeb,
+
+    /// <summary>Install the verified release package with DNF.</summary>
+    LinuxRpm,
+
+    /// <summary>Install the verified release package with pacman.</summary>
+    LinuxArch
 }

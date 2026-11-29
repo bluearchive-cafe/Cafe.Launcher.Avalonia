@@ -65,6 +65,23 @@ public sealed class ShellSelfUpdateCoordinatorTests
         Assert.Same(preparation, coordinator.PendingPreparation);
     }
 
+    [Fact]
+    public async Task TryApplyPending_AfterHandoff_DoesNotOpenASecondTerminal()
+    {
+        var preparation = LauncherSelfUpdatePreparation.Ready(
+            LauncherUpdateTarget.LinuxDeb, "/tmp/Cafe.Launcher_linux-x64.deb", new string('a', 64));
+        var applier = new StubLauncherUpdateApplier();
+        var coordinator = new ShellSelfUpdateCoordinator(
+            new ScriptedSelfUpdateService(preparation), applier, CancellationToken.None);
+        var finished = Subscribe(coordinator);
+        coordinator.Begin("9.9.9", []);
+        await finished.WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(ShellSelfUpdateApplyResult.Started, coordinator.TryApplyPending());
+        Assert.Equal(ShellSelfUpdateApplyResult.NotReady, coordinator.TryApplyPending());
+        Assert.Equal(1, applier.StartCount);
+    }
+
     private static ShellSelfUpdateCoordinator CreateCoordinator(ILauncherSelfUpdateService service) =>
         new(service, new StubLauncherUpdateApplier(), CancellationToken.None);
 

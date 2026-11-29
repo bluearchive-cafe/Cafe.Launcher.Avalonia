@@ -1,17 +1,14 @@
 namespace Cafe.Launcher.Core.Services.Update;
 
 /// <summary>
-/// Hands a verified, staged package to the detached helper. The caller shuts the
+/// Hands a verified, staged package to a detached helper or package-manager terminal. The caller shuts the
 /// launcher down once this returns true; a false result means the update could not
 /// be started and the current version stays in place.
 /// </summary>
 public interface ILauncherUpdateApplier
 {
     /// <summary>
-    /// Whether this installation ships the detached helper the apply step runs. Only where
-    /// this is true does an in-app update path exist at all: without the helper a verified
-    /// package could be downloaded but never applied, so the dialog offers the release page
-    /// instead of starting a download that is guaranteed to end in a fallback.
+    /// Whether the tools needed to apply a verified package are available for this installation.
     /// </summary>
     bool IsAvailable { get; }
 

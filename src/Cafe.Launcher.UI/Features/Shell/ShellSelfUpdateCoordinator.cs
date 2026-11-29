@@ -102,9 +102,13 @@ internal sealed class ShellSelfUpdateCoordinator
             return ShellSelfUpdateApplyResult.NotReady;
         }
 
-        return updateApplier.TryStartApply(preparation)
-            ? ShellSelfUpdateApplyResult.Started
-            : ShellSelfUpdateApplyResult.StartFailed;
+        if (!updateApplier.TryStartApply(preparation))
+        {
+            return ShellSelfUpdateApplyResult.StartFailed;
+        }
+
+        PendingPreparation = null;
+        return ShellSelfUpdateApplyResult.Started;
     }
 
     /// <summary>Cancels the in-flight run. The source is intentionally not disposed: in-flight

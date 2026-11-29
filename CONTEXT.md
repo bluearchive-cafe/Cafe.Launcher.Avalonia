@@ -190,16 +190,17 @@ _Avoid_: 启动结果、游戏运行状态
 ## 启动器自更新
 
 **启动器自更新**:
-Windows x64 和 Linux x64 AppImage 按本机形态选择 release 资产，核验后由独立 helper 在主进程退出后应用更新（[ADR-037](docs/design/adr/ADR-037-Windows自更新走独立helper且以SHA256SUMS为信任锚.md)）。
+Windows 和 Linux x64 按本机安装形态选择并核验 release 资产，在主进程退出后由独立 helper 或系统包管理器应用（[ADR-037](docs/design/adr/ADR-037-Windows自更新走独立helper且以SHA256SUMS为信任锚.md)）。
 
 - 更新检查的服务端端点遇到 DNS 解析失败、URL 校验拒绝或网络失败时，尝试 GitHub 备用端点；两个端点均不可用时显示检查失败，不导致崩溃。用户主动取消仍向调用方传播。
 - 更新说明优先取检查结果内联的正文；缺失时按版本先请求服务端代理端点，代理失败（含旧服务端无该端点的 404）再回退 GitHub 直连，代理正常应答的空正文是权威结果、不再回退。均不可用时对话框呈加载失败，不阻断更新操作。
 - 结果到用户可见反馈的映射只有一个归属，入口只决定呈现范围：手动检查呈现失败、已最新、有更新三态；启动检查只呈现「有更新」，失败只写诊断日志、已最新静默。启动提示的「查看更新」直接打开同一结果的对话框，不重新检查。
-- Windows 通过 `.cafe-launcher-install` 标记区分安装版 `_setup.exe` 与便携版 `_win-x64.zip`；Linux x64 AppImage 只选 `_linux-x64.AppImage`。所有包必须与同 release 的 `SHA256SUMS` 比对 SHA-256。
+- Windows 通过 `.cafe-launcher-install` 标记区分安装版 `_setup.exe` 与便携版 `_win-x64.zip`；Linux x64 的 AppImage、DEB、RPM、Arch 分别只选 `_linux-x64.AppImage`、`_linux-x64.deb`、`_linux-x64.rpm`、`_linux-x64.pkg.tar.zst`。所有包必须与同 release 的 `SHA256SUMS` 比对 SHA-256。
 - 服务端可为每个资产附带镜像地址；只有主机与 `v{版本}/{文件名}` 路径都符合产品档案的镜像基址时才使用，网络失败或哈希不符时回退同 release 的 GitHub 原地址，最终一律经 SHA-256 校验。
-- 缺校验值、缺目标资产、暂存包/校验文件丢失或本机不带 helper 时，退化为浏览器发布页，绝不无校验执行。可用性判定返回原因（平台不支持／缺 helper／无可校验包），对话框在下载前说明并把主操作改成「前往发布页」。macOS、Linux 系统安装包和 `tar.gz` 均不在应用内更新。
+- 缺校验值、缺目标资产、暂存包/校验文件丢失或本机缺少应用更新的工具时，退化为浏览器发布页，绝不无校验执行。可用性判定返回原因（平台不支持／缺更新工具／无可校验包），对话框在下载前说明并把主操作改成「前往发布页」。macOS 与 Linux `tar.gz` 不在应用内更新。
 - helper 的 `apply --protocol-version 1 ...` 是私有进程协议。Windows 应用时静默安装或整目录换位，重启目标从接收包的安装目录按「命令行下发名 → 产品 token 名 `Cafe.Launcher.exe`」查找；都不存在时报告失败。安装器保留改名前的旧可执行文件清理与静默安装重启行为，见 [ADR-047](docs/design/adr/ADR-047-改名跨版本的升级迁移由安装器清理旧可执行文件并启动新版本.md)。
-- Linux 只更新运行时 `APPIMAGE` 指向且可替换的本地镜像，不修改挂载目录或用户数据。helper 在同一文件系统二次校验并原位替换镜像，保留文件名和启动方式；启动新镜像失败则恢复并尝试重启旧镜像，失败细节记录在数据根下的 `update-apply.log`。不提权。
+- Linux 只更新运行时 `APPIMAGE` 指向且可替换的本地镜像，不修改挂载目录或用户数据。helper 在同一文件系统二次校验并原位替换镜像，保留文件名和启动方式；启动新镜像失败则恢复并尝试重启旧镜像，失败细节记录在数据根下的 `update-apply.log`。AppImage 不提权。
+- Linux DEB、RPM、Arch 必须经系统安装的 `cafe-launcher` 入口启动且有对应包管理器、终端和 `sudo`。启动器退出后，终端会二次校验本地包并调用 `apt-get`、`dnf` 或 `pacman`。用户只在终端里按提示输入密码，启动器不读取、不保存密码，不以 root 重启；取消或安装失败时由终端提示。
 
 _Avoid_: 自动更新、在线升级
 

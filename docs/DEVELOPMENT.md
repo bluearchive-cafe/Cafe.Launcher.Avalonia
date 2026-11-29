@@ -101,7 +101,7 @@ Windows 游戏快捷方式通过原生 Shell Link COM 接口写入 `.lnk`。验�
 
 校验脚本检查主程序、更新助手、播放器、清单和许可证，也会拒绝包含旧托管产物的目录。使用 `-SkipPublish` 或单独调用安装器脚本时，需传入干净的 Native AOT 发布目录。`native/libmpv/COPYING*` 固定使用 LF，保证跨平台校验同一字节序列。Debug 通常使用本机安装的 .NET；macOS 与 Linux 的 Release 主程序继续使用自包含 .NET。
 
-Linux x64 的 AppImage 单独收录 Native AOT 更新助手 `usr/bin/Cafe.Launcher.Updater`；发布它需要 `clang` 和 zlib 开发包（Ubuntu 为 `zlib1g-dev`）。打包及发布 CI 冒烟测试助手的私有协议入口；tar.gz、DEB、RPM 和 Arch 包不携带该助手。
+Linux x64 的 AppImage 单独收录 Native AOT 更新助手 `usr/bin/Cafe.Launcher.Updater`；发布它需要 `clang` 和 zlib 开发包（Ubuntu 为 `zlib1g-dev`）。打包及发布 CI 冒烟测试助手的私有协议入口；tar.gz、DEB、RPM 和 Arch 包不携带该助手。DEB、RPM、Arch 自更新复用各包的 `/usr/bin/cafe-launcher` 包装器标记与安装路径，在交互终端调用 `sudo` 和相应包管理器，不依赖软件源中存在 Cafe Launcher；RPM 路径要求 Fedora 系的 DNF。
 
 涉及播放器生命周期时执行生产场景复测：
 

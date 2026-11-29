@@ -328,6 +328,7 @@ public enum LocalizationKeys
     LauncherUpdateInAppUnavailablePlatform,
     LauncherUpdateLater,
     LauncherUpdateOpenReleasePage,
+    LauncherUpdateReadyForPackageManager,
     LauncherUpdateReadyToRestart,
     LauncherUpdateReleaseNotesFailed,
     LauncherUpdateReleaseNotesLoading,

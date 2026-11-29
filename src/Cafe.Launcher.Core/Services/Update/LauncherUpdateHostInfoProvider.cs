@@ -24,7 +24,8 @@ internal sealed class LauncherUpdateHostInfoProvider : ILauncherUpdateHostInfoPr
             IsX64: RuntimeInformation.ProcessArchitecture == Architecture.X64,
             IsInstallerInstall: isWindows
                 && File.Exists(Path.Combine(AppContext.BaseDirectory, InstallMarkerFileName)),
-            IsLinuxAppImage: TryGetAppImagePath() is not null);
+            IsLinuxAppImage: TryGetAppImagePath() is not null,
+            LinuxPackageTarget: LinuxPackageUpdate.InstalledTarget(AppContext.BaseDirectory));
     }
 
     internal static string? TryGetAppImagePath() => OperatingSystem.IsLinux()

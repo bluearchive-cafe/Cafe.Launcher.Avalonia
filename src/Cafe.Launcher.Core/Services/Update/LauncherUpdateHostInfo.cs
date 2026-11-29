@@ -11,8 +11,10 @@ namespace Cafe.Launcher.Core.Services.Update;
 /// marker sits next to the executable) rather than unpacked from the portable zip.
 /// </param>
 /// <param name="IsLinuxAppImage">Whether the launcher runs from a replaceable Linux AppImage.</param>
+/// <param name="LinuxPackageTarget">The system package format, when launched through its installed wrapper.</param>
 public sealed record LauncherUpdateHostInfo(
     bool IsWindows,
     bool IsX64,
     bool IsInstallerInstall,
-    bool IsLinuxAppImage = false);
+    bool IsLinuxAppImage = false,
+    LauncherUpdateTarget LinuxPackageTarget = LauncherUpdateTarget.ExternalDownload);

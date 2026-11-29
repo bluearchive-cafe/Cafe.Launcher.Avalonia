@@ -6,7 +6,7 @@ using Cafe.Launcher.Core.Models;
 namespace Cafe.Launcher.Core.Services.Update;
 
 /// <summary>
-/// Picks a verifiable release asset for supported Windows x64 builds or Linux x64 AppImages.
+/// Picks a verifiable release asset for supported Windows and Linux x64 installation formats.
 /// Otherwise hands off to the browser with the reason the dialog should display.
 /// </summary>
 internal static class LauncherUpdatePackageSelector
@@ -32,20 +32,26 @@ internal static class LauncherUpdatePackageSelector
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(files);
 
-        if (!host.IsX64 || (!host.IsWindows && !host.IsLinuxAppImage))
+        if (!host.IsX64)
         {
             return LauncherUpdateSelection.External(LauncherUpdateInAppAvailability.PlatformUnsupported);
         }
 
         var target = host.IsWindows
             ? (host.IsInstallerInstall ? LauncherUpdateTarget.WindowsInstaller : LauncherUpdateTarget.WindowsPortable)
-            : LauncherUpdateTarget.LinuxAppImage;
+            : host.IsLinuxAppImage ? LauncherUpdateTarget.LinuxAppImage : host.LinuxPackageTarget;
         var packageSuffix = target switch
         {
             LauncherUpdateTarget.WindowsInstaller => WindowsInstallerSuffix,
             LauncherUpdateTarget.WindowsPortable => WindowsPortableSuffix,
-            _ => LinuxAppImageSuffix
+            LauncherUpdateTarget.LinuxAppImage => LinuxAppImageSuffix,
+            _ => LinuxPackageUpdate.PackageSuffix(target)
         };
+        if (packageSuffix is null)
+        {
+            return LauncherUpdateSelection.External(LauncherUpdateInAppAvailability.PlatformUnsupported);
+        }
+
         var package = FindBySuffix(files, packageSuffix);
         var checksumManifest = FindByName(files, ChecksumManifestFileName);
         if (package is null || checksumManifest is null)

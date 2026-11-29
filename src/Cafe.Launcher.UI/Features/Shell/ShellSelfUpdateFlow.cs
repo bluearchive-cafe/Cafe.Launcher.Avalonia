@@ -96,7 +96,8 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
         switch (outcome)
         {
             case ShellSelfUpdateOutcome.Ready:
-                updateDialog.MarkReady();
+                updateDialog.MarkReady(coordinator.PendingPreparation?.Target is
+                    LauncherUpdateTarget.LinuxDeb or LauncherUpdateTarget.LinuxRpm or LauncherUpdateTarget.LinuxArch);
                 break;
             case ShellSelfUpdateOutcome.DownloadFailed:
                 updateDialog.MarkFailed();

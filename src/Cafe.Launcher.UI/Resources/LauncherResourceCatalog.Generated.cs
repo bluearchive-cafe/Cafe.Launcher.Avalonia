@@ -336,6 +336,7 @@ internal static class LauncherResourceCatalog
         "launcherUpdateInAppUnavailablePlatform",
         "launcherUpdateLater",
         "launcherUpdateOpenReleasePage",
+        "launcherUpdateReadyForPackageManager",
         "launcherUpdateReadyToRestart",
         "launcherUpdateReleaseNotesFailed",
         "launcherUpdateReleaseNotesLoading",
