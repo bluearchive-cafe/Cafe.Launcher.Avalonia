@@ -122,6 +122,7 @@ internal static class ShellModalCatalog
                 operations.Uninstall,
                 operations.Uninstall.CloseCommand),
             Confirmation(ModalKind.RepairConfirmation, dialogs.RepairConfirm, dialogs),
+            Confirmation(ModalKind.TerminateGameConfirmation, dialogs.TerminateGameConfirm, dialogs),
             Confirmation(ModalKind.ResourcePanelSourceConfirmation, dialogs.ResourcePanelSourceConfirm, dialogs),
             Confirmation(ModalKind.DebugResetConfirmation, dialogs.DebugResetConfirm, dialogs),
             Confirmation(ModalKind.SettingsResetConfirmation, dialogs.SettingsResetConfirm, dialogs),

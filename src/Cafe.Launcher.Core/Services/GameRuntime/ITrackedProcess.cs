@@ -22,6 +22,13 @@ internal interface ITrackedProcess : IDisposable
 
     /// <summary>Begins exit observation; must be called once after registration.</summary>
     void StartObserving();
+
+    /// <summary>
+    /// Attempts to terminate the observed process (and its process tree). Returns true when
+    /// termination succeeded or the process had already exited; returns false with a diagnostic
+    /// reason when the OS rejected termination.
+    /// </summary>
+    bool TryKill(out string? failureReason);
 }
 
 /// <summary>Default adapter over a live <see cref="System.Diagnostics.Process"/>.</summary>
@@ -84,6 +91,13 @@ internal sealed class SystemTrackedProcess : ITrackedProcess
         {
             // Exit observation is best-effort; the name-scan fallback stays authoritative.
         }
+    }
+
+    public bool TryKill(out string? failureReason)
+    {
+        var outcome = ProcessService.KillProcess(process);
+        failureReason = outcome.FailureReason;
+        return outcome.Succeeded;
     }
 
     public void Dispose()

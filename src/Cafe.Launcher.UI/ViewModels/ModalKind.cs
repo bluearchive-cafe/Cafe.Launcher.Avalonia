@@ -18,6 +18,7 @@ public enum ModalKind
     UnsavedSettingsConfirmation,
     SettingsResetConfirmation,
     RepairConfirmation,
+    TerminateGameConfirmation,
     ResourcePanelSourceConfirmation,
     UninstallConfirmation,
     StopConfirmation,

@@ -45,6 +45,17 @@ public static class UpdateApplier
             return UpdaterExitCode.ParentExitTimeout;
         }
 
+        if (arguments.Mode == UpdateApplyMode.AppImage)
+        {
+            if (OperatingSystem.IsLinux())
+            {
+                return await AppImageUpdate.ApplyAsync(arguments, cancellationToken).ConfigureAwait(false);
+            }
+
+            UpdateLog.Write(arguments, "AppImage updates are Linux-only.");
+            return UpdaterExitCode.Usage;
+        }
+
         if (!await PackageIntegrity
             .MatchesSha256Async(arguments.PackagePath, arguments.ExpectedSha256, cancellationToken)
             .ConfigureAwait(false))

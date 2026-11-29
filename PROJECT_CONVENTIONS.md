@@ -34,7 +34,7 @@
 | `src/Cafe.Launcher` | WinExe 宿主：入口、进程生命周期、组合根、单实例转发、关闭延迟、崩溃报告进程、图标流水线输入 |
 | `src/Cafe.Launcher.UI` | Avalonia 表现层 |
 | `src/Cafe.Launcher.Core` | 无表现依赖的后端：协议、HTTP、游戏运行时、安装状态、设置、诊断、更新选择 |
-| `src/Cafe.Launcher.Updater` | 独立 Windows 自更新 helper 宿主 |
+| `src/Cafe.Launcher.Updater` | 独立启动器自更新 helper 宿主 |
 | `src/Cafe.Launcher.Updater.Core` | 更新参数与路径契约、校验和应用实现 |
 
 ### 2.2 依赖、命名与公开面

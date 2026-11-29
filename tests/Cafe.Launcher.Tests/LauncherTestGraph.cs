@@ -223,7 +223,7 @@ internal sealed record LauncherTestGraphOptions
 
     public ILauncherSelfUpdateService? LauncherSelfUpdateService { get; init; }
 
-    public IWindowsLauncherUpdateApplier? LauncherUpdateApplier { get; init; }
+    public ILauncherUpdateApplier? LauncherUpdateApplier { get; init; }
 
     public IGameOperationExecutor? OperationExecutor { get; init; }
 

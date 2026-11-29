@@ -233,7 +233,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var selfUpdateService = new LauncherSelfUpdateService(
             new LauncherUpdateDownloader(new StubRemoteHttpTransport()),
             new LauncherUpdateHostInfoProvider(),
-            new StubWindowsLauncherUpdateApplier(),
+            new StubLauncherUpdateApplier(),
             TestDataRoot.ForDirectory(NextDataRoot()),
             new LocalDiagnostics());
         var updateService = new LauncherUpdateService(

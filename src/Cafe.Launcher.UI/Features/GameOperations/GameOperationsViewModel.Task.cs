@@ -69,12 +69,15 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     public bool IsTaskFailed => taskResult is { Success: false, ErrorCode: not GameOperationErrorCode.Stopped };
     public bool CanStopTask => IsTaskExecuting && !IsTaskStopping;
     public bool CanManageGame => !shell.IsBusy && !IsTaskExecuting && !IsUninstallExecuting;
+    public bool IsGameSessionActive => sessionMonitor.State is GameSessionState.Starting or GameSessionState.Running;
+    public bool CanTerminateGame => CanManageGame && currentSnapshot is not null;
     public bool CanRepairGame => CanManageGame && currentSnapshot is { } snapshot
         && GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Repair, snapshot).Decision == GameOperationDecision.Allowed;
     public bool CanUninstallGame => CanManageGame && currentSnapshot is { } snapshot
         && GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Uninstall, snapshot).Decision == GameOperationDecision.Allowed;
     public bool CanUsePrimaryAction => IsTaskExecuting || IsTaskResultOnPrimary || CanManageGame;
     public bool CanLaunchTaskResult => IsTaskResultVisible && taskResult?.Success == true
+        && !IsGameSessionActive
         && currentSnapshot?.RuntimeState == LauncherRuntimeState.Ready && CanManageGame;
     public bool CanRetryTask => IsTaskResultVisible && (IsTaskFailed || taskResult?.ErrorCode == GameOperationErrorCode.Stopped) && CanManageGame
         && taskResult!.ErrorCode is not (GameOperationErrorCode.PathMissing or GameOperationErrorCode.CdnConfiguration
@@ -104,9 +107,11 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     public string PrimaryActionText => IsTaskExecuting ? TaskActionText
         : CanLaunchTaskResult ? localizer.T(LocalizationKeys.StartGame)
         : IsTaskResultOnPrimary ? TaskTitle
+        : IsGameSessionActive ? localizer.T(LocalizationKeys.TerminateGame)
         : currentSnapshot?.RuntimeState == LauncherRuntimeState.Ready ? localizer.T(LocalizationKeys.StartGame) : InstallButtonText;
     public string PrimaryActionIcon => IsTaskExecuting ? TaskIcon
         : CanLaunchTaskResult ? "PlayCircle" : IsTaskResultOnPrimary ? TaskIcon
+        : IsGameSessionActive ? "StopCircleOutline"
         : currentSnapshot?.RuntimeState == LauncherRuntimeState.Ready ? "PlayCircle" : InstallButtonIconKind;
     [RelayCommand]
     private async Task PrimaryActionAsync()
@@ -114,6 +119,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         if (CanLaunchTaskResult) { await LaunchTaskResultAsync(); return; }
         if (IsTaskExecuting || IsTaskResultOnPrimary) { ShowTask(); return; }
         if (!CanManageGame || currentSnapshot is null) return;
+        if (IsGameSessionActive) { await RequestTerminateGameAsync(); return; }
         switch (currentSnapshot.RuntimeState)
         {
             case LauncherRuntimeState.Ready: await StartGameAsync(); break;
@@ -334,6 +340,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     {
         RefreshFloatingTaskPresentation();
         foreach (var name in new[] { nameof(HasTask), nameof(HasTaskResult), nameof(IsTaskResultOnPrimary), nameof(IsTaskResultVisible), nameof(IsTaskFailed),
+            nameof(IsGameSessionActive), nameof(CanTerminateGame),
             nameof(CanRepairGame), nameof(CanUninstallGame), nameof(CanStopTask), nameof(CanManageGame), nameof(CanUsePrimaryAction), nameof(CanLaunchTaskResult),
             nameof(CanRetryTask), nameof(CanStartInstall), nameof(CanChooseInstallPath), nameof(CanViewTaskLog), nameof(CanCommitInstall), nameof(TaskTitle), nameof(TaskIcon), nameof(TaskMessage), nameof(TaskPath),
             nameof(InstallDownloadSizeText), nameof(InstallRequiredSizeText), nameof(TaskCloseText), nameof(PrimaryActionText), nameof(PrimaryActionIcon) })

@@ -19,13 +19,15 @@ internal sealed class TestTrayPlatform : ISystemTrayPlatform
 
     public bool Disposed { get; private set; }
 
-    public SystemTrayMenuText Text { get; private set; } = new("", "", "", "", "", "", false, "", false);
+    public SystemTrayMenuText Text { get; private set; } = new("", "", "", "", "", "", false, "", false, "", false);
 
     public Action? ShowWindow { get; private set; }
 
     public Action? ExitApplication { get; private set; }
 
     public Action? StartGame { get; private set; }
+
+    public Action? TerminateGame { get; private set; }
 
     public Action? OpenSettings { get; private set; }
 
@@ -34,6 +36,7 @@ internal sealed class TestTrayPlatform : ISystemTrayPlatform
         Action showWindow,
         Action exitApplication,
         Action startGame,
+        Action terminateGame,
         Action openSettings)
     {
         InitializeCount++;
@@ -41,6 +44,7 @@ internal sealed class TestTrayPlatform : ISystemTrayPlatform
         ShowWindow = showWindow;
         ExitApplication = exitApplication;
         StartGame = startGame;
+        TerminateGame = terminateGame;
         OpenSettings = openSettings;
         return InitializeResult;
     }

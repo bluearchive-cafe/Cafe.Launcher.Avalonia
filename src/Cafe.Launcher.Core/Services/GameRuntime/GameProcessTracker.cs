@@ -11,6 +11,7 @@ internal sealed class GameProcessTracker : IGameProcessTracker
 {
     private readonly object gate = new();
     private readonly Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> exeRunningProbe;
+    private readonly Func<RunningGameQuery, CancellationToken, Task<GameProcessTerminationResult>> terminateProbe;
     private readonly Func<Process, ITrackedProcess> processAdapter;
 
     private ITrackedProcess? trackedProcess;
@@ -21,12 +22,19 @@ internal sealed class GameProcessTracker : IGameProcessTracker
     private GameLaunchExitInfo? lastExit;
 
     public GameProcessTracker()
-        : this(ProcessService.FindRunningGameProcessesAsync)
+        : this(ProcessService.FindRunningGameProcessesAsync, ProcessService.TerminateGameProcessesAsync)
     {
     }
 
     internal GameProcessTracker(Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> exeRunningProbe)
-        : this(exeRunningProbe, static process => new SystemTrackedProcess(process))
+        : this(exeRunningProbe, ProcessService.TerminateGameProcessesAsync, static process => new SystemTrackedProcess(process))
+    {
+    }
+
+    internal GameProcessTracker(
+        Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> exeRunningProbe,
+        Func<RunningGameQuery, CancellationToken, Task<GameProcessTerminationResult>> terminateProbe)
+        : this(exeRunningProbe, terminateProbe, static process => new SystemTrackedProcess(process))
     {
     }
 
@@ -38,8 +46,17 @@ internal sealed class GameProcessTracker : IGameProcessTracker
     internal GameProcessTracker(
         Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> exeRunningProbe,
         Func<Process, ITrackedProcess> processAdapter)
+        : this(exeRunningProbe, ProcessService.TerminateGameProcessesAsync, processAdapter)
+    {
+    }
+
+    internal GameProcessTracker(
+        Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> exeRunningProbe,
+        Func<RunningGameQuery, CancellationToken, Task<GameProcessTerminationResult>> terminateProbe,
+        Func<Process, ITrackedProcess> processAdapter)
     {
         this.exeRunningProbe = exeRunningProbe;
+        this.terminateProbe = terminateProbe;
         this.processAdapter = processAdapter;
     }
 
@@ -128,6 +145,123 @@ internal sealed class GameProcessTracker : IGameProcessTracker
             ? trackedProcessName
             : query.KnownExeNames.Count > 0 ? query.KnownExeNames[0] : "";
         return name.Length > 0 ? [name] : [];
+    }
+
+    public async Task<GameProcessTerminationResult> TerminateGameProcessesAsync(
+        RunningGameQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        ITrackedProcess? host;
+        string hostName;
+        lock (gate)
+        {
+            host = trackedProcess;
+            hostName = trackedProcessName;
+        }
+
+        var terminatedFamilyNames = new List<string>();
+        var terminatedOtherNames = new List<string>();
+        var failedNames = new List<string>();
+        var seenTerminatedFamily = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenTerminatedOther = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var diagnostics = new List<string>();
+        var terminatedCount = 0;
+        var failedCount = 0;
+        var hostWasAlive = host is not null && !host.HasExited;
+
+        if (hostWasAlive)
+        {
+            var resolvedHostName = hostName.Length > 0
+                ? hostName
+                : query.KnownExeNames.Count > 0 ? query.KnownExeNames[0] : "game";
+            var hostInFamily = query.KnownExeNames.Count > 0
+                && GameProcessNames.BelongsToFamily(resolvedHostName, query.KnownExeNames);
+
+            // 先终止本会话跟踪的宿主进程树，避免运行器或加载器在后续扫描期间继续拉起子进程。
+            if (host!.TryKill(out var failureReason))
+            {
+                terminatedCount++;
+                if (hostInFamily)
+                {
+                    if (seenTerminatedFamily.Add(resolvedHostName))
+                    {
+                        terminatedFamilyNames.Add(resolvedHostName);
+                    }
+                }
+                else if (seenTerminatedOther.Add(resolvedHostName))
+                {
+                    terminatedOtherNames.Add(resolvedHostName);
+                }
+            }
+            else
+            {
+                failedCount++;
+                if (seenFailed.Add(resolvedHostName))
+                {
+                    failedNames.Add(resolvedHostName);
+                }
+
+                if (!string.IsNullOrWhiteSpace(failureReason))
+                {
+                    diagnostics.Add($"{resolvedHostName}: {failureReason}");
+                }
+            }
+        }
+
+        GameProcessTerminationResult? scanned = null;
+        try
+        {
+            scanned = await terminateProbe(query, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (hostWasAlive && ProcessService.IsEnumerationFailure(exception))
+        {
+            diagnostics.Add($"Process scan failed after terminating host: {exception.Message}");
+        }
+
+        if (scanned is not null)
+        {
+            foreach (var name in scanned.TerminatedProcessNames)
+            {
+                terminatedCount++;
+                if (query.KnownExeNames.Count > 0 && GameProcessNames.BelongsToFamily(name, query.KnownExeNames))
+                {
+                    if (seenTerminatedFamily.Add(name))
+                    {
+                        terminatedFamilyNames.Add(name);
+                    }
+                }
+                else if (seenTerminatedOther.Add(name))
+                {
+                    terminatedOtherNames.Add(name);
+                }
+            }
+
+            foreach (var name in scanned.FailedProcessNames)
+            {
+                failedCount++;
+                if (seenFailed.Add(name))
+                {
+                    failedNames.Add(name);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(scanned.DiagnosticDetail))
+            {
+                diagnostics.Add(scanned.DiagnosticDetail);
+            }
+        }
+
+        var terminatedNames = terminatedFamilyNames.Count > 0 ? terminatedFamilyNames : terminatedOtherNames;
+        return ProcessService.BuildTerminationResult(
+            terminatedCount,
+            failedCount,
+            terminatedNames,
+            failedNames,
+            diagnostics);
     }
 
     private void CaptureExit(ITrackedProcess process, Action exitedHandler)

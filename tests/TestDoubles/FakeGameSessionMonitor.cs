@@ -40,6 +40,24 @@ internal sealed class FakeGameSessionMonitor : IGameSessionMonitor
         StateChanged?.Invoke();
     }
 
+    public int BeginTerminationCallCount { get; private set; }
+
+    public int EndTerminationCallCount { get; private set; }
+
+    public bool? LastEndTerminationResult { get; private set; }
+
+    public void BeginTermination() => BeginTerminationCallCount++;
+
+    public void EndTermination(bool terminated)
+    {
+        EndTerminationCallCount++;
+        LastEndTerminationResult = terminated;
+        if (terminated && State is GameSessionState.Starting or GameSessionState.Running)
+        {
+            Transition(GameSessionState.Exited, exit: null);
+        }
+    }
+
     public void Transition(GameSessionState state, GameLaunchExitInfo? exit = null)
     {
         if (State == state)

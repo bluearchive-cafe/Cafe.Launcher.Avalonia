@@ -137,6 +137,9 @@ public partial class MainWindowViewModelTests
             case ModalKind.RepairConfirmation:
                 viewModel.Dialogs.RepairConfirm.Show("repair");
                 break;
+            case ModalKind.TerminateGameConfirmation:
+                viewModel.Dialogs.TerminateGameConfirm.Show("terminate");
+                break;
             case ModalKind.ResourcePanelSourceConfirmation:
                 viewModel.Dialogs.ResourcePanelSourceConfirm.Show("source");
                 break;

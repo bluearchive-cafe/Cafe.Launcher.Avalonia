@@ -8,9 +8,13 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Testing;
 using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Models;
+using Cafe.Launcher.UI.ViewModels;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.HeadlessTests;
 
@@ -51,9 +55,10 @@ public sealed partial class MainWindowHeadlessTests
         Assert.InRange(Math.Abs(menuBottomRight.X - buttonTopRight.X), 0, 1);
         Assert.InRange(Math.Abs(buttonTopRight.Y - menuBottomRight.Y - 8 * context.Window.RenderScaling), 0, 1);
         var items = menu.Items.OfType<MenuItem>().ToArray();
-        Assert.Equal(5, items.Length);
+        Assert.Equal(6, items.Length);
         Assert.Same(context.ViewModel.Operations.RequestRepairCommand, items[3].Command);
-        Assert.Same(context.ViewModel.Operations.RequestUninstallCommand, items[4].Command);
+        Assert.Same(context.ViewModel.Operations.RequestTerminateGameCommand, items[4].Command);
+        Assert.Same(context.ViewModel.Operations.RequestUninstallCommand, items[5].Command);
         menu.Hide();
         Assert.Equal(1, launches);
     }
@@ -106,6 +111,37 @@ public sealed partial class MainWindowHeadlessTests
 
         Assert.Equal(0, launches);
         Assert.False(split.Flyout!.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task LaunchSplitButton_WhenGameRunning_PrimaryActionOpensTerminateConfirmation()
+    {
+        var monitor = new FakeGameSessionMonitor();
+        var executor = new StubGameOperationExecutor
+        {
+            FindRunningGameResult = ["BlueArchive"]
+        };
+        using var context = CreateContext(
+            executor,
+            configure: services => services.AddSingleton<IGameSessionMonitor>(monitor));
+        var split = ShowLaunchSplitButton(context);
+        monitor.Transition(GameSessionState.Running);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(
+            context.ViewModel.Shell.I18n[LocalizationKeys.TerminateGame],
+            AutomationProperties.GetName(split));
+
+        var primary = split.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_PrimaryButton");
+        ClickLaunchPart(context, primary);
+        if (context.ViewModel.Operations.PrimaryActionCommand.ExecutionTask is { } execution)
+        {
+            await execution;
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(context.ViewModel.Dialogs.TerminateGameConfirm.IsVisible);
+        Assert.Equal(ModalKind.TerminateGameConfirmation, context.ViewModel.ModalHost.Top?.Kind);
     }
 
     [AvaloniaTheory]

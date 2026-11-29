@@ -57,7 +57,7 @@ internal enum ShellSelfUpdateApplyResult
 internal sealed class ShellSelfUpdateCoordinator
 {
     private readonly ILauncherSelfUpdateService selfUpdateService;
-    private readonly IWindowsLauncherUpdateApplier updateApplier;
+    private readonly ILauncherUpdateApplier updateApplier;
     private readonly CancellationToken lifetimeToken;
     private CancellationTokenSource? preparationCts;
 
@@ -76,7 +76,7 @@ internal sealed class ShellSelfUpdateCoordinator
     /// <summary>Initializes the coordinator with the services it drives and the shell lifetime token.</summary>
     public ShellSelfUpdateCoordinator(
         ILauncherSelfUpdateService selfUpdateService,
-        IWindowsLauncherUpdateApplier updateApplier,
+        ILauncherUpdateApplier updateApplier,
         CancellationToken lifetimeToken)
     {
         this.selfUpdateService = selfUpdateService;
@@ -102,9 +102,13 @@ internal sealed class ShellSelfUpdateCoordinator
             return ShellSelfUpdateApplyResult.NotReady;
         }
 
-        return updateApplier.TryStartApply(preparation)
-            ? ShellSelfUpdateApplyResult.Started
-            : ShellSelfUpdateApplyResult.StartFailed;
+        if (!updateApplier.TryStartApply(preparation))
+        {
+            return ShellSelfUpdateApplyResult.StartFailed;
+        }
+
+        PendingPreparation = null;
+        return ShellSelfUpdateApplyResult.Started;
     }
 
     /// <summary>Cancels the in-flight run. The source is intentionally not disposed: in-flight

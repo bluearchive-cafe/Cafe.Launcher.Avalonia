@@ -29,6 +29,44 @@ public sealed class LauncherUpdatePackageSelectorTests
         Assert.Equal(LauncherUpdateInAppAvailability.PlatformUnsupported, selection.Availability);
     }
 
+    [Theory]
+    [InlineData(true, true, LauncherUpdateTarget.LinuxAppImage, LauncherUpdateInAppAvailability.Available)]
+    [InlineData(true, false, LauncherUpdateTarget.ExternalDownload, LauncherUpdateInAppAvailability.PackageUnverifiable)]
+    [InlineData(false, true, LauncherUpdateTarget.ExternalDownload, LauncherUpdateInAppAvailability.PlatformUnsupported)]
+    public void Select_LinuxAppImage_RequiresX64AndChecksumManifest(
+        bool isX64, bool hasChecksum, LauncherUpdateTarget target, LauncherUpdateInAppAvailability availability)
+    {
+        var files = ReleaseFiles().Where(file => hasChecksum || file.Name != "SHA256SUMS").ToList();
+        var host = new LauncherUpdateHostInfo(false, isX64, false, IsLinuxAppImage: true);
+
+        var selection = LauncherUpdatePackageSelector.Select(host, files);
+
+        Assert.Equal(target, selection.Target);
+        Assert.Equal(availability, selection.Availability);
+        Assert.Equal(target == LauncherUpdateTarget.LinuxAppImage ? "Cafe.Launcher_v1.2.3_linux-x64.AppImage" : null,
+            selection.Package?.Name);
+    }
+
+    [Theory]
+    [InlineData(LauncherUpdateTarget.LinuxDeb, ".deb")]
+    [InlineData(LauncherUpdateTarget.LinuxRpm, ".rpm")]
+    [InlineData(LauncherUpdateTarget.LinuxArch, ".pkg.tar.zst")]
+    public void Select_LinuxSystemPackage_OnlyAcceptsTheMatchingAssetAndManifest(LauncherUpdateTarget target, string suffix)
+    {
+        var host = new LauncherUpdateHostInfo(false, true, false, LinuxPackageTarget: target);
+        var name = "Cafe.Launcher_v1.2.3_linux-x64" + suffix;
+        var files = ReleaseFiles();
+        var selected = LauncherUpdatePackageSelector.Select(host, files);
+
+        Assert.Equal(target, selected.Target);
+        Assert.Equal(name, selected.Package?.Name);
+        Assert.Equal("SHA256SUMS", selected.ChecksumManifest?.Name);
+        Assert.Equal(LauncherUpdateInAppAvailability.PackageUnverifiable,
+            LauncherUpdatePackageSelector.Select(host, files.Where(file => file.Name != name).ToList()).Availability);
+        Assert.Equal(LauncherUpdateInAppAvailability.PackageUnverifiable,
+            LauncherUpdatePackageSelector.Select(host, files.Where(file => file.Name != "SHA256SUMS").ToList()).Availability);
+    }
+
     [Fact]
     public void Select_NonX64WindowsHost_FallsBackToExternalDownload()
     {
@@ -169,6 +207,7 @@ public sealed class LauncherUpdatePackageSelectorTests
         new() { Name = "Cafe.Launcher_v1.2.3_linux-x64.AppImage", Url = Url, Size = 1 },
         new() { Name = "Cafe.Launcher_v1.2.3_linux-x64.deb", Url = Url, Size = 1 },
         new() { Name = "Cafe.Launcher_v1.2.3_linux-x64.rpm", Url = Url, Size = 1 },
+        new() { Name = "Cafe.Launcher_v1.2.3_linux-x64.pkg.tar.zst", Url = Url, Size = 1 },
         new() { Name = "SHA256SUMS", Url = Url, Size = 1 }
     ];
 }

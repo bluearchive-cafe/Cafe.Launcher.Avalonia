@@ -19,10 +19,17 @@ internal static class BoundedProcessScan
     /// 取消优先于超时展开，按 <see cref="OperationCanceledException"/> 抛出。被落下的扫描
     /// 接一个观察续体，迟到的失败不会变成未观察异常。
     /// </summary>
-    internal static async Task<IReadOnlyList<string>?> RunAsync(
+    internal static Task<IReadOnlyList<string>?> RunAsync(
         Func<CancellationToken, Task<IReadOnlyList<string>>> scan,
         TimeSpan timeout,
+        CancellationToken cancellationToken) =>
+        RunAsync<IReadOnlyList<string>>(scan, timeout, cancellationToken);
+
+    internal static async Task<T?> RunAsync<T>(
+        Func<CancellationToken, Task<T>> scan,
+        TimeSpan timeout,
         CancellationToken cancellationToken)
+        where T : class
     {
         var scanTask = Task.Run(() => scan(cancellationToken), CancellationToken.None);
         var timeoutTask = Task.Delay(timeout, cancellationToken);

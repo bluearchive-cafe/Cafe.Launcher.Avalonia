@@ -1,6 +1,7 @@
 using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.Testing;
 
@@ -66,6 +67,26 @@ internal sealed class StubGameOperationExecutor : IGameOperationExecutor
     public int ResumeCallCount { get; private set; }
 
     public int StopCallCount { get; private set; }
+
+    public int FindRunningGameCallCount { get; private set; }
+
+    public int TerminateGameCallCount { get; private set; }
+
+    /// <summary>FindRunningGameProcessesAsync 的返回结果；null 表示扫描超时。</summary>
+    public IReadOnlyList<string>? FindRunningGameResult { get; set; } = [];
+
+    /// <summary>设置后 FindRunningGameProcessesAsync 抛出该异常。</summary>
+    public Exception? FindRunningGameException { get; set; }
+
+    /// <summary>TerminateGameAsync 的返回结果；null 表示操作超时。</summary>
+    public GameProcessTerminationResult? TerminateGameResult { get; set; } =
+        new(GameProcessTerminationStatus.NotRunning, [], []);
+
+    /// <summary>设置后 TerminateGameAsync 抛出该异常。</summary>
+    public Exception? TerminateGameException { get; set; }
+
+    /// <summary>设置后 TerminateGameAsync 返回其 Task。</summary>
+    public TaskCompletionSource<GameProcessTerminationResult?>? TerminateGameCompletion { get; set; }
 
     /// <summary>Gets 最近一次 Stop 收到的停止原因；尚未调用过 Stop 时为 null。</summary>
     public DownloadStopReason? LastStopReason { get; private set; }
@@ -225,4 +246,32 @@ internal sealed class StubGameOperationExecutor : IGameOperationExecutor
 
     /// <inheritdoc />
     public void Resume() => IsPaused = false;
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>?> FindRunningGameProcessesAsync(
+        LauncherStatusSnapshot snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        FindRunningGameCallCount++;
+        if (FindRunningGameException is not null)
+        {
+            throw FindRunningGameException;
+        }
+
+        return Task.FromResult(FindRunningGameResult);
+    }
+
+    /// <inheritdoc />
+    public Task<GameProcessTerminationResult?> TerminateGameAsync(
+        LauncherStatusSnapshot snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        TerminateGameCallCount++;
+        if (TerminateGameException is not null)
+        {
+            throw TerminateGameException;
+        }
+
+        return TerminateGameCompletion?.Task ?? Task.FromResult(TerminateGameResult);
+    }
 }

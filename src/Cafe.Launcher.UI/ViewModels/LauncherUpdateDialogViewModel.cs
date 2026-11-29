@@ -242,13 +242,15 @@ internal sealed partial class LauncherUpdateDialogViewModel
     }
 
     /// <summary>Shows that a verified update is ready and a restart will apply it.</summary>
-    public void MarkReady()
+    public void MarkReady(bool opensPackageManagerTerminal = false)
     {
         IsDownloading = false;
         IsReadyToRestart = true;
         Progress = 100;
         DownloadSpeedText = "";
-        statusKey = LocalizationKeys.LauncherUpdateReadyToRestart;
+        statusKey = opensPackageManagerTerminal
+            ? LocalizationKeys.LauncherUpdateReadyForPackageManager
+            : LocalizationKeys.LauncherUpdateReadyToRestart;
         OnPropertyChanged(nameof(StatusText));
     }
 

@@ -4,7 +4,7 @@ using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 
-public sealed class WindowsLauncherUpdateApplierTests
+public sealed class LauncherUpdateApplierTests
 {
     [Fact]
     public void TryStartApply_WhenPreparationIsNotReady_ReturnsFalse()
@@ -31,13 +31,51 @@ public sealed class WindowsLauncherUpdateApplierTests
         Assert.False(applier.TryStartApply(preparation));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TryStartApply_WhenHelperIsNotExecutable_KeepsCurrentInstallation(bool appImage)
+    {
+        using var root = TestDirectory.Create();
+        var install = root.Sub("app");
+        Directory.CreateDirectory(install);
+        var image = root.Sub("custom.AppImage");
+        File.WriteAllText(image, "current image");
+        var helper = Path.Combine(install, appImage
+            ? UpdateHelperCommand.LinuxHelperExecutableName
+            : UpdateHelperCommand.HelperExecutableName);
+        File.WriteAllText(helper, "invalid executable");
+        var applier = new LauncherUpdateApplier(root.DataRoot, new LocalDiagnostics(), root.Sub("temp"), install, () => image);
+        var preparation = LauncherSelfUpdatePreparation.Ready(appImage
+            ? LauncherUpdateTarget.LinuxAppImage
+            : LauncherUpdateTarget.WindowsPortable, root.Sub("download"), new string('a', 64));
+
+        Assert.False(applier.TryStartApply(preparation));
+        Assert.Equal("invalid executable", File.ReadAllText(helper));
+        Assert.Equal("current image", File.ReadAllText(image));
+    }
+
+    [Fact]
+    public void TryStartApply_WhenAppImagePathCannotBeResolved_RefusesUpdate()
+    {
+        using var root = TestDirectory.Create();
+        var applier = new LauncherUpdateApplier(root.DataRoot, new LocalDiagnostics(), root.Sub("temp"), root.Path, () => null);
+
+        Assert.False(applier.TryStartApply(LauncherSelfUpdatePreparation.Ready(
+            LauncherUpdateTarget.LinuxAppImage, root.Sub("download"), new string('a', 64))));
+        Assert.False(Directory.Exists(root.Sub("temp")));
+    }
+
     [Fact]
     public void IsAvailable_WhenTheInstallationShipsTheHelper_IsTrue()
     {
         using var directory = TestDirectory.Create();
         var installDirectory = directory.Sub("app");
         Directory.CreateDirectory(installDirectory);
-        File.WriteAllText(Path.Combine(installDirectory, UpdateHelperCommand.HelperExecutableName), "helper");
+        var helperName = OperatingSystem.IsLinux()
+            ? UpdateHelperCommand.LinuxHelperExecutableName
+            : UpdateHelperCommand.HelperExecutableName;
+        File.WriteAllText(Path.Combine(installDirectory, helperName), "helper");
         var applier = CreateApplier(directory, installDirectory);
 
         Assert.True(applier.IsAvailable);
@@ -68,7 +106,7 @@ public sealed class WindowsLauncherUpdateApplierTests
         File.WriteAllText(
             Path.Combine(abandoned, UpdateHelperCommand.HelperExecutableName),
             "stale helper copy");
-        var applier = new WindowsLauncherUpdateApplier(directory.DataRoot, new LocalDiagnostics(), tempRoot, directory.Path);
+        var applier = new LauncherUpdateApplier(directory.DataRoot, new LocalDiagnostics(), tempRoot, directory.Path);
 
         applier.CleanupAbandonedHelperDirectories();
 
@@ -81,7 +119,7 @@ public sealed class WindowsLauncherUpdateApplierTests
     public void CleanupAbandonedHelperDirectories_WhenTempRootDoesNotExist_DoesNothing()
     {
         using var directory = TestDirectory.Create();
-        var applier = new WindowsLauncherUpdateApplier(
+        var applier = new LauncherUpdateApplier(
             directory.DataRoot,
             new LocalDiagnostics(),
             Path.Combine(directory.Path, "absent"),
@@ -95,7 +133,7 @@ public sealed class WindowsLauncherUpdateApplierTests
     /// and the installation directory the helper ships in (never the test host's own output
     /// directory, whose contents differ between machines).
     /// </summary>
-    private static WindowsLauncherUpdateApplier CreateApplier(
+    private static LauncherUpdateApplier CreateApplier(
         TestDirectory directory,
         string? installDirectory = null) =>
         new(
