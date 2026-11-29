@@ -159,6 +159,28 @@ public sealed class LinuxProcessScannerTests
     }
 
     [Fact]
+    public void SelectMatchingProcesses_ExcludesSpecifiedProcessIdAndKeepsMatchedPids()
+    {
+        var self = new UnixProcessRecord(
+            42, 0, "BlueArchive.exe", ["BlueArchive.exe"], [],
+            new Dictionary<string, string>(StringComparer.Ordinal) { [UnixGameProcessMatcher.OwnershipMarkerKey] = "blue-archive-jp" });
+        var game = new UnixProcessRecord(
+            101, 0, "BlueArchive.exe", ["BlueArchive.exe"], [],
+            new Dictionary<string, string>(StringComparer.Ordinal) { [UnixGameProcessMatcher.OwnershipMarkerKey] = "blue-archive-jp" });
+        var helper = new UnixProcessRecord(
+            102, 0, "xxd-0.xem", ["xxd-0.xem"], [],
+            new Dictionary<string, string>(StringComparer.Ordinal) { [UnixGameProcessMatcher.OwnershipMarkerKey] = "blue-archive-jp" });
+
+        var matches = LinuxProcessScanner.SelectMatchingProcesses([self, game, helper], Query, excludedProcessId: 42);
+
+        Assert.Equal(2, matches.Count);
+        Assert.Equal(101, matches[0].ProcessId);
+        Assert.True(matches[0].IsFamilyName);
+        Assert.Equal(102, matches[1].ProcessId);
+        Assert.False(matches[1].IsFamilyName);
+    }
+
+    [Fact]
     public void SelectRunningProtonBuild_ReturnsTheBuildDeclaredByAMarkedProcess()
     {
         var unmarked = Record("wine", ["wine"], environment: [("PROTONPATH", "/other/proton")]);

@@ -561,6 +561,77 @@ public sealed class GameSessionMonitorTests
         Assert.Equal(GameSessionState.Idle, monitor.State);
     }
 
+    [Fact]
+    public void Termination_WhenStartingAndHostExitsMidTermination_TransitionsToExitedWithoutStartFailed()
+    {
+        var tracker = new FakeTracker { HasLive = true };
+        using var monitor = CreateMonitor(tracker, NeverRunning(), CountingDelay(0));
+        var states = new CallbackRecorder<GameSessionState>();
+        monitor.StateChanged += () => states.Add(monitor.State);
+
+        monitor.BeginSession(GameRuntimeRunners.Umu, Family);
+        Assert.Equal(GameSessionState.Starting, monitor.State);
+
+        monitor.BeginTermination();
+        // 强杀宿主导致 TrackedProcessExited 在终止完成前到达：不得误判为 StartFailed。
+        tracker.HasLive = false;
+        tracker.Exit = new GameLaunchExitInfo(137, TimeSpan.FromSeconds(2), DateTimeOffset.Now, GameRuntimeRunners.Umu);
+        tracker.RaiseExited();
+        Assert.Equal(GameSessionState.Starting, monitor.State);
+
+        monitor.EndTermination(terminated: true);
+        Assert.Equal(GameSessionState.Exited, monitor.State);
+        Assert.Null(monitor.LastSessionExit);
+        Assert.DoesNotContain(GameSessionState.StartFailed, states);
+    }
+
+    [Fact]
+    public async Task Termination_WhenRunningAndSucceeded_ImmediatelyTransitionsToExitedWithoutMissedPolls()
+    {
+        var tracker = new FakeTracker { HasLive = true };
+        using var monitor = CreateMonitor(tracker, Probe(FamilyRuns), CountingDelay(0));
+        monitor.BeginSession(GameRuntimeRunners.Native, Family);
+        Assert.Equal(GameSessionState.Running, monitor.State);
+
+        monitor.BeginTermination();
+        monitor.EndTermination(terminated: true);
+
+        Assert.Equal(GameSessionState.Exited, monitor.State);
+        Assert.Null(monitor.LastSessionExit);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Termination_WhenFailed_ResumesRunningWatchAndRemainsRunningUntilFamilyExits()
+    {
+        var familyVisible = true;
+        var tracker = new FakeTracker { HasLive = false };
+        var gate = new Gate();
+        using var monitor = CreateMonitor(tracker, Probe(() => familyVisible ? FamilyRuns() : EmptyRuns()), gate.Delay());
+        monitor.BeginSession(GameRuntimeRunners.Native, Family);
+        Assert.Equal(GameSessionState.Running, monitor.State);
+
+        monitor.BeginTermination();
+        monitor.EndTermination(terminated: false);
+        Assert.Equal(GameSessionState.Running, monitor.State);
+
+        familyVisible = false;
+        gate.TryReleaseNext();
+        gate.TryReleaseNext();
+        await WaitForStateAsync(monitor, GameSessionState.Exited, "终止失败后恢复看护应在家族缺席时转入已退出");
+    }
+
+    [Fact]
+    public void Termination_WhenIdle_RemainsIdle()
+    {
+        using var monitor = CreateMonitor(new FakeTracker(), NeverRunning(), CountingDelay(0));
+
+        monitor.BeginTermination();
+        monitor.EndTermination(terminated: true);
+
+        Assert.Equal(GameSessionState.Idle, monitor.State);
+    }
+
     private static GameSessionMonitor CreateMonitor(
         FakeTracker tracker,
         Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyList<string>>> scan,
@@ -655,6 +726,11 @@ public sealed class GameSessionMonitorTests
             RunningGameQuery query,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task<GameProcessTerminationResult> TerminateGameProcessesAsync(
+            RunningGameQuery query,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new GameProcessTerminationResult(GameProcessTerminationStatus.NotRunning, [], []));
 
         public void RaiseExited() => TrackedProcessExited?.Invoke();
     }

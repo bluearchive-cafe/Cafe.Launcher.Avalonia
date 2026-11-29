@@ -219,6 +219,147 @@ public sealed class GameOperationJourneyTests
     }
 
     [Fact]
+    public async Task RequestTerminateGameAsync_WhenProcessesRunning_ShowsConfirmationNamingProcesses()
+    {
+        var context = CreateContext();
+        context.Executor.FindRunningGameResult = ["BlueArchive", "xldr_BlueArchiveOnline_JP"];
+
+        await context.Journey.RequestTerminateGameAsync(CreateSnapshot());
+
+        Assert.Equal(
+            context.Localizer.F(
+                LocalizationKeys.TerminateGameConfirmProcessesMessage,
+                "BlueArchive.exe / xldr_BlueArchiveOnline_JP.exe"),
+            context.Host.TerminateGameConfirmationShown);
+        Assert.False(context.Host.IsBusy);
+    }
+
+    [Fact]
+    public async Task RequestTerminateGameAsync_WhenNoProcessesAndSessionIdle_ShowsInfoToastWithoutConfirmation()
+    {
+        var context = CreateContext();
+        context.Executor.FindRunningGameResult = [];
+        var notifications = context.SubscribeToasts();
+
+        await context.Journey.RequestTerminateGameAsync(CreateSnapshot());
+
+        Assert.Null(context.Host.TerminateGameConfirmationShown);
+        Assert.Contains(notifications, toast =>
+            toast.Severity == ToastSeverity.Info
+            && toast.Message == context.Localizer.T(LocalizationKeys.TerminateGameNotRunning));
+    }
+
+    [Fact]
+    public async Task RequestTerminateGameAsync_WhenScanEmptyButSessionActive_ShowsGenericConfirmation()
+    {
+        var context = CreateContext();
+        context.Executor.FindRunningGameResult = [];
+        context.SessionMonitor.Transition(GameSessionState.Starting);
+
+        await context.Journey.RequestTerminateGameAsync(CreateSnapshot());
+
+        Assert.Equal(
+            context.Localizer.T(LocalizationKeys.TerminateGameConfirmMessage),
+            context.Host.TerminateGameConfirmationShown);
+    }
+
+    [Fact]
+    public async Task RequestTerminateGameAsync_WhenScanTimesOutAndSessionIdle_ShowsScanUnavailableWarning()
+    {
+        var context = CreateContext();
+        context.Executor.FindRunningGameResult = null;
+        var notifications = context.SubscribeToasts();
+
+        await context.Journey.RequestTerminateGameAsync(CreateSnapshot());
+
+        Assert.Null(context.Host.TerminateGameConfirmationShown);
+        Assert.Contains(notifications, toast =>
+            toast.Severity == ToastSeverity.Warning
+            && toast.Message == context.Localizer.T(LocalizationKeys.GameProcessScanUnavailable));
+    }
+
+    [Fact]
+    public async Task TerminateGameAsync_WhenTerminated_EndsSessionAndShowsSuccessToast()
+    {
+        var context = CreateContext();
+        context.SessionMonitor.Transition(GameSessionState.Running);
+        context.Executor.TerminateGameResult = new GameProcessTerminationResult(
+            GameProcessTerminationStatus.Terminated,
+            ["BlueArchive"],
+            []);
+        var notifications = context.SubscribeToasts();
+
+        await context.Journey.TerminateGameAsync(CreateSnapshot());
+
+        Assert.Equal(1, context.SessionMonitor.BeginTerminationCallCount);
+        Assert.Equal(1, context.SessionMonitor.EndTerminationCallCount);
+        Assert.True(context.SessionMonitor.LastEndTerminationResult);
+        Assert.Equal(GameSessionState.Exited, context.SessionMonitor.State);
+        Assert.Contains(notifications, toast =>
+            toast.Severity == ToastSeverity.Success
+            && toast.Message == context.Localizer.F(LocalizationKeys.TerminateGameSucceeded, "BlueArchive.exe"));
+    }
+
+    [Fact]
+    public async Task TerminateGameAsync_WhenPartiallyTerminated_KeepsSessionActiveAndShowsWarningToast()
+    {
+        var context = CreateContext();
+        context.SessionMonitor.Transition(GameSessionState.Running);
+        context.Executor.TerminateGameResult = new GameProcessTerminationResult(
+            GameProcessTerminationStatus.PartiallyTerminated,
+            ["BlueArchive"],
+            ["xldr_BlueArchiveOnline_JP"],
+            "Access denied");
+        var notifications = context.SubscribeToasts();
+
+        await context.Journey.TerminateGameAsync(CreateSnapshot());
+
+        Assert.False(context.SessionMonitor.LastEndTerminationResult);
+        Assert.Equal(GameSessionState.Running, context.SessionMonitor.State);
+        Assert.Contains(notifications, toast =>
+            toast.Severity == ToastSeverity.Warning
+            && toast.Message == context.Localizer.F(LocalizationKeys.TerminateGamePartialFailure, "xldr_BlueArchiveOnline_JP.exe"));
+    }
+
+    [Fact]
+    public async Task TerminateGameAsync_WhenFailed_KeepsSessionActiveAndShowsErrorToast()
+    {
+        var context = CreateContext();
+        context.SessionMonitor.Transition(GameSessionState.Running);
+        context.Executor.TerminateGameResult = new GameProcessTerminationResult(
+            GameProcessTerminationStatus.Failed,
+            [],
+            ["BlueArchive"],
+            "Access denied");
+        var notifications = context.SubscribeToasts();
+
+        await context.Journey.TerminateGameAsync(CreateSnapshot());
+
+        Assert.False(context.SessionMonitor.LastEndTerminationResult);
+        Assert.Equal(GameSessionState.Running, context.SessionMonitor.State);
+        Assert.Contains(notifications, toast =>
+            toast.Severity == ToastSeverity.Error
+            && toast.Message == context.Localizer.F(LocalizationKeys.TerminateGameFailed, "BlueArchive.exe"));
+    }
+
+    [Fact]
+    public async Task TerminateGameAsync_WhenTimedOut_KeepsSessionActiveAndShowsWarningToast()
+    {
+        var context = CreateContext();
+        context.SessionMonitor.Transition(GameSessionState.Running);
+        context.Executor.TerminateGameResult = null;
+        var notifications = context.SubscribeToasts();
+
+        await context.Journey.TerminateGameAsync(CreateSnapshot());
+
+        Assert.False(context.SessionMonitor.LastEndTerminationResult);
+        Assert.Equal(GameSessionState.Running, context.SessionMonitor.State);
+        Assert.Contains(notifications, toast =>
+            toast.Severity == ToastSeverity.Warning
+            && toast.Message == context.Localizer.T(LocalizationKeys.GameProcessScanUnavailable));
+    }
+
+    [Fact]
     public void NotifySessionStartFailed_RestoresWindowAndReportsTheExitCode()
     {
         // 运行器提前退出时窗口多半在托盘里：必须先恢复窗口，错误才送达得到（ADR-035）。
@@ -714,6 +855,8 @@ public sealed class GameOperationJourneyTests
 
         public string? RepairConfirmationShown { get; private set; }
 
+        public string? TerminateGameConfirmationShown { get; private set; }
+
         public List<GameOperationsRefreshMode> RefreshRequests { get; } = [];
         public Exception? RefreshException { get; set; }
         public TaskCompletionSource<bool>? RefreshCompletion { get; set; }
@@ -735,6 +878,7 @@ public sealed class GameOperationJourneyTests
                 case GameOperationPresentation.Snapshot snapshot: ApplySnapshot(snapshot.Value); break;
                 case GameOperationPresentation.LaunchCheck check: SetLaunchCheckResult(check.Message); break;
                 case GameOperationPresentation.RepairConfirmation confirmation: ShowRepairConfirmation(confirmation.Message); break;
+                case GameOperationPresentation.TerminateGameConfirmation confirmation: TerminateGameConfirmationShown = confirmation.Message; break;
                 case GameOperationPresentation.Window { Action: GameOperationWindowAction.Minimize }: RequestMinimize(); break;
                 case GameOperationPresentation.Window { Action: GameOperationWindowAction.Exit }: RequestExit(); break;
                 case GameOperationPresentation.Window { Action: GameOperationWindowAction.Show }: RequestShow(); break;

@@ -195,6 +195,116 @@ internal sealed class GameOperationJourney : IDisposable
             + "and the game process family never appeared.");
     }
 
+    /// <summary>
+    /// 扫描当前运行中的游戏进程并弹出终止确认框；未检测到运行中进程且无活动会话时直接提示。
+    /// </summary>
+    public async Task RequestTerminateGameAsync(LauncherStatusSnapshot snapshot)
+    {
+        if (!PrepareShellOnly(snapshot))
+        {
+            return;
+        }
+
+        await RunBusyAsync("Game process check failed.", LocalizationKeys.TerminateGameError, async () =>
+        {
+            var running = await executor.FindRunningGameProcessesAsync(snapshot);
+            var hasActiveSession = sessionMonitor.State is GameSessionState.Starting or GameSessionState.Running;
+
+            if (running is null)
+            {
+                if (hasActiveSession)
+                {
+                    host.Present(new GameOperationPresentation.TerminateGameConfirmation(
+                        localizer.T(LocalizationKeys.TerminateGameConfirmMessage)));
+                    return;
+                }
+
+                toastService.ShowWarning(localizer.T(LocalizationKeys.GameProcessScanUnavailable));
+                return;
+            }
+
+            if (running.Count == 0 && !hasActiveSession)
+            {
+                toastService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
+                return;
+            }
+
+            var message = running.Count > 0
+                ? localizer.F(
+                    LocalizationKeys.TerminateGameConfirmProcessesMessage,
+                    GameProcessNames.DescribeForDisplay(running))
+                : localizer.T(LocalizationKeys.TerminateGameConfirmMessage);
+            host.Present(new GameOperationPresentation.TerminateGameConfirmation(message));
+        });
+    }
+
+    /// <summary>在用户确认后终止当前跟踪的宿主与游戏进程家族，并报告结果。</summary>
+    public async Task TerminateGameAsync(LauncherStatusSnapshot snapshot)
+    {
+        if (!PrepareShellOnly(snapshot))
+        {
+            return;
+        }
+
+        await RunBusyAsync("Game process termination failed.", LocalizationKeys.TerminateGameError, async () =>
+        {
+            var terminatedSession = false;
+            sessionMonitor.BeginTermination();
+            try
+            {
+                var result = await executor.TerminateGameAsync(snapshot);
+                if (result is null)
+                {
+                    toastService.ShowWarning(localizer.T(LocalizationKeys.GameProcessScanUnavailable));
+                    await diagnostics.WarningAsync("GameProcess", "Game process termination timed out.");
+                    return;
+                }
+
+                switch (result.Status)
+                {
+                    case GameProcessTerminationStatus.NotRunning:
+                        terminatedSession = true;
+                        toastService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
+                        await diagnostics.MessageAsync("GameProcess", "Terminate requested; no running game processes found.");
+                        break;
+                    case GameProcessTerminationStatus.Terminated:
+                        terminatedSession = true;
+                        var terminatedDisplay = GameProcessNames.DescribeForDisplay(result.TerminatedProcessNames);
+                        toastService.ShowSuccess(result.TerminatedProcessNames.Count > 0
+                            ? localizer.F(LocalizationKeys.TerminateGameSucceeded, terminatedDisplay)
+                            : localizer.T(LocalizationKeys.TerminateGameSucceededGeneric));
+                        await diagnostics.MessageAsync(
+                            "GameProcess",
+                            string.IsNullOrWhiteSpace(result.DiagnosticDetail)
+                                ? $"Terminated game processes: {terminatedDisplay}"
+                                : $"Terminated game processes: {terminatedDisplay} ({result.DiagnosticDetail})");
+                        break;
+                    case GameProcessTerminationStatus.PartiallyTerminated:
+                        var partialFailedDisplay = GameProcessNames.DescribeForDisplay(result.FailedProcessNames);
+                        toastService.ShowWarning(localizer.F(LocalizationKeys.TerminateGamePartialFailure, partialFailedDisplay));
+                        await diagnostics.WarningAsync(
+                            "GameProcess",
+                            $"Partially terminated game processes. Terminated: {GameProcessNames.DescribeForDisplay(result.TerminatedProcessNames)}; "
+                            + $"Failed: {partialFailedDisplay}. {result.DiagnosticDetail}");
+                        break;
+                    case GameProcessTerminationStatus.Failed:
+                        var failedDisplay = GameProcessNames.DescribeForDisplay(result.FailedProcessNames);
+                        toastService.ShowError(localizer.F(LocalizationKeys.TerminateGameFailed, failedDisplay));
+                        await diagnostics.WarningAsync(
+                            "GameProcess",
+                            $"Failed to terminate game processes: {failedDisplay}. {result.DiagnosticDetail}");
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(snapshot), result.Status, null);
+                }
+            }
+            finally
+            {
+                sessionMonitor.EndTermination(terminatedSession);
+            }
+        });
+    }
+
     /// <summary>Refreshes launcher state and reports whether a game update is available.</summary>
     public async Task CheckForUpdateAsync(LauncherStatusSnapshot snapshot)
     {

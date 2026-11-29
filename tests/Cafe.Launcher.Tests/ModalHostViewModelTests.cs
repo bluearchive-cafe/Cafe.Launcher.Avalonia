@@ -173,6 +173,7 @@ public sealed class ModalHostViewModelTests
         ModalKind.UnsavedSettingsConfirmation,
         ModalKind.SettingsResetConfirmation,
         ModalKind.RepairConfirmation,
+        ModalKind.TerminateGameConfirmation,
         ModalKind.ResourcePanelSourceConfirmation,
         ModalKind.UninstallConfirmation,
             ModalKind.GameTask,

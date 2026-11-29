@@ -28,7 +28,8 @@ public sealed class AvaloniaSystemTrayPlatformTests
         using (var platform = new AvaloniaSystemTrayPlatform(LauncherProfiles.Cafe))
         {
             Assert.True(platform.Initialize(
-                new SystemTrayMenuText(Title, "show", "show tip", "exit", "exit tip", "start", true, "settings", true),
+                new SystemTrayMenuText(Title, "show", "show tip", "exit", "exit tip", "start", true, "terminate", false, "settings", true),
+                () => { },
                 () => { },
                 () => { },
                 () => { },

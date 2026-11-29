@@ -51,4 +51,12 @@ public interface IGameProcessTracker
     Task<IReadOnlyList<string>> FindRunningGameProcessesAsync(
         RunningGameQuery query,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Attempts to terminate the currently tracked host process (if alive) and every running
+    /// process matching <paramref name="query"/>. Never terminates the launcher process itself.
+    /// </summary>
+    Task<GameProcessTerminationResult> TerminateGameProcessesAsync(
+        RunningGameQuery query,
+        CancellationToken cancellationToken = default);
 }

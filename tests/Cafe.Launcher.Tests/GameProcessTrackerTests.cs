@@ -234,17 +234,110 @@ public sealed class GameProcessTrackerTests
         Assert.Null(tracker.LastExit);
     }
 
+    [Fact]
+    public async Task TerminateGameProcessesAsync_WhenLiveHostAndFamilyExist_KillsHostFirstAndMergesResults()
+    {
+        var fake = new FakeTrackedProcess();
+        var hostKilledBeforeScan = false;
+        var tracker = new GameProcessTracker(
+            StubProbe(),
+            (_, _) =>
+            {
+                hostKilledBeforeScan = fake.KillCallCount == 1;
+                return Task.FromResult(new GameProcessTerminationResult(
+                    GameProcessTerminationStatus.Terminated,
+                    ["BlueArchive"],
+                    []));
+            },
+            _ => fake);
+
+        tracker.Register(new GameProcess(new Process(), "native"));
+        var result = await tracker.TerminateGameProcessesAsync(Query);
+
+        Assert.True(hostKilledBeforeScan);
+        Assert.Equal(1, fake.KillCallCount);
+        Assert.Equal(GameProcessTerminationStatus.Terminated, result.Status);
+        Assert.Equal(["xldr_BlueArchiveOnline_JP_loader_x64", "BlueArchive"], result.TerminatedProcessNames);
+        Assert.Empty(result.FailedProcessNames);
+    }
+
+    [Fact]
+    public async Task TerminateGameProcessesAsync_WhenHostKillFailsAndFamilySucceeds_ReturnsPartiallyTerminated()
+    {
+        var fake = new FakeTrackedProcess { KillSucceeds = false, KillFailureReason = "Access denied" };
+        var tracker = new GameProcessTracker(
+            StubProbe(),
+            (_, _) => Task.FromResult(new GameProcessTerminationResult(
+                GameProcessTerminationStatus.Terminated,
+                ["BlueArchive"],
+                [])),
+            _ => fake);
+
+        tracker.Register(new GameProcess(new Process(), "native"));
+        var result = await tracker.TerminateGameProcessesAsync(Query);
+
+        Assert.Equal(GameProcessTerminationStatus.PartiallyTerminated, result.Status);
+        Assert.Equal(["BlueArchive"], result.TerminatedProcessNames);
+        Assert.Equal(["xldr_BlueArchiveOnline_JP_loader_x64"], result.FailedProcessNames);
+        Assert.Contains("Access denied", result.DiagnosticDetail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TerminateGameProcessesAsync_WhenHostAliveAndScanFails_StillReportsHostTermination()
+    {
+        var fake = new FakeTrackedProcess();
+        var tracker = new GameProcessTracker(
+            StubProbe(),
+            (_, _) => throw new System.ComponentModel.Win32Exception(5),
+            _ => fake);
+
+        tracker.Register(new GameProcess(new Process(), "native"));
+        var result = await tracker.TerminateGameProcessesAsync(Query);
+
+        Assert.Equal(1, fake.KillCallCount);
+        Assert.Equal(GameProcessTerminationStatus.Terminated, result.Status);
+        Assert.Equal(["xldr_BlueArchiveOnline_JP_loader_x64"], result.TerminatedProcessNames);
+        Assert.NotNull(result.DiagnosticDetail);
+    }
+
+    [Fact]
+    public async Task TerminateGameProcessesAsync_WhenNoHostAndScanThrowsEnumerationFailure_PropagatesFailure()
+    {
+        var tracker = new GameProcessTracker(
+            StubProbe(),
+            (_, _) => throw new System.ComponentModel.Win32Exception(5));
+
+        await Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(() => tracker.TerminateGameProcessesAsync(Query));
+    }
+
     private sealed class FakeTrackedProcess : ITrackedProcess
     {
         public bool HasExited { get; set; }
         public int ExitCode { get; set; } = -1;
         public bool DisposeSucceeded { get; private set; }
+        public int KillCallCount { get; private set; }
+        public bool KillSucceeds { get; set; } = true;
+        public string? KillFailureReason { get; set; }
         public event Action? Exited;
 
         public void RaiseExited() => Exited?.Invoke();
 
         public void StartObserving()
         {
+        }
+
+        public bool TryKill(out string? failureReason)
+        {
+            KillCallCount++;
+            if (KillSucceeds)
+            {
+                HasExited = true;
+                failureReason = null;
+                return true;
+            }
+
+            failureReason = KillFailureReason ?? "Access denied";
+            return false;
         }
 
         public void Dispose() => DisposeSucceeded = true;

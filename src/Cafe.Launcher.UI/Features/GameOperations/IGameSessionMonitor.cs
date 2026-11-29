@@ -60,4 +60,17 @@ internal interface IGameSessionMonitor
     /// runner launch, where the game has to be seen first.
     /// </summary>
     void BeginSession(string runnerId, IReadOnlyList<string> knownExeNames);
+
+    /// <summary>
+    /// Pauses session watches and suppresses spurious <see cref="GameSessionState.StartFailed"/>
+    /// classification while an explicit user-triggered game termination is in progress.
+    /// </summary>
+    void BeginTermination();
+
+    /// <summary>
+    /// Completes an explicit termination attempt: moves an active session directly to
+    /// <see cref="GameSessionState.Exited"/> when <paramref name="terminated"/> is true, or
+    /// resumes watching when termination failed or remained incomplete.
+    /// </summary>
+    void EndTermination(bool terminated);
 }

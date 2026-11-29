@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.UI.Features.GameOperations;
 
@@ -73,4 +75,20 @@ internal interface IGameOperationExecutor
 
     /// <summary>Resumes active installation work.</summary>
     void Resume();
+
+    /// <summary>
+    /// Scans for running processes belonging to the game configured in <paramref name="snapshot"/>.
+    /// Returns null when the bounded scan times out.
+    /// </summary>
+    Task<IReadOnlyList<string>?> FindRunningGameProcessesAsync(
+        LauncherStatusSnapshot snapshot,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Terminates the tracked host process (if alive) and every running process belonging to the
+    /// game configured in <paramref name="snapshot"/>. Returns null when the bounded operation times out.
+    /// </summary>
+    Task<GameProcessTerminationResult?> TerminateGameAsync(
+        LauncherStatusSnapshot snapshot,
+        CancellationToken cancellationToken = default);
 }

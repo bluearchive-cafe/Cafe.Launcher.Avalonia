@@ -37,6 +37,8 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
 
     public ConfirmationDialogViewModel RepairConfirm { get; }
 
+    public ConfirmationDialogViewModel TerminateGameConfirm { get; }
+
     public ConfirmationDialogViewModel ResourcePanelSourceConfirm { get; }
 
     public ConfirmationDialogViewModel DebugResetConfirm { get; }
@@ -184,6 +186,7 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
         StopConfirm = new ConfirmationDialogViewModel(diagnostics, "Stop");
         DownloadRunningCloseConfirm = new ConfirmationDialogViewModel(diagnostics, "CloseWhileDownloading");
         RepairConfirm = new ConfirmationDialogViewModel(diagnostics, "Repair");
+        TerminateGameConfirm = new ConfirmationDialogViewModel(diagnostics, "TerminateGame");
         ResourcePanelSourceConfirm = new ConfirmationDialogViewModel(diagnostics, "ResourceSourceSwitch");
         DebugResetConfirm = new ConfirmationDialogViewModel(diagnostics, "DebugReset");
         SettingsResetConfirm = new ConfirmationDialogViewModel(diagnostics, "SettingsReset");

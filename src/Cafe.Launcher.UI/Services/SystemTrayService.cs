@@ -75,6 +75,7 @@ internal sealed class SystemTrayService : IDisposable
                 ShowWindow,
                 ExitApplication,
                 StartGame,
+                TerminateGame,
                 OpenSettings);
             if (!initialized)
             {
@@ -124,6 +125,15 @@ internal sealed class SystemTrayService : IDisposable
         }
     }
 
+    private void TerminateGame()
+    {
+        if (!disposed && actions?.CanTerminateGame == true)
+        {
+            ShowWindow();
+            actions.TerminateGame();
+        }
+    }
+
     private void OpenSettings()
     {
         if (!disposed && actions?.CanOpenSettings == true)
@@ -144,6 +154,8 @@ internal sealed class SystemTrayService : IDisposable
                 : actions?.IsGameStarting == true ? LocalizationKeys.GameSessionStarting
                 : LocalizationKeys.StartGame),
             actions?.CanStartGame == true,
+            localizer.T(LocalizationKeys.TerminateGame),
+            actions?.CanTerminateGame == true,
             localizer.T(LocalizationKeys.Settings),
             actions?.CanOpenSettings == true);
 

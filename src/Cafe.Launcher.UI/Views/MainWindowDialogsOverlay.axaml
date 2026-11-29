@@ -71,6 +71,17 @@
                                 ConfirmText="{Binding Shell.I18n[repair]}"
                                 ConfirmCommand="{Binding Dialogs.RepairConfirm.ConfirmCommand}"/>
 
+        <!-- Terminate game confirmation dialog -->
+        <controls:ConfirmDialog IsOpen="{Binding Dialogs.TerminateGameConfirm.IsVisible}"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[terminateGameConfirmTitle]}"
+                                Message="{Binding Dialogs.TerminateGameConfirm.Message}"
+                                CancelText="{Binding Shell.I18n[cancel]}"
+                                CancelCommand="{Binding Dialogs.TerminateGameConfirm.CancelCommand}"
+                                ConfirmText="{Binding Shell.I18n[terminateGameConfirmAction]}"
+                                ConfirmCommand="{Binding Dialogs.TerminateGameConfirm.ConfirmCommand}"
+                                IsDangerConfirm="True"/>
+
         <!-- Resource Panel source confirmation dialog -->
         <controls:ConfirmDialog IsOpen="{Binding Dialogs.ResourcePanelSourceConfirm.IsVisible}"
                                 ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"

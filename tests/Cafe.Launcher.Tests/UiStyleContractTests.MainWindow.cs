@@ -192,6 +192,7 @@ public sealed partial class UiStyleContractTests
             ["{Binding Operations.CreateGameShortcutCommand}"] = "{Binding Shell.I18n[gameCreateShortcut]}",
             ["{Binding Operations.OpenGameFolderCommand}"] = "{Binding Shell.I18n[gameOpenFolder]}",
             ["{Binding Operations.RequestRepairCommand}"] = "{Binding Shell.I18n[repair]}",
+            ["{Binding Operations.RequestTerminateGameCommand}"] = "{Binding Shell.I18n[terminateGame]}",
             ["{Binding Operations.RequestUninstallCommand}"] = "{Binding Shell.I18n[uninstall]}"
         };
 

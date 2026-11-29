@@ -15,6 +15,8 @@ internal sealed record SystemTrayMenuText(
     string ExitToolTip,
     string StartGame,
     bool CanStartGame,
+    string TerminateGame,
+    bool CanTerminateGame,
     string Settings,
     bool CanOpenSettings);
 
@@ -25,6 +27,7 @@ internal interface ISystemTrayPlatform : IDisposable
         Action showWindow,
         Action exitApplication,
         Action startGame,
+        Action terminateGame,
         Action openSettings);
 
     void UpdateText(SystemTrayMenuText text);
@@ -38,10 +41,12 @@ internal sealed class AvaloniaSystemTrayPlatform : ISystemTrayPlatform
     private NativeMenuItem? showItem;
     private NativeMenuItem? exitItem;
     private NativeMenuItem? startItem;
+    private NativeMenuItem? terminateItem;
     private NativeMenuItem? settingsItem;
     private Action? showWindow;
     private Action? exitApplication;
     private Action? startGame;
+    private Action? terminateGame;
     private Action? openSettings;
     private bool disposed;
 
@@ -55,11 +60,13 @@ internal sealed class AvaloniaSystemTrayPlatform : ISystemTrayPlatform
         Action showWindow,
         Action exitApplication,
         Action startGame,
+        Action terminateGame,
         Action openSettings)
     {
         this.showWindow = showWindow;
         this.exitApplication = exitApplication;
         this.startGame = startGame;
+        this.terminateGame = terminateGame;
         this.openSettings = openSettings;
 
         // 托盘必须挂在 Application 上：Avalonia 12.1.3 起原生图标（ITrayIconImpl）的建与销
@@ -122,6 +129,12 @@ internal sealed class AvaloniaSystemTrayPlatform : ISystemTrayPlatform
             startItem.IsEnabled = text.CanStartGame;
         }
 
+        if (terminateItem is not null)
+        {
+            terminateItem.Header = text.TerminateGame;
+            terminateItem.IsEnabled = text.CanTerminateGame;
+        }
+
         if (settingsItem is not null)
         {
             settingsItem.Header = text.Settings;
@@ -152,6 +165,10 @@ internal sealed class AvaloniaSystemTrayPlatform : ISystemTrayPlatform
         startItem = new NativeMenuItem();
         startItem.Click += OnStartClicked;
         menu.Add(startItem);
+
+        terminateItem = new NativeMenuItem();
+        terminateItem.Click += OnTerminateClicked;
+        menu.Add(terminateItem);
         menu.Add(new NativeMenuItemSeparator());
 
         settingsItem = new NativeMenuItem();
@@ -173,6 +190,8 @@ internal sealed class AvaloniaSystemTrayPlatform : ISystemTrayPlatform
     private void OnExitClicked(object? sender, EventArgs e) => exitApplication?.Invoke();
 
     private void OnStartClicked(object? sender, EventArgs e) => startGame?.Invoke();
+
+    private void OnTerminateClicked(object? sender, EventArgs e) => terminateGame?.Invoke();
 
     private void OnSettingsClicked(object? sender, EventArgs e) => openSettings?.Invoke();
 
@@ -204,6 +223,11 @@ internal sealed class AvaloniaSystemTrayPlatform : ISystemTrayPlatform
             startItem.Click -= OnStartClicked;
         }
 
+        if (terminateItem is not null)
+        {
+            terminateItem.Click -= OnTerminateClicked;
+        }
+
         if (settingsItem is not null)
         {
             settingsItem.Click -= OnSettingsClicked;
@@ -225,6 +249,7 @@ internal sealed class AvaloniaSystemTrayPlatform : ISystemTrayPlatform
         showWindow = null;
         exitApplication = null;
         startGame = null;
+        terminateGame = null;
         openSettings = null;
     }
 }

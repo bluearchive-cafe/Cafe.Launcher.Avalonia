@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Cafe.Launcher.Core.Services.GameRuntime;
+using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 
@@ -27,5 +28,126 @@ public sealed class ProcessServiceTests
             [current.ProcessName], () => [new Process(), Process.GetCurrentProcess()], CancellationToken.None);
 
         Assert.Equal([current.ProcessName], names);
+    }
+
+    [Fact]
+    public void TerminateBySnapshot_WhenKnownNamesEmpty_ReturnsNotRunningWithoutEnumerating()
+    {
+        var enumerated = false;
+        var result = ProcessService.TerminateBySnapshot(
+            [],
+            () =>
+            {
+                enumerated = true;
+                return [];
+            },
+            _ => ProcessKillOutcome.Terminated(),
+            Environment.ProcessId,
+            CancellationToken.None);
+
+        Assert.False(enumerated);
+        Assert.Equal(GameProcessTerminationStatus.NotRunning, result.Status);
+        Assert.Empty(result.TerminatedProcessNames);
+        Assert.Empty(result.FailedProcessNames);
+    }
+
+    [Fact]
+    public void TerminateBySnapshot_NeverKillsCurrentProcess()
+    {
+        using var current = Process.GetCurrentProcess();
+        var killCalls = 0;
+
+        var result = ProcessService.TerminateBySnapshot(
+            [current.ProcessName],
+            () => [Process.GetCurrentProcess()],
+            _ =>
+            {
+                killCalls++;
+                return ProcessKillOutcome.Terminated();
+            },
+            current.Id,
+            CancellationToken.None);
+
+        Assert.Equal(0, killCalls);
+        Assert.Equal(GameProcessTerminationStatus.NotRunning, result.Status);
+    }
+
+    [Fact]
+    public void TerminateBySnapshot_WhenAllMatchesSucceed_ReturnsTerminated()
+    {
+        using var current = Process.GetCurrentProcess();
+        var killCalls = 0;
+
+        var result = ProcessService.TerminateBySnapshot(
+            [current.ProcessName],
+            () => [new Process(), Process.GetCurrentProcess()],
+            _ =>
+            {
+                killCalls++;
+                return ProcessKillOutcome.Terminated();
+            },
+            currentProcessId: -1,
+            CancellationToken.None);
+
+        Assert.Equal(1, killCalls);
+        Assert.Equal(GameProcessTerminationStatus.Terminated, result.Status);
+        Assert.Equal([current.ProcessName], result.TerminatedProcessNames);
+        Assert.Empty(result.FailedProcessNames);
+    }
+
+    [Fact]
+    public void TerminateBySnapshot_WhenSomeMatchesFail_ReturnsPartiallyTerminatedWithDetails()
+    {
+        using var current = Process.GetCurrentProcess();
+        var call = 0;
+
+        var result = ProcessService.TerminateBySnapshot(
+            [current.ProcessName],
+            () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()],
+            _ => ++call == 1 ? ProcessKillOutcome.Terminated() : ProcessKillOutcome.Failed("Access denied"),
+            currentProcessId: -1,
+            CancellationToken.None);
+
+        Assert.Equal(GameProcessTerminationStatus.PartiallyTerminated, result.Status);
+        Assert.Equal([current.ProcessName], result.TerminatedProcessNames);
+        Assert.Equal([current.ProcessName], result.FailedProcessNames);
+        Assert.Contains("Access denied", result.DiagnosticDetail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TerminateByLinuxScan_ExcludesCurrentProcessAndKillsMatchedPids()
+    {
+        using var proc = TestDirectory.Create();
+        WriteProc(proc, 100, "BlueArchive.exe", "BlueArchive.exe\0", $"{UnixGameProcessMatcher.OwnershipMarkerKey}=blue-archive-jp\0");
+        WriteProc(proc, 200, "xxd-0.xem", "xxd-0.xem\0", $"{UnixGameProcessMatcher.OwnershipMarkerKey}=blue-archive-jp\0");
+        WriteProc(proc, 300, "BlueArchive.exe", "BlueArchive.exe\0", $"{UnixGameProcessMatcher.OwnershipMarkerKey}=blue-archive-jp\0");
+        WriteProc(proc, 400, "bash", "bash\0", "");
+
+        var killedPids = new List<int>();
+        var result = ProcessService.TerminateByLinuxScan(
+            new RunningGameQuery(["BlueArchive"]),
+            proc.Path,
+            pid =>
+            {
+                killedPids.Add(pid);
+                return pid == 200 ? ProcessKillOutcome.Failed("EPERM") : ProcessKillOutcome.Terminated();
+            },
+            currentProcessId: 300,
+            CancellationToken.None);
+
+        Assert.Equal([100, 200], killedPids.Order().ToArray());
+        Assert.Equal(GameProcessTerminationStatus.PartiallyTerminated, result.Status);
+        Assert.Equal(["BlueArchive"], result.TerminatedProcessNames);
+        Assert.Equal(["xxd-0.xem"], result.FailedProcessNames);
+        Assert.Contains("EPERM", result.DiagnosticDetail, StringComparison.Ordinal);
+    }
+
+    private static void WriteProc(TestDirectory proc, int pid, string comm, string cmdline, string environ)
+    {
+        var dir = proc.Sub(pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "comm"), comm);
+        File.WriteAllText(Path.Combine(dir, "cmdline"), cmdline);
+        File.WriteAllText(Path.Combine(dir, "environ"), environ);
     }
 }

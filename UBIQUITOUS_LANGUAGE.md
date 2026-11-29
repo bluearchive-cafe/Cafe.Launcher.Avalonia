@@ -72,6 +72,7 @@
 | **Game starting** | The session-status state after launch is requested and before the game is confirmed running. | Launching |
 | **Game running** | The session-status state after the game process family is confirmed present. | Playing |
 | **Game exited** | The session-status state after the game process family is confirmed absent. | Closed |
+| **Terminate Game** | The explicit, user-confirmed action that force-terminates the tracked game host and running game process family. | Kill game, force quit |
 | **User Agreement and Privacy Policy** | The legal documents accepted in the setup wizard and re-presented when their version changes; the Chinese versions are authoritative. | Terms of service, EULA, privacy notice |
 
 ### Proxy modes
@@ -129,6 +130,7 @@
 | Game starting | 游戏启动中 | 遊戲啟動中 | ゲーム起動中 |
 | Game running | 游戏运行中 | 遊戲執行中 | ゲーム実行中 |
 | Game exited | 游戏已退出 | 遊戲已結束 | ゲームが終了しました |
+| Terminate Game | 终止游戏 | 終止遊戲 | ゲームを終了 |
 | User Agreement and Privacy Policy | 用户协议与隐私政策 | 使用者條款與隱私權政策 | 利用規約とプライバシーポリシー |
 | Status panel | 状态面板 | 狀態面板 | ステータスパネル |
 | Compact | 简略 | 簡略 | コンパクト |
