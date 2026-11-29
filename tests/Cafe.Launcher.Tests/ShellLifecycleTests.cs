@@ -419,7 +419,7 @@ public sealed class ShellLifecycleTests : IDisposable
                 IsWindows: true,
                 IsX64: true,
                 IsInstallerInstall: false)),
-            new StubWindowsLauncherUpdateApplier(),
+            new StubLauncherUpdateApplier(),
             tempDir.DataRoot,
             new LocalDiagnostics());
         var fixture = CreateLifecycle(
@@ -470,7 +470,7 @@ public sealed class ShellLifecycleTests : IDisposable
                 IsWindows: true,
                 IsX64: true,
                 IsInstallerInstall: false)),
-            new StubWindowsLauncherUpdateApplier(),
+            new StubLauncherUpdateApplier(),
             tempDir.DataRoot,
             new LocalDiagnostics());
         var fixture = CreateLifecycle(
@@ -675,7 +675,7 @@ public sealed class ShellLifecycleTests : IDisposable
         StubGameOperationExecutor? operationsBackend = null,
         Func<Action, Task>? uiInvoker = null,
         LauncherSelfUpdateService? launcherSelfUpdateService = null,
-        IWindowsLauncherUpdateApplier? launcherUpdateApplier = null)
+        ILauncherUpdateApplier? launcherUpdateApplier = null)
     {
         settingsService ??= new LauncherSettingsService( tempDir.DataRoot );
         launcherUpdateService ??= new LauncherUpdateService(LauncherProfiles.Cafe,
@@ -756,7 +756,7 @@ public sealed class ShellLifecycleTests : IDisposable
     }
 
     /// <summary>Records helper launches so the shell's apply step can be asserted without spawning a process.</summary>
-    private sealed class RecordingUpdateApplier : IWindowsLauncherUpdateApplier
+    private sealed class RecordingUpdateApplier : ILauncherUpdateApplier
     {
         /// <summary>These fixtures describe a Windows install that ships the helper.</summary>
         public bool IsAvailable => true;

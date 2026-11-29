@@ -61,7 +61,7 @@ internal sealed class MainWindowTestContext : IDisposable
         ToastService? toastService = null,
         LauncherUpdateService? launcherUpdateService = null,
         LauncherSelfUpdateService? launcherSelfUpdateService = null,
-        IWindowsLauncherUpdateApplier? launcherUpdateApplier = null,
+        ILauncherUpdateApplier? launcherUpdateApplier = null,
         StubGameOperationExecutor? gameOperationsBackend = null,
         SystemAnimationSettingsProvider? systemAnimationSettingsProvider = null,
         Func<TimeSpan, CancellationToken, Task>? toastDelayAsync = null,

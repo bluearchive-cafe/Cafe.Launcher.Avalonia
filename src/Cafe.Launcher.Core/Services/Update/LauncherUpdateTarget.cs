@@ -1,8 +1,7 @@
 namespace Cafe.Launcher.Core.Services.Update;
 
 /// <summary>
-/// How a launcher update should be delivered on the current host. Only Windows has
-/// an in-app apply path; everything else keeps the browser hand-off.
+/// How a launcher update should be delivered on the current host.
 /// </summary>
 public enum LauncherUpdateTarget
 {
@@ -13,5 +12,8 @@ public enum LauncherUpdateTarget
     WindowsInstaller,
 
     /// <summary>Replace the portable installation directory from the release zip.</summary>
-    WindowsPortable
+    WindowsPortable,
+
+    /// <summary>Replace the running Linux AppImage file from the release AppImage.</summary>
+    LinuxAppImage
 }

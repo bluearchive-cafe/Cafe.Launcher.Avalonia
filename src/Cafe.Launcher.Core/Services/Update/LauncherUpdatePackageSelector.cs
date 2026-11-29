@@ -6,11 +6,8 @@ using Cafe.Launcher.Core.Models;
 namespace Cafe.Launcher.Core.Services.Update;
 
 /// <summary>
-/// Picks the release asset a Windows self-update should download. Windows x64 only:
-/// the installer build takes the Inno setup executable, the portable build takes the
-/// win-x64 zip. Any other host, or a release that is missing either the package or the
-/// SHA256SUMS manifest, degrades to the browser hand-off rather than applying unverified
-/// bits — and says which of the two it is, so the dialog can name the cause.
+/// Picks a verifiable release asset for supported Windows x64 builds or Linux x64 AppImages.
+/// Otherwise hands off to the browser with the reason the dialog should display.
 /// </summary>
 internal static class LauncherUpdatePackageSelector
 {
@@ -23,6 +20,8 @@ internal static class LauncherUpdatePackageSelector
     /// <summary>Suffix of the portable archive for the unpacked build.</summary>
     internal const string WindowsPortableSuffix = "_win-x64.zip";
 
+    internal const string LinuxAppImageSuffix = "_linux-x64.AppImage";
+
     /// <summary>
     /// Resolves the update selection for <paramref name="host"/> against the release assets.
     /// </summary>
@@ -33,14 +32,20 @@ internal static class LauncherUpdatePackageSelector
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(files);
 
-        if (!host.IsWindows || !host.IsX64)
+        if (!host.IsX64 || (!host.IsWindows && !host.IsLinuxAppImage))
         {
             return LauncherUpdateSelection.External(LauncherUpdateInAppAvailability.PlatformUnsupported);
         }
 
-        var packageSuffix = host.IsInstallerInstall
-            ? WindowsInstallerSuffix
-            : WindowsPortableSuffix;
+        var target = host.IsWindows
+            ? (host.IsInstallerInstall ? LauncherUpdateTarget.WindowsInstaller : LauncherUpdateTarget.WindowsPortable)
+            : LauncherUpdateTarget.LinuxAppImage;
+        var packageSuffix = target switch
+        {
+            LauncherUpdateTarget.WindowsInstaller => WindowsInstallerSuffix,
+            LauncherUpdateTarget.WindowsPortable => WindowsPortableSuffix,
+            _ => LinuxAppImageSuffix
+        };
         var package = FindBySuffix(files, packageSuffix);
         var checksumManifest = FindByName(files, ChecksumManifestFileName);
         if (package is null || checksumManifest is null)
@@ -48,9 +53,6 @@ internal static class LauncherUpdatePackageSelector
             return LauncherUpdateSelection.External(LauncherUpdateInAppAvailability.PackageUnverifiable);
         }
 
-        var target = host.IsInstallerInstall
-            ? LauncherUpdateTarget.WindowsInstaller
-            : LauncherUpdateTarget.WindowsPortable;
         return new LauncherUpdateSelection(
             target,
             package,

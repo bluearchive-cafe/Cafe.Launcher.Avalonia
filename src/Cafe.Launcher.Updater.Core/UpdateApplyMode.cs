@@ -7,5 +7,8 @@ public enum UpdateApplyMode
     Installer,
 
     /// <summary>Extract the zip over the portable installation directory, then relaunch.</summary>
-    Portable
+    Portable,
+
+    /// <summary>Replace the Linux AppImage file in place, then relaunch.</summary>
+    AppImage
 }

@@ -66,7 +66,7 @@ public sealed class ShellSelfUpdateCoordinatorTests
     }
 
     private static ShellSelfUpdateCoordinator CreateCoordinator(ILauncherSelfUpdateService service) =>
-        new(service, new StubWindowsLauncherUpdateApplier(), CancellationToken.None);
+        new(service, new StubLauncherUpdateApplier(), CancellationToken.None);
 
     private static Task<(ShellSelfUpdateOutcome Outcome, Exception? Exception)> Subscribe(
         ShellSelfUpdateCoordinator coordinator)

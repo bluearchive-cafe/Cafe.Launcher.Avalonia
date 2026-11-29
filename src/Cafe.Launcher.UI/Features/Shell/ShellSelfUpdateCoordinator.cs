@@ -57,7 +57,7 @@ internal enum ShellSelfUpdateApplyResult
 internal sealed class ShellSelfUpdateCoordinator
 {
     private readonly ILauncherSelfUpdateService selfUpdateService;
-    private readonly IWindowsLauncherUpdateApplier updateApplier;
+    private readonly ILauncherUpdateApplier updateApplier;
     private readonly CancellationToken lifetimeToken;
     private CancellationTokenSource? preparationCts;
 
@@ -76,7 +76,7 @@ internal sealed class ShellSelfUpdateCoordinator
     /// <summary>Initializes the coordinator with the services it drives and the shell lifetime token.</summary>
     public ShellSelfUpdateCoordinator(
         ILauncherSelfUpdateService selfUpdateService,
-        IWindowsLauncherUpdateApplier updateApplier,
+        ILauncherUpdateApplier updateApplier,
         CancellationToken lifetimeToken)
     {
         this.selfUpdateService = selfUpdateService;

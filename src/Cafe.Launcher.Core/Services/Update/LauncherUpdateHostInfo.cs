@@ -10,7 +10,9 @@ namespace Cafe.Launcher.Core.Services.Update;
 /// Whether the app was installed by the Inno installer (the <c>.cafe-launcher-install</c>
 /// marker sits next to the executable) rather than unpacked from the portable zip.
 /// </param>
+/// <param name="IsLinuxAppImage">Whether the launcher runs from a replaceable Linux AppImage.</param>
 public sealed record LauncherUpdateHostInfo(
     bool IsWindows,
     bool IsX64,
-    bool IsInstallerInstall);
+    bool IsInstallerInstall,
+    bool IsLinuxAppImage = false);

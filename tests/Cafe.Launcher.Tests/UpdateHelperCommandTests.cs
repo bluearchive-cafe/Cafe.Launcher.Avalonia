@@ -123,10 +123,23 @@ public sealed class UpdateHelperCommandTests
             .OfType<string>()
             .ToArray();
 
+    [Fact]
+    public void AppImageHelperExecutableName_MatchesTheUpdaterProjectAndTheAppImagePackagingStep()
+    {
+        var project = File.ReadAllText(
+            TestRepository.FromRepositoryRoot("src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj"));
+        var script = File.ReadAllText(TestRepository.FromRepositoryRoot("scripts/Build-Distribution.ps1"));
+
+        Assert.Equal(UpdateHelperCommand.LinuxHelperExecutableName, AssemblyNameOf(project));
+        Assert.Contains($"$appImageHelper = Join-Path $appBinDir \"{UpdateHelperCommand.LinuxHelperExecutableName}\"",
+            script, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(LauncherUpdateTarget.WindowsInstaller, "installer")]
     [InlineData(LauncherUpdateTarget.WindowsPortable, "portable")]
-    public void ModeName_MapsWindowsTargets(LauncherUpdateTarget target, string expected)
+    [InlineData(LauncherUpdateTarget.LinuxAppImage, "appimage")]
+    public void ModeName_MapsSupportedTargets(LauncherUpdateTarget target, string expected)
     {
         Assert.Equal(expected, UpdateHelperCommand.ModeName(target));
     }
@@ -141,6 +154,7 @@ public sealed class UpdateHelperCommandTests
     [Theory]
     [InlineData(LauncherUpdateTarget.WindowsInstaller)]
     [InlineData(LauncherUpdateTarget.WindowsPortable)]
+    [InlineData(LauncherUpdateTarget.LinuxAppImage)]
     public void BuildArguments_RoundTripsThroughTheHelperParser(LauncherUpdateTarget target)
     {
         var arguments = UpdateHelperCommand.BuildArguments(

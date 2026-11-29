@@ -488,6 +488,15 @@ if ($Rids -contains "linux-x64") {
                 (Join-Path $appBinDir "createdump")
             )
 
+            # Publish only the helper executable into the AppImage, not the Linux system packages or tarball.
+            $updaterProject = Join-Path $RootDir "src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj"
+            $updaterOutput = Join-Path $BundleRoot "linux-x64/updater"
+            Invoke-Checked "dotnet" @("publish", $updaterProject, "-c", "Release", "-r", "linux-x64", "-o", $updaterOutput) "dotnet publish failed for the AppImage update helper."
+            $appImageHelper = Join-Path $appBinDir "Cafe.Launcher.Updater"
+            Copy-Item -LiteralPath (Join-Path $updaterOutput "Cafe.Launcher.Updater") -Destination $appImageHelper -Force
+            Set-UnixExecutableBit -Paths @($appImageHelper)
+            Invoke-Checked $appImageHelper @("--help") "The AppImage update helper failed its startup smoke test."
+
             $appRunPath = Join-Path $appDirRoot "AppRun"
             Copy-Item -LiteralPath (Join-Path $LinuxAssetsDir "appimage/AppRun") -Destination $appRunPath -Force
             New-LinuxDesktopEntry -ExecBlock "Exec=Cafe.Launcher" `

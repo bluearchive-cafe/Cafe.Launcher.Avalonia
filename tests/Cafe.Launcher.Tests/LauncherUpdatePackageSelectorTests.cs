@@ -29,6 +29,24 @@ public sealed class LauncherUpdatePackageSelectorTests
         Assert.Equal(LauncherUpdateInAppAvailability.PlatformUnsupported, selection.Availability);
     }
 
+    [Theory]
+    [InlineData(true, true, LauncherUpdateTarget.LinuxAppImage, LauncherUpdateInAppAvailability.Available)]
+    [InlineData(true, false, LauncherUpdateTarget.ExternalDownload, LauncherUpdateInAppAvailability.PackageUnverifiable)]
+    [InlineData(false, true, LauncherUpdateTarget.ExternalDownload, LauncherUpdateInAppAvailability.PlatformUnsupported)]
+    public void Select_LinuxAppImage_RequiresX64AndChecksumManifest(
+        bool isX64, bool hasChecksum, LauncherUpdateTarget target, LauncherUpdateInAppAvailability availability)
+    {
+        var files = ReleaseFiles().Where(file => hasChecksum || file.Name != "SHA256SUMS").ToList();
+        var host = new LauncherUpdateHostInfo(false, isX64, false, IsLinuxAppImage: true);
+
+        var selection = LauncherUpdatePackageSelector.Select(host, files);
+
+        Assert.Equal(target, selection.Target);
+        Assert.Equal(availability, selection.Availability);
+        Assert.Equal(target == LauncherUpdateTarget.LinuxAppImage ? "Cafe.Launcher_v1.2.3_linux-x64.AppImage" : null,
+            selection.Package?.Name);
+    }
+
     [Fact]
     public void Select_NonX64WindowsHost_FallsBackToExternalDownload()
     {
