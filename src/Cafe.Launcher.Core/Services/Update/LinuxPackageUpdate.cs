@@ -21,7 +21,8 @@ internal static class LinuxPackageUpdate
     ];
 
     // This shell never runs as root. Only the fixed package manager command crosses sudo.
-    internal const string TerminalScript = """
+    // C# files are checked out with CRLF; the shell requires LF.
+    internal static readonly string TerminalScript = """
         fail() {
             printf '\n%s\n' "$1" >&2
             printf '%s' 'Press Enter to close this window. ' >&2
@@ -49,7 +50,7 @@ internal static class LinuxPackageUpdate
         [ "${actual%% *}" = "$expected" ] || fail 'SHA-256 verification failed. No package was installed.'
         /usr/bin/sudo -k -- "$manager" "$action" -- "$staged" || fail 'Update cancelled or failed. You can reopen Cafe Launcher manually.'
         /usr/bin/setsid -f "$launcher" </dev/null >/dev/null 2>&1 || fail 'Update installed. Open Cafe Launcher manually.'
-        """;
+        """.ReplaceLineEndings("\n");
 
     internal static LauncherUpdateTarget InstalledTarget(string installDirectory) => OperatingSystem.IsLinux()
         ? ResolveTarget(Environment.GetEnvironmentVariable("CAFE_LAUNCHER_PACKAGE_FORMAT"), installDirectory)

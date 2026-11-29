@@ -81,8 +81,8 @@ public sealed class LinuxPackageUpdateTests
         var error = await process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
 
-        Assert.Equal(1, process.ExitCode);
         Assert.Contains("SHA-256 verification failed", error, StringComparison.Ordinal);
+        Assert.Equal(1, process.ExitCode);
         Assert.Equal("tampered package", File.ReadAllText(package));
     }
 
