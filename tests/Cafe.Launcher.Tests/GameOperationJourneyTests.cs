@@ -342,6 +342,24 @@ public sealed class GameOperationJourneyTests
             && toast.Message == context.Localizer.F(LocalizationKeys.TerminateGameFailed, "BlueArchive.exe"));
     }
 
+    [Theory]
+    [InlineData(GameProcessTerminationStatus.NotRunning, ToastSeverity.Info, LocalizationKeys.TerminateGameNotRunning)]
+    [InlineData(GameProcessTerminationStatus.Terminated, ToastSeverity.Success, LocalizationKeys.TerminateGameSucceededGeneric)]
+    public async Task TerminateGameAsync_WhenNoNamesAreAvailable_UsesGenericFeedbackAndEndsSession(
+        GameProcessTerminationStatus status, ToastSeverity severity, LocalizationKeys message)
+    {
+        var context = CreateContext();
+        context.SessionMonitor.Transition(GameSessionState.Running);
+        context.Executor.TerminateGameResult = new GameProcessTerminationResult(status, [], [], "Process disappeared during scan");
+        var notifications = context.SubscribeToasts();
+
+        await context.Journey.TerminateGameAsync(CreateSnapshot());
+
+        Assert.True(context.SessionMonitor.LastEndTerminationResult);
+        Assert.Equal(GameSessionState.Exited, context.SessionMonitor.State);
+        Assert.Contains(notifications, toast => toast.Severity == severity && toast.Message == context.Localizer.T(message));
+    }
+
     [Fact]
     public async Task TerminateGameAsync_WhenTimedOut_KeepsSessionActiveAndShowsWarningToast()
     {

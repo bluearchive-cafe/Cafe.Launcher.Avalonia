@@ -310,6 +310,29 @@ public sealed class GameProcessTrackerTests
         await Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(() => tracker.TerminateGameProcessesAsync(Query));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TerminateGameProcessesAsync_DeduplicatesScanAndKeepsFailedNames(bool familyKnown)
+    {
+        var query = familyKnown ? Query : new RunningGameQuery([]);
+        var host = new FakeTrackedProcess();
+        var tracker = new GameProcessTracker(StubProbe(), (_, _) => Task.FromResult(new GameProcessTerminationResult(
+            GameProcessTerminationStatus.PartiallyTerminated,
+            ["runner", "RUNNER", "BlueArchive", "BLUEARCHIVE"],
+            ["anti-cheat", "ANTI-CHEAT"], "scan could not terminate anti-cheat")), _ => host);
+        using var process = new Process();
+        tracker.Register(new GameProcess(process, "native"));
+
+        var result = await tracker.TerminateGameProcessesAsync(query);
+
+        Assert.Equal(GameProcessTerminationStatus.PartiallyTerminated, result.Status);
+        Assert.Equal(familyKnown ? [KnownNames[0], "BlueArchive"] : ["game", "runner", "BlueArchive"],
+            result.TerminatedProcessNames);
+        Assert.Equal(["anti-cheat"], result.FailedProcessNames);
+        Assert.Equal("scan could not terminate anti-cheat", result.DiagnosticDetail);
+    }
+
     private sealed class FakeTrackedProcess : ITrackedProcess
     {
         public bool HasExited { get; set; }
