@@ -126,7 +126,8 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton<IGameOperationExecutor>(sp => new GameOperationExecutor(
             sp.GetRequiredService<GameLaunchService>(),
             sp.GetRequiredService<GameDownloadService>(),
-            sp.GetRequiredService<GameUninstallService>()));
+            sp.GetRequiredService<GameUninstallService>(),
+            sp.GetRequiredService<IGameProcessTracker>()));
 
         services.AddSingleton<IErrorHandlingService, ErrorHandlingService>();
         // 更新结果的呈现只有这一个实现：手动检查与启动检查都用它，差异只由 trigger 决定。

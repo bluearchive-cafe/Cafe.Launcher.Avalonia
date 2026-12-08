@@ -146,11 +146,11 @@ public static class LauncherCoreServiceCollectionExtensions
         services.TryAddSingleton<ILauncherUpdateService>(sp => sp.GetRequiredService<LauncherUpdateService>());
         services.TryAddSingleton<ILauncherUpdateHostInfoProvider, LauncherUpdateHostInfoProvider>();
         services.TryAddSingleton<ILauncherUpdateDownloader, LauncherUpdateDownloader>();
-        services.TryAddSingleton<IWindowsLauncherUpdateApplier, WindowsLauncherUpdateApplier>();
+        services.TryAddSingleton<ILauncherUpdateApplier, LauncherUpdateApplier>();
         services.TryAddSingleton(sp => new LauncherSelfUpdateService(
             sp.GetRequiredService<ILauncherUpdateDownloader>(),
             sp.GetRequiredService<ILauncherUpdateHostInfoProvider>(),
-            sp.GetRequiredService<IWindowsLauncherUpdateApplier>(),
+            sp.GetRequiredService<ILauncherUpdateApplier>(),
             sp.GetRequiredService<LauncherDataRoot>(),
             sp.GetRequiredService<ILauncherDiagnostics>()));
         services.TryAddSingleton<ILauncherSelfUpdateService>(sp => sp.GetRequiredService<LauncherSelfUpdateService>());

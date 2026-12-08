@@ -59,7 +59,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y appstream desktop-file-utils dpkg rpm xvfb xauth libx11-6 libice6 libsm6 libfontconfig1 libxkbcommon0 libmpv2 7zip
+          sudo apt-get install --no-install-recommends -y clang zlib1g-dev appstream desktop-file-utils dpkg rpm xvfb xauth libx11-6 libice6 libsm6 libfontconfig1 libxkbcommon0 libmpv2 7zip
           appstreamcli validate --pedantic installer/linux/templates/cafe-launcher.metainfo.xml
 
       - name: Acquire pinned AppImage tools
@@ -186,6 +186,13 @@ jobs:
             echo "Expected exactly one Linux AppImage artifact." >&2
             exit 1
           fi
+
+          image=$(realpath "${appimages[0]}")
+          (
+            cd "$(mktemp -d)"
+            "$image" --appimage-extract usr/bin/Cafe.Launcher.Updater
+            ./squashfs-root/usr/bin/Cafe.Launcher.Updater --help
+          )
 
           set +e
           timeout --kill-after=5s 10s xvfb-run -a -s "-screen 0 1280x720x24" "${appimages[0]}"

@@ -428,4 +428,34 @@ public sealed partial class GameOperationsViewModelTests
         Assert.Equal(failureTitle, context.ViewModel.PrimaryActionText);
         Assert.True(context.ViewModel.IsTaskResultOnPrimary);
     }
+
+    [Fact]
+    public async Task ActiveGameSession_PrimaryActionSwitchesToTerminateAndRestoresStartGameAfterConfirmation()
+    {
+        var context = CreateContext();
+        context.ViewModel.ApplySnapshot(ReadySnapshot());
+        context.Backend.FindRunningGameResult = ["BlueArchive"];
+        context.Backend.TerminateGameResult = new Cafe.Launcher.Core.Services.GameRuntime.GameProcessTerminationResult(
+            Cafe.Launcher.Core.Services.GameRuntime.GameProcessTerminationStatus.Terminated,
+            ["BlueArchive"],
+            []);
+
+        context.SessionMonitor.Transition(GameSessionState.Running);
+
+        Assert.True(context.ViewModel.IsGameSessionActive);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TerminateGame), context.ViewModel.PrimaryActionText);
+        Assert.Equal("StopCircleOutline", context.ViewModel.PrimaryActionIcon);
+
+        await context.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.True(context.Dialogs.TerminateGameConfirm.IsVisible);
+        Assert.Equal(0, context.Backend.LaunchCallCount);
+
+        await context.Dialogs.TerminateGameConfirm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, context.Backend.TerminateGameCallCount);
+        Assert.Equal(GameSessionState.Exited, context.SessionMonitor.State);
+        Assert.False(context.ViewModel.IsGameSessionActive);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.StartGame), context.ViewModel.PrimaryActionText);
+        Assert.Equal("PlayCircle", context.ViewModel.PrimaryActionIcon);
+    }
 }

@@ -8,7 +8,7 @@ namespace Cafe.Launcher.Testing;
 /// in the win-x64 package), and accepted packages are recorded so the apply step can be
 /// asserted without spawning a process.
 /// </summary>
-public sealed class StubWindowsLauncherUpdateApplier(bool isAvailable = true) : IWindowsLauncherUpdateApplier
+public sealed class StubLauncherUpdateApplier(bool isAvailable = true) : ILauncherUpdateApplier
 {
     /// <summary>Whether this stand-in host carries a usable helper.</summary>
     public bool IsAvailable { get; set; } = isAvailable;

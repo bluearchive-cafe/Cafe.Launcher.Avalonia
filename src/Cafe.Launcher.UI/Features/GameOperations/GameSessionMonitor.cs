@@ -46,6 +46,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     private GameSessionState state = GameSessionState.Idle;
     private GameSessionState lastRaisedState = GameSessionState.Idle;
     private long sessionVersion;
+    private bool isTerminating;
     private GameLaunchExitInfo? lastSessionExit;
     private IReadOnlyList<string> knownExeNames = [];
 
@@ -123,6 +124,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
             // 通知基准回到「本会话开始前」：上一局的终态不算本局已通知。
             lastRaisedState = state;
             sessionVersion++;
+            isTerminating = false;
             // 原生启动时被跟踪的宿主就是游戏本身：句柄活着即运行中，无需等扫描确认；
             // 运行器启动时宿主只是 wine/umu-run，「游戏起来了」要等家族现身。
             state = string.Equals(runnerId, GameRuntimeRunners.Native, StringComparison.OrdinalIgnoreCase)
@@ -141,6 +143,61 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
         }
 
         RaiseStateChanged();
+    }
+
+    public void BeginTermination()
+    {
+        lock (gate)
+        {
+            if (state is not (GameSessionState.Starting or GameSessionState.Running))
+            {
+                return;
+            }
+
+            isTerminating = true;
+            sessionVersion++;
+            CancelWatchLocked();
+        }
+    }
+
+    public void EndTermination(bool terminated)
+    {
+        var shouldRaise = false;
+        lock (gate)
+        {
+            if (!isTerminating)
+            {
+                return;
+            }
+
+            isTerminating = false;
+            if (state is not (GameSessionState.Starting or GameSessionState.Running))
+            {
+                return;
+            }
+
+            if (terminated)
+            {
+                CancelWatchLocked();
+                sessionVersion++;
+                state = GameSessionState.Exited;
+                lastSessionExit = null;
+                shouldRaise = true;
+            }
+            else if (state == GameSessionState.Starting)
+            {
+                StartStartingWatchLocked();
+            }
+            else
+            {
+                StartRunningWatchLocked();
+            }
+        }
+
+        if (shouldRaise)
+        {
+            RaiseStateChanged();
+        }
     }
 
     public void Dispose()
@@ -280,6 +337,12 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
         GameSessionState current;
         lock (gate)
         {
+            if (isTerminating)
+            {
+                // 用户主动终止进行中：不把强杀导致的宿主退出误判为 StartFailed，等待 EndTermination 收口。
+                return;
+            }
+
             current = state;
             version = sessionVersion;
             if (current is not (GameSessionState.Starting or GameSessionState.Running))

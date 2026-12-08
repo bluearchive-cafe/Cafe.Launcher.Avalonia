@@ -36,6 +36,7 @@ public sealed record UpdaterArguments(
 
     private const string InstallerMode = "installer";
     private const string PortableMode = "portable";
+    private const string AppImageMode = "appimage";
 
     private static readonly HashSet<string> KnownOptions = new(StringComparer.Ordinal)
     {
@@ -54,6 +55,7 @@ public sealed record UpdaterArguments(
     {
         UpdateApplyMode.Installer => InstallerMode,
         UpdateApplyMode.Portable => PortableMode,
+        UpdateApplyMode.AppImage => AppImageMode,
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown update apply mode.")
     };
 
@@ -146,6 +148,10 @@ public sealed record UpdaterArguments(
         else if (string.Equals(modeText, PortableMode, StringComparison.Ordinal))
         {
             mode = UpdateApplyMode.Portable;
+        }
+        else if (string.Equals(modeText, AppImageMode, StringComparison.Ordinal))
+        {
+            mode = UpdateApplyMode.AppImage;
         }
         else
         {

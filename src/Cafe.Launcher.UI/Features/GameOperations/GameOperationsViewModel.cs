@@ -186,6 +186,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         journey.IsRunningChanged += OnInstallationIsRunningChanged;
         sessionMonitor.StateChanged += OnGameSessionStateChanged;
         dialogs.RepairConfirm.Confirmed += RepairAsync;
+        dialogs.TerminateGameConfirm.Confirmed += TerminateGameAsync;
         Uninstall = new UninstallDialogViewModel(localizer, ConfirmUninstallAsync,
             () => AsyncEvent.InvokeSequentiallyAsync(OpenLogViewerRequested));
         Uninstall.PropertyChanged += OnUninstallPresentationChanged;
@@ -308,6 +309,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             case GameOperationPresentation.Snapshot snapshot: ApplySnapshot(snapshot.Value); break;
             case GameOperationPresentation.LaunchCheck check: shell.SetLaunchCheckResult(check.Message); break;
             case GameOperationPresentation.RepairConfirmation confirmation: dialogs.RepairConfirm.Show(confirmation.Message); break;
+            case GameOperationPresentation.TerminateGameConfirmation confirmation: dialogs.TerminateGameConfirm.Show(confirmation.Message); break;
             case GameOperationPresentation.UninstallConfirmation confirmation:
                 uninstallRequestId = confirmation.RequestId;
                 uninstallPresentationVersion = Uninstall.Open(confirmation.Value);
@@ -407,6 +409,23 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         if (currentSnapshot is not null)
         {
             await journey.RepairAsync(currentSnapshot);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RequestTerminateGameAsync()
+    {
+        if (currentSnapshot is not null)
+        {
+            await journey.RequestTerminateGameAsync(currentSnapshot);
+        }
+    }
+
+    public async Task TerminateGameAsync()
+    {
+        if (currentSnapshot is not null)
+        {
+            await journey.TerminateGameAsync(currentSnapshot);
         }
     }
 
@@ -695,6 +714,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         }
 
         ApplySessionStatePresentation();
+        RefreshTaskPresentation();
         if (sessionMonitor.State == GameSessionState.StartFailed)
         {
             // 规则在旅程里（ADR-035）：先恢复窗口再报错，报错文案与状态行同源。
@@ -745,6 +765,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         journey.IsRunningChanged -= OnInstallationIsRunningChanged;
         sessionMonitor.StateChanged -= OnGameSessionStateChanged;
         dialogs.RepairConfirm.Confirmed -= RepairAsync;
+        dialogs.TerminateGameConfirm.Confirmed -= TerminateGameAsync;
         Uninstall.PropertyChanged -= OnUninstallPresentationChanged;
         dialogs.StopConfirm.Confirmed -= PerformStop;
         journey.Dispose();

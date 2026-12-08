@@ -11,7 +11,7 @@ public static class UpdaterProgram
 {
     public const string HelpText =
         "Cafe Launcher updater (internal protocol; not intended for manual use).\n"
-        + "Usage: Cafe.Launcher.Updater apply --protocol-version 1 --mode <installer|portable> "
+        + "Usage: Cafe.Launcher.Updater apply --protocol-version 1 --mode <installer|portable|appimage> "
         + "--package <path> --install-dir <path> --exe <name> --parent-pid <pid> "
         + "--sha256 <hex> --log <path>";
 

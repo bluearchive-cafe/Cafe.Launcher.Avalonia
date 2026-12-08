@@ -13,8 +13,7 @@ public enum LauncherUpdateInAppAvailability
     Available,
 
     /// <summary>
-    /// Not Windows x64, so the release assets do not target this host at all
-    /// (macOS, Linux, and Windows on other architectures).
+    /// This platform or installation format has no in-app apply path.
     /// </summary>
     PlatformUnsupported,
 
@@ -25,6 +24,6 @@ public enum LauncherUpdateInAppAvailability
     /// </summary>
     PackageUnverifiable,
 
-    /// <summary>This installation does not carry the Windows update helper that applies the package.</summary>
+    /// <summary>This installation does not carry the update helper that applies the package.</summary>
     HelperMissing
 }

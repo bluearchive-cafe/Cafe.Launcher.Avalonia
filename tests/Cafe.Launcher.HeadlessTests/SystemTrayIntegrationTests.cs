@@ -100,9 +100,11 @@ public sealed class SystemTrayIntegrationTests
         await Task.Run(() => context.Monitor.Transition(GameSessionState.Starting));
         Dispatcher.UIThread.RunJobs();
         Assert.False(context.Platform.Text.CanStartGame);
+        Assert.True(context.Platform.Text.CanTerminateGame);
         Assert.Equal(context.Localizer.T(LocalizationKeys.GameSessionStarting), context.Platform.Text.StartGame);
         context.Monitor.Transition(GameSessionState.Running);
         Assert.False(context.Platform.Text.CanStartGame);
+        Assert.True(context.Platform.Text.CanTerminateGame);
         Assert.Equal(context.Localizer.T(LocalizationKeys.GameSessionRunning), context.Platform.Text.StartGame);
 
         foreach (string language in new[] { LauncherLanguages.SimplifiedChinese, LauncherLanguages.TraditionalChinese,
@@ -110,11 +112,13 @@ public sealed class SystemTrayIntegrationTests
         {
             context.Localizer.SetLanguage(language);
             Assert.Equal(context.Localizer.T(LocalizationKeys.GameSessionRunning), context.Platform.Text.StartGame);
+            Assert.Equal(context.Localizer.T(LocalizationKeys.TerminateGame), context.Platform.Text.TerminateGame);
             Assert.Equal(context.Localizer.T(LocalizationKeys.Settings), context.Platform.Text.Settings);
         }
 
         context.Monitor.Transition(GameSessionState.Exited);
         Assert.True(context.Platform.Text.CanStartGame);
+        Assert.False(context.Platform.Text.CanTerminateGame);
         Assert.Equal(context.Localizer.T(LocalizationKeys.StartGame), context.Platform.Text.StartGame);
 
         await Task.Run(() => context.Monitor.Transition(GameSessionState.Starting));
@@ -127,6 +131,29 @@ public sealed class SystemTrayIntegrationTests
         context.Platform.OpenSettings?.Invoke();
         Assert.Equal(0, context.Executor.LaunchCallCount);
         Assert.False(context.ViewModel.WindowChrome.IsSettingsVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task Terminate_ClickedWhileRunning_RestoresWindowAndOpensConfirmation()
+    {
+        using var context = new TrayContext();
+        context.Executor.FindRunningGameResult = ["BlueArchive"];
+        context.Ready();
+        context.Window.Show();
+        context.Tray.HideWindow();
+        context.Monitor.Transition(GameSessionState.Running);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(context.Platform.Text.CanTerminateGame);
+        context.Platform.TerminateGame?.Invoke();
+        Assert.True(context.Window.IsVisible);
+        if (context.ViewModel.Operations.RequestTerminateGameCommand.ExecutionTask is { } execution)
+        {
+            await execution;
+        }
+
+        Assert.True(context.ViewModel.Dialogs.TerminateGameConfirm.IsVisible);
+        Assert.Equal(1, context.Executor.FindRunningGameCallCount);
     }
 
     [AvaloniaFact]

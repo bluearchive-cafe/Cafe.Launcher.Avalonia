@@ -11,6 +11,9 @@ internal interface ISystemTrayActions
     /// <summary>Whether the existing launch flow can be entered from the tray.</summary>
     bool CanStartGame { get; }
 
+    /// <summary>Whether an active game session can be requested to terminate from the tray.</summary>
+    bool CanTerminateGame { get; }
+
     /// <summary>Whether the launcher is waiting for the game's process family.</summary>
     bool IsGameStarting { get; }
 
@@ -25,6 +28,9 @@ internal interface ISystemTrayActions
 
     /// <summary>Rechecks availability and invokes the existing game launch command.</summary>
     void StartGame();
+
+    /// <summary>Rechecks availability and requests confirmation to terminate the running game.</summary>
+    void TerminateGame();
 
     /// <summary>Opens settings without toggling an already visible editor or discarding its draft.</summary>
     void OpenSettings();

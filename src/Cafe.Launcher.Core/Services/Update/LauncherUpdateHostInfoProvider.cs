@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using Cafe.Launcher.Updater.Core;
 
 namespace Cafe.Launcher.Core.Services.Update;
 
@@ -22,6 +23,44 @@ internal sealed class LauncherUpdateHostInfoProvider : ILauncherUpdateHostInfoPr
             IsWindows: isWindows,
             IsX64: RuntimeInformation.ProcessArchitecture == Architecture.X64,
             IsInstallerInstall: isWindows
-                && File.Exists(Path.Combine(AppContext.BaseDirectory, InstallMarkerFileName)));
+                && File.Exists(Path.Combine(AppContext.BaseDirectory, InstallMarkerFileName)),
+            IsLinuxAppImage: TryGetAppImagePath() is not null,
+            LinuxPackageTarget: LinuxPackageUpdate.InstalledTarget(AppContext.BaseDirectory));
+    }
+
+    internal static string? TryGetAppImagePath() => OperatingSystem.IsLinux()
+        ? ResolveAppImagePath(
+            Environment.GetEnvironmentVariable("APPIMAGE"),
+            Environment.GetEnvironmentVariable("APPDIR"),
+            AppContext.BaseDirectory)
+        : null;
+
+    internal static string? ResolveAppImagePath(string? image, string? appDir, string baseDirectory)
+    {
+        if (string.IsNullOrEmpty(image) || !Path.IsPathFullyQualified(image)
+            || string.IsNullOrEmpty(appDir) || !Path.IsPathFullyQualified(appDir)
+            || !string.Equals(Path.TrimEndingDirectorySeparator(baseDirectory),
+                Path.Combine(appDir, "usr", "bin"), StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!AppImageUpdate.IsType2Image(image))
+            {
+                return null;
+            }
+
+            // The apply step needs to create sibling files and rename the image, not write into it.
+            var probe = Path.Combine(Path.GetDirectoryName(image)!, $".cafe-update-probe-{Guid.NewGuid():N}");
+            using var file = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                bufferSize: 1, FileOptions.DeleteOnClose);
+            return image;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
     }
 }

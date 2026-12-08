@@ -47,6 +47,13 @@
                         <materialIcons:MaterialIcon Kind="Tools" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
                     </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem IsEnabled="{Binding Operations.CanTerminateGame}" Classes="danger-menu-item" Header="{Binding Shell.I18n[terminateGame]}"
+                          Command="{Binding Operations.RequestTerminateGameCommand}"
+                          AutomationProperties.Name="{Binding Shell.I18n[terminateGame]}">
+                    <MenuItem.Icon>
+                        <materialIcons:MaterialIcon Kind="StopCircleOutline" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                    </MenuItem.Icon>
+                </MenuItem>
                 <Separator/>
                 <MenuItem IsEnabled="{Binding Operations.CanUninstallGame}" Classes="danger-menu-item" Header="{Binding Shell.I18n[uninstall]}"
                           Command="{Binding Operations.RequestUninstallCommand}"

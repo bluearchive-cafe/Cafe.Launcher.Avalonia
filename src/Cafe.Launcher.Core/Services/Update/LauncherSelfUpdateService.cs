@@ -12,7 +12,7 @@ using Cafe.Launcher.Core.Services.Diagnostics;
 namespace Cafe.Launcher.Core.Services.Update;
 
 /// <summary>
-/// Orchestrates a Windows launcher self-update up to the point of a verified,
+/// Orchestrates a launcher self-update up to the point of a verified,
 /// staged package: select the asset for this host, fetch and parse the release's
 /// SHA256SUMS, download the package and verify it, and report where it landed.
 /// Applying (spawning the helper) is a separate seam the caller owns.
@@ -21,7 +21,7 @@ internal sealed class LauncherSelfUpdateService : ILauncherSelfUpdateService
 {
     private readonly ILauncherUpdateDownloader downloader;
     private readonly ILauncherUpdateHostInfoProvider hostInfoProvider;
-    private readonly IWindowsLauncherUpdateApplier updateApplier;
+    private readonly ILauncherUpdateApplier updateApplier;
     private readonly LauncherDataRoot dataRoot;
     private readonly ILauncherDiagnostics diagnostics;
 
@@ -34,7 +34,7 @@ internal sealed class LauncherSelfUpdateService : ILauncherSelfUpdateService
     public LauncherSelfUpdateService(
         ILauncherUpdateDownloader downloader,
         ILauncherUpdateHostInfoProvider hostInfoProvider,
-        IWindowsLauncherUpdateApplier updateApplier,
+        ILauncherUpdateApplier updateApplier,
         LauncherDataRoot dataRoot,
         ILauncherDiagnostics diagnostics)
     {
@@ -60,7 +60,7 @@ internal sealed class LauncherSelfUpdateService : ILauncherSelfUpdateService
     /// <summary>
     /// Prepares the update described by <paramref name="files"/>. The result is
     /// <see cref="LauncherSelfUpdatePreparationStatus.ExternalDownload"/> when this
-    /// host has no in-app path (non-Windows, non-x64, a release missing a package
+    /// host has no in-app path (unsupported installation, a release missing a package
     /// or its checksum manifest, or a missing update helper), and
     /// <see cref="LauncherSelfUpdatePreparationStatus.Failed"/>
     /// when an in-app path existed but the package could not be staged safely or

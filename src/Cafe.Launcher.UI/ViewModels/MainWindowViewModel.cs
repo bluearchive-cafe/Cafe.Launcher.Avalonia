@@ -100,7 +100,7 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
         ILauncherUpdateService launcherUpdateService,
         ILauncherUpdatePresenter updatePresenter,
         ILauncherSelfUpdateService launcherSelfUpdateService,
-        IWindowsLauncherUpdateApplier launcherUpdateApplier,
+        ILauncherUpdateApplier launcherUpdateApplier,
         ILauncherDiagnostics diagnostics,
         ShellPresentationFamily family,
         IErrorHandlingService errorHandling,

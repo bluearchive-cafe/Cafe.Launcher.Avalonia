@@ -47,28 +47,16 @@ public static class LinuxProcessScanner
             return [];
         }
 
-        var knownNames = query.KnownExeNames;
-        var unixQuery = new UnixGameProcessQuery(
-            knownNames,
-            GameId: null,
-            PrefixPath: null,
-            InstallDirectory: query.InstallDirectory);
         var familyNames = new List<string>();
         var strongNames = new List<string>();
         var seenFamily = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenStrong = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var record in records)
+        foreach (var match in SelectMatchingProcesses(records, query, excludedProcessId: null))
         {
-            var match = UnixGameProcessMatcher.Match(record, unixQuery);
-            if (match is null || match.DisplayName.Length == 0)
-            {
-                continue;
-            }
-
             // 决定「在不在跑」的是 matcher（标记/前缀/maps/comm）；这里只是分类展示名：
             // 名字能对上家族的进程按家族名报，对不上的（运行器辅助进程）只在没有家族名时兜底。
-            if (UnixGameProcessMatcher.GetFamilyName(record, knownNames) is not null)
+            if (match.IsFamilyName)
             {
                 if (seenFamily.Add(match.DisplayName))
                 {
@@ -84,6 +72,57 @@ public static class LinuxProcessScanner
         // 有家族名时只报家族名（可读）；否则退回标记命中——可能含运行器辅助进程，
         // 但闸门宁可报得糙也不能漏拦，报法本身由调用方统一（DescribeForDisplay）。
         return familyNames.Count > 0 ? familyNames : strongNames;
+    }
+
+    /// <summary>扫一遍指定 proc 根，返回命中进程（PID 与显示名），排除指定 PID（启动器自身）。</summary>
+    internal static IReadOnlyList<MatchedLinuxGameProcess> FindMatchingProcesses(
+        RunningGameQuery query,
+        string procRoot,
+        int excludedProcessId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if ((query.KnownExeNames is null || query.KnownExeNames.Count == 0)
+            && string.IsNullOrWhiteSpace(query.InstallDirectory))
+        {
+            return [];
+        }
+
+        return SelectMatchingProcesses(ReadRecords(query, procRoot, cancellationToken), query, excludedProcessId);
+    }
+
+    /// <summary>纯选择：从进程记录里挑出属于游戏的 PID 与展示名，合成记录即可测。</summary>
+    internal static IReadOnlyList<MatchedLinuxGameProcess> SelectMatchingProcesses(
+        IEnumerable<UnixProcessRecord> records,
+        RunningGameQuery query,
+        int? excludedProcessId)
+    {
+        var knownNames = query.KnownExeNames ?? [];
+        var unixQuery = new UnixGameProcessQuery(
+            knownNames,
+            GameId: null,
+            PrefixPath: null,
+            InstallDirectory: query.InstallDirectory);
+        var matched = new List<MatchedLinuxGameProcess>();
+
+        foreach (var record in records)
+        {
+            if (excludedProcessId.HasValue && record.ProcessId == excludedProcessId.Value)
+            {
+                continue;
+            }
+
+            var match = UnixGameProcessMatcher.Match(record, unixQuery);
+            if (match is null || match.DisplayName.Length == 0)
+            {
+                continue;
+            }
+
+            var isFamilyName = UnixGameProcessMatcher.GetFamilyName(record, knownNames) is not null;
+            matched.Add(new MatchedLinuxGameProcess(record.ProcessId, match.DisplayName, isFamilyName));
+        }
+
+        return matched;
     }
 
     /// <summary>
@@ -200,3 +239,5 @@ public static class LinuxProcessScanner
     }
 
 }
+
+internal sealed record MatchedLinuxGameProcess(int ProcessId, string DisplayName, bool IsFamilyName);

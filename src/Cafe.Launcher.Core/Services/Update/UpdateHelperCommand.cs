@@ -9,6 +9,7 @@ namespace Cafe.Launcher.Core.Services.Update;
 internal static class UpdateHelperCommand
 {
     internal const string HelperExecutableName = "Cafe.Launcher.Updater.exe";
+    internal const string LinuxHelperExecutableName = "Cafe.Launcher.Updater";
 
     /// <summary>Maps the selection target to the helper's mode value.</summary>
     public static string ModeName(LauncherUpdateTarget target) =>
@@ -18,7 +19,8 @@ internal static class UpdateHelperCommand
     {
         LauncherUpdateTarget.WindowsInstaller => UpdateApplyMode.Installer,
         LauncherUpdateTarget.WindowsPortable => UpdateApplyMode.Portable,
-        _ => throw new ArgumentOutOfRangeException(nameof(target), target, "Only Windows targets have a helper mode.")
+        LauncherUpdateTarget.LinuxAppImage => UpdateApplyMode.AppImage,
+        _ => throw new ArgumentOutOfRangeException(nameof(target), target, "This target has no helper mode.")
     };
 
     /// <summary>Builds the helper argument vector as alternating option/value tokens.</summary>

@@ -641,5 +641,10 @@ public sealed class GameRuntimeTests
             RunningGameQuery query,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task<GameProcessTerminationResult> TerminateGameProcessesAsync(
+            RunningGameQuery query,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new GameProcessTerminationResult(GameProcessTerminationStatus.NotRunning, [], []));
     }
 }

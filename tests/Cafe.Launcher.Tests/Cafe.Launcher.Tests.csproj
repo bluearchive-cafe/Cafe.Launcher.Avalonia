@@ -67,7 +67,7 @@
     <Compile Include="..\TestDoubles\MutableTimestampClock.cs" Link="TestDoubles\MutableTimestampClock.cs" />
     <Compile Include="..\TestDoubles\RecordingDiagnostics.cs" Link="TestDoubles\RecordingDiagnostics.cs" />
     <Compile Include="..\TestDoubles\RecordingErrorHandlingService.cs" Link="TestDoubles\RecordingErrorHandlingService.cs" />
-    <Compile Include="..\TestDoubles\StubWindowsLauncherUpdateApplier.cs" Link="TestDoubles\StubWindowsLauncherUpdateApplier.cs" />
+    <Compile Include="..\TestDoubles\StubLauncherUpdateApplier.cs" Link="TestDoubles\StubLauncherUpdateApplier.cs" />
   </ItemGroup>
 
 </Project>

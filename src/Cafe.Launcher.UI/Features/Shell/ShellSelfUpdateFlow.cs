@@ -18,7 +18,7 @@ namespace Cafe.Launcher.UI.Features.Shell;
 internal sealed class ShellSelfUpdateFlow : IDisposable
 {
     private readonly ShellSelfUpdateCoordinator coordinator;
-    private readonly IWindowsLauncherUpdateApplier updateApplier;
+    private readonly ILauncherUpdateApplier updateApplier;
     private readonly LauncherUpdateDialogViewModel updateDialog;
     private readonly ToastService toastService;
     private readonly LocalizationService localizer;
@@ -27,7 +27,7 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
 
     public ShellSelfUpdateFlow(
         ILauncherSelfUpdateService selfUpdateService,
-        IWindowsLauncherUpdateApplier updateApplier,
+        ILauncherUpdateApplier updateApplier,
         LauncherUpdateDialogViewModel updateDialog,
         ToastService toastService,
         LocalizationService localizer,
@@ -74,7 +74,13 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
     public void Cancel() => coordinator.CancelPreparation();
 
     /// <summary>Clears helper copies left by a previous session before the shell starts.</summary>
-    public void CleanupAbandonedHelpers() => updateApplier.CleanupAbandonedHelperDirectories();
+    public void CleanupAbandonedHelpers()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            updateApplier.CleanupAbandonedHelperDirectories();
+        }
+    }
 
     /// <summary>Cancels the in-flight run and releases the coordinator's lifetime resources.</summary>
     public void Dispose() => coordinator.Dispose();
@@ -90,7 +96,8 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
         switch (outcome)
         {
             case ShellSelfUpdateOutcome.Ready:
-                updateDialog.MarkReady();
+                updateDialog.MarkReady(coordinator.PendingPreparation?.Target is
+                    LauncherUpdateTarget.LinuxDeb or LauncherUpdateTarget.LinuxRpm or LauncherUpdateTarget.LinuxArch);
                 break;
             case ShellSelfUpdateOutcome.DownloadFailed:
                 updateDialog.MarkFailed();

@@ -4,6 +4,7 @@ using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.ViewModels;
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.HeadlessTests;
 
@@ -174,5 +175,15 @@ public sealed partial class MainWindowHeadlessTests
         public void Resume()
         {
         }
+
+        public Task<IReadOnlyList<string>?> FindRunningGameProcessesAsync(
+            LauncherStatusSnapshot snapshot,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<GameProcessTerminationResult?> TerminateGameAsync(
+            LauncherStatusSnapshot snapshot,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }

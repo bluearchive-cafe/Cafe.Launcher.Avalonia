@@ -275,7 +275,7 @@ public sealed class LauncherSelfUpdateServiceTests
         var service = new LauncherSelfUpdateService(
             new LauncherUpdateDownloader(transport),
             new LauncherUpdateHostInfoProviderFake(WindowsPortableHost()),
-            new StubWindowsLauncherUpdateApplier(isAvailable: false),
+            new StubLauncherUpdateApplier(isAvailable: false),
             directory.DataRoot,
             new LocalDiagnostics());
 
@@ -308,7 +308,7 @@ public sealed class LauncherSelfUpdateServiceTests
         var service = new LauncherSelfUpdateService(
             new LauncherUpdateDownloader(transport),
             new LauncherUpdateHostInfoProviderFake(WindowsPortableHost()),
-            new StubWindowsLauncherUpdateApplier(isAvailable: true),
+            new StubLauncherUpdateApplier(isAvailable: true),
             directory.DataRoot,
             new LocalDiagnostics());
         var files = new List<ReleaseFile>
@@ -375,7 +375,7 @@ public sealed class LauncherSelfUpdateServiceTests
         new(
             new LauncherUpdateDownloader(new StubRemoteHttpTransport(responder)),
             new LauncherUpdateHostInfoProviderFake(host),
-            new StubWindowsLauncherUpdateApplier(isHelperAvailable),
+            new StubLauncherUpdateApplier(isHelperAvailable),
             dataRoot,
             diagnostics ?? new LocalDiagnostics());
 

@@ -45,6 +45,15 @@ internal sealed class SystemTrayActions : ISystemTrayActions, IDisposable
         && viewModel.Operations.StartGameCommand.CanExecute(null);
 
     /// <inheritdoc/>
+    public bool CanTerminateGame => !disposed
+        && (IsGameStarting || IsGameRunning)
+        && !viewModel.Shell.IsBusy
+        && !viewModel.Operations.IsDownloadRunning
+        && !viewModel.Operations.IsUninstallExecuting
+        && viewModel.ModalHost.IsBaseLayerInteractive
+        && viewModel.Operations.CanTerminateGame;
+
+    /// <inheritdoc/>
     public bool CanExit => !disposed && !viewModel.Operations.IsUninstallExecuting;
 
     public bool CanOpenSettings => !disposed && !viewModel.Settings.IsSaving
@@ -56,6 +65,15 @@ internal sealed class SystemTrayActions : ISystemTrayActions, IDisposable
         if (CanStartGame)
         {
             viewModel.Operations.StartGameCommand.Execute(null);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void TerminateGame()
+    {
+        if (CanTerminateGame)
+        {
+            viewModel.Operations.RequestTerminateGameCommand.Execute(null);
         }
     }
 
@@ -75,6 +93,7 @@ internal sealed class SystemTrayActions : ISystemTrayActions, IDisposable
             or nameof(GameOperationsViewModel.IsControlPanelVisible)
             or nameof(GameOperationsViewModel.IsDownloadRunning)
             or nameof(GameOperationsViewModel.IsUninstallExecuting)
+            or nameof(GameOperationsViewModel.CanTerminateGame)
             or nameof(ModalHostViewModel.IsBaseLayerInteractive)
             or nameof(ModalHostViewModel.IsSettingsInteractive)
             or nameof(Features.Settings.SettingsViewModel.IsSaving))
