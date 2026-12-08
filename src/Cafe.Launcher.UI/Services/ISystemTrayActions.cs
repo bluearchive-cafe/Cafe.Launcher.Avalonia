@@ -5,8 +5,11 @@ namespace Cafe.Launcher.UI.Services;
 /// <summary>Shell-owned actions and availability for the native tray. Call actions on the UI thread.</summary>
 internal interface ISystemTrayActions
 {
-    /// <summary>Raised when menu availability or game session presentation changes; may run off the UI thread.</summary>
+    /// <summary>Raised when menu availability, product title, or game session presentation changes; may run off the UI thread.</summary>
     event Action? Changed;
+
+    /// <summary>Current display product name mirrored by the tray tooltip and title item.</summary>
+    string ProductName { get; }
 
     /// <summary>Whether the existing launch flow can be entered from the tray.</summary>
     bool CanStartGame { get; }

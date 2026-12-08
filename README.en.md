@@ -83,7 +83,7 @@ The [official launcher v1.7.2 comparison](docs/research/official-launcher-v1.7.2
 
 ## Appearance and backgrounds
 
-The bundled default wallpaper is [《初めてのゲーム》](https://www.pixiv.net/artworks/142932674) by [めるき (Meruki)](https://www.pixiv.net/users/15737611); copyright remains with the artist, and it is not covered by this project's MIT license.
+The bundled default wallpaper is [《初めてのゲーム》](https://www.pixiv.net/artworks/142932674) by [めるき (Meruki)](https://www.pixiv.net/users/15737611); copyright remains with the artist, and it is not covered by this project's MIT license. The December 8 Easter egg bundled wallpaper is a Midori & Momoi [birthday illustration](https://www.bilibili.com/opus/1279448041433071621) by Bilibili creator 与星bot, used with the original artist's permission; copyright remains with the artist, and it is likewise not covered by this project's MIT license.
 
 Remote backgrounds come from image addresses in the official launcher configuration, are downloaded to a local cache on demand, and fall back to the bundled background on failure; rights remain with their owners, and release packages do not include those images. Custom images, videos, or folders are chosen by the user, are never uploaded or redistributed, and their usage rights are the user's responsibility.
 

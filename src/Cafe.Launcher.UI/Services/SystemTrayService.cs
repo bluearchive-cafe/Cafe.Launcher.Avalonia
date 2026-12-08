@@ -145,7 +145,7 @@ internal sealed class SystemTrayService : IDisposable
 
     private SystemTrayMenuText CreateMenuText() =>
         new(
-            productName,
+            actions?.ProductName is { Length: > 0 } activeProductName ? activeProductName : productName,
             localizer.T(LocalizationKeys.ShowLauncher),
             localizer.T(LocalizationKeys.TrayOpenLauncher),
             localizer.T(LocalizationKeys.ExitLauncher),

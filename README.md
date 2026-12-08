@@ -83,7 +83,7 @@ Windows 版发行包目前没有 Authenticode 代码签名。Microsoft Defender 
 
 ## 外观与背景
 
-内置默认壁纸为 [めるき（Meruki）](https://www.pixiv.net/users/15737611)的[《初めてのゲーム》](https://www.pixiv.net/artworks/142932674)，版权归原作者，不在本项目 MIT 许可范围内。
+内置默认壁纸为 [めるき（Meruki）](https://www.pixiv.net/users/15737611)的[《初めてのゲーム》](https://www.pixiv.net/artworks/142932674)，版权归原作者，不在本项目 MIT 许可范围内。12 月 8 日彩蛋内置壁纸为 B 站 UP主 与星bot 的 Midori & Momoi [生日贺图](https://www.bilibili.com/opus/1279448041433071621)，已获原作者授权使用，版权归原作者，同样不在本项目 MIT 许可范围内。
 
 远程背景来自官方启动器配置中的图片地址，按需下载到本机缓存，失败时回退到内置背景；版权归相应权利人，项目发行包不包含该图片。自定义图片、视频或文件夹由用户选择，不会上传或随项目分发，使用许可由用户自行确认。
 

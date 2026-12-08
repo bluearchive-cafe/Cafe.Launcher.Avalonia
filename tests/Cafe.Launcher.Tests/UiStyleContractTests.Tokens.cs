@@ -140,7 +140,7 @@ public sealed partial class UiStyleContractTests
                 element.Name.LocalName == "Style"
                 && element.Elements().Any(setter =>
                     setter.Name.LocalName == "Setter"
-                    && setter.Attribute("Property")?.Value == "FontWeight"
+                    && setter.Attribute("Property")?.Value is "FontWeight" or "TextElement.FontWeight"
                     && setter.Attribute("Value")?.Value
                         == "{StaticResource Launcher.Typography.FontWeight.Strong}"))
             .Select(element => element.Attribute("Selector")?.Value)
@@ -156,7 +156,7 @@ public sealed partial class UiStyleContractTests
             "TextBlock.section-title",
             "TextBlock.group-title",
             "TextBlock.category-title",
-            "TextBlock.about-product-name",
+            "TextBlock.about-product-name, Button.about-product-name",
             "TextBlock.operation-status-title",
             "ListBox.settings-navigation > ListBoxItem:selected",
             "Button.primary-action",

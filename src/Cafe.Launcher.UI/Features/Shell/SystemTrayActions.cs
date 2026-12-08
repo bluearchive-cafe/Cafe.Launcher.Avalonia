@@ -30,6 +30,9 @@ internal sealed class SystemTrayActions : ISystemTrayActions, IDisposable
     public event Action? Changed;
 
     /// <inheritdoc/>
+    public string ProductName => viewModel.Shell.ProductName;
+
+    /// <inheritdoc/>
     public bool IsGameStarting => sessionMonitor.State == GameSessionState.Starting;
 
     /// <inheritdoc/>
@@ -90,6 +93,7 @@ internal sealed class SystemTrayActions : ISystemTrayActions, IDisposable
     {
         if (e.PropertyName is null or ""
             or nameof(ShellViewModel.IsBusy)
+            or nameof(ShellViewModel.ProductName)
             or nameof(GameOperationsViewModel.IsControlPanelVisible)
             or nameof(GameOperationsViewModel.IsDownloadRunning)
             or nameof(GameOperationsViewModel.IsUninstallExecuting)

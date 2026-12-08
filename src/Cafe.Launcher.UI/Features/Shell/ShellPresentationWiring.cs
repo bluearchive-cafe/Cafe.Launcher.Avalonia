@@ -148,6 +148,9 @@ internal sealed class ShellPresentationWiring : IDisposable
         Attach(
             () => settings.Editor.CurrentPropertyChanged += OnSettingPropertyChanged,
             () => settings.Editor.CurrentPropertyChanged -= OnSettingPropertyChanged);
+        Attach(
+            () => family.Shell.PropertyChanged += OnShellPropertyChanged,
+            () => family.Shell.PropertyChanged -= OnShellPropertyChanged);
 
         foreach (var registration in modalRegistrations)
         {
@@ -218,6 +221,14 @@ internal sealed class ShellPresentationWiring : IDisposable
         if (e.PropertyName == nameof(LauncherSettings.StatusDetailMode))
         {
             actions.StatusDetailModeChanged();
+        }
+    }
+
+    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ShellViewModel.IsDecemberEighthEasterEggActive))
+        {
+            actions.DecemberEighthEasterEggChanged();
         }
     }
 }

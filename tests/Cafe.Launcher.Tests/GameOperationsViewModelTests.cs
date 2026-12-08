@@ -1658,7 +1658,11 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         diagnostics ??= new LocalDiagnostics();
         var localizer = new LocalizationService();
         var toastService = new ToastService();
-        var shell = new ShellViewModel(LauncherProfiles.Cafe, localizer);
+        var shell = new ShellViewModel(
+            LauncherProfiles.Cafe,
+            localizer,
+            toastService,
+            new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow });
         shell.IsBusy = false;
         var dialogs = new DialogsViewModel(LauncherProfiles.Cafe, localizer, new NoticeStateService(TestDataRoot.ForDirectory(NextDataRoot())),
             new SetupWizardViewModel(localizer, new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan), diagnostics, new StubFilePickerService()),

@@ -110,12 +110,15 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void BundledBackground_UsesNormalizedResourceName()
     {
-        const string resourceName = "Assets/launcher-background.png";
+        const string resourceName = "launcher-background.png";
+        const string easterEggResourceName = "launcher-background-1208.png";
         var backgroundViewModel =
             File.ReadAllText(TestRepository.FromPresentationRoot("ViewModels/BackgroundViewModel.cs"));
 
-        Assert.True(File.Exists(TestRepository.FromPresentationRoot(resourceName)));
+        Assert.True(File.Exists(TestRepository.FromPresentationRoot($"Assets/{resourceName}")));
+        Assert.True(File.Exists(TestRepository.FromPresentationRoot($"Assets/{easterEggResourceName}")));
         Assert.Contains(resourceName, backgroundViewModel, StringComparison.Ordinal);
+        Assert.Contains(easterEggResourceName, backgroundViewModel, StringComparison.Ordinal);
         Assert.False(File.Exists(TestRepository.FromPresentationRoot("Assets/bg-7b36e4e0.png")));
     }
 }

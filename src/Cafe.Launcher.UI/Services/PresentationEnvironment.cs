@@ -12,10 +12,14 @@ namespace Cafe.Launcher.UI.Services;
 /// </summary>
 internal sealed record PresentationEnvironment
 {
+    public Func<DateTime> GetLocalNow { get; init; } = static () => DateTime.Now;
+
     public Func<Action, Task> InvokeOnUiAsync { get; init; } =
         async action => await Dispatcher.UIThread.InvokeAsync(action);
 
     public Func<TimeSpan, CancellationToken, Task> DelayAsync { get; init; } = Task.Delay;
+
+    public Func<TimeSpan, CancellationToken, Task> DelayUntilDateCheckAsync { get; init; } = Task.Delay;
 
     public Func<TimeSpan, Task> DelayBeforeWindowActionAsync { get; init; } = delay => Task.Delay(delay);
 

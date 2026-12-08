@@ -204,7 +204,11 @@ public sealed class DebugViewModelTests : IDisposable
         var localizer = new LocalizationService();
         localizer.SetLanguage(language);
         var toastService = new ToastService();
-        var shell = new ShellViewModel(LauncherProfiles.Cafe, localizer);
+        var shell = new ShellViewModel(
+            LauncherProfiles.Cafe,
+            localizer,
+            toastService,
+            new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow });
         var diagnostics = new LocalDiagnostics();
         var dialogs = new DialogsViewModel(LauncherProfiles.Cafe, 
             localizer,

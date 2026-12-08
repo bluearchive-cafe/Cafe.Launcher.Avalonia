@@ -40,6 +40,8 @@ namespace Cafe.Launcher.Tests;
 /// </remarks>
 internal sealed class LauncherTestGraph : IDisposable
 {
+    public static readonly DateTime DefaultLocalNow = new(2026, 12, 7);
+
     private readonly ServiceProvider provider;
     private readonly IDisposable[] externalResources;
     private bool disposed;
@@ -157,6 +159,7 @@ internal sealed class LauncherTestGraph : IDisposable
         var environment = new PresentationEnvironment();
         services.AddSingleton(environment with
         {
+            GetLocalNow = options.GetLocalNow ?? (static () => DefaultLocalNow),
             InvokeOnUiAsync = options.DispatchToUi
                 ?? (options.ToastDelayAsync is not null ? DispatchSynchronously : environment.InvokeOnUiAsync),
             DelayAsync = options.ToastDelayAsync ?? environment.DelayAsync,
@@ -240,4 +243,6 @@ internal sealed record LauncherTestGraphOptions
     public Action<string>? OpenDirectory { get; init; }
 
     public IFatalCrashService? FatalCrashService { get; init; }
+
+    public Func<DateTime>? GetLocalNow { get; init; }
 }

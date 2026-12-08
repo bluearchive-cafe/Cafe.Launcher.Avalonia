@@ -219,6 +219,48 @@ public sealed class LauncherPresentationSessionTests
     }
 
     [AvaloniaFact]
+    public async Task Startup_WhenAgreementUpdateRequired_StartsDecemberEighthDateWatch()
+    {
+        var dateWatchStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var directory = TestDirectory.Create();
+        var core = new CountingCoreService();
+        using var provider = HeadlessTestHost.CreateServiceProvider(
+            directory,
+            services =>
+            {
+                services.AddSingleton<ILauncherStatusSnapshotService>(core);
+                services.AddSingleton(new PresentationEnvironment
+                {
+                    GetLocalNow = static () => new DateTime(2026, 12, 7, 23, 59, 0),
+                    DelayUntilDateCheckAsync = (_, token) =>
+                    {
+                        dateWatchStarted.TrySetResult();
+                        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        token.Register(() => tcs.TrySetCanceled(token));
+                        return tcs.Task;
+                    }
+                });
+            });
+        var writer = provider.GetRequiredService<ISavedSettingsWriter>();
+        var saved = LauncherSettings.CreateDefaults();
+        saved.AcceptedAgreementVersion = "2020-01-01";
+        saved.EnableStartupUpdateCheck = false;
+        await writer.ReplaceAsync(saved);
+
+        var session = provider.GetRequiredService<LauncherPresentationSession>();
+        var window = session.CreateMainWindow();
+        session.AttachStartupBehavior(firstLaunch: false, launchGameRequested: false, TestContext.Current.CancellationToken);
+        window.Show();
+
+        var viewModel = provider.GetRequiredService<MainWindowViewModel>();
+        await HeadlessTestHost.WaitUntilAsync(
+            () => viewModel.Dialogs.IsSetupWizardVisible,
+            TimeSpan.FromSeconds(5),
+            "协议版本过期时未在预算内显示重新征询。");
+        await dateWatchStarted.Task;
+    }
+
+    [AvaloniaFact]
     public async Task LaunchGameAsync_WithACancelledShutdownToken_DoesNotStartTheGame()
     {
         // 令牌是宿主的关闭令牌：关闭已经开始时不再发起新的游戏启动（命令本身不接受取消，

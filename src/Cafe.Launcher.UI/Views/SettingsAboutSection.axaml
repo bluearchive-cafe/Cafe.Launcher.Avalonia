@@ -37,7 +37,13 @@
         <Border Classes="about-identity-card">
             <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
                 <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
-                    <TextBlock Text="{Binding Shell.ProductName}" Classes="about-product-name"/>
+                    <TextBlock Text="{Binding Shell.ProductName}" Classes="about-product-name"
+                               IsVisible="{Binding !Shell.CanTriggerDecemberEighthEasterEgg}"/>
+                    <Button Classes="about-product-name"
+                            IsVisible="{Binding Shell.CanTriggerDecemberEighthEasterEgg}"
+                            Content="{Binding Shell.ProductName}"
+                            Command="{Binding Shell.ShowDecemberEighthEasterEggCommand}"
+                            AutomationProperties.Name="{Binding Shell.ProductName}"/>
                     <TextBlock Text="{Binding Shell.VersionCaptionText}" Classes="caption"/>
                     <TextBlock Text="{Binding Shell.I18n[aboutDescription]}" Classes="caption" TextWrapping="Wrap"/>
                 </StackPanel>
@@ -168,6 +174,16 @@
                                  Content="{Binding Shell.I18n[defaultBackgroundArtwork]}"
                                  Command="{Binding WindowChrome.OpenDefaultBackgroundArtworkCommand}"
                                  AutomationProperties.Name="{Binding Shell.I18n[defaultBackgroundArtwork]}"/>
+            </Grid>
+            <!-- 彩蛋背景只在 12/8 展示，署名行也只在当天出现，避免日常页面挂一条对不上的出处。 -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
+                  IsVisible="{Binding Shell.IsDecemberEighthEasterEggActive}">
+                <TextBlock Text="{Binding Shell.I18n[decemberEighthBackgroundCopyrightText]}" Classes="caption" TextWrapping="Wrap"/>
+                <HyperlinkButton Grid.Column="1" Classes="inline-legal-link"
+                                 VerticalAlignment="Bottom"
+                                 Content="{Binding Shell.I18n[defaultBackgroundArtwork]}"
+                                 Command="{Binding WindowChrome.OpenDecemberEighthBackgroundArtworkCommand}"
+                                 AutomationProperties.Name="{Binding Shell.I18n[decemberEighthBackgroundArtwork]}"/>
             </Grid>
             <TextBlock Text="{Binding Shell.I18n[aboutDisclaimerText]}" Classes="caption" TextWrapping="Wrap"/>
         </StackPanel>

@@ -145,6 +145,10 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void RefreshSystemMotionPreference() => runtime.RefreshSystemMotionPreference();
 
+    public void RefreshDecemberEighthEasterEggDate() => runtime.RefreshDecemberEighthEasterEggDate();
+
+    public void StartDecemberEighthDateWatch() => runtime.StartDecemberEighthDateWatch();
+
     [RelayCommand]
     private Task RefreshAsync(CancellationToken cancellationToken = default) =>
         runtime.RefreshAsync(cancellationToken);

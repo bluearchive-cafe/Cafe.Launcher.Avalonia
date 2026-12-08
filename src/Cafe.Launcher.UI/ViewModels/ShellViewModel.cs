@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Media;
 using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Helpers;
@@ -9,6 +11,7 @@ using Cafe.Launcher.UI.Features.ResourcePanel;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Helpers;
@@ -19,8 +22,22 @@ namespace Cafe.Launcher.UI.ViewModels;
 internal partial class ShellViewModel : ObservableObject, IDisposable
 {
     private readonly LocalizationService localizer;
+    private readonly ToastService toastService;
+    private readonly PresentationEnvironment environment;
+    private readonly string defaultProductName;
     private readonly LauncherBuildIdentity? buildIdentity;
     private readonly string cafeWebsiteUrl;
+    private readonly CancellationTokenSource lifetimeCts = new();
+    // 令牌在构造时取出：Dispose 之后在途跨日监控仍可能读到它，避免访问已释放 CTS 抛 ObjectDisposedException。
+    private readonly CancellationToken lifetimeToken;
+    private int dateWatchStarted;
+    private int decemberEighthTapCount;
+    private DateTime? lastDecemberEighthTapAt;
+    private volatile bool disposed;
+
+    internal const int DecemberEighthEasterEggRequiredTaps = 5;
+    internal static readonly TimeSpan DecemberEighthEasterEggTapWindow = TimeSpan.FromSeconds(2);
+    internal static readonly TimeSpan MinimumDateWatchDelay = TimeSpan.FromMilliseconds(100);
 
     private static readonly string RuntimeDescription =
         $"{RuntimeInformation.FrameworkDescription} ({RuntimeInformation.RuntimeIdentifier})";
@@ -29,6 +46,19 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string productName = "";
+
+    /// <summary>当前本地日期是否为 12 月 8 日；随启动判定与运行期跨日复核动态更新，供关于页与内置默认背景共用。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanTriggerDecemberEighthEasterEgg))]
+    private bool isDecemberEighthEasterEggActive;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanTriggerDecemberEighthEasterEgg))]
+    private bool hasTriggeredDecemberEighthEasterEgg;
+
+    /// <summary>12 月 8 日且本次进入尚未触发彩蛋提示时，关于页产品名可交互；触发一次或非 12 月 8 日时呈现为静态文字。</summary>
+    public bool CanTriggerDecemberEighthEasterEgg =>
+        IsDecemberEighthEasterEggActive && !HasTriggeredDecemberEighthEasterEgg;
 
     [ObservableProperty]
     private string launcherVersionText = "";
@@ -120,19 +150,190 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
     public ShellViewModel(
         LauncherProductProfile productProfile,
         LocalizationService localizer,
+        ToastService toastService,
+        PresentationEnvironment environment,
         LauncherBuildIdentity? buildIdentity = null)
     {
         this.localizer = localizer;
+        this.toastService = toastService;
+        this.environment = environment;
+        defaultProductName = productProfile.ProductName;
         this.buildIdentity = buildIdentity;
         cafeWebsiteUrl = productProfile.CafeWebsiteUrl;
-        productName = ResolveProductName(productProfile.ProductName, DateTime.Now, Random.Shared.Next(2));
+        lifetimeToken = lifetimeCts.Token;
+        var startupDate = environment.GetLocalNow();
+        isDecemberEighthEasterEggActive = IsDecemberEighth(startupDate);
+        productName = ResolveProductName(defaultProductName, startupDate, Random.Shared.Next(2));
         I18n = new LocalizedTextCatalog(localizer);
         RefreshAboutCredits();
     }
 
+    /// <summary>
+    /// 启动指向下一个本地零点的单次定时等待循环（幂等，只启动一次）；
+    /// 跨 12/7→12/8 或 12/8→12/9 时在 UI 线程同步刷新彩蛋状态。
+    /// </summary>
+    public void StartDecemberEighthDateWatch(CancellationToken cancellationToken, Action<Exception>? onError = null)
+    {
+        if (disposed || Interlocked.CompareExchange(ref dateWatchStarted, 1, 0) != 0)
+        {
+            return;
+        }
+
+        _ = RunDecemberEighthDateWatchAsync(onError, cancellationToken);
+    }
+
+    /// <summary>复核当前本地日期并按需进入或退出 12 月 8 日彩蛋；同日复核幂等无副作用。</summary>
+    public void RefreshDecemberEighthEasterEggDate()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        RefreshDecemberEighthEasterEggDate(environment.GetLocalNow());
+    }
+
+    private void RefreshDecemberEighthEasterEggDate(DateTime currentLocalTime)
+    {
+        var shouldBeActive = IsDecemberEighth(currentLocalTime);
+        if (shouldBeActive == IsDecemberEighthEasterEggActive)
+        {
+            return;
+        }
+
+        ResetDecemberEighthTapState();
+        ProductName = ResolveProductName(defaultProductName, currentLocalTime, Random.Shared.Next(2));
+        if (shouldBeActive)
+        {
+            // 先复位已触发标志再激活，保证进入彩蛋期时 CanTriggerDecemberEighthEasterEgg 一次到位。
+            HasTriggeredDecemberEighthEasterEgg = false;
+            IsDecemberEighthEasterEggActive = true;
+        }
+        else
+        {
+            // 先关闭彩蛋标志再复位已触发标志，避免 CanTriggerDecemberEighthEasterEgg 闪过 false→true→false。
+            IsDecemberEighthEasterEggActive = false;
+            HasTriggeredDecemberEighthEasterEgg = false;
+        }
+    }
+
+    private async Task RunDecemberEighthDateWatchAsync(Action<Exception>? onError, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                lifetimeToken);
+            var token = linkedCts.Token;
+
+            while (!token.IsCancellationRequested && !disposed)
+            {
+                var delay = CalculateDelayUntilNextLocalMidnight(environment.GetLocalNow());
+                await environment.DelayUntilDateCheckAsync(delay, token);
+                token.ThrowIfCancellationRequested();
+                if (disposed)
+                {
+                    return;
+                }
+
+                await environment.InvokeOnUiAsync(RefreshDecemberEighthEasterEggDate);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 宿主关闭、释放或 UI 调度器退场取消了零点等待或派发。
+        }
+        catch (ObjectDisposedException) when (disposed)
+        {
+            // Disposed concurrently while cancelling.
+        }
+        catch (Exception ex)
+        {
+            onError?.Invoke(ex);
+        }
+    }
+
+    [RelayCommand]
+    private void ShowDecemberEighthEasterEgg()
+    {
+        if (disposed || !CanTriggerDecemberEighthEasterEgg)
+        {
+            return;
+        }
+
+        var now = environment.GetLocalNow();
+        if (!IsDecemberEighth(now))
+        {
+            RefreshDecemberEighthEasterEggDate(now);
+            return;
+        }
+
+        if (lastDecemberEighthTapAt is { } previous
+            && now >= previous
+            && now - previous <= DecemberEighthEasterEggTapWindow)
+        {
+            decemberEighthTapCount++;
+        }
+        else
+        {
+            decemberEighthTapCount = 1;
+        }
+
+        lastDecemberEighthTapAt = now;
+        if (decemberEighthTapCount < DecemberEighthEasterEggRequiredTaps)
+        {
+            return;
+        }
+
+        ResetDecemberEighthTapState();
+        HasTriggeredDecemberEighthEasterEgg = true;
+        toastService.Show(localizer.T(LocalizationKeys.AboutDecemberEighthEasterEgg));
+    }
+
+    private void ResetDecemberEighthTapState()
+    {
+        decemberEighthTapCount = 0;
+        lastDecemberEighthTapAt = null;
+    }
+
+    /// <summary>
+    /// 判定给定本地日期是否处于 12 月 8 日彩蛋生效期：
+    /// 常规年份严格为每年 12 月 8 日；2026 年作为 v1.6.0 首发宽限期延长至 12 月 10 日（含）。
+    /// </summary>
+    internal static bool IsDecemberEighth(DateTime date) =>
+        date is { Month: 12, Day: 8 }
+        || date is { Year: 2026, Month: 12, Day: >= 8 and <= 10 };
+
+    /// <summary>计算距离下一个本地零点的等待时长；本地时间会折算夏令时偏移并钳制最短等待，避免临界抖动空转。</summary>
+    internal static TimeSpan CalculateDelayUntilNextLocalMidnight(DateTime localNow)
+    {
+        if (localNow.Date >= DateTime.MaxValue.Date)
+        {
+            return TimeSpan.FromDays(1);
+        }
+
+        var nextMidnight = localNow.Date.AddDays(1);
+        TimeSpan delay;
+        if (localNow.Kind == DateTimeKind.Local)
+        {
+            // ToUniversalTime 会保留 DateTime.Now 内置的 DST 回拨歧义位，比直接查 GetUtcOffset(localNow) 更准确。
+            var nowUtc = localNow.ToUniversalTime();
+            var nextMidnightUtc = DateTime.SpecifyKind(
+                nextMidnight - TimeZoneInfo.Local.GetUtcOffset(nextMidnight),
+                DateTimeKind.Utc);
+            delay = nextMidnightUtc - nowUtc;
+        }
+        else
+        {
+            delay = nextMidnight - localNow;
+        }
+
+        return delay >= MinimumDateWatchDelay ? delay : MinimumDateWatchDelay;
+    }
+
     internal static string ResolveProductName(string productName, DateTime date, int randomIndex)
     {
-        if (date.Month != 12 || date.Day != 8)
+        if (!IsDecemberEighth(date))
         {
             return productName;
         }
@@ -307,6 +508,14 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+        lifetimeCts.Cancel();
+        lifetimeCts.Dispose();
         I18n.Dispose();
     }
 

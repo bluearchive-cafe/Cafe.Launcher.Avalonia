@@ -251,6 +251,170 @@ public sealed partial class MainWindowHeadlessTests
         }
     }
 
+    private static TestContext OpenSettingsAboutOnDate(Func<DateTime> clock)
+    {
+        var context = CreateContext(configure: services => services.AddSingleton(new PresentationEnvironment
+        {
+            GetLocalNow = clock
+        }));
+        OpenSettings(context);
+        context.ViewModel.Settings.SelectedCategory = SettingsCategoryCodes.About;
+        Dispatcher.UIThread.RunJobs();
+        return context;
+    }
+
+    private static TestContext OpenSettingsAboutOnDate(DateTime date) =>
+        OpenSettingsAboutOnDate(() => date);
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SettingsAbout_OnDecemberEighth_ActivatingProductNameShowsEasterEgg(bool useKeyboard)
+    {
+        var now = new DateTime(2026, 12, 8, 10, 0, 0);
+        using var context = OpenSettingsAboutOnDate(() => now);
+
+        var button = Assert.Single(context.Window.GetVisualDescendants().OfType<Button>(),
+            control => control.Classes.Contains("about-product-name") && control.IsEffectivelyVisible);
+        var versionCaption = Assert.Single(context.Window.GetVisualDescendants().OfType<TextBlock>(),
+            block => block.IsEffectivelyVisible && block.Text == context.ViewModel.Shell.VersionCaptionText);
+        var initialProductName = context.ViewModel.Shell.ProductName;
+        Assert.Equal(initialProductName, AutomationProperties.GetName(button));
+        // 独立焦点环层不参与内容测量，按钮左缘必须与下方版本副标题对齐。
+        Assert.InRange(Math.Abs(button.Bounds.X - versionCaption.Bounds.X), 0d, 0.5d);
+        Assert.Empty(context.ViewModel.Toasts.ActiveToasts);
+
+        void ActivateOnce()
+        {
+            now = now.AddMilliseconds(300);
+            if (useKeyboard)
+            {
+                Assert.True(button.Focus(NavigationMethod.Tab));
+                context.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+                context.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+            }
+            else
+            {
+                var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), context.Window);
+                Assert.NotNull(point);
+                context.Window.MouseDown(point.Value, MouseButton.Left);
+                context.Window.MouseUp(point.Value, MouseButton.Left);
+            }
+
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        // 前 4 次静默无 Toast，按钮保持可交互。
+        for (var i = 0; i < ShellViewModel.DecemberEighthEasterEggRequiredTaps - 1; i++)
+        {
+            ActivateOnce();
+            Assert.Empty(context.ViewModel.Toasts.ActiveToasts);
+            Assert.True(button.IsEffectivelyVisible);
+        }
+
+        // 第 5 次触发彩蛋祝贺 Toast，产品名保持不变并切回静态文字，法律区署名行保留可见。
+        ActivateOnce();
+        var toast = Assert.Single(context.ViewModel.Toasts.ActiveToasts);
+        Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.AboutDecemberEighthEasterEgg], toast.Message);
+        Assert.Equal(initialProductName, context.ViewModel.Shell.ProductName);
+        var overlay = Assert.Single(context.Window.GetVisualDescendants().OfType<MainWindowToastOverlay>());
+        Assert.Contains(overlay.GetVisualDescendants().OfType<TextBlock>(),
+            text => text.IsEffectivelyVisible && text.Text == toast.Message);
+
+        var visibleTitleControls = context.Window.GetVisualDescendants().OfType<Control>()
+            .Where(control => control.Classes.Contains("about-product-name") && control.IsEffectivelyVisible)
+            .ToArray();
+        var staticTitle = Assert.IsType<TextBlock>(Assert.Single(visibleTitleControls));
+        Assert.Equal(initialProductName, staticTitle.Text);
+
+        var credit = context.ViewModel.Shell.I18n[LocalizationKeys.DecemberEighthBackgroundCopyrightText];
+        var creditLabel = Assert.Single(context.Window.GetVisualDescendants().OfType<TextBlock>(),
+            block => block.Text == credit);
+        Assert.True(creditLabel.IsEffectivelyVisible);
+
+        // 触发一次后再次调用命令不再叠加 Toast。
+        context.ViewModel.Shell.ShowDecemberEighthEasterEggCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(context.ViewModel.Toasts.ActiveToasts);
+    }
+
+    [AvaloniaFact]
+    public void SettingsAbout_WhenDateCrossesDecemberEighth_DynamicallyTogglesInteractiveTitleAndCredit()
+    {
+        var now = new DateTime(2026, 12, 7, 23, 59, 0);
+        using var context = OpenSettingsAboutOnDate(() => now);
+
+        var credit = context.ViewModel.Shell.I18n[LocalizationKeys.DecemberEighthBackgroundCopyrightText];
+        var creditLabel = Assert.Single(context.Window.GetVisualDescendants().OfType<TextBlock>(),
+            block => block.Text == credit);
+        Assert.False(creditLabel.IsEffectivelyVisible);
+        Assert.IsType<TextBlock>(Assert.Single(context.Window.GetVisualDescendants().OfType<Control>(),
+            control => control.Classes.Contains("about-product-name") && control.IsEffectivelyVisible));
+
+        // 跨入 12/8：变为可交互按钮并显示 12/8 署名行。
+        now = new DateTime(2026, 12, 8, 0, 0, 1);
+        context.ViewModel.RefreshDecemberEighthEasterEggDate();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(creditLabel.IsEffectivelyVisible);
+        Assert.IsType<Button>(Assert.Single(context.Window.GetVisualDescendants().OfType<Control>(),
+            control => control.Classes.Contains("about-product-name") && control.IsEffectivelyVisible));
+
+        // 跨出 2026 宽限期到 12/11：恢复静态文字并隐藏 12/8 署名行。
+        now = new DateTime(2026, 12, 11, 0, 0, 1);
+        context.ViewModel.RefreshDecemberEighthEasterEggDate();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(creditLabel.IsEffectivelyVisible);
+        Assert.IsType<TextBlock>(Assert.Single(context.Window.GetVisualDescendants().OfType<Control>(),
+            control => control.Classes.Contains("about-product-name") && control.IsEffectivelyVisible));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(2026, 7)]
+    [InlineData(2026, 11)]
+    [InlineData(2027, 9)]
+    public void SettingsAbout_OutsideDecemberEighth_ProductNameIsPlainText(int year, int day)
+    {
+        using var context = OpenSettingsAboutOnDate(new DateTime(year, 12, day));
+
+        var controls = context.Window.GetVisualDescendants().OfType<Control>()
+            .Where(control => control.Classes.Contains("about-product-name") && control.IsEffectivelyVisible);
+        var title = Assert.IsType<TextBlock>(Assert.Single(controls));
+        Assert.Equal(context.ViewModel.Shell.ProductName, title.Text);
+        context.ViewModel.Shell.ShowDecemberEighthEasterEggCommand.Execute(null);
+        Assert.Empty(context.ViewModel.Toasts.ActiveToasts);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(2026, 7, false)]
+    [InlineData(2026, 8, true)]
+    [InlineData(2026, 10, true)]
+    [InlineData(2026, 11, false)]
+    [InlineData(2027, 9, false)]
+    public void SettingsAbout_DecemberEighthBackgroundCreditOnlyVisibleOnEggDay(int year, int day, bool expectedVisible)
+    {
+        using var context = OpenSettingsAboutOnDate(new DateTime(year, 12, day));
+
+        var credit = context.ViewModel.Shell.I18n[LocalizationKeys.DecemberEighthBackgroundCopyrightText];
+        var label = Assert.Single(context.Window.GetVisualDescendants().OfType<TextBlock>(),
+            block => block.Text == credit);
+        Assert.Equal(expectedVisible, label.IsEffectivelyVisible);
+
+        if (expectedVisible)
+        {
+            var visibleLinks = context.Window.GetVisualDescendants().OfType<HyperlinkButton>()
+                .Where(control => control.Classes.Contains("inline-legal-link") && control.IsEffectivelyVisible)
+                .ToArray();
+            Assert.Equal(3, visibleLinks.Length);
+            var accessibleNames = visibleLinks.Select(AutomationProperties.GetName).ToArray();
+            Assert.Equal(accessibleNames.Length, accessibleNames.Distinct(StringComparer.Ordinal).Count());
+            Assert.Equal(
+                context.ViewModel.Shell.I18n[LocalizationKeys.DecemberEighthBackgroundArtwork],
+                accessibleNames[^1]);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -260,7 +424,11 @@ public sealed partial class MainWindowHeadlessTests
         using var theme = ThemeVariantSnapshot.Capture(variant);
         var openedUrls = new List<string?>();
         using var context = CreateContext(configure: services =>
-            services.AddSingleton(new PresentationEnvironment { OpenExternalUrl = openedUrls.Add }));
+            services.AddSingleton(new PresentationEnvironment
+            {
+                GetLocalNow = static () => HeadlessTestHost.DefaultLocalNow,
+                OpenExternalUrl = openedUrls.Add
+            }));
         context.ViewModel.IsMotionReduced = true;
         context.Provider.GetRequiredService<ThemeApplier>().ApplyScheme(Color.Parse("#2E7DF6"), isDark: dark);
         OpenSettings(context);
@@ -366,7 +534,7 @@ public sealed partial class MainWindowHeadlessTests
         var links = context.Window
             .GetVisualDescendants()
             .OfType<HyperlinkButton>()
-            .Where(control => control.Classes.Contains("inline-legal-link"))
+            .Where(control => control.Classes.Contains("inline-legal-link") && control.IsEffectivelyVisible)
             .ToArray();
 
         Assert.Equal(2, links.Length);
@@ -407,7 +575,7 @@ public sealed partial class MainWindowHeadlessTests
             Dispatcher.UIThread.RunJobs();
 
             var links = context.Window.GetVisualDescendants().OfType<HyperlinkButton>()
-                .Where(control => control.Classes.Contains("inline-legal-link"))
+                .Where(control => control.Classes.Contains("inline-legal-link") && control.IsEffectivelyVisible)
                 .ToArray();
 
             Assert.Equal(2, links.Length);

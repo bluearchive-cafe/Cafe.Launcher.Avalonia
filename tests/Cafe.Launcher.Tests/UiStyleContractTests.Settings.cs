@@ -107,7 +107,8 @@ public sealed partial class UiStyleContractTests
                 "WindowChrome.OpenGitHubReleaseRepositoryCommand",
                 "WindowChrome.OpenIssueTrackerCommand",
                 "WindowChrome.OpenPrivacyPolicyCommand",
-                "WindowChrome.OpenDefaultBackgroundArtworkCommand"
+                "WindowChrome.OpenDefaultBackgroundArtworkCommand",
+                "WindowChrome.OpenDecemberEighthBackgroundArtworkCommand"
             ]
         };
 
@@ -664,7 +665,7 @@ public sealed partial class UiStyleContractTests
             .Where(element => element.Name.LocalName == "HyperlinkButton")
             .ToList();
 
-        Assert.Equal(2, links.Count);
+        Assert.Equal(3, links.Count);
         Assert.All(links, link =>
         {
             Assert.True(HasClass(link, "inline-legal-link"));
@@ -677,9 +678,29 @@ public sealed partial class UiStyleContractTests
         Assert.Equal(
             [
                 "{Binding WindowChrome.OpenPrivacyPolicyCommand}",
-                "{Binding WindowChrome.OpenDefaultBackgroundArtworkCommand}"
+                "{Binding WindowChrome.OpenDefaultBackgroundArtworkCommand}",
+                "{Binding WindowChrome.OpenDecemberEighthBackgroundArtworkCommand}"
             ],
             links.Select(link => link.Attribute("Command")?.Value));
+        // 彩蛋署名行只在 12/8 显示，其余法律链接行不受日期影响；两枚作品链接的无障碍名必须可区分。
+        var easterEggLink = links[^1];
+        var easterEggRow = Assert.IsType<XElement>(easterEggLink.Parent);
+        Assert.Equal(
+            "{Binding Shell.IsDecemberEighthEasterEggActive}",
+            easterEggRow.Attribute("IsVisible")?.Value);
+        Assert.Null(links[0].Parent!.Attribute("IsVisible"));
+        Assert.Null(links[1].Parent!.Attribute("IsVisible"));
+        Assert.Equal(
+            [
+                "{Binding Shell.I18n[privacyPolicy]}",
+                "{Binding Shell.I18n[defaultBackgroundArtwork]}",
+                "{Binding Shell.I18n[decemberEighthBackgroundArtwork]}"
+            ],
+            links.Select(link => link.Attribute("AutomationProperties.Name")?.Value));
+
+        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
+        var pressedSetters = GetStyleSetters(styles, "Button.about-product-name:pressed");
+        Assert.Equal("none", pressedSetters["RenderTransform"]);
     }
 
     [Fact]
@@ -1297,6 +1318,8 @@ public sealed partial class UiStyleContractTests
             "WindowChrome.OpenPrivacyPolicyCommand",
             "Shell.I18n[defaultBackgroundCopyrightText]",
             "WindowChrome.OpenDefaultBackgroundArtworkCommand",
+            "Shell.I18n[decemberEighthBackgroundCopyrightText]",
+            "WindowChrome.OpenDecemberEighthBackgroundArtworkCommand",
             "Shell.I18n[aboutDisclaimerText]");
         AssertOrdered(
             advancedText,

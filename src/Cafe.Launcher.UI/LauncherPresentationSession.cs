@@ -221,7 +221,8 @@ public sealed class LauncherPresentationSession : IDisposable
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             window.ApplySavedWindowState(savedSettings);
-            // 完整初始化尚未发生；先按已保存的语言与明暗呈现协议步骤，同意后再由统一后续流程应用其余设置。
+            // 完整初始化尚未发生；先启动跨日监听并按已保存的语言与明暗呈现协议步骤，同意后再由统一后续流程应用其余设置。
+            viewModel.StartDecemberEighthDateWatch();
             viewModel.Shell.ApplyLanguage(savedSettings.Language, hasSnapshot: false);
             viewModel.Settings.Appearance.ApplyTheme(savedSettings.ThemeMode);
             var wizard = viewModel.Dialogs.SetupWizard;

@@ -146,7 +146,11 @@ public sealed class SettingsOptionsDiskSpaceTests
         var options = new SettingsOptionsViewModel(localizer, diskSpace);
         var editor = new SettingsEditor();
         var errorHandling = new RecordingErrorHandlingService();
-        var shell = new ShellViewModel(LauncherProfiles.Cafe, localizer);
+        var shell = new ShellViewModel(
+            LauncherProfiles.Cafe,
+            localizer,
+            new ToastService(),
+            new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow });
         using var settings = new SettingsViewModel(
             null!,
             null!,

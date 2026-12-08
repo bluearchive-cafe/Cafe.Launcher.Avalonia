@@ -195,6 +195,12 @@ internal partial class WindowChromeViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenDecemberEighthBackgroundArtwork()
+    {
+        openExternalUrl(productProfile.DecemberEighthBackgroundArtworkUrl);
+    }
+
+    [RelayCommand]
     private void OpenDataDirectory()
     {
         openDirectory(dataRoot.Root);

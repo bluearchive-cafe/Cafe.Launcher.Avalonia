@@ -28,24 +28,29 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     private readonly ILauncherDiagnostics diagnostics;
     private readonly Action<LauncherSettings> wallpaperChanged;
     private readonly Func<string, PixelSize, IImage?> imageLoader;
-    private readonly Func<IImage?> bundledImageLoader;
+    private readonly Func<bool, IImage?> bundledImageLoader;
+    private readonly Func<bool> isDecemberEighthEasterEggActive;
     private readonly IWindowMetricsService? windowMetrics;
     private readonly VideoThumbnailFlow videoThumbnails;
+    private readonly Lock bundledImageLock = new();
     private string? currentDecodedImagePath;
     private PixelSize lastDecodeTarget;
     private string? lastBackgroundSourceKey;
     private string appliedBackgroundSource = BackgroundSources.Bundled;
     private string? appliedCustomBackgroundPath;
+    private bool hasAppliedSelection;
     private int backgroundLoadGeneration;
+    private int bundledRefreshGeneration;
     private int resizeReloadVersion;
-    private bool disposed;
+    private volatile bool disposed;
 
     /// <summary>
-    /// 按原生分辨率解码的内置壁纸，与窗口尺寸无关，实例生命周期内像素恒定。
+    /// 按原生分辨率解码的内置壁纸，与窗口尺寸无关，同一资源名下像素恒定。
     /// 每次回落到内置图都重新解码一份 2560×1388 位图，会让 Skia/原生分配随
-    /// 切换次数留下阶梯式增长（AUD-PERF-009）；这里只解码一次并复用。
+    /// 切换次数留下阶梯式增长（AUD-PERF-009）；这里按资源名缓存并复用。
     /// </summary>
-    private IImage? bundledImage;
+    private sealed record CachedBundledImage(string AssetName, IImage Image);
+    private CachedBundledImage? bundledImage;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BackgroundPreviewImage))]
@@ -117,11 +122,20 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         ILauncherDiagnostics diagnostics,
         SettingsViewModel settings,
         VideoThumbnailService videoThumbnailService,
+        ShellViewModel shell,
         IWindowMetricsService? windowMetrics = null,
         ToastService? toastService = null,
         LocalizationService? localizer = null)
-        : this(remoteImageStore, diagnostics, settings, windowMetrics, toastService, localizer,
-            videoThumbnailService.LoadThumbnailAsync)
+        : this(
+            remoteImageStore,
+            diagnostics,
+            settings,
+            windowMetrics,
+            toastService,
+            localizer,
+            videoThumbnailService.LoadThumbnailAsync,
+            isEggActive => LoadBundledBackground(diagnostics, isEggActive),
+            () => shell.IsDecemberEighthEasterEggActive)
     {
     }
 
@@ -132,7 +146,9 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         IWindowMetricsService? windowMetrics = null,
         ToastService? toastService = null,
         LocalizationService? localizer = null,
-        Func<string, CancellationToken, Task<IImage?>>? videoThumbnailLoader = null)
+        Func<string, CancellationToken, Task<IImage?>>? videoThumbnailLoader = null,
+        Func<bool, IImage?>? bundledImageLoader = null,
+        Func<bool>? isDecemberEighthEasterEggActive = null)
         : this(
             remoteImageStore,
             diagnostics,
@@ -144,8 +160,11 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
                     markDirty: false,
                     applySchemeAfter: true);
             },
+            (path, targetPhysicalSize) => BackgroundImageDecoder.Decode(path, targetPhysicalSize),
+            bundledImageLoader ?? (isEggActive => LoadBundledBackground(diagnostics, isEggActive)),
             windowMetrics,
-            videoThumbnailLoader)
+            videoThumbnailLoader,
+            isDecemberEighthEasterEggActive)
     {
         this.toastService = toastService;
         this.localizer = localizer;
@@ -162,9 +181,10 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
             diagnostics,
             wallpaperChanged,
             (path, targetPhysicalSize) => BackgroundImageDecoder.Decode(path, targetPhysicalSize),
-            () => LoadBundledBackground(diagnostics),
+            isEggActive => LoadBundledBackground(diagnostics, isEggActive),
             windowMetrics,
-            videoThumbnailLoader)
+            videoThumbnailLoader,
+            isDecemberEighthEasterEggActive: null)
     {
     }
 
@@ -182,13 +202,36 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         Func<string, PixelSize, IImage?> imageLoader,
         Func<IImage?> bundledImageLoader,
         IWindowMetricsService? windowMetrics = null,
-        Func<string, CancellationToken, Task<IImage?>>? videoThumbnailLoader = null)
+        Func<string, CancellationToken, Task<IImage?>>? videoThumbnailLoader = null,
+        Func<bool>? isDecemberEighthEasterEggActive = null)
+        : this(
+            remoteImageStore,
+            diagnostics,
+            wallpaperChanged,
+            imageLoader,
+            _ => bundledImageLoader(),
+            windowMetrics,
+            videoThumbnailLoader,
+            isDecemberEighthEasterEggActive)
+    {
+    }
+
+    private BackgroundViewModel(
+        IRemoteImageStore remoteImageStore,
+        ILauncherDiagnostics diagnostics,
+        Action<LauncherSettings> wallpaperChanged,
+        Func<string, PixelSize, IImage?> imageLoader,
+        Func<bool, IImage?> bundledImageLoader,
+        IWindowMetricsService? windowMetrics,
+        Func<string, CancellationToken, Task<IImage?>>? videoThumbnailLoader,
+        Func<bool>? isDecemberEighthEasterEggActive)
     {
         this.remoteImageStore = remoteImageStore;
         this.diagnostics = diagnostics;
         this.wallpaperChanged = wallpaperChanged;
         this.imageLoader = imageLoader;
         this.bundledImageLoader = bundledImageLoader;
+        this.isDecemberEighthEasterEggActive = isDecemberEighthEasterEggActive ?? (static () => false);
         this.windowMetrics = windowMetrics;
         videoThumbnails = new VideoThumbnailFlow(videoThumbnailLoader);
         videoThumbnails.ThumbnailChanged += OnVideoThumbnailChanged;
@@ -199,7 +242,8 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
             windowMetrics.PhysicalSizeChanged += OnPhysicalSizeChanged;
         }
 
-        backgroundImageSource = LoadBundledImage();
+        var (initialImage, initialAsset) = LoadBundledImageSync();
+        backgroundImageSource = initialImage;
 
         // 构造期交付的那张内置图，就是首次刷新要的同一张：内置图由 `LoadBundledBackground`
         // 按原生分辨率解码、**忽略目标尺寸**（该图也没有更大的一档可解），因此把来源键与解码
@@ -213,7 +257,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         // 位图为 null（内置图加载失败）时不记：守卫的 not-null 条件自会让它重试。
         if (backgroundImageSource is not null)
         {
-            lastBackgroundSourceKey = BackgroundSources.Bundled;
+            lastBackgroundSourceKey = FormatBundledSourceKey(initialAsset);
             // 只用作重解码路径的增长基准；内置来源的实际解码与目标无关。
             lastDecodeTarget = BackgroundImageDecoder.GetTargetBox(GetPhysicalSize());
         }
@@ -271,10 +315,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         // （`LoadBundledBackground` 原生解码：该图没有更大的一档可解），重解码永远产出同一张
         // 位图，所以对它比较目标只会判出「白解一遍」——构造点早于窗口 Attach，构造期记下的
         // 目标必然与首次刷新算出的不同（实测兜底 1920×1080 → 2400×1350 vs 实际 1300×754 → 1625×943）。
-        var targetDecidesReuse = !string.Equals(
-            sourceKey,
-            BackgroundSources.Bundled,
-            StringComparison.Ordinal)
+        var targetDecidesReuse = settings.BackgroundSource != BackgroundSources.Bundled
             && !VideoBackgroundRuntime.IsVideoFile(customFilePath);
         if (sourceKey is not null
             && sourceKey == lastBackgroundSourceKey
@@ -283,9 +324,18 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         {
             // A previous fallback may already be the bundled bitmap requested now.
             // Reuse the pixels while clearing the warning for this successful choice.
+            var isFirstBundledReuse = !hasAppliedSelection
+                && settings.BackgroundSource == BackgroundSources.Bundled;
             if (settings.BackgroundSource == BackgroundSources.Bundled)
                 HasBackgroundLoadFailure = false;
             RememberBackgroundSelection(settings);
+            // 冷启动直用构造期内置图时，若已落盘的是「壁纸取色」或处于 12/8 彩蛋期，
+            // 仍须以当前实际显示的内置壁纸同步一次取色，避免跨日重启沿用旧日色板。
+            if (isFirstBundledReuse
+                && (settings.ThemeColorMode == ThemeColorModes.Wallpaper || isDecemberEighthEasterEggActive()))
+            {
+                wallpaperChanged(settings);
+            }
             return;
         }
 
@@ -297,8 +347,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         {
             // Keep the bundled image underneath playback. Start the cover/first-frame request
             // before notifying palette consumers so they await this selection's image once.
-            var fallback = await Task.Run(() => LoadBundledImage());
-            ThrowIfCancellationRequestedUnlessBundled(fallback, cancellationToken);
+            var (fallback, _) = await LoadBundledImageAsync(cancellationToken);
             if (TrySetBackgroundImage(fallback, settings, loadGeneration, null, decodeTarget,
                     currentFilePath: customFilePath, notifyPalette: false))
             {
@@ -381,8 +430,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         // 内置图与远端图同为全屏大图：解码同样放线程池，避免默认壁纸下每次
         // 回落都在 UI 线程重解码整图。
-        var bundled = await Task.Run(() => LoadBundledImage());
-        ThrowIfCancellationRequestedUnlessBundled(bundled, cancellationToken);
+        var (bundled, bundledAsset) = await LoadBundledImageAsync(cancellationToken);
         var applied = TrySetBackgroundImage(
             bundled,
             settings,
@@ -397,15 +445,114 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         {
             // 仅当内置图是用户选择的来源（而非遥源/自定义失败回落）时才记录：
             // 回落保持 key 为空，下次刷新仍会重试原来源。
-            lastBackgroundSourceKey = sourceKey;
+            lastBackgroundSourceKey = FormatBundledSourceKey(bundledAsset);
         }
     }
+
+    /// <summary>
+    /// 运行期彩蛋日期变化时刷新内置壁纸缓存：仅当当前实际显示内置壁纸（含远端/自定义失败
+    /// 回退或视频底层静帧）时原地替换为新日期的内置资源并按需刷新取色；当前显示成功的远端
+    /// 或自定义静态壁纸时只失效旧缓存，不覆盖用户壁纸。
+    /// </summary>
+    public async Task RefreshBundledBackgroundAsync(
+        LauncherSettings previewSettings,
+        CancellationToken cancellationToken)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        var refreshGeneration = Interlocked.Increment(ref bundledRefreshGeneration);
+        var targetAsset = ResolveBundledBackgroundAsset(isDecemberEighthEasterEggActive());
+        // 先摘除与当前日期不符的旧缓存：在途的 UpdateBackgroundImageAsync 若未命中缓存
+        // 会在回到调用上下文时核对目标资源名并释放陈旧结果，不会把已摘除的旧图重新上屏。
+        var retired = RetireStaleBundledImage(targetAsset);
+
+        if (currentDecodedImagePath is not null)
+        {
+            ReleaseRetiredBundledIfUnused(retired);
+            return;
+        }
+
+        var expectedGeneration = Volatile.Read(ref backgroundLoadGeneration);
+        IImage? replacement;
+        string loadedAsset;
+        try
+        {
+            (replacement, loadedAsset) = await LoadBundledImageAsync(cancellationToken);
+        }
+        catch
+        {
+            ReleaseRetiredBundledIfUnused(retired);
+            throw;
+        }
+
+        if (disposed
+            || refreshGeneration != Volatile.Read(ref bundledRefreshGeneration)
+            || expectedGeneration != Volatile.Read(ref backgroundLoadGeneration)
+            || currentDecodedImagePath is not null)
+        {
+            ReleaseRetiredBundledIfUnused(retired);
+            return;
+        }
+
+        if (appliedBackgroundSource == BackgroundSources.Bundled)
+        {
+            lastBackgroundSourceKey = replacement is not null
+                ? FormatBundledSourceKey(loadedAsset)
+                : null;
+        }
+
+        var previousDisplayed = BackgroundImageSource;
+        // 视频无可用封面/首帧（或截帧已完成且无图）时取色源回落至内置图，跨日需同步刷新取色。
+        var notifyPalette = !IsVideoBackgroundSelected
+            || (videoThumbnails.Thumbnail is null && videoThumbnails.Pending.IsCompleted);
+        SetBackgroundImage(replacement, previewSettings, notifyPalette);
+        if (!ReferenceEquals(retired, previousDisplayed))
+        {
+            ReleaseRetiredBundledIfUnused(retired);
+        }
+    }
+
+    private IImage? RetireStaleBundledImage(string targetAsset)
+    {
+        lock (bundledImageLock)
+        {
+            if (bundledImage is { } cached && cached.AssetName != targetAsset)
+            {
+                bundledImage = null;
+                return cached.Image;
+            }
+        }
+
+        return null;
+    }
+
+    private void ReleaseRetiredBundledIfUnused(IImage? retired)
+    {
+        if (retired is null
+            || IsBundledImage(retired)
+            || ReferenceEquals(retired, BackgroundImageSource)
+            || ReferenceEquals(retired, fadingOutWallpaper))
+        {
+            return;
+        }
+
+        ReleaseAfterBindings(retired);
+    }
+
+    private static string FormatBundledSourceKey(string assetName) =>
+        $"{BackgroundSources.Bundled}|{assetName}";
+
+    private string GetBundledSourceKey() =>
+        FormatBundledSourceKey(ResolveBundledBackgroundAsset(isDecemberEighthEasterEggActive()));
 
     /// <summary>
     /// 稳定来源的可跳过标识：相同标识 + 相同解码目标即可复用现有壁纸。
     /// 自定义来源使用已解析的具体文件；遥源配置缺失时返回 null（永不跳过）。
     /// </summary>
-    private static string? ResolveStableBackgroundSourceKey(
+    private string? ResolveStableBackgroundSourceKey(
         LauncherSettings settings,
         LauncherStatusSnapshot? snapshot,
         string? customFilePath)
@@ -425,7 +572,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
                     ? $"{BackgroundSources.Custom}|{customFilePath}|{fingerprint}"
                     : null;
             default:
-                return BackgroundSources.Bundled;
+                return GetBundledSourceKey();
         }
     }
 
@@ -697,37 +844,102 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>
-    /// 首次解码内置壁纸后缓存同一实例；解码与窗口尺寸无关，结果恒定。加载失败不缓存，
-    /// 让后续刷新仍可重试；并发首次解码时保留先到的一份。
-    /// </summary>
-    private IImage? LoadBundledImage()
+    /// <summary>构造期同步解码内置壁纸以保证首帧。</summary>
+    private (IImage? Image, string AssetName) LoadBundledImageSync()
     {
-        if (Volatile.Read(ref bundledImage) is { } cached)
+        var isEggActive = isDecemberEighthEasterEggActive();
+        var assetName = ResolveBundledBackgroundAsset(isEggActive);
+        var loaded = bundledImageLoader(isEggActive);
+        if (loaded is not null)
         {
-            return cached;
+            lock (bundledImageLock)
+            {
+                bundledImage = new CachedBundledImage(assetName, loaded);
+            }
         }
 
-        var loaded = bundledImageLoader();
-        if (loaded is null)
-        {
-            return null;
-        }
+        return (loaded, assetName);
+    }
 
-        var winner = Interlocked.CompareExchange(ref bundledImage, loaded, null);
-        if (winner is null || ReferenceEquals(winner, loaded))
+    /// <summary>
+    /// 按当前彩蛋状态解码或复用内置壁纸：彩蛋标志在调用线程采集，解码放线程池，
+    /// 缓存命中直接同步返回；若解码期间日期再次翻转，释放陈旧位图并按最新日期重取。
+    /// </summary>
+    private async Task<(IImage? Image, string AssetName)> LoadBundledImageAsync(CancellationToken cancellationToken)
+    {
+        while (true)
         {
-            return loaded;
-        }
+            cancellationToken.ThrowIfCancellationRequested();
+            var isEggActive = isDecemberEighthEasterEggActive();
+            var expectedAsset = ResolveBundledBackgroundAsset(isEggActive);
 
-        // 本次解码结果从未对外发布，直接释放。
-        (loaded as IDisposable)?.Dispose();
-        return winner;
+            lock (bundledImageLock)
+            {
+                if (bundledImage is { } cached && cached.AssetName == expectedAsset)
+                {
+                    return (cached.Image, expectedAsset);
+                }
+            }
+
+            var loaded = await Task.Run(() => bundledImageLoader(isEggActive), cancellationToken);
+            if (disposed || cancellationToken.IsCancellationRequested)
+            {
+                (loaded as IDisposable)?.Dispose();
+                cancellationToken.ThrowIfCancellationRequested();
+                return (null, expectedAsset);
+            }
+
+            var currentAsset = ResolveBundledBackgroundAsset(isDecemberEighthEasterEggActive());
+            if (currentAsset != expectedAsset)
+            {
+                (loaded as IDisposable)?.Dispose();
+                continue;
+            }
+
+            if (loaded is null)
+            {
+                return (null, expectedAsset);
+            }
+
+            IImage? retired = null;
+            IImage result;
+            lock (bundledImageLock)
+            {
+                if (bundledImage is { } existing && existing.AssetName == expectedAsset)
+                {
+                    result = existing.Image;
+                }
+                else
+                {
+                    retired = bundledImage?.Image;
+                    bundledImage = new CachedBundledImage(expectedAsset, loaded);
+                    result = loaded;
+                }
+            }
+
+            if (!ReferenceEquals(result, loaded))
+            {
+                (loaded as IDisposable)?.Dispose();
+            }
+
+            ReleaseRetiredBundledIfUnused(retired);
+            return (result, expectedAsset);
+        }
     }
 
     /// <summary>缓存的内置图由 ViewModel 持有到 Dispose，任何换图路径都不得释放它。</summary>
-    private bool IsBundledImage(object? image) =>
-        image is not null && ReferenceEquals(image, Volatile.Read(ref bundledImage));
+    private bool IsBundledImage(object? image)
+    {
+        if (image is null)
+        {
+            return false;
+        }
+
+        lock (bundledImageLock)
+        {
+            return ReferenceEquals(image, bundledImage?.Image);
+        }
+    }
 
     /// <summary>释放调用方交出的位图；内置壁纸的释放权归本类，所有路径统一经此判定。</summary>
     private void DisposeUnlessBundled(object? image)
@@ -744,17 +956,6 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         {
             BitmapLifetime.ReleaseAfterBindingsSettle(image);
         }
-    }
-
-    private void ThrowIfCancellationRequestedUnlessBundled(IImage? image, CancellationToken cancellationToken)
-    {
-        if (!cancellationToken.IsCancellationRequested)
-        {
-            return;
-        }
-
-        DisposeUnlessBundled(image);
-        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private bool TrySetBackgroundImage(
@@ -793,6 +994,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
 
     private void RememberBackgroundSelection(LauncherSettings settings)
     {
+        hasAppliedSelection = true;
         appliedBackgroundSource = settings.BackgroundSource;
         appliedCustomBackgroundPath = settings.CustomBackgroundPath;
     }
@@ -854,11 +1056,15 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         wallpaperFadeCancellation?.Cancel();
     }
 
-    private static Bitmap? LoadBundledBackground(ILauncherDiagnostics diagnostics)
+    /// <summary>12/8 彩蛋激活时默认壁纸改用 Midori＆Momoi 生日图（B 站 UP主 与星bot，已获原作者授权使用），其余时间用内置默认图。</summary>
+    internal static string ResolveBundledBackgroundAsset(bool isDecemberEighthEasterEggActive) =>
+        isDecemberEighthEasterEggActive ? "launcher-background-1208.png" : "launcher-background.png";
+
+    private static Bitmap? LoadBundledBackground(ILauncherDiagnostics diagnostics, bool isDecemberEighthEasterEggActive)
     {
         try
         {
-            var uri = new Uri("avares://Cafe.Launcher.UI/Assets/launcher-background.png");
+            var uri = new Uri($"avares://Cafe.Launcher.UI/Assets/{ResolveBundledBackgroundAsset(isDecemberEighthEasterEggActive)}");
             using var stream = AssetLoader.Open(uri);
             return new Bitmap(stream);
         }
@@ -900,7 +1106,12 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         BackgroundImageSource = null;
         var fading = fadingOutWallpaper;
         fadingOutWallpaper = null;
-        var bundled = Interlocked.Exchange(ref bundledImage, null);
+        IImage? bundled;
+        lock (bundledImageLock)
+        {
+            bundled = bundledImage?.Image;
+            bundledImage = null;
+        }
         if (!ReferenceEquals(current, bundled)) current?.Dispose();
         if (!ReferenceEquals(fading, current) && !ReferenceEquals(fading, bundled)) fading?.Dispose();
         (bundled as IDisposable)?.Dispose();

@@ -10,6 +10,7 @@ using Cafe.Launcher.Composition;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Testing;
+using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -48,23 +49,30 @@ internal static class HeadlessTestHost
     /// 用它会让同一程序集里的两个上下文互相看见对方的设置、下载检查点与崩溃快照——
     /// 那正是「每个上下文一个独立数据根」要消掉的耦合。
     /// </remarks>
+    internal static readonly DateTime DefaultLocalNow = new(2026, 12, 7);
+
     public static ServiceProvider CreateServiceProvider(
         TestDirectory directory,
         Action<ServiceCollection>? configure = null)
     {
         var services = new ServiceCollection();
         services.AddLauncherServices(launcherDataRoot: directory.DataRoot);
+        // Golden screenshots use the standard product name throughout the year.
+        services.AddSingleton(new PresentationEnvironment
+        {
+            GetLocalNow = static () => DefaultLocalNow
+        });
         configure?.Invoke(services);
         services.AddSingleton(_ => new UnifiedLogger(directory.Sub("logs")));
         return services.BuildServiceProvider();
     }
 
     /// <summary>建立带真实 DI 的测试上下文；数据与日志都写在专属目录，不污染其他上下文。</summary>
-    public static LauncherHeadlessContext CreateContext()
+    public static LauncherHeadlessContext CreateContext(Action<ServiceCollection>? configure = null)
     {
         // 无头拆卸用尽力清理：窗口关闭与句柄释放是异步的，删除失败只该留下一个临时目录。
         var directory = TestDirectory.Create(TestDirectoryCleanup.BestEffort);
-        var provider = CreateServiceProvider(directory);
+        var provider = CreateServiceProvider(directory, configure);
         return new LauncherHeadlessContext(directory, provider);
     }
 

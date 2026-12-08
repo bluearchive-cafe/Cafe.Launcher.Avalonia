@@ -173,6 +173,27 @@ public sealed class SystemTrayIntegrationTests
         uninstall.Complete(new GameOperationResult { Success = true });
     }
 
+    [AvaloniaFact]
+    public void ProductName_WhenDateCrossesDecemberEighth_SyncsTrayTitleAndTooltip()
+    {
+        var now = new DateTime(2026, 12, 7, 23, 59, 0);
+        using var context = new TrayContext(services =>
+            services.AddSingleton(new PresentationEnvironment { GetLocalNow = () => now }));
+
+        Assert.Equal(LauncherProfiles.Cafe.ProductName, context.Platform.Text.Title);
+
+        now = new DateTime(2026, 12, 8, 0, 0, 1);
+        context.ViewModel.RefreshDecemberEighthEasterEggDate();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(context.ViewModel.Shell.ProductName, context.Platform.Text.Title);
+        Assert.Contains(context.Platform.Text.Title, new[] { "Midori Launcher", "Momoi Launcher" });
+
+        now = new DateTime(2026, 12, 11, 0, 0, 1);
+        context.ViewModel.RefreshDecemberEighthEasterEggDate();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(LauncherProfiles.Cafe.ProductName, context.Platform.Text.Title);
+    }
+
     private sealed class TrayContext : IDisposable
     {
         private readonly ServiceProvider provider;
@@ -185,12 +206,13 @@ public sealed class SystemTrayIntegrationTests
         public TestTrayPlatform Platform { get; } = new();
         public SystemTrayService Tray { get; }
 
-        public TrayContext()
+        public TrayContext(Action<IServiceCollection>? configure = null)
         {
             provider = HeadlessTestHost.CreateServiceProvider(Directory, services =>
             {
                 services.AddSingleton<IGameOperationExecutor>(Executor);
                 services.AddSingleton<IGameSessionMonitor>(Monitor);
+                configure?.Invoke(services);
             });
             ViewModel = provider.GetRequiredService<MainWindowViewModel>();
             Localizer = provider.GetRequiredService<LocalizationService>();

@@ -21,6 +21,7 @@ internal sealed record ShellWiringActions(
     Func<Task> ResetSettingsToDefaultsAsync,
     Func<Task> ResetSettingsFromSettingsPageAsync,
     Action StatusDetailModeChanged,
+    Action DecemberEighthEasterEggChanged,
     Action<string, IReadOnlyList<ReleaseFile>> BeginSelfUpdate,
     Action ApplyPendingUpdate,
     Action CancelUpdatePreparation);

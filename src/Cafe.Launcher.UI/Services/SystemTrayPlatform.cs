@@ -80,12 +80,13 @@ internal sealed class AvaloniaSystemTrayPlatform : ISystemTrayPlatform
 
         using var iconStream = AssetLoader.Open(
             new Uri("avares://Cafe.Launcher.UI/Assets/app-icon.ico"));
-        var menu = CreateMenu();
+        var initialTitle = string.IsNullOrEmpty(text.Title) ? productName : text.Title;
+        var menu = CreateMenu(initialTitle);
 
         trayIcon = new TrayIcon
         {
             Icon = new WindowIcon(iconStream),
-            ToolTipText = productName,
+            ToolTipText = initialTitle,
             Menu = menu,
             IsVisible = true
         };
@@ -147,11 +148,11 @@ internal sealed class AvaloniaSystemTrayPlatform : ISystemTrayPlatform
         }
     }
 
-    private NativeMenu CreateMenu()
+    private NativeMenu CreateMenu(string initialTitle)
     {
         var menu = new NativeMenu();
 
-        titleItem = new NativeMenuItem(productName)
+        titleItem = new NativeMenuItem(initialTitle)
         {
             IsEnabled = false
         };

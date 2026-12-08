@@ -219,6 +219,7 @@ Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
         viewModel.OpenGitHubReleaseRepositoryCommand.Execute(null);
         viewModel.OpenPrivacyPolicyCommand.Execute(null);
         viewModel.OpenDefaultBackgroundArtworkCommand.Execute(null);
+        viewModel.OpenDecemberEighthBackgroundArtworkCommand.Execute(null);
         viewModel.OpenExternalUrl("mailto:support@example.invalid");
         viewModel.OpenDataDirectoryCommand.Execute(null);
 
@@ -229,7 +230,8 @@ Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
         Assert.Equal(LauncherProfiles.Cafe.GitHubReleaseRepositoryUrl, openedUrls[4]);
         Assert.Equal(LauncherProfiles.Cafe.PrivacyPolicyUrl, openedUrls[5]);
         Assert.Equal(LauncherProfiles.Cafe.DefaultBackgroundArtworkUrl, openedUrls[6]);
-        Assert.Equal("mailto:support@example.invalid", openedUrls[7]);
+        Assert.Equal(LauncherProfiles.Cafe.DecemberEighthBackgroundArtworkUrl, openedUrls[7]);
+        Assert.Equal("mailto:support@example.invalid", openedUrls[8]);
         Assert.Equal(tempDir.DataRoot.Root, openedDirectory);
     }
 

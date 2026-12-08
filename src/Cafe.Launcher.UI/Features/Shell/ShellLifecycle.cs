@@ -229,6 +229,7 @@ internal sealed class ShellLifecycle : IDisposable
                 ResetSettingsToDefaultsAsync,
                 ResetSettingsFromSettingsPageAsync,
                 OnStatusDetailModeChanged,
+                OnDecemberEighthEasterEggChanged,
                 selfUpdateFlow.Begin,
                 selfUpdateFlow.Apply,
                 selfUpdateFlow.Cancel));
@@ -249,8 +250,13 @@ internal sealed class ShellLifecycle : IDisposable
         // 上一次自更新残留在 %TEMP% 的 helper 副本此刻没有属主(helper 只在主
         // 进程退出后短暂存活),启动时清掉;仍在运行的例外靠文件锁幸免。
         selfUpdateFlow.CleanupAbandonedHelpers();
+        StartDecemberEighthDateWatch();
         return startup.InitializeAsync(cancellationToken);
     }
+
+    /// <summary>Starts the idempotent local-midnight date watch for the December 8 Easter egg.</summary>
+    public void StartDecemberEighthDateWatch() =>
+        shell.StartDecemberEighthDateWatch(refreshCoordinator.LifetimeToken, OnDecemberEighthDateWatchError);
 
     /// <summary>Reapplies the system motion preference when the user chose the system option.</summary>
     public void RefreshSystemMotionPreference()
@@ -269,6 +275,10 @@ internal sealed class ShellLifecycle : IDisposable
         ApplyMotionSettings(savedSettings);
     }
 
+    /// <summary>Re-checks the local calendar date for the December 8 Easter egg.</summary>
+    public void RefreshDecemberEighthEasterEggDate() =>
+        shell.RefreshDecemberEighthEasterEggDate();
+
     /// <summary>Applies the initial automatic language before a launcher snapshot exists.</summary>
     public void ApplyInitialLanguage() => startup.ApplyInitialLanguage();
 
@@ -276,8 +286,11 @@ internal sealed class ShellLifecycle : IDisposable
     /// 首启分支的动效偏好由 <see cref="ShellStartup"/> 在向导显示前按默认配置应用,
     /// 参见该模块的规则说明。
     /// </summary>
-    public void ApplyFirstLaunchMotionPreference() =>
+    public void ApplyFirstLaunchMotionPreference()
+    {
+        StartDecemberEighthDateWatch();
         startup.ApplyFirstLaunchMotionPreference();
+    }
 
     /// <summary>Reloads launcher state and updates all dependent presentation models.</summary>
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
@@ -586,6 +599,42 @@ internal sealed class ShellLifecycle : IDisposable
     private void OnStatusDetailModeChanged()
     {
         StatusDetailModeChanged?.Invoke();
+    }
+
+    private void OnDecemberEighthDateWatchError(Exception ex)
+    {
+        // 背景监听异常只做本地记录，避免未观察任务异常；窗口激活复核仍可兜底刷新日期。
+        _ = diagnostics.WarningAsync(
+            "Shell",
+            $"December 8 midnight watcher stopped unexpectedly: {ex.Message}",
+            CancellationToken.None);
+    }
+
+    private void OnDecemberEighthEasterEggChanged()
+    {
+        _ = RefreshDecemberEighthBackgroundAsync();
+    }
+
+    private async Task RefreshDecemberEighthBackgroundAsync()
+    {
+        var cancellationToken = refreshCoordinator.LifetimeToken;
+        try
+        {
+            await background.RefreshBundledBackgroundAsync(
+                settings.Editor.Current,
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Shutdown cancelled the bundled background swap.
+        }
+        catch (Exception ex)
+        {
+            await diagnostics.WarningAsync(
+                "Background",
+                $"Failed to refresh bundled background after date transition: {ex.Message}",
+                CancellationToken.None);
+        }
     }
 
     private void SetPresentationState(ref bool field, bool value)

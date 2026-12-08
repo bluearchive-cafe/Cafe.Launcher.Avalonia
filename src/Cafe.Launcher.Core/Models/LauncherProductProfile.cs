@@ -49,6 +49,9 @@ public sealed record LauncherProductProfile
     /// <summary>默认壁纸的原始作品页。</summary>
     public required string DefaultBackgroundArtworkUrl { get; init; }
 
+    /// <summary>12 月 8 日彩蛋默认壁纸的原始作品页。</summary>
+    public required string DecemberEighthBackgroundArtworkUrl { get; init; }
+
     /// <summary>发行仓库地址；由 <see cref="GitHubReleaseRepositorySlug"/> 派生。</summary>
     public string GitHubReleaseRepositoryUrl => "https://github.com/" + GitHubReleaseRepositorySlug;
 

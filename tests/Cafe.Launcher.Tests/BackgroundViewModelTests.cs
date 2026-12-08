@@ -1081,6 +1081,94 @@ public sealed class BackgroundViewModelTests : IDisposable
         Assert.Equal(expected, BackgroundViewModel.ToStretch(fit));
     }
 
+    [Fact]
+    public async Task RefreshBundledBackgroundAsync_WhenOlderDecodeFinishesLast_KeepsNewerAssetAndDisposesStaleBitmap()
+    {
+        var isEggActive = false;
+        var staleDecodeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStaleDecode = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var staleImage = new TestImage();
+        var latestImage = new TestImage();
+        var loadCall = 0;
+
+        using var cache = CreateCache(_ => PngBytes);
+        using var viewModel = new BackgroundViewModel(
+            cache,
+            new LocalDiagnostics(),
+            _ => { },
+            (_, _) => new TestImage(),
+            () =>
+            {
+                var call = Interlocked.Increment(ref loadCall);
+                if (call == 1)
+                {
+                    return new TestImage();
+                }
+
+                if (call == 2)
+                {
+                    staleDecodeStarted.TrySetResult();
+                    releaseStaleDecode.Task.GetAwaiter().GetResult();
+                    return staleImage;
+                }
+
+                return latestImage;
+            },
+            isDecemberEighthEasterEggActive: () => isEggActive);
+
+        // 第一次跨日：12/8 解码卡在线程池中。
+        isEggActive = true;
+        var firstRefresh = viewModel.RefreshBundledBackgroundAsync(new LauncherSettings(), CancellationToken.None);
+        await staleDecodeStarted.Task;
+
+        // 第二次跨日先完成：回到非彩蛋日并展示 latestImage。
+        isEggActive = false;
+        await viewModel.RefreshBundledBackgroundAsync(new LauncherSettings(), CancellationToken.None);
+        Assert.Same(latestImage, viewModel.BackgroundImageSource);
+
+        // 放行迟到的 12/8 解码：不得覆盖最新壁纸，且迟到位图必须释放。
+        releaseStaleDecode.SetResult();
+        await firstRefresh;
+
+        Assert.Same(latestImage, viewModel.BackgroundImageSource);
+        Assert.True(staleImage.IsDisposed);
+        Assert.False(latestImage.IsDisposed);
+    }
+
+    [Fact]
+    public async Task RefreshBundledBackgroundAsync_WhenVideoHasNoThumbnail_NotifiesPaletteOnDateTransition()
+    {
+        var isEggActive = false;
+        var wallpaperNotifications = 0;
+        var videoPath = Path.Combine(tempDir, "bg.mp4");
+        await File.WriteAllBytesAsync(videoPath, [0x00, 0x00, 0x00, 0x18]);
+
+        using var cache = CreateCache(_ => PngBytes);
+        using var viewModel = new BackgroundViewModel(
+            cache,
+            new LocalDiagnostics(),
+            _ => wallpaperNotifications++,
+            (_, _) => new TestImage(),
+            () => new TestImage(),
+            videoThumbnailLoader: (_, _) => Task.FromResult<IImage?>(null),
+            isDecemberEighthEasterEggActive: () => isEggActive);
+
+        var videoSettings = new LauncherSettings
+        {
+            BackgroundSource = BackgroundSources.Custom,
+            CustomBackgroundPath = videoPath,
+            ThemeColorMode = ThemeColorModes.Wallpaper
+        };
+        await viewModel.UpdateBackgroundImageAsync(videoSettings, null, CancellationToken.None);
+        await viewModel.PendingVideoThumbnail.WaitAsync(TimeSpan.FromSeconds(5));
+        var notificationsAfterSelect = wallpaperNotifications;
+
+        isEggActive = true;
+        await viewModel.RefreshBundledBackgroundAsync(videoSettings, CancellationToken.None);
+
+        Assert.Equal(notificationsAfterSelect + 1, wallpaperNotifications);
+    }
+
     private LauncherStatusSnapshot CreateRemoteSnapshot(string hash) =>
         new()
         {

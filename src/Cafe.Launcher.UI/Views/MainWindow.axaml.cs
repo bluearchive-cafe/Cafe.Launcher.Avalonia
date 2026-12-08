@@ -324,6 +324,7 @@ internal partial class MainWindow : Window
     private void OnActivated(object? sender, EventArgs e)
     {
         configuredViewModel?.RefreshSystemMotionPreference();
+        configuredViewModel?.RefreshDecemberEighthEasterEggDate();
     }
 
     private void MinimizeWindow() => WindowState = WindowState.Minimized;

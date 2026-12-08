@@ -32,7 +32,8 @@ public static class LauncherProfiles
         PrivacyPolicyUrl =
             "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/blob/main/PRIVACY.md",
         IssueTrackerUrl = "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/issues",
-        DefaultBackgroundArtworkUrl = "https://www.pixiv.net/artworks/142932674"
+        DefaultBackgroundArtworkUrl = "https://www.pixiv.net/artworks/142932674",
+        DecemberEighthBackgroundArtworkUrl = "https://www.bilibili.com/opus/1279448041433071621"
     };
 
     /// <summary>

@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Models;
@@ -530,6 +531,107 @@ public sealed class BackgroundViewModelHeadlessTests
             (path, target) => BackgroundImageDecoder.Decode(path, target),
             () => null,
             metrics);
+
+    [AvaloniaFact]
+    public void Constructor_WhenDecemberEighthEasterEggActive_LoadsEasterEggBundledAsset()
+    {
+        var clockCalls = 0;
+        using var context = HeadlessTestHost.CreateContext(configure: services =>
+            services.AddSingleton(new PresentationEnvironment
+            {
+                GetLocalNow = () =>
+                {
+                    clockCalls++;
+                    return new DateTime(2026, 12, 8);
+                }
+            }));
+
+        // 通过真实 DI 接线解析，验证 BackgroundViewModel 复用 ShellViewModel 的单次启动判定并加载 12/8 内置壁纸。
+        var viewModel = context.Provider.GetRequiredService<BackgroundViewModel>();
+        var shell = context.Provider.GetRequiredService<ShellViewModel>();
+
+        Assert.True(shell.IsDecemberEighthEasterEggActive);
+        Assert.Equal(1, clockCalls);
+        var displayed = Assert.IsType<Bitmap>(viewModel.BackgroundImageSource);
+        using var expectedStream = AssetLoader.Open(
+            new Uri("avares://Cafe.Launcher.UI/Assets/launcher-background-1208.png"));
+        using var expected = new Bitmap(expectedStream);
+        Assert.Equal(expected.PixelSize, displayed.PixelSize);
+    }
+
+    [AvaloniaFact]
+    public async Task RefreshBundledBackgroundAsync_OnDateTransition_SwapsBundledAssetWithoutOverridingCustomWallpaper()
+    {
+        var now = new DateTime(2026, 12, 7, 23, 59, 0);
+        using var context = HeadlessTestHost.CreateContext(configure: services =>
+            services.AddSingleton(new PresentationEnvironment { GetLocalNow = () => now }));
+        var shell = context.Provider.GetRequiredService<ShellViewModel>();
+        var background = context.Provider.GetRequiredService<BackgroundViewModel>();
+
+        using var regularStream = AssetLoader.Open(new Uri("avares://Cafe.Launcher.UI/Assets/launcher-background.png"));
+        using var regularExpected = new Bitmap(regularStream);
+        using var eggStream = AssetLoader.Open(new Uri("avares://Cafe.Launcher.UI/Assets/launcher-background-1208.png"));
+        using var eggExpected = new Bitmap(eggStream);
+
+        Assert.Equal(regularExpected.PixelSize, Assert.IsType<Bitmap>(background.BackgroundImageSource).PixelSize);
+
+        // 跨入 12/8 且当前使用内置壁纸：原地替换为 12/8 内置壁纸。
+        now = new DateTime(2026, 12, 8, 0, 0, 1);
+        shell.RefreshDecemberEighthEasterEggDate();
+        await background.RefreshBundledBackgroundAsync(new LauncherSettings(), CancellationToken.None);
+        Assert.Equal(eggExpected.PixelSize, Assert.IsType<Bitmap>(background.BackgroundImageSource).PixelSize);
+
+        // 跨出 2026 宽限期到 12/11：恢复常规内置壁纸。
+        now = new DateTime(2026, 12, 11, 0, 0, 1);
+        shell.RefreshDecemberEighthEasterEggDate();
+        await background.RefreshBundledBackgroundAsync(new LauncherSettings(), CancellationToken.None);
+        Assert.Equal(regularExpected.PixelSize, Assert.IsType<Bitmap>(background.BackgroundImageSource).PixelSize);
+
+        // 用户选择了自定义静态壁纸后跨入 12/8：不覆盖自定义壁纸。
+        var customPath = Path.Combine(context.Directory.Path, "custom.png");
+        HeadlessTestHost.WriteSolidPng(customPath, Brushes.CadetBlue, 64, 48);
+        var customSettings = new LauncherSettings
+        {
+            BackgroundSource = BackgroundSources.Custom,
+            CustomBackgroundPath = customPath
+        };
+        await background.UpdateBackgroundImageAsync(customSettings, null, CancellationToken.None);
+        var customDisplayed = Assert.IsType<Bitmap>(background.BackgroundImageSource);
+        Assert.Equal(customPath, background.CurrentBackgroundFilePath);
+        Assert.NotEqual(eggExpected.PixelSize, customDisplayed.PixelSize);
+
+        now = new DateTime(2026, 12, 8, 0, 0, 1);
+        shell.RefreshDecemberEighthEasterEggDate();
+        await background.RefreshBundledBackgroundAsync(customSettings, CancellationToken.None);
+        Assert.Same(customDisplayed, background.BackgroundImageSource);
+    }
+
+    [AvaloniaFact]
+    public async Task UpdateBackgroundImageAsync_ColdStartOnDecemberEighthWithPersistedWallpaperPalette_RefreshesPaletteFromEasterEggWallpaper()
+    {
+        using var context = HeadlessTestHost.CreateContext(configure: services =>
+            services.AddSingleton(new PresentationEnvironment
+            {
+                GetLocalNow = static () => new DateTime(2026, 12, 8, 9, 0, 0)
+            }));
+        var main = context.Provider.GetRequiredService<MainWindowViewModel>();
+        var persistedSettings = new LauncherSettings
+        {
+            BackgroundSource = BackgroundSources.Bundled,
+            ThemeColorMode = ThemeColorModes.Wallpaper,
+            ThemeColorPalette = ["#FF010203"],
+            SelectedThemeColorPaletteIndex = 0
+        };
+        main.Settings.ApplyLauncherSettings(persistedSettings);
+
+        await main.Background.UpdateBackgroundImageAsync(persistedSettings, null, CancellationToken.None);
+        await main.Settings.Appearance.PendingThemeRefresh.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var refreshedHexes = main.Settings.Appearance.GetThemeColorPaletteHexes();
+        Assert.NotEmpty(refreshedHexes);
+        Assert.DoesNotContain("#FF010203", refreshedHexes, StringComparer.OrdinalIgnoreCase);
+        Assert.False(main.Settings.IsSettingsDirty);
+    }
 
     private sealed class FixedWindowMetrics(PixelSize size) : IWindowMetricsService
     {
