@@ -1,9 +1,9 @@
 {
-  "release": "2026-10-31-9e2ed65eb0",
-  "mpvCommit": "9e2ed65eb0",
-  "ffmpegCommit": "4811625b5",
-  "buildRecipeCommit": "02153edbac08b812b9e8076df43051e1e735cc4c",
-  "url": "https://github.com/zhongfly/mpv-winbuild/releases/download/2026-10-31-9e2ed65eb0/mpv-dev-lgpl-x86_64-20261031-git-9e2ed65eb0.7z",
-  "archiveSha256": "e8f83c25a688a0c6f4e01158ec056c98addae077b63e8098055693764f3e44ba",
-  "librarySha256": "91f6d66c21dbe19189a085055d393f8839048467fd314460908a9642a58ba7cb"
+  "release": "2026-12-08-afd386480c",
+  "mpvCommit": "afd386480c",
+  "ffmpegCommit": "2b5f17425",
+  "buildRecipeCommit": "4b2acbd735cb8ed6501fdcd910e152a84221163f",
+  "url": "https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-08-afd386480c/mpv-dev-lgpl-x86_64-20261208-git-afd386480c.7z",
+  "archiveSha256": "adeba2fa4c04ff3df64288b37f331938213de7dd926819fc0e7e55a4b3ffee89",
+  "librarySha256": "8ed61df418fc03030c3a0773be8d1344b6b5de4be4994652fc725949cbe86fc6"
 }

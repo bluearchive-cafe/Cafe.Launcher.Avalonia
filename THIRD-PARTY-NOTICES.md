@@ -71,6 +71,6 @@ The archives carry this file and `LICENSE` next to the binaries.
 ## Windows video background runtime
 
 Windows x64 builds also redistribute the pinned LGPL libmpv binary from
-[zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild/releases/tag/2026-10-31-9e2ed65eb0).
+[zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild/releases/tag/2026-12-08-afd386480c).
 This asset is restored separately from NuGet. Its manifest, source links, notices and
 LGPL/GPL license texts travel in the `libmpv` directory; see `libmpv/NOTICE.md`.
