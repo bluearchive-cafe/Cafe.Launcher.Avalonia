@@ -586,6 +586,47 @@ public sealed class GameSessionMonitorTests
     }
 
     [Fact]
+    public async Task Termination_WhenInFlightStartingScanFinishesAfterBeginTermination_DoesNotFlipToStartFailed()
+    {
+        var scanStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseScan = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tracker = new FakeTracker { HasLive = true };
+        // 不把外部令牌传给 releaseScan：模拟同步枚举在 CancelWatchLocked 之前刚好返回结果、
+        // 续体在 BeginTermination 之后才抢到锁的竞态。
+        using var monitor = CreateMonitor(
+            tracker,
+            (_, _) =>
+            {
+                scanStarted.TrySetResult();
+                return releaseScan.Task;
+            },
+            CountingDelay(0));
+        var states = new CallbackRecorder<GameSessionState>();
+        monitor.StateChanged += () => states.Add(monitor.State);
+
+        monitor.BeginSession(GameRuntimeRunners.Umu, Family);
+        await scanStarted.Task;
+        Assert.Equal(GameSessionState.Starting, monitor.State);
+
+        monitor.BeginTermination();
+        tracker.HasLive = false;
+        tracker.Exit = new GameLaunchExitInfo(137, TimeSpan.FromSeconds(2), DateTimeOffset.Now, GameRuntimeRunners.Umu);
+        releaseScan.SetResult(EmptyRuns());
+        // 让放行的看护续体有机会跑完，确认过时的 WatchStartingAsync 不会覆写状态。
+        await TestWait.HoldsForAsync(
+            TestWait.PollInterval * 5,
+            () => monitor.State == GameSessionState.Starting,
+            "主动终止期间过时的 Starting 看护不得改写状态");
+
+        Assert.Equal(GameSessionState.Starting, monitor.State);
+        Assert.DoesNotContain(GameSessionState.StartFailed, states);
+
+        monitor.EndTermination(terminated: true);
+        Assert.Equal(GameSessionState.Exited, monitor.State);
+        Assert.Null(monitor.LastSessionExit);
+    }
+
+    [Fact]
     public async Task Termination_WhenRunningAndSucceeded_ImmediatelyTransitionsToExitedWithoutMissedPolls()
     {
         var tracker = new FakeTracker { HasLive = true };

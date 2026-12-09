@@ -215,10 +215,10 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     /// 无人接住（Register→BeginSession 之间）时由本循环收尾定论。宿主还活着就再等
     /// 一拍——它是唯一能宣布终局的另一方。
     /// </summary>
-    private async Task WatchStartingAsync(CancellationToken cancellationToken)
+    private async Task WatchStartingAsync(long version, CancellationToken cancellationToken)
     {
         var names = knownExeNames;
-        while (true)
+        while (!cancellationToken.IsCancellationRequested)
         {
             IReadOnlyList<string>? running;
             try
@@ -235,6 +235,11 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
                 running = null;
             }
 
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
             if (running is null)
             {
                 // 未知（超时或枚举失败）不是「没在跑」的证据：这一拍不参与任何判定。
@@ -248,13 +253,13 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
 
             if (ContainsFamilyMember(running, names))
             {
-                EnterRunning();
+                EnterRunning(version);
                 return;
             }
 
-            if (State != GameSessionState.Starting)
+            if (!IsCurrentWatch(version, GameSessionState.Starting))
             {
-                // 退出事件已把会话带入终态；轮询让位。
+                // 退出事件、主动终止或新会话已使本轮看护失效；轮询让位。
                 return;
             }
 
@@ -262,7 +267,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
             {
                 // 宿主已亡且退出事件发生在订阅之前：刚刚这轮扫描仍不见家族，
                 // 即定论启动失败（退出信息可能缺，VM 报「退出码 -1」）。
-                Transition(GameSessionState.StartFailed, gameProcessTracker.LastExit);
+                Transition(version, GameSessionState.StartFailed, gameProcessTracker.LastExit);
                 return;
             }
 
@@ -280,11 +285,11 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     /// <see cref="MissedScansBeforeExited"/> 轮不可见即判定退出；单个缺席轮（枚举抖动、
     /// 游戏短暂自重启）不认账。
     /// </summary>
-    private async Task WatchRunningAsync(CancellationToken cancellationToken)
+    private async Task WatchRunningAsync(long version, CancellationToken cancellationToken)
     {
         var names = knownExeNames;
         var missedScans = 0;
-        while (State == GameSessionState.Running)
+        while (!cancellationToken.IsCancellationRequested && IsCurrentWatch(version, GameSessionState.Running))
         {
             IReadOnlyList<string>? running;
             try
@@ -299,6 +304,11 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
             {
                 // 枚举没有答案不是「没在跑」的证据：这一拍不计入缺席。
                 running = null;
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
             }
 
             if (running is null)
@@ -319,7 +329,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
             {
                 // 家族确实不见了。退出信息无从归属（宿主的退出码属于宿主，不属于这一刻），
                 // 按无退出码的「游戏已退出」呈现。
-                Transition(GameSessionState.Exited, exit: null);
+                Transition(version, GameSessionState.Exited, exit: null);
                 return;
             }
 
@@ -484,15 +494,28 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     }
 
     /// <summary>家族首次现身（或宿主退出核实后仍在跑）时进入运行期看护。</summary>
-    private void EnterRunning()
+    private void EnterRunning(long expectedVersion)
     {
-        Transition(GameSessionState.Running, exit: null);
         lock (gate)
         {
-            if (state == GameSessionState.Running)
+            if (expectedVersion != sessionVersion || isTerminating || state != GameSessionState.Starting)
             {
-                StartRunningWatchLocked();
+                return;
             }
+
+            state = GameSessionState.Running;
+            lastSessionExit = null;
+            StartRunningWatchLocked();
+        }
+
+        RaiseStateChanged();
+    }
+
+    private bool IsCurrentWatch(long expectedVersion, GameSessionState expectedState)
+    {
+        lock (gate)
+        {
+            return expectedVersion == sessionVersion && !isTerminating && state == expectedState;
         }
     }
 
@@ -500,7 +523,8 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     {
         CancelWatchLocked();
         watchCancellation = new CancellationTokenSource();
-        _ = WatchStartingAsync(watchCancellation.Token);
+        var version = sessionVersion;
+        _ = WatchStartingAsync(version, watchCancellation.Token);
     }
 
     /// <summary>只在已持有 <see cref="gate"/> 时调用；替换前先取消旧看护（两态共用一个槽位）。</summary>
@@ -508,14 +532,17 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     {
         CancelWatchLocked();
         watchCancellation = new CancellationTokenSource();
-        _ = WatchRunningAsync(watchCancellation.Token);
+        var version = sessionVersion;
+        _ = WatchRunningAsync(version, watchCancellation.Token);
     }
 
-    private void Transition(GameSessionState nextState, GameLaunchExitInfo? exit)
+    private void Transition(long expectedVersion, GameSessionState nextState, GameLaunchExitInfo? exit)
     {
         lock (gate)
         {
-            if (state is not (GameSessionState.Starting or GameSessionState.Running))
+            if (expectedVersion != sessionVersion
+                || isTerminating
+                || state is not (GameSessionState.Starting or GameSessionState.Running))
             {
                 return;
             }
