@@ -184,8 +184,7 @@ internal sealed class GameOperationJourney : IDisposable
 
     /// <summary>
     /// 会话看护判成「启动失败」后的呈现规则（ADR-035）：先恢复窗口再报错——Toast 渲染在
-    /// 窗口内，窗口还最小化在托盘就等于没报。退出码原样透传，不做成败解读之外的修辞；
-    /// 游戏的「正常退出」不走这里，只在状态行静默更新。
+    /// 窗口内，窗口还最小化在托盘就等于没报。退出码原样透传，不做成败解读之外的修辞。
     /// </summary>
     public void NotifySessionStartFailed(GameLaunchExitInfo? exit)
     {
@@ -196,6 +195,21 @@ internal sealed class GameOperationJourney : IDisposable
             $"Session monitor: the host process exited with code {exit?.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"} "
             + $"after {exit?.Duration.TotalSeconds.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"} s "
             + "and the game process family never appeared.");
+    }
+
+    /// <summary>
+    /// 会话看护判成「游戏已退出」后的窗口恢复规则（ADR-035 2026-12-09 修订）：
+    /// 启动后窗口策略为最小化时自动还原窗口，不弹 Toast；其余策略保持静默。
+    /// </summary>
+    public void NotifySessionExited(LauncherStatusSnapshot? snapshot)
+    {
+        if (string.Equals(
+            snapshot?.Settings.AfterLaunchBehavior,
+            AfterLaunchBehaviors.Minimize,
+            StringComparison.Ordinal))
+        {
+            host.Present(new GameOperationPresentation.Window(GameOperationWindowAction.Show));
+        }
     }
 
     /// <summary>
@@ -226,10 +240,22 @@ internal sealed class GameOperationJourney : IDisposable
                 return;
             }
 
-            if (running.Count == 0 && !hasActiveSession)
+            if (running.Count == 0)
             {
-                toastService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
-                return;
+                if (sessionMonitor.State == GameSessionState.Running)
+                {
+                    // 实时扫描已包含被跟踪宿主与整族进程：确认无运行中进程时立即收敛会话态，
+                    // 避免在看护轮询窗口内把用户卡在「终止游戏」确认框上。
+                    sessionMonitor.MarkExitedIfRunning();
+                    toastService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
+                    return;
+                }
+
+                if (!hasActiveSession)
+                {
+                    toastService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
+                    return;
+                }
             }
 
             var message = running.Count > 0

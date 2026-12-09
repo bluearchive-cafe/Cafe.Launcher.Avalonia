@@ -1605,12 +1605,17 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void SessionStateChanged_WhenExited_UpdatesTheLineSilently()
+    public void SessionStateChanged_WhenExitedAndAfterLaunchBehaviorIsKeepOpen_UpdatesTheLineSilently()
     {
-        // 游戏正常退出不打扰（用户裁定）：不恢复窗口、不弹 Toast，只换状态行。
+        // 启动后策略非最小化时，游戏正常退出不恢复窗口、不弹 Toast，只换状态行。
         var context = CreateContext();
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.Ready,
+            Settings = new LauncherSettings { AfterLaunchBehavior = AfterLaunchBehaviors.KeepOpen }
+        });
         var notifications = SubscribeToasts(context);
-        context.ViewModel.ShowRequested += () => throw new InvalidOperationException("a normal exit must not restore the window");
+        context.ViewModel.ShowRequested += () => throw new InvalidOperationException("KeepOpen exit must not restore the window");
         context.SessionMonitor.Transition(GameSessionState.Running);
         notifications.Clear();
 
@@ -1618,6 +1623,34 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
             GameSessionState.Exited,
             new Cafe.Launcher.Core.Services.GameRuntime.GameLaunchExitInfo(0, TimeSpan.FromHours(2), DateTimeOffset.Now, "umu"));
 
+        Assert.Equal(
+            context.Localizer.F(LocalizationKeys.GameSessionExited, 0),
+            context.ViewModel.GameSessionStateText);
+        Assert.True(context.ViewModel.IsGameSessionVisible);
+        Assert.Empty(notifications);
+    }
+
+    [Fact]
+    public void SessionStateChanged_WhenExitedAndAfterLaunchBehaviorIsMinimize_RestoresWindowWithoutToasts()
+    {
+        // 启动后策略为最小化时，游戏退出后自动还原窗口，仍不弹 Toast（ADR-035 2026-12-09 修订）。
+        var context = CreateContext();
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.Ready,
+            Settings = new LauncherSettings { AfterLaunchBehavior = AfterLaunchBehaviors.Minimize }
+        });
+        var notifications = SubscribeToasts(context);
+        var showRequested = false;
+        context.ViewModel.ShowRequested += () => showRequested = true;
+        context.SessionMonitor.Transition(GameSessionState.Running);
+        notifications.Clear();
+
+        context.SessionMonitor.Transition(
+            GameSessionState.Exited,
+            new Cafe.Launcher.Core.Services.GameRuntime.GameLaunchExitInfo(0, TimeSpan.FromHours(2), DateTimeOffset.Now, "umu"));
+
+        Assert.True(showRequested);
         Assert.Equal(
             context.Localizer.F(LocalizationKeys.GameSessionExited, 0),
             context.ViewModel.GameSessionStateText);

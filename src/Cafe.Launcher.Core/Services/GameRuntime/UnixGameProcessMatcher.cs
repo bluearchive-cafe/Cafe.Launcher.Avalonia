@@ -76,11 +76,90 @@ internal static class UnixGameProcessMatcher
             return new UnixProcessMatch(DisplayName(record, query), UnixProcessMatchSignal.MappedInstallFile);
         }
 
-        if (GameProcessNames.BelongsToFamily(record.Comm, query.KnownNames))
+        if (GameProcessNames.BelongsToFamily(record.Comm, query.KnownNames)
+            && !HasConflictingOwnership(record, query))
         {
             return new UnixProcessMatch(
                 GameProcessNames.WithoutExtension(record.Comm),
                 UnixProcessMatchSignal.TruncatedNameFamily);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 弱信号（comm 名字家族）回退前检查反向归属证据：若进程带有其他游戏的所有权标记、其他
+    /// <c>WINEPREFIX</c>，或已映射／启动了位于 <see cref="UnixGameProcessQuery.InstallDirectory"/>
+    /// 之外的同名游戏可执行文件（如 Steam Proton 国际服 <c>BlueArchive.exe</c>），明确排除。
+    /// </summary>
+    private static bool HasConflictingOwnership(UnixProcessRecord record, UnixGameProcessQuery query)
+    {
+        if (!string.IsNullOrWhiteSpace(query.GameId)
+            && record.Environment.TryGetValue(OwnershipMarkerKey, out var marker)
+            && marker.Length > 0
+            && !string.Equals(marker, query.GameId, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.PrefixPath)
+            && record.Environment.TryGetValue(WinePrefixKey, out var prefix)
+            && prefix.Length > 0
+            && !PathEquals(prefix, query.PrefixPath))
+        {
+            return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(query.InstallDirectory))
+        {
+            return false;
+        }
+
+        // 前置分支已确认没有任何映射落在 InstallDirectory 下；此时若映射了同族可执行文件，必属外部安装。
+        if (record.MappedFiles.Any(file => GameProcessNames.BelongsToFamily(file, query.KnownNames)))
+        {
+            return true;
+        }
+
+        foreach (var argument in record.Arguments)
+        {
+            var trimmed = UnquoteArgument(argument);
+            if (!GameProcessNames.BelongsToFamily(trimmed, query.KnownNames))
+            {
+                continue;
+            }
+
+            if (TryExtractUnixPath(trimmed) is { } unixPath && !IsUnder(unixPath, query.InstallDirectory))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string UnquoteArgument(string value)
+    {
+        var trimmed = value.Trim();
+        return trimmed.Length >= 2 && trimmed[0] == '"' && trimmed[^1] == '"'
+            ? trimmed[1..^1].Trim()
+            : trimmed;
+    }
+
+    private static string? TryExtractUnixPath(string argument)
+    {
+        if (argument.StartsWith(UnixSeparator))
+        {
+            return argument;
+        }
+
+        // Wine/Proton 默认将 Z:\ 映射到 Linux 根目录 /。
+        if (argument.Length >= 3
+            && (argument[0] == 'Z' || argument[0] == 'z')
+            && argument[1] == ':'
+            && (argument[2] == '\\' || argument[2] == '/'))
+        {
+            return argument[2..].Replace('\\', UnixSeparator);
         }
 
         return null;

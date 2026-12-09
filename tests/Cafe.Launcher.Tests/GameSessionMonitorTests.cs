@@ -541,6 +541,27 @@ public sealed class GameSessionMonitorTests
     }
 
     [Fact]
+    public void MarkExitedIfRunning_TransitionsRunningToExitedAndIgnoresStarting()
+    {
+        var tracker = new FakeTracker { HasLive = true };
+        using var monitor = CreateMonitor(tracker, NeverRunning(), CountingDelay(0));
+        var states = new CallbackRecorder<GameSessionState>();
+        monitor.StateChanged += () => states.Add(monitor.State);
+
+        monitor.BeginSession(GameRuntimeRunners.Umu, Family);
+        monitor.MarkExitedIfRunning();
+        Assert.Equal(GameSessionState.Starting, monitor.State);
+
+        monitor.BeginSession(GameRuntimeRunners.Native, Family);
+        Assert.Equal(GameSessionState.Running, monitor.State);
+
+        monitor.MarkExitedIfRunning();
+        Assert.Equal(GameSessionState.Exited, monitor.State);
+        Assert.Null(monitor.LastSessionExit);
+        Assert.Equal(GameSessionState.Exited, states[^1]);
+    }
+
+    [Fact]
     public void TrackedProcessExited_AfterTerminalState_DoesNothing()
     {
         var tracker = new FakeTracker();

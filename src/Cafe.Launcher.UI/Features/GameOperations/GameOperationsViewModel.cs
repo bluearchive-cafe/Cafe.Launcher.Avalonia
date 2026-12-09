@@ -720,6 +720,11 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             // 规则在旅程里（ADR-035）：先恢复窗口再报错，报错文案与状态行同源。
             journey.NotifySessionStartFailed(sessionMonitor.LastSessionExit);
         }
+        else if (sessionMonitor.State == GameSessionState.Exited)
+        {
+            // 启动后窗口策略为最小化时，游戏退出后自动还原窗口（ADR-035 2026-12-09 修订）。
+            journey.NotifySessionExited(currentSnapshot);
+        }
     }
 
     /// <summary>

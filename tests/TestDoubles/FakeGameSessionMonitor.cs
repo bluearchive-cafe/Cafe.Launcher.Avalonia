@@ -62,6 +62,17 @@ internal sealed class FakeGameSessionMonitor : IGameSessionMonitor
         }
     }
 
+    public int MarkExitedIfRunningCallCount { get; private set; }
+
+    public void MarkExitedIfRunning()
+    {
+        MarkExitedIfRunningCallCount++;
+        if (State == GameSessionState.Running)
+        {
+            Transition(GameSessionState.Exited, exit: null);
+        }
+    }
+
     public void Transition(GameSessionState state, GameLaunchExitInfo? exit = null)
     {
         if (State == state)

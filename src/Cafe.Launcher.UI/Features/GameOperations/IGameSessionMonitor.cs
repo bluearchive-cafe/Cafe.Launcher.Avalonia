@@ -74,4 +74,11 @@ internal interface IGameSessionMonitor
     /// resumes watching when termination failed or remained incomplete.
     /// </summary>
     void EndTermination(bool terminated);
+
+    /// <summary>
+    /// Immediately reconciles a <see cref="GameSessionState.Running"/> session to
+    /// <see cref="GameSessionState.Exited"/> when an authoritative process scan already
+    /// confirmed that neither the tracked host nor any game family process is running.
+    /// </summary>
+    void MarkExitedIfRunning();
 }

@@ -266,6 +266,24 @@ public sealed class GameOperationJourneyTests
     }
 
     [Fact]
+    public async Task RequestTerminateGameAsync_WhenScanEmptyAndSessionRunning_ReconcilesToExitedWithoutConfirmation()
+    {
+        var context = CreateContext();
+        context.Executor.FindRunningGameResult = [];
+        context.SessionMonitor.Transition(GameSessionState.Running);
+        var notifications = context.SubscribeToasts();
+
+        await context.Journey.RequestTerminateGameAsync(CreateSnapshot());
+
+        Assert.Null(context.Host.TerminateGameConfirmationShown);
+        Assert.Equal(1, context.SessionMonitor.MarkExitedIfRunningCallCount);
+        Assert.Equal(GameSessionState.Exited, context.SessionMonitor.State);
+        Assert.Contains(notifications, toast =>
+            toast.Severity == ToastSeverity.Info
+            && toast.Message == context.Localizer.T(LocalizationKeys.TerminateGameNotRunning));
+    }
+
+    [Fact]
     public async Task RequestTerminateGameAsync_WhenScanTimesOutAndSessionIdle_ShowsScanUnavailableWarning()
     {
         var context = CreateContext();
@@ -415,6 +433,44 @@ public sealed class GameOperationJourneyTests
                 toast.Message,
                 context.Localizer.F(LocalizationKeys.GameSessionStartFailed, -1),
                 StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void NotifySessionExited_WhenAfterLaunchBehaviorIsMinimize_RestoresWindowSilently()
+    {
+        var context = CreateContext();
+        var notifications = context.SubscribeToasts();
+        var snapshot = CreateSnapshot(afterLaunchBehavior: AfterLaunchBehaviors.Minimize);
+
+        context.Journey.NotifySessionExited(snapshot);
+
+        Assert.True(context.Host.ShowRequested);
+        Assert.Empty(notifications);
+    }
+
+    [Theory]
+    [InlineData(AfterLaunchBehaviors.KeepOpen)]
+    [InlineData(AfterLaunchBehaviors.Exit)]
+    public void NotifySessionExited_WhenAfterLaunchBehaviorIsNotMinimize_DoesNotRestoreWindow(string behavior)
+    {
+        var context = CreateContext();
+        var notifications = context.SubscribeToasts();
+        var snapshot = CreateSnapshot(afterLaunchBehavior: behavior);
+
+        context.Journey.NotifySessionExited(snapshot);
+
+        Assert.False(context.Host.ShowRequested);
+        Assert.Empty(notifications);
+    }
+
+    [Fact]
+    public void NotifySessionExited_WhenSnapshotMissing_DoesNotRestoreWindow()
+    {
+        var context = CreateContext();
+
+        context.Journey.NotifySessionExited(null);
+
+        Assert.False(context.Host.ShowRequested);
     }
 
     [Fact]

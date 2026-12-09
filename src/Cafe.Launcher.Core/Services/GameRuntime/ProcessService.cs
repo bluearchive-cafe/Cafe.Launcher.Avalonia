@@ -46,14 +46,15 @@ public static class ProcessService
                 query.KnownExeNames,
                 query.InstallDirectory,
                 Process.GetProcesses,
-                TryReadProcessImagePath,
+                ProbeProcessImagePath,
+                IsDeadSnapshotProcess,
                 cancellationToken);
         return Task.FromResult(matches);
     }
 
     /// <summary>
     /// 终止属于 <paramref name="query"/> 的运行中游戏进程（Windows 走系统快照名字家族并排除可读路径位于
-    /// 安装目录之外的同名进程，macOS 走系统快照名字家族，Linux 经 <c>/proc</c> 按启动器所有权标记、安装目录
+    /// 安装目录之外的同名进程与零线程僵尸进程，macOS 走系统快照名字家族，Linux 经 <c>/proc</c> 按启动器所有权标记、安装目录
     /// 映射与名字家族），绝不终止当前启动器进程。
     /// 整体枚举失败向上传播；逐进程访问被拒写入 <see cref="GameProcessTerminationResult.FailedProcessNames"/>，
     /// 在扫描与终止之间已退出的进程按已终止处理。
@@ -71,7 +72,8 @@ public static class ProcessService
                 query.KnownExeNames ?? [],
                 query.InstallDirectory,
                 Process.GetProcesses,
-                TryReadProcessImagePath,
+                ProbeProcessImagePath,
+                IsDeadSnapshotProcess,
                 KillProcess,
                 Environment.ProcessId,
                 cancellationToken);
@@ -88,6 +90,7 @@ public static class ProcessService
             installDirectory: null,
             enumerateProcesses,
             static _ => null,
+            static _ => false,
             cancellationToken);
 
     /// <summary>系统快照扫描（含安装目录归属过滤）；枚举与镜像路径读取入口均可替换。</summary>
@@ -96,6 +99,38 @@ public static class ProcessService
         string? installDirectory,
         Func<Process[]> enumerateProcesses,
         Func<Process, string?> tryReadImagePath,
+        CancellationToken cancellationToken) =>
+        FindRunningExeNamesBySnapshot(
+            knownNames,
+            installDirectory,
+            enumerateProcesses,
+            tryReadImagePath,
+            static _ => false,
+            cancellationToken);
+
+    /// <summary>系统快照扫描（含安装目录归属与僵尸进程过滤）；枚举、镜像路径读取与存活判定均可替换。</summary>
+    internal static IReadOnlyList<string> FindRunningExeNamesBySnapshot(
+        IReadOnlyList<string> knownNames,
+        string? installDirectory,
+        Func<Process[]> enumerateProcesses,
+        Func<Process, string?> tryReadImagePath,
+        Func<Process, bool> isDeadProcess,
+        CancellationToken cancellationToken) =>
+        FindRunningExeNamesBySnapshot(
+            knownNames,
+            installDirectory,
+            enumerateProcesses,
+            process => ProcessImagePathProbe.FromNullablePath(tryReadImagePath(process)),
+            isDeadProcess,
+            cancellationToken);
+
+    /// <summary>系统快照扫描（区分路径命中、不可读与进程已退出）；枚举、路径探测与存活判定均可替换。</summary>
+    internal static IReadOnlyList<string> FindRunningExeNamesBySnapshot(
+        IReadOnlyList<string> knownNames,
+        string? installDirectory,
+        Func<Process[]> enumerateProcesses,
+        Func<Process, ProcessImagePathProbe> probeImagePath,
+        Func<Process, bool> isDeadProcess,
         CancellationToken cancellationToken)
     {
         var matches = new List<string>();
@@ -113,7 +148,20 @@ public static class ProcessService
                     continue;
                 }
 
-                if (hasInstallDirectory && !MatchesInstallDirectory(tryReadImagePath(process), installDirectory))
+                if (isDeadProcess(process))
+                {
+                    continue;
+                }
+
+                var imageProbe = probeImagePath(process);
+                if (imageProbe.Status == ProcessImagePathProbeStatus.ProcessExited)
+                {
+                    continue;
+                }
+
+                if (hasInstallDirectory
+                    && imageProbe.Status == ProcessImagePathProbeStatus.Found
+                    && !MatchesInstallDirectory(imageProbe.ImagePath, installDirectory))
                 {
                     continue;
                 }
@@ -140,6 +188,7 @@ public static class ProcessService
             installDirectory: null,
             enumerateProcesses,
             static _ => null,
+            static _ => false,
             killProcess,
             currentProcessId,
             cancellationToken);
@@ -150,6 +199,46 @@ public static class ProcessService
         string? installDirectory,
         Func<Process[]> enumerateProcesses,
         Func<Process, string?> tryReadImagePath,
+        Func<Process, ProcessKillOutcome> killProcess,
+        int currentProcessId,
+        CancellationToken cancellationToken) =>
+        TerminateBySnapshot(
+            knownNames,
+            installDirectory,
+            enumerateProcesses,
+            tryReadImagePath,
+            static _ => false,
+            killProcess,
+            currentProcessId,
+            cancellationToken);
+
+    /// <summary>按系统快照终止属于安装目录的存活名字家族进程；枚举、镜像路径读取、存活判定与终止入口均可替换。</summary>
+    internal static GameProcessTerminationResult TerminateBySnapshot(
+        IReadOnlyList<string> knownNames,
+        string? installDirectory,
+        Func<Process[]> enumerateProcesses,
+        Func<Process, string?> tryReadImagePath,
+        Func<Process, bool> isDeadProcess,
+        Func<Process, ProcessKillOutcome> killProcess,
+        int currentProcessId,
+        CancellationToken cancellationToken) =>
+        TerminateBySnapshot(
+            knownNames,
+            installDirectory,
+            enumerateProcesses,
+            process => ProcessImagePathProbe.FromNullablePath(tryReadImagePath(process)),
+            isDeadProcess,
+            killProcess,
+            currentProcessId,
+            cancellationToken);
+
+    /// <summary>按系统快照终止属于安装目录的存活名字家族进程（区分路径命中、不可读与进程已退出）。</summary>
+    internal static GameProcessTerminationResult TerminateBySnapshot(
+        IReadOnlyList<string> knownNames,
+        string? installDirectory,
+        Func<Process[]> enumerateProcesses,
+        Func<Process, ProcessImagePathProbe> probeImagePath,
+        Func<Process, bool> isDeadProcess,
         Func<Process, ProcessKillOutcome> killProcess,
         int currentProcessId,
         CancellationToken cancellationToken)
@@ -186,7 +275,20 @@ public static class ProcessService
                     continue;
                 }
 
-                if (hasInstallDirectory && !MatchesInstallDirectory(tryReadImagePath(process), installDirectory))
+                if (isDeadProcess(process))
+                {
+                    continue;
+                }
+
+                var imageProbe = probeImagePath(process);
+                if (imageProbe.Status == ProcessImagePathProbeStatus.ProcessExited)
+                {
+                    continue;
+                }
+
+                if (hasInstallDirectory
+                    && imageProbe.Status == ProcessImagePathProbeStatus.Found
+                    && !MatchesInstallDirectory(imageProbe.ImagePath, installDirectory))
                 {
                     continue;
                 }
@@ -468,18 +570,65 @@ public static class ProcessService
             }
 
             var image = NormalizeComparablePath(processImagePath);
-            if (image.Length <= root.Length
-                || !image.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            if (IsPathUnderRoot(image, root))
             {
-                return false;
+                return true;
             }
 
-            var boundary = image[root.Length];
-            return boundary == Path.DirectorySeparatorChar || boundary == Path.AltDirectorySeparatorChar;
+            // 安装目录可能是符号链接、NTFS Junction 或 subst 虚拟盘，而内核返回的是解析后的真实路径。
+            var resolvedRoot = TryResolveRealDirectoryPath(root);
+            return resolvedRoot is not null && IsPathUnderRoot(image, resolvedRoot);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return true;
+        }
+    }
+
+    private static bool IsPathUnderRoot(string image, string root)
+    {
+        if (image.Length <= root.Length
+            || !image.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var boundary = image[root.Length];
+        return boundary == Path.DirectorySeparatorChar || boundary == Path.AltDirectorySeparatorChar;
+    }
+
+    private static string? TryResolveRealDirectoryPath(string normalizedRoot)
+    {
+        try
+        {
+            var candidate = normalizedRoot;
+            if (OperatingSystem.IsWindows())
+            {
+                var expandedSubst = TryExpandWindowsSubstPath(candidate);
+                if (!string.IsNullOrWhiteSpace(expandedSubst))
+                {
+                    candidate = NormalizeComparablePath(expandedSubst)
+                        .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                }
+            }
+
+            if (Directory.Exists(candidate))
+            {
+                var resolved = new DirectoryInfo(candidate).ResolveLinkTarget(returnFinalTarget: true);
+                if (resolved is not null)
+                {
+                    candidate = NormalizeComparablePath(resolved.FullName)
+                        .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                }
+            }
+
+            return !string.Equals(candidate, normalizedRoot, StringComparison.OrdinalIgnoreCase) && candidate.Length > 0
+                ? candidate
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
         }
     }
 
@@ -499,26 +648,68 @@ public static class ProcessService
     }
 
     /// <summary>
-    /// 仅在 Windows 上以最小查询权限读取进程完整镜像路径；反作弊保护拒绝访问或进程已退出时返回 null，
-    /// 由调用方回退到名字家族判据。非 Windows 平台返回 null（macOS 游戏运行于兼容层，镜像路径不在游戏目录内）。
+    /// Windows 进程快照里的已退出或僵尸进程（例如反作弊/驱动持有句柄导致进程对象滞留，实测
+    /// <c>Threads.Count == 0</c> 且 <c>QueryFullProcessImageNameW</c> 返回 <c>ERROR_GEN_FAILURE</c>）
+    /// 不再拥有任何存活线程，不能继续视作运行中游戏。<c>TryHasExited</c> 在访问被拒时返回 false，
+    /// 不影响受反作弊保护的存活进程。
     /// </summary>
-    private static string? TryReadProcessImagePath(Process process)
+    private static bool IsDeadSnapshotProcess(Process process)
     {
         if (!OperatingSystem.IsWindows())
         {
-            return null;
+            return false;
+        }
+
+        if (TryHasExited(process))
+        {
+            return true;
+        }
+
+        try
+        {
+            return process.Threads.Count == 0;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 仅在 Windows 上探测进程完整镜像路径：优先以最小查询权限调用 <c>QueryFullProcessImageNameW</c>；
+    /// 句柄被拒绝时尝试通过 <c>NtQuerySystemInformation(SystemProcessIdInformation)</c> 从内核直接读取
+    /// 镜像路径（不依赖 <c>OpenProcess</c>，可穿透句柄降权）；明确检测到进程已不存在或正在终止时返回
+    /// <see cref="ProcessImagePathProbeStatus.ProcessExited"/>，其余不可读场景回退名字家族判据。
+    /// 非 Windows 平台返回不可读（macOS 游戏运行于兼容层，镜像路径不在游戏目录内）。
+    /// </summary>
+    private static ProcessImagePathProbe ProbeProcessImagePath(Process process)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return ProcessImagePathProbe.Unreadable();
         }
 
         var processId = TryReadProcessId(process);
         if (!processId.HasValue)
         {
-            return null;
+            return ProcessImagePathProbe.ProcessExited();
         }
 
         var handle = OpenProcess(ProcessQueryLimitedInformation, bInheritHandle: false, processId.Value);
         if (handle == IntPtr.Zero)
         {
-            return null;
+            var openError = Marshal.GetLastWin32Error();
+            if (openError == ErrorInvalidParameter)
+            {
+                return ProcessImagePathProbe.ProcessExited();
+            }
+
+            if (openError == ErrorAccessDenied)
+            {
+                return ProbeProcessImagePathFromKernel(processId.Value);
+            }
+
+            return ProcessImagePathProbe.Unreadable();
         }
 
         try
@@ -530,18 +721,27 @@ public static class ProcessService
                 var size = (uint)buffer.Length;
                 if (QueryFullProcessImageNameW(handle, 0, buffer, ref size))
                 {
-                    return size > 0 ? new string(buffer, 0, (int)size) : null;
+                    return size > 0
+                        ? ProcessImagePathProbe.Found(new string(buffer, 0, (int)size))
+                        : ProcessImagePathProbe.Unreadable();
                 }
 
-                if (Marshal.GetLastWin32Error() != ErrorInsufficientBuffer)
+                var queryError = Marshal.GetLastWin32Error();
+                if (queryError == ErrorInsufficientBuffer)
                 {
-                    return null;
+                    capacity *= 2;
+                    continue;
                 }
 
-                capacity *= 2;
+                if (queryError is ErrorGenFailure or ErrorPartialCopy && TryHasExited(process))
+                {
+                    return ProcessImagePathProbe.ProcessExited();
+                }
+
+                return ProbeProcessImagePathFromKernel(processId.Value);
             }
 
-            return null;
+            return ProcessImagePathProbe.Unreadable();
         }
         finally
         {
@@ -549,9 +749,189 @@ public static class ProcessService
         }
     }
 
+    private static ProcessImagePathProbe ProbeProcessImagePathFromKernel(int processId)
+    {
+        var capacityBytes = 1024;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var buffer = Marshal.AllocHGlobal(capacityBytes);
+            try
+            {
+                var info = new SystemProcessIdInformation
+                {
+                    ProcessId = new IntPtr(processId),
+                    ImageName = new UnicodeString
+                    {
+                        Length = 0,
+                        MaximumLength = (ushort)Math.Min(capacityBytes, ushort.MaxValue),
+                        Buffer = buffer
+                    }
+                };
+
+                var status = NtQuerySystemInformation(
+                    SystemProcessIdInformationClass,
+                    ref info,
+                    Marshal.SizeOf<SystemProcessIdInformation>(),
+                    out _);
+
+                if (status == StatusInfoLengthMismatch && info.ImageName.MaximumLength > capacityBytes)
+                {
+                    capacityBytes = info.ImageName.MaximumLength;
+                    continue;
+                }
+
+                if (status is StatusInvalidCid or StatusProcessIsTerminating)
+                {
+                    return ProcessImagePathProbe.ProcessExited();
+                }
+
+                if (status < 0 || info.ImageName.Length == 0)
+                {
+                    return ProcessImagePathProbe.Unreadable();
+                }
+
+                var ntPath = Marshal.PtrToStringUni(info.ImageName.Buffer, info.ImageName.Length / 2);
+                if (string.IsNullOrWhiteSpace(ntPath))
+                {
+                    return ProcessImagePathProbe.Unreadable();
+                }
+
+                var dosPath = TryMapNtDevicePath(ntPath, GetWindowsDriveDeviceMappings());
+                return string.IsNullOrWhiteSpace(dosPath)
+                    ? ProcessImagePathProbe.Unreadable()
+                    : ProcessImagePathProbe.Found(dosPath);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        return ProcessImagePathProbe.Unreadable();
+    }
+
+    /// <summary>将 Windows 内核 NT 设备路径（如 <c>\Device\HarddiskVolume3\...</c>）转换为盘符或 UNC 路径。</summary>
+    internal static string? TryMapNtDevicePath(
+        string? ntPath,
+        IReadOnlyList<(string Drive, string DevicePrefix)> driveMappings)
+    {
+        if (string.IsNullOrWhiteSpace(ntPath))
+        {
+            return null;
+        }
+
+        if (ntPath.StartsWith(@"\Device\Mup\", StringComparison.OrdinalIgnoreCase))
+        {
+            return @"\\" + ntPath[12..];
+        }
+
+        if (ntPath.StartsWith(@"\??\", StringComparison.Ordinal))
+        {
+            return ntPath[4..];
+        }
+
+        foreach (var (drive, devicePrefix) in driveMappings)
+        {
+            if (string.IsNullOrWhiteSpace(drive) || string.IsNullOrWhiteSpace(devicePrefix))
+            {
+                continue;
+            }
+
+            if (ntPath.Equals(devicePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return drive;
+            }
+
+            if (ntPath.Length > devicePrefix.Length
+                && ntPath.StartsWith(devicePrefix, StringComparison.OrdinalIgnoreCase)
+                && ntPath[devicePrefix.Length] == '\\')
+            {
+                return drive + ntPath[devicePrefix.Length..];
+            }
+        }
+
+        return null;
+    }
+
+    private static IReadOnlyList<(string Drive, string DevicePrefix)> GetWindowsDriveDeviceMappings()
+    {
+        var mappings = new List<(string Drive, string DevicePrefix)>();
+        foreach (var logicalDrive in Directory.GetLogicalDrives())
+        {
+            var drive = logicalDrive.TrimEnd('\\');
+            if (drive.Length != 2 || drive[1] != ':')
+            {
+                continue;
+            }
+
+            var target = TryQueryDosDeviceTarget(drive);
+            if (!string.IsNullOrWhiteSpace(target)
+                && target.StartsWith(@"\Device\", StringComparison.OrdinalIgnoreCase))
+            {
+                mappings.Add((drive, target.TrimEnd('\\')));
+            }
+        }
+
+        return mappings;
+    }
+
+    private static string? TryExpandWindowsSubstPath(string path)
+    {
+        if (path.Length < 2 || path[1] != ':')
+        {
+            return null;
+        }
+
+        var drive = path[..2];
+        var target = TryQueryDosDeviceTarget(drive);
+        if (string.IsNullOrWhiteSpace(target) || !target.StartsWith(@"\??\", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var mappedRoot = target[4..].TrimEnd('\\');
+        return mappedRoot.Length == 0 ? null : mappedRoot + path[2..];
+    }
+
+    private static string? TryQueryDosDeviceTarget(string drive)
+    {
+        var buffer = new char[1024];
+        var length = QueryDosDeviceW(drive, buffer, (uint)buffer.Length);
+        if (length == 0)
+        {
+            return null;
+        }
+
+        var end = Array.IndexOf(buffer, '\0', 0, (int)Math.Min(length, (uint)buffer.Length));
+        return end > 0 ? new string(buffer, 0, end) : null;
+    }
+
     private const uint ProcessQueryLimitedInformation = 0x1000;
+    private const int ErrorAccessDenied = 5;
+    private const int ErrorGenFailure = 31;
+    private const int ErrorInvalidParameter = 87;
     private const int ErrorInsufficientBuffer = 122;
+    private const int ErrorPartialCopy = 299;
     private const int MaxWindowsImagePathCapacity = 32768;
+    private const int SystemProcessIdInformationClass = 0x58;
+    private const int StatusInfoLengthMismatch = unchecked((int)0xC0000004);
+    private const int StatusInvalidCid = unchecked((int)0xC000000B);
+    private const int StatusProcessIsTerminating = unchecked((int)0xC000010A);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct UnicodeString
+    {
+        public ushort Length;
+        public ushort MaximumLength;
+        public IntPtr Buffer;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SystemProcessIdInformation
+    {
+        public IntPtr ProcessId;
+        public UnicodeString ImageName;
+    }
 
     // 经典 DllImport：不使用指针封送，允许项目保持 AllowUnsafeBlocks=false。
     [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
@@ -570,10 +950,44 @@ public static class ProcessService
         [Out] char[] lpExeName,
         ref uint lpdwSize);
 
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true, CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint QueryDosDeviceW(
+        string lpDeviceName,
+        [Out] char[] lpTargetPath,
+        uint ucchMax);
+
+    [DllImport("ntdll.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int NtQuerySystemInformation(
+        int systemInformationClass,
+        ref SystemProcessIdInformation systemInformation,
+        int systemInformationLength,
+        out int returnLength);
+
     [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(IntPtr hObject);
+}
+
+internal enum ProcessImagePathProbeStatus
+{
+    Found,
+    Unreadable,
+    ProcessExited
+}
+
+internal readonly record struct ProcessImagePathProbe(ProcessImagePathProbeStatus Status, string? ImagePath)
+{
+    public static ProcessImagePathProbe Found(string path) => new(ProcessImagePathProbeStatus.Found, path);
+
+    public static ProcessImagePathProbe Unreadable() => new(ProcessImagePathProbeStatus.Unreadable, null);
+
+    public static ProcessImagePathProbe ProcessExited() => new(ProcessImagePathProbeStatus.ProcessExited, null);
+
+    public static ProcessImagePathProbe FromNullablePath(string? path) =>
+        string.IsNullOrWhiteSpace(path) ? Unreadable() : Found(path);
 }
 
 internal readonly record struct ProcessKillOutcome(bool Succeeded, string? FailureReason)

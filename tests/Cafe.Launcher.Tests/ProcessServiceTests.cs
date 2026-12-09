@@ -120,6 +120,120 @@ public sealed class ProcessServiceTests
     }
 
     [Fact]
+    public void FindRunningExeNamesBySnapshot_WhenProcessIsDeadZombie_ExcludesIt()
+    {
+        using var root = TestDirectory.Create();
+        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
+        using var current = Process.GetCurrentProcess();
+
+        var names = ProcessService.FindRunningExeNamesBySnapshot(
+            [current.ProcessName],
+            installDir,
+            () => [Process.GetCurrentProcess()],
+            _ => null,
+            _ => true,
+            CancellationToken.None);
+
+        Assert.Empty(names);
+    }
+
+    [Fact]
+    public void TerminateBySnapshot_WhenProcessIsDeadZombie_SkipsItAndReturnsNotRunning()
+    {
+        using var root = TestDirectory.Create();
+        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
+        using var current = Process.GetCurrentProcess();
+        var killCalls = 0;
+
+        var result = ProcessService.TerminateBySnapshot(
+            [current.ProcessName],
+            installDir,
+            () => [Process.GetCurrentProcess()],
+            _ => null,
+            _ => true,
+            _ =>
+            {
+                killCalls++;
+                return ProcessKillOutcome.Terminated();
+            },
+            currentProcessId: -1,
+            CancellationToken.None);
+
+        Assert.Equal(0, killCalls);
+        Assert.Equal(GameProcessTerminationStatus.NotRunning, result.Status);
+        Assert.Empty(result.TerminatedProcessNames);
+    }
+
+    [Fact]
+    public void FindRunningExeNamesBySnapshot_WhenImagePathProbeReportsProcessExited_ExcludesIt()
+    {
+        using var root = TestDirectory.Create();
+        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
+        using var current = Process.GetCurrentProcess();
+
+        var names = ProcessService.FindRunningExeNamesBySnapshot(
+            [current.ProcessName],
+            installDir,
+            () => [Process.GetCurrentProcess()],
+            _ => ProcessImagePathProbe.ProcessExited(),
+            _ => false,
+            CancellationToken.None);
+
+        Assert.Empty(names);
+    }
+
+    [Fact]
+    public void TerminateBySnapshot_WhenImagePathProbeReportsProcessExited_SkipsItAndReturnsNotRunning()
+    {
+        using var root = TestDirectory.Create();
+        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
+        using var current = Process.GetCurrentProcess();
+        var killCalls = 0;
+
+        var result = ProcessService.TerminateBySnapshot(
+            [current.ProcessName],
+            installDir,
+            () => [Process.GetCurrentProcess()],
+            _ => ProcessImagePathProbe.ProcessExited(),
+            _ => false,
+            _ =>
+            {
+                killCalls++;
+                return ProcessKillOutcome.Terminated();
+            },
+            currentProcessId: -1,
+            CancellationToken.None);
+
+        Assert.Equal(0, killCalls);
+        Assert.Equal(GameProcessTerminationStatus.NotRunning, result.Status);
+        Assert.Empty(result.TerminatedProcessNames);
+    }
+
+    [Fact]
+    public void TryMapNtDevicePath_MapsVolumeUncAndDosPrefixPathsWithBoundaryChecks()
+    {
+        var mappings = new (string Drive, string DevicePrefix)[]
+        {
+            ("C:", @"\Device\HarddiskVolume3"),
+            ("D:", @"\Device\HarddiskVolume30")
+        };
+
+        Assert.Equal(
+            @"C:\Steam\BlueArchive\BlueArchive.exe",
+            ProcessService.TryMapNtDevicePath(@"\Device\HarddiskVolume3\Steam\BlueArchive\BlueArchive.exe", mappings));
+        Assert.Equal(
+            @"D:\Games\BlueArchive_JP\BlueArchive.exe",
+            ProcessService.TryMapNtDevicePath(@"\Device\HarddiskVolume30\Games\BlueArchive_JP\BlueArchive.exe", mappings));
+        Assert.Equal(
+            @"\\server\share\BlueArchive.exe",
+            ProcessService.TryMapNtDevicePath(@"\Device\Mup\server\share\BlueArchive.exe", mappings));
+        Assert.Equal(
+            @"E:\Games\BlueArchive.exe",
+            ProcessService.TryMapNtDevicePath(@"\??\E:\Games\BlueArchive.exe", mappings));
+        Assert.Null(ProcessService.TryMapNtDevicePath(@"\Device\HarddiskVolume99\BlueArchive.exe", mappings));
+    }
+
+    [Fact]
     public void TerminateBySnapshot_WhenKnownNamesEmpty_ReturnsNotRunningWithoutEnumerating()
     {
         var enumerated = false;

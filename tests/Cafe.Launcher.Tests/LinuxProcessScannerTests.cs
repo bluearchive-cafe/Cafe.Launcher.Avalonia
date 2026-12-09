@@ -151,6 +151,22 @@ public sealed class LinuxProcessScannerTests
     }
 
     [Fact]
+    public void SelectRunning_WhenForeignSteamProcessMatchesComm_ExcludesByMappedFilesAndArguments()
+    {
+        var steamByMaps = Record(
+            "BlueArchive.exe",
+            ["BlueArchive.exe"],
+            mappedFiles: ["/home/u/.local/share/Steam/steamapps/common/BlueArchive/BlueArchive.exe"]);
+        var steamByWineArg = Record(
+            "BlueArchive.exe",
+            ["wine64-preloader", @"Z:\home\u\.local\share\Steam\steamapps\common\BlueArchive\BlueArchive.exe"]);
+        var query = new RunningGameQuery(Family, InstallDirectory: "/games/BlueArchive_JP");
+
+        Assert.Empty(LinuxProcessScanner.SelectRunning([steamByMaps, steamByWineArg], query));
+        Assert.Empty(LinuxProcessScanner.SelectMatchingProcesses([steamByMaps, steamByWineArg], query, excludedProcessId: null));
+    }
+
+    [Fact]
     public void SelectRunning_WhenNothingIdentifiesAProcess_ReturnsEmpty()
     {
         var unrelated = Record("vim", ["vim", "/games/BlueArchive/BlueArchive.exe"]);

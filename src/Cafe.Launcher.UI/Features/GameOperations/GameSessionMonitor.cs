@@ -228,6 +228,24 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
         }
     }
 
+    public void MarkExitedIfRunning()
+    {
+        lock (gate)
+        {
+            if (isTerminating || state != GameSessionState.Running)
+            {
+                return;
+            }
+
+            CancelWatchLocked();
+            sessionVersion++;
+            state = GameSessionState.Exited;
+            lastSessionExit = null;
+        }
+
+        RaiseStateChanged();
+    }
+
     public void Dispose()
     {
         lock (gate)
