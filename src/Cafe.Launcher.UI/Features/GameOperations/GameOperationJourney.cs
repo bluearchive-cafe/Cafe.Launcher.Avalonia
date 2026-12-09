@@ -124,7 +124,10 @@ internal sealed class GameOperationJourney : IDisposable
                 await diagnostics.MessageAsync("GameLaunch", launchDiagnostic);
                 // 会话看护从这一刻接管「游戏到底起没起来」：原生启动时宿主即游戏，
                 // 运行器启动时要等游戏进程家族现身（ADR-035）。
-                sessionMonitor.BeginSession(launchResult.RunnerId ?? "", launchResult.KnownExeNames);
+                sessionMonitor.BeginSession(
+                    launchResult.RunnerId ?? "",
+                    launchResult.KnownExeNames,
+                    snapshot.LocalGame.GamePath);
                 await ApplyAfterLaunchBehaviorAsync(snapshot.Settings.AfterLaunchBehavior);
             }
             else

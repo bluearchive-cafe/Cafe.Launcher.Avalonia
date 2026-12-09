@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -36,16 +38,23 @@ public static class ProcessService
         cancellationToken.ThrowIfCancellationRequested();
 
         // Linux 走 /proc：comm 被内核截断，改以启动器所有权标记为主、安装目录 maps 与家族名为辅
-        // （ADR-036）。其余平台维持按进程快照的名字家族扫描。
+        // （ADR-036）。Windows 走系统快照名字家族，并在可读出镜像路径时排除安装目录之外的同名进程
+        // （如 Steam 国际服 BlueArchive.exe），反作弊保护导致路径不可读时回退名字家族。
         var matches = OperatingSystem.IsLinux()
             ? LinuxProcessScanner.Scan(query, cancellationToken)
-            : FindRunningExeNamesBySnapshot(query.KnownExeNames, Process.GetProcesses, cancellationToken);
+            : FindRunningExeNamesBySnapshot(
+                query.KnownExeNames,
+                query.InstallDirectory,
+                Process.GetProcesses,
+                TryReadProcessImagePath,
+                cancellationToken);
         return Task.FromResult(matches);
     }
 
     /// <summary>
-    /// 终止属于 <paramref name="query"/> 的运行中游戏进程（Windows/macOS 走系统快照名字家族，
-    /// Linux 经 <c>/proc</c> 按启动器所有权标记、安装目录映射与名字家族），绝不终止当前启动器进程。
+    /// 终止属于 <paramref name="query"/> 的运行中游戏进程（Windows 走系统快照名字家族并排除可读路径位于
+    /// 安装目录之外的同名进程，macOS 走系统快照名字家族，Linux 经 <c>/proc</c> 按启动器所有权标记、安装目录
+    /// 映射与名字家族），绝不终止当前启动器进程。
     /// 整体枚举失败向上传播；逐进程访问被拒写入 <see cref="GameProcessTerminationResult.FailedProcessNames"/>，
     /// 在扫描与终止之间已退出的进程按已终止处理。
     /// </summary>
@@ -58,7 +67,14 @@ public static class ProcessService
 
         var result = OperatingSystem.IsLinux()
             ? TerminateByLinuxScan(query, "/proc", KillProcessById, Environment.ProcessId, cancellationToken)
-            : TerminateBySnapshot(query.KnownExeNames ?? [], Process.GetProcesses, KillProcess, Environment.ProcessId, cancellationToken);
+            : TerminateBySnapshot(
+                query.KnownExeNames ?? [],
+                query.InstallDirectory,
+                Process.GetProcesses,
+                TryReadProcessImagePath,
+                KillProcess,
+                Environment.ProcessId,
+                cancellationToken);
         return Task.FromResult(result);
     }
 
@@ -66,10 +82,25 @@ public static class ProcessService
     internal static IReadOnlyList<string> FindRunningExeNamesBySnapshot(
         IReadOnlyList<string> knownNames,
         Func<Process[]> enumerateProcesses,
+        CancellationToken cancellationToken) =>
+        FindRunningExeNamesBySnapshot(
+            knownNames,
+            installDirectory: null,
+            enumerateProcesses,
+            static _ => null,
+            cancellationToken);
+
+    /// <summary>系统快照扫描（含安装目录归属过滤）；枚举与镜像路径读取入口均可替换。</summary>
+    internal static IReadOnlyList<string> FindRunningExeNamesBySnapshot(
+        IReadOnlyList<string> knownNames,
+        string? installDirectory,
+        Func<Process[]> enumerateProcesses,
+        Func<Process, string?> tryReadImagePath,
         CancellationToken cancellationToken)
     {
         var matches = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hasInstallDirectory = !string.IsNullOrWhiteSpace(installDirectory);
         // 一次快照走完；整体枚举失败必须与成功扫描但没有匹配区分。
         foreach (var process in enumerateProcesses())
         {
@@ -77,9 +108,17 @@ public static class ProcessService
             using (process)
             {
                 var name = TryReadProcessName(process);
-                if (name.Length > 0
-                    && GameProcessNames.BelongsToFamily(name, knownNames)
-                    && seen.Add(name))
+                if (name.Length == 0 || !GameProcessNames.BelongsToFamily(name, knownNames))
+                {
+                    continue;
+                }
+
+                if (hasInstallDirectory && !MatchesInstallDirectory(tryReadImagePath(process), installDirectory))
+                {
+                    continue;
+                }
+
+                if (seen.Add(name))
                 {
                     matches.Add(name);
                 }
@@ -93,6 +132,24 @@ public static class ProcessService
     internal static GameProcessTerminationResult TerminateBySnapshot(
         IReadOnlyList<string> knownNames,
         Func<Process[]> enumerateProcesses,
+        Func<Process, ProcessKillOutcome> killProcess,
+        int currentProcessId,
+        CancellationToken cancellationToken) =>
+        TerminateBySnapshot(
+            knownNames,
+            installDirectory: null,
+            enumerateProcesses,
+            static _ => null,
+            killProcess,
+            currentProcessId,
+            cancellationToken);
+
+    /// <summary>按系统快照终止属于安装目录的名字家族进程；枚举、镜像路径读取与终止入口均可替换。</summary>
+    internal static GameProcessTerminationResult TerminateBySnapshot(
+        IReadOnlyList<string> knownNames,
+        string? installDirectory,
+        Func<Process[]> enumerateProcesses,
+        Func<Process, string?> tryReadImagePath,
         Func<Process, ProcessKillOutcome> killProcess,
         int currentProcessId,
         CancellationToken cancellationToken)
@@ -110,6 +167,7 @@ public static class ProcessService
         var diagnostics = new List<string>();
         var terminatedCount = 0;
         var failedCount = 0;
+        var hasInstallDirectory = !string.IsNullOrWhiteSpace(installDirectory);
 
         try
         {
@@ -124,6 +182,11 @@ public static class ProcessService
 
                 var name = TryReadProcessName(process);
                 if (name.Length == 0 || !GameProcessNames.BelongsToFamily(name, knownNames))
+                {
+                    continue;
+                }
+
+                if (hasInstallDirectory && !MatchesInstallDirectory(tryReadImagePath(process), installDirectory))
                 {
                     continue;
                 }
@@ -382,6 +445,135 @@ public static class ProcessService
             return "";
         }
     }
+
+    /// <summary>
+    /// 判断候选进程的可执行文件路径是否归属于 <paramref name="installDirectory"/>。
+    /// 未提供安装目录、或路径因反作弊保护无法读取时返回 true（回退名字家族判据，ADR-032）；
+    /// 仅当明确读出进程镜像路径且其位于安装目录之外时返回 false，以排除 Steam 国际服等同可执行文件名的进程。
+    /// </summary>
+    internal static bool MatchesInstallDirectory(string? processImagePath, string? installDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(installDirectory) || string.IsNullOrWhiteSpace(processImagePath))
+        {
+            return true;
+        }
+
+        try
+        {
+            var root = NormalizeComparablePath(installDirectory)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (root.Length == 0)
+            {
+                return true;
+            }
+
+            var image = NormalizeComparablePath(processImagePath);
+            if (image.Length <= root.Length
+                || !image.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var boundary = image[root.Length];
+            return boundary == Path.DirectorySeparatorChar || boundary == Path.AltDirectorySeparatorChar;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return true;
+        }
+    }
+
+    private static string NormalizeComparablePath(string path)
+    {
+        var trimmed = path.Trim();
+        if (trimmed.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = @"\\" + trimmed[8..];
+        }
+        else if (trimmed.StartsWith(@"\\?\", StringComparison.Ordinal))
+        {
+            trimmed = trimmed[4..];
+        }
+
+        return Path.GetFullPath(trimmed);
+    }
+
+    /// <summary>
+    /// 仅在 Windows 上以最小查询权限读取进程完整镜像路径；反作弊保护拒绝访问或进程已退出时返回 null，
+    /// 由调用方回退到名字家族判据。非 Windows 平台返回 null（macOS 游戏运行于兼容层，镜像路径不在游戏目录内）。
+    /// </summary>
+    private static string? TryReadProcessImagePath(Process process)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        var processId = TryReadProcessId(process);
+        if (!processId.HasValue)
+        {
+            return null;
+        }
+
+        var handle = OpenProcess(ProcessQueryLimitedInformation, bInheritHandle: false, processId.Value);
+        if (handle == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            var capacity = 512;
+            while (capacity <= MaxWindowsImagePathCapacity)
+            {
+                var buffer = new char[capacity];
+                var size = (uint)buffer.Length;
+                if (QueryFullProcessImageNameW(handle, 0, buffer, ref size))
+                {
+                    return size > 0 ? new string(buffer, 0, (int)size) : null;
+                }
+
+                if (Marshal.GetLastWin32Error() != ErrorInsufficientBuffer)
+                {
+                    return null;
+                }
+
+                capacity *= 2;
+            }
+
+            return null;
+        }
+        finally
+        {
+            _ = CloseHandle(handle);
+        }
+    }
+
+    private const uint ProcessQueryLimitedInformation = 0x1000;
+    private const int ErrorInsufficientBuffer = 122;
+    private const int MaxWindowsImagePathCapacity = 32768;
+
+    // 经典 DllImport：不使用指针封送，允许项目保持 AllowUnsafeBlocks=false。
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern IntPtr OpenProcess(
+        uint dwDesiredAccess,
+        [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle,
+        int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true, CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryFullProcessImageNameW(
+        IntPtr hProcess,
+        uint dwFlags,
+        [Out] char[] lpExeName,
+        ref uint lpdwSize);
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr hObject);
 }
 
 internal readonly record struct ProcessKillOutcome(bool Succeeded, string? FailureReason)

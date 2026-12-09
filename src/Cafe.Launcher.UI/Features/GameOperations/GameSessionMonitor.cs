@@ -36,7 +36,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     internal static readonly TimeSpan DefaultScanTimeout = RunningGameGate.DefaultScanTimeout;
 
     private readonly IGameProcessTracker gameProcessTracker;
-    private readonly Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyList<string>>> scanRunningExeNames;
+    private readonly Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> scanRunningGameProcesses;
     private readonly Func<TimeSpan, CancellationToken, Task> delayAsync;
     private readonly ILauncherDiagnostics? diagnostics;
     private readonly TimeSpan scanTimeout;
@@ -48,10 +48,10 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     private long sessionVersion;
     private bool isTerminating;
     private GameLaunchExitInfo? lastSessionExit;
-    private IReadOnlyList<string> knownExeNames = [];
+    private RunningGameQuery sessionQuery = new([]);
 
     public GameSessionMonitor(IGameProcessTracker gameProcessTracker, ILauncherDiagnostics? diagnostics = null)
-        : this(gameProcessTracker, ProcessService.FindRunningExeNamesAsync, diagnostics)
+        : this(gameProcessTracker, ProcessService.FindRunningGameProcessesAsync, static (delay, token) => Task.Delay(delay, token), diagnostics)
     {
     }
 
@@ -75,12 +75,40 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
         Func<TimeSpan, CancellationToken, Task> delayAsync,
         ILauncherDiagnostics? diagnostics = null,
         TimeSpan? scanTimeout = null)
+        : this(
+            gameProcessTracker,
+            (query, token) =>
+            {
+                ArgumentNullException.ThrowIfNull(scanRunningExeNames);
+                return scanRunningExeNames(query.KnownExeNames, token);
+            },
+            delayAsync,
+            diagnostics,
+            scanTimeout)
+    {
+        ArgumentNullException.ThrowIfNull(scanRunningExeNames);
+    }
+
+    internal static GameSessionMonitor CreateForQueryScan(
+        IGameProcessTracker gameProcessTracker,
+        Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> scanRunningGameProcesses,
+        Func<TimeSpan, CancellationToken, Task> delayAsync,
+        ILauncherDiagnostics? diagnostics = null,
+        TimeSpan? scanTimeout = null) =>
+        new(gameProcessTracker, scanRunningGameProcesses, delayAsync, diagnostics, scanTimeout);
+
+    private GameSessionMonitor(
+        IGameProcessTracker gameProcessTracker,
+        Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> scanRunningGameProcesses,
+        Func<TimeSpan, CancellationToken, Task> delayAsync,
+        ILauncherDiagnostics? diagnostics = null,
+        TimeSpan? scanTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(gameProcessTracker);
-        ArgumentNullException.ThrowIfNull(scanRunningExeNames);
+        ArgumentNullException.ThrowIfNull(scanRunningGameProcesses);
         ArgumentNullException.ThrowIfNull(delayAsync);
         this.gameProcessTracker = gameProcessTracker;
-        this.scanRunningExeNames = scanRunningExeNames;
+        this.scanRunningGameProcesses = scanRunningGameProcesses;
         this.delayAsync = delayAsync;
         this.diagnostics = diagnostics;
         this.scanTimeout = scanTimeout ?? DefaultScanTimeout;
@@ -114,7 +142,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
 
     public event Action? StateChanged;
 
-    public void BeginSession(string runnerId, IReadOnlyList<string> knownExeNames)
+    public void BeginSession(string runnerId, IReadOnlyList<string> knownExeNames, string? installDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(knownExeNames);
 
@@ -131,7 +159,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
                 ? GameSessionState.Running
                 : GameSessionState.Starting;
             lastSessionExit = null;
-            this.knownExeNames = knownExeNames;
+            sessionQuery = new RunningGameQuery(knownExeNames, installDirectory);
             if (state == GameSessionState.Starting)
             {
                 StartStartingWatchLocked();
@@ -215,15 +243,15 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     /// 无人接住（Register→BeginSession 之间）时由本循环收尾定论。宿主还活着就再等
     /// 一拍——它是唯一能宣布终局的另一方。
     /// </summary>
-    private async Task WatchStartingAsync(long version, CancellationToken cancellationToken)
+    private async Task WatchStartingAsync(long version, RunningGameQuery query, CancellationToken cancellationToken)
     {
-        var names = knownExeNames;
+        var names = query.KnownExeNames;
         while (!cancellationToken.IsCancellationRequested)
         {
             IReadOnlyList<string>? running;
             try
             {
-                running = await ScanAsync(names, cancellationToken).ConfigureAwait(false);
+                running = await ScanAsync(query, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -285,16 +313,16 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     /// <see cref="MissedScansBeforeExited"/> 轮不可见即判定退出；单个缺席轮（枚举抖动、
     /// 游戏短暂自重启）不认账。
     /// </summary>
-    private async Task WatchRunningAsync(long version, CancellationToken cancellationToken)
+    private async Task WatchRunningAsync(long version, RunningGameQuery query, CancellationToken cancellationToken)
     {
-        var names = knownExeNames;
+        var names = query.KnownExeNames;
         var missedScans = 0;
         while (!cancellationToken.IsCancellationRequested && IsCurrentWatch(version, GameSessionState.Running))
         {
             IReadOnlyList<string>? running;
             try
             {
-                running = await ScanAsync(names, cancellationToken).ConfigureAwait(false);
+                running = await ScanAsync(query, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -343,6 +371,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     private void OnTrackedProcessExited()
     {
         long version;
+        RunningGameQuery query;
         var exit = gameProcessTracker.LastExit;
         GameSessionState current;
         lock (gate)
@@ -355,6 +384,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
 
             current = state;
             version = sessionVersion;
+            query = sessionQuery;
             if (current is not (GameSessionState.Starting or GameSessionState.Running))
             {
                 return;
@@ -372,7 +402,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
 
         if (current == GameSessionState.Running)
         {
-            _ = ConfirmExitAfterHostExitAsync(version, exit);
+            _ = ConfirmExitAfterHostExitAsync(version, query, exit);
             return;
         }
 
@@ -384,13 +414,13 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     /// 参数里的另一个可执行文件，家族判据正是为它存在的（ADR-032）。还看得见就维持
     /// 运行中，看不见才报已退出；此后无句柄可订阅，「游戏是否在跑」由各闸门回答。
     /// </summary>
-    private async Task ConfirmExitAfterHostExitAsync(long version, GameLaunchExitInfo? exit)
+    private async Task ConfirmExitAfterHostExitAsync(long version, RunningGameQuery query, GameLaunchExitInfo? exit)
     {
         IReadOnlyList<string> running = [];
         var scanFailed = false;
         try
         {
-            var scan = await ScanAsync(knownExeNames, CancellationToken.None).ConfigureAwait(false);
+            var scan = await ScanAsync(query, CancellationToken.None).ConfigureAwait(false);
             if (scan is null)
             {
                 // 限时到了仍没有答案：与枚举失败同一取舍——不能据此结束会话。
@@ -407,7 +437,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
             scanFailed = true;
         }
 
-        var familyStillVisible = ContainsFamilyMember(running, knownExeNames);
+        var familyStillVisible = ContainsFamilyMember(running, query.KnownExeNames);
         lock (gate)
         {
             // 期间重新 BeginSession（version 变了）或已被带离 Running：这次核实过时，弃用。
@@ -437,11 +467,11 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     /// 枚举被挂住没有别的可见症状，日志是唯一能解释「状态为什么不动」的凭据。
     /// </summary>
     private async Task<IReadOnlyList<string>?> ScanAsync(
-        IReadOnlyList<string> names,
+        RunningGameQuery query,
         CancellationToken cancellationToken)
     {
         var running = await BoundedProcessScan.RunAsync(
-            token => scanRunningExeNames(names, token),
+            token => scanRunningGameProcesses(query, token),
             scanTimeout,
             cancellationToken).ConfigureAwait(false);
         if (running is null)
@@ -524,7 +554,8 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
         CancelWatchLocked();
         watchCancellation = new CancellationTokenSource();
         var version = sessionVersion;
-        _ = WatchStartingAsync(version, watchCancellation.Token);
+        var query = sessionQuery;
+        _ = WatchStartingAsync(version, query, watchCancellation.Token);
     }
 
     /// <summary>只在已持有 <see cref="gate"/> 时调用；替换前先取消旧看护（两态共用一个槽位）。</summary>
@@ -533,7 +564,8 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
         CancelWatchLocked();
         watchCancellation = new CancellationTokenSource();
         var version = sessionVersion;
-        _ = WatchRunningAsync(version, watchCancellation.Token);
+        var query = sessionQuery;
+        _ = WatchRunningAsync(version, query, watchCancellation.Token);
     }
 
     private void Transition(long expectedVersion, GameSessionState nextState, GameLaunchExitInfo? exit)

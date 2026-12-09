@@ -196,10 +196,12 @@ public sealed class GameOperationJourneyTests
             Validation = new ManifestValidationResult { Message = "validation ok" }
         };
 
-        await context.Journey.StartGameAsync(CreateSnapshot());
+        var snapshot = CreateSnapshot();
+        await context.Journey.StartGameAsync(snapshot);
 
         Assert.Equal(1, context.SessionMonitor.BeginSessionCallCount);
         Assert.Equal(("umu", (IReadOnlyList<string>)["BlueArchive"]), context.SessionMonitor.LastBeginSession);
+        Assert.Equal(snapshot.LocalGame.GamePath, context.SessionMonitor.LastBeginSessionInstallDirectory);
     }
 
     [Fact]

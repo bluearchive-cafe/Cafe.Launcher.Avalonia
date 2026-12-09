@@ -515,6 +515,32 @@ public sealed class GameSessionMonitorTests
     }
 
     [Fact]
+    public async Task BeginSession_ForwardsInstallDirectoryToRunningGameQuery()
+    {
+        const string installDir = @"E:\Games\YostarGames\BlueArchive_JP";
+        var observedQueries = new CallbackRecorder<RunningGameQuery>();
+        var tracker = new FakeTracker { HasLive = true };
+        using var monitor = GameSessionMonitor.CreateForQueryScan(
+            tracker,
+            (query, _) =>
+            {
+                observedQueries.Add(query);
+                return Task.FromResult<IReadOnlyList<string>>(EmptyRuns());
+            },
+            CountingDelay(1));
+
+        monitor.BeginSession(GameRuntimeRunners.Native, Family, installDir);
+        await WaitForStateAsync(monitor, GameSessionState.Exited, "无命中进程时应经两轮扫描转入已退出");
+
+        Assert.NotEmpty(observedQueries);
+        Assert.All(observedQueries, query =>
+        {
+            Assert.Equal(Family, query.KnownExeNames);
+            Assert.Equal(installDir, query.InstallDirectory);
+        });
+    }
+
+    [Fact]
     public void TrackedProcessExited_AfterTerminalState_DoesNothing()
     {
         var tracker = new FakeTracker();

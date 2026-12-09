@@ -16,7 +16,7 @@ namespace Cafe.Launcher.Testing;
 /// </summary>
 internal sealed class FakeGameSessionMonitor : IGameSessionMonitor
 {
-    private readonly List<(string RunnerId, IReadOnlyList<string> KnownExeNames)> sessions = [];
+    private readonly List<(string RunnerId, IReadOnlyList<string> KnownExeNames, string? InstallDirectory)> sessions = [];
 
     public GameSessionState State { get; private set; } = GameSessionState.Idle;
 
@@ -26,13 +26,17 @@ internal sealed class FakeGameSessionMonitor : IGameSessionMonitor
 
     /// <summary>最近一次 <see cref="BeginSession"/> 收到的 (运行器, 进程家族)，无则 null。</summary>
     public (string RunnerId, IReadOnlyList<string> KnownExeNames)? LastBeginSession =>
-        sessions.Count == 0 ? null : sessions[^1];
+        sessions.Count == 0 ? null : (sessions[^1].RunnerId, sessions[^1].KnownExeNames);
+
+    /// <summary>最近一次 <see cref="BeginSession"/> 收到的安装目录。</summary>
+    public string? LastBeginSessionInstallDirectory =>
+        sessions.Count == 0 ? null : sessions[^1].InstallDirectory;
 
     public event Action? StateChanged;
 
-    public void BeginSession(string runnerId, IReadOnlyList<string> knownExeNames)
+    public void BeginSession(string runnerId, IReadOnlyList<string> knownExeNames, string? installDirectory = null)
     {
-        sessions.Add((runnerId, knownExeNames));
+        sessions.Add((runnerId, knownExeNames, installDirectory));
         State = string.Equals(runnerId, GameRuntimeRunners.Native, StringComparison.OrdinalIgnoreCase)
             ? GameSessionState.Running
             : GameSessionState.Starting;

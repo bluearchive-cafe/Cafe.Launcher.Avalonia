@@ -31,6 +31,95 @@ public sealed class ProcessServiceTests
     }
 
     [Fact]
+    public void MatchesInstallDirectory_DistinguishesOwnedForeignSiblingAndProtectedPaths()
+    {
+        using var root = TestDirectory.Create();
+        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
+        var siblingDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP_Global");
+        var steamDir = Path.Combine(root.Path, "Steam", "steamapps", "common", "BlueArchive");
+
+        Assert.True(ProcessService.MatchesInstallDirectory(Path.Combine(installDir, "BlueArchive.exe"), installDir));
+        Assert.True(ProcessService.MatchesInstallDirectory(Path.Combine(installDir, "Sub", "xldr_BlueArchiveOnline_JP.exe"), installDir));
+        Assert.True(ProcessService.MatchesInstallDirectory(null, installDir));
+        Assert.True(ProcessService.MatchesInstallDirectory("", installDir));
+        Assert.True(ProcessService.MatchesInstallDirectory(Path.Combine(steamDir, "BlueArchive.exe"), null));
+
+        Assert.False(ProcessService.MatchesInstallDirectory(Path.Combine(steamDir, "BlueArchive.exe"), installDir));
+        Assert.False(ProcessService.MatchesInstallDirectory(Path.Combine(siblingDir, "BlueArchive.exe"), installDir));
+    }
+
+    [Fact]
+    public void FindRunningExeNamesBySnapshot_WhenImagePathIsOutsideInstallDirectory_ExcludesForeignProcess()
+    {
+        using var root = TestDirectory.Create();
+        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
+        var steamExe = Path.Combine(root.Path, "Steam", "BlueArchive", "BlueArchive.exe");
+        using var current = Process.GetCurrentProcess();
+
+        var names = ProcessService.FindRunningExeNamesBySnapshot(
+            [current.ProcessName],
+            installDir,
+            () => [Process.GetCurrentProcess()],
+            _ => steamExe,
+            CancellationToken.None);
+
+        Assert.Empty(names);
+    }
+
+    [Fact]
+    public void FindRunningExeNamesBySnapshot_WhenImagePathIsUnreadable_FallsBackToNameFamily()
+    {
+        using var root = TestDirectory.Create();
+        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
+        using var current = Process.GetCurrentProcess();
+
+        var names = ProcessService.FindRunningExeNamesBySnapshot(
+            [current.ProcessName],
+            installDir,
+            () => [Process.GetCurrentProcess()],
+            _ => null,
+            CancellationToken.None);
+
+        Assert.Equal([current.ProcessName], names);
+    }
+
+    [Fact]
+    public void TerminateBySnapshot_ExcludesForeignProcessAndKillsOwnedOrProtectedProcesses()
+    {
+        using var root = TestDirectory.Create();
+        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
+        var ownedExe = Path.Combine(installDir, "BlueArchive.exe");
+        var steamExe = Path.Combine(root.Path, "Steam", "BlueArchive", "BlueArchive.exe");
+        using var current = Process.GetCurrentProcess();
+        var paths = new Queue<string?>([steamExe, ownedExe, null]);
+        var killedIndices = new List<int>();
+        var callIndex = 0;
+
+        var result = ProcessService.TerminateBySnapshot(
+            [current.ProcessName],
+            installDir,
+            () => [Process.GetCurrentProcess(), Process.GetCurrentProcess(), Process.GetCurrentProcess()],
+            _ =>
+            {
+                callIndex++;
+                return paths.Dequeue();
+            },
+            _ =>
+            {
+                killedIndices.Add(callIndex);
+                return ProcessKillOutcome.Terminated();
+            },
+            currentProcessId: -1,
+            CancellationToken.None);
+
+        // 第 1 个进程路径落在 Steam 目录应跳过；第 2 个归属安装目录、第 3 个受保护路径不可读应终止。
+        Assert.Equal([2, 3], killedIndices);
+        Assert.Equal(GameProcessTerminationStatus.Terminated, result.Status);
+        Assert.Equal([current.ProcessName], result.TerminatedProcessNames);
+        Assert.Empty(result.FailedProcessNames);
+    }
+
+    [Fact]
     public void TerminateBySnapshot_WhenKnownNamesEmpty_ReturnsNotRunningWithoutEnumerating()
     {
         var enumerated = false;

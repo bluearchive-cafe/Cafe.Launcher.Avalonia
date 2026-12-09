@@ -57,9 +57,10 @@ internal interface IGameSessionMonitor
     /// Starts watching a freshly launched session. <paramref name="knownExeNames"/> is the
     /// game's process family (same derivation the destructive gates use); <paramref name="runnerId"/>
     /// distinguishes a native launch, where the tracked host already is the game, from a
-    /// runner launch, where the game has to be seen first.
+    /// runner launch, where the game has to be seen first; <paramref name="installDirectory"/>
+    /// scopes snapshot/proc matching to this installation when available.
     /// </summary>
-    void BeginSession(string runnerId, IReadOnlyList<string> knownExeNames);
+    void BeginSession(string runnerId, IReadOnlyList<string> knownExeNames, string? installDirectory = null);
 
     /// <summary>
     /// Pauses session watches and suppresses spurious <see cref="GameSessionState.StartFailed"/>
