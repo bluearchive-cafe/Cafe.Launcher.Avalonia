@@ -20,5 +20,19 @@ internal static class TestUserDataIsolation
         Environment.SetEnvironmentVariable(
             LauncherDataRoot.TestOverrideEnvironmentVariable,
             userDataDirectory);
+        AppDomain.CurrentDomain.ProcessExit += static (_, _) =>
+        {
+            try
+            {
+                if (Directory.Exists(userDataDirectory))
+                {
+                    Directory.Delete(userDataDirectory, recursive: true);
+                }
+            }
+            catch
+            {
+                // 进程退出阶段可能有尚未释放的日志/套接字句柄，清理失败忽略即可。
+            }
+        };
     }
 }

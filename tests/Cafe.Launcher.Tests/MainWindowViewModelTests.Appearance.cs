@@ -1,4 +1,5 @@
 ﻿using Avalonia.Media;
+using Cafe.Launcher.Testing;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Models;
@@ -73,13 +74,11 @@ public partial class MainWindowViewModelTests
         try
         {
             // 预览被 releasePreview 门控、尚未释放，期间保存不可能完成；
-            // 持续泵一小段时间，让（若实现有缺陷的）提前完成有机会暴露并即时失败。
-            var observationEnd = DateTime.UtcNow.AddMilliseconds(100);
-            while (DateTime.UtcNow < observationEnd)
-            {
-                Assert.False(saveTask.IsCompleted);
-                await Task.Delay(10);
-            }
+            // 持续观察一小段时间，让（若实现有缺陷的）提前完成有机会暴露并即时失败。
+            await TestWait.HoldsForAsync(
+                TimeSpan.FromMilliseconds(100),
+                () => !saveTask.IsCompleted,
+                "Save stayed pending while appearance preview was running");
 
             Assert.False(saveTask.IsCompleted);
         }

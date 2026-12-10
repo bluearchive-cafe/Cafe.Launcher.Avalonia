@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,23 +69,18 @@ public sealed partial class MainWindowHeadlessTests
 
         // 后台线程（真实应用中进度回调的常见来源）触发面板切换，须经 Dispatcher 汇入 UI 线程。
         await Task.Run(() => context.ViewModel.Operations.PanelMode = GameOperationPanelMode.Control);
-        var controlState = default(Border);
-        var deadline = DateTime.UtcNow.AddSeconds(3);
-        while (DateTime.UtcNow < deadline)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { });
-            controlState = context.Window.GetVisualDescendants().OfType<Border>()
-                .FirstOrDefault(control => control.Classes.Contains("operation-state")
-                    && control.Classes.Contains("control-panel"));
-            if (controlState?.IsVisible == true)
+        Border? controlState = null;
+        await HeadlessTestHost.WaitUntilAsync(
+            () =>
             {
-                break;
-            }
-
-            await Task.Delay(10);
-        }
-
-        Assert.True(controlState?.IsVisible == true, "Control state did not surface after background switch.");
+                controlState = context.Window.GetVisualDescendants().OfType<Border>()
+                    .FirstOrDefault(control => control.Classes.Contains("operation-state")
+                        && control.Classes.Contains("control-panel"));
+                return controlState?.IsVisible == true;
+            },
+            TimeSpan.FromSeconds(3),
+            "Control state did not surface after background switch.");
+        Assert.NotNull(controlState);
 
         // 运行期关闭动效：形变立即落定（自动高度、全不透明），状态本身不受影响。
         context.ViewModel.IsMotionReduced = true;
@@ -192,7 +188,7 @@ public sealed partial class MainWindowHeadlessTests
 
         // 首次打开前设置内容尚未进入可视树。锚点若在此前挂上又摘除，样式动画会停在
         // 起势帧 Opacity=0 且不回退——整页空白，只有切换分类才重建。
-        await Task.Delay(250);
+        await Task.Delay(MotionTokens.FastDuration + MotionTokens.FasterDuration);
         await Dispatcher.UIThread.InvokeAsync(() => { });
 
         context.ViewModel.WindowChrome.ToggleSettingsCommand.Execute(null);
@@ -238,7 +234,7 @@ public sealed partial class MainWindowHeadlessTests
         // 首次打开前叠层从未呈现。若锚点与「转为可见」同批次生效，样式动画会随首次
         // 布局直接落到终态——scrim 与表面都纹丝不动，只有第二次打开才播放入场。
         // 因此锚点必须在表面完成布局之后才挂上（见 MotionVisibility.Open）。
-        await Task.Delay(250);
+        await Task.Delay(MotionTokens.FastDuration + MotionTokens.FasterDuration);
         await Dispatcher.UIThread.InvokeAsync(() => { });
         context.ViewModel.WindowChrome.ToggleSettingsCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
@@ -394,19 +390,11 @@ public sealed partial class MainWindowHeadlessTests
 
     private static async Task<double> WaitUntilOperationSurfaceSettledAsync(Border surface)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(3);
-        while (DateTime.UtcNow < deadline)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { });
-            await Task.Delay(10);
-            if (double.IsNaN(surface.Height) && surface.Opacity >= 1d)
-            {
-                return surface.Bounds.Height;
-            }
-        }
-
-        Assert.Fail("Operation surface did not settle back to auto height and full opacity.");
-        return double.NaN;
+        await HeadlessTestHost.WaitUntilAsync(
+            () => double.IsNaN(surface.Height) && surface.Opacity >= 1d,
+            TimeSpan.FromSeconds(3),
+            "Operation surface did not settle back to auto height and full opacity.");
+        return surface.Bounds.Height;
     }
 
     [AvaloniaFact]

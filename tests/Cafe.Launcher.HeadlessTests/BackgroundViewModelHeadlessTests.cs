@@ -202,12 +202,15 @@ public sealed class BackgroundViewModelHeadlessTests
                 metrics.ResizeTo(new PixelSize(1000, 600));
                 // 负向断言给出远超 debounce 的观察窗并持续泵帧：若缩小误触发重解码，
                 // 它必然（50ms debounce + 调度余量）在该窗口内出现并被即时捕获。
-                var observationEnd = DateTime.UtcNow.AddMilliseconds(500);
-                while (DateTime.UtcNow < observationEnd)
-                {
-                    await Dispatcher.UIThread.InvokeAsync(() => { });
-                    await Task.Delay(25);
-                }
+                await TestWait.HoldsForAsync(
+                    TimeSpan.FromMilliseconds(500),
+                    () => ReferenceEquals(initial, viewModel.BackgroundImageSource),
+                    "Background image stayed unchanged when window shrank",
+                    tickAsync: static async () =>
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(static () => { });
+                        await Task.Delay(TestWait.PollInterval);
+                    });
 
                 Assert.Same(initial, viewModel.BackgroundImageSource);
             }

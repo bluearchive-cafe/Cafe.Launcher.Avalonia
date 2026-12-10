@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -253,10 +254,11 @@ public sealed partial class MainWindowHeadlessTests
         wizard.NextCommand.Execute(null);
         await WaitForGamePathStatusAsync(wizard, SetupWizardGamePathStatus.AvailableForInstallation);
         // 循环体本身无 await：命令一旦被门控卡住即为死循环，预算兜底快速失败。
-        var advanceDeadline = DateTime.UtcNow.AddSeconds(5);
+        var advanceStartedAt = Stopwatch.GetTimestamp();
+        var advanceTimeout = TimeSpan.FromSeconds(5);
         while (!wizard.IsLastStep)
         {
-            if (DateTime.UtcNow >= advanceDeadline)
+            if (Stopwatch.GetElapsedTime(advanceStartedAt) >= advanceTimeout)
             {
                 Assert.Fail("向导未在 5 秒预算内推进到最后一步。");
             }
@@ -295,10 +297,11 @@ public sealed partial class MainWindowHeadlessTests
             Assert.Equal(expectedSteps[index], wizard.Step);
 
             // 内层 WaitForGamePathStatusAsync 每次自带 2 秒预算，外层给足整体预算。
-            var stepAdvanceDeadline = DateTime.UtcNow.AddSeconds(10);
+            var stepAdvanceStartedAt = Stopwatch.GetTimestamp();
+            var stepAdvanceTimeout = TimeSpan.FromSeconds(10);
             while (!wizard.IsLastStep)
             {
-                if (DateTime.UtcNow >= stepAdvanceDeadline)
+                if (Stopwatch.GetElapsedTime(stepAdvanceStartedAt) >= stepAdvanceTimeout)
                 {
                     Assert.Fail("向导未在 10 秒预算内推进到最后一步。");
                 }
@@ -503,7 +506,7 @@ public sealed partial class MainWindowHeadlessTests
         await WaitUntilStepSettledAsync(steps, 0, "回退后的步骤 0");
 
         // 等过旧过渡的整段时长（退场 + 起势 + 入场 + 缓冲）：它若未被作废，会在此间换面。
-        await Task.Delay(700);
+        await Task.Delay(MotionTokens.SpatialDuration * 2 + MotionTokens.FasterDuration);
         await Dispatcher.UIThread.InvokeAsync(() => { });
 
         var visible = Assert.Single(steps, control => control.IsVisible);
@@ -588,33 +591,18 @@ public sealed partial class MainWindowHeadlessTests
     }
 
     /// <summary>入场序列（退场对半 + 起势帧 + 入场对半 + 收尾缓冲）由真实帧时钟驱动，给硬性预算防挂死。</summary>
-    private static async Task WaitUntilStepSettledAsync(List<Panel> steps, int stepIndex, string phase)
-    {
-        var settleDeadline = DateTime.UtcNow.AddSeconds(5);
-        while (true)
-        {
-            if (DateTime.UtcNow >= settleDeadline)
-            {
-                Assert.Fail($"{phase} 的入场动画未在 5 秒预算内落定。");
-            }
-
-            var settled = await Dispatcher.UIThread.InvokeAsync(() =>
+    private static Task WaitUntilStepSettledAsync(List<Panel> steps, int stepIndex, string phase) =>
+        HeadlessTestHost.WaitUntilAsync(
+            () =>
             {
                 var panel = steps[stepIndex];
                 return panel.IsVisible
                     && panel.Opacity == 1d
                     && panel.RenderTransform is TranslateTransform settledTransform
                     && settledTransform.X == 0d;
-            });
-            if (settled)
-            {
-                return;
-            }
-
-            await Dispatcher.UIThread.InvokeAsync(() => { });
-            await Task.Delay(1);
-        }
-    }
+            },
+            TimeSpan.FromSeconds(5),
+            $"{phase} 的入场动画");
 
     [AvaloniaFact]
     public void SetupWizard_StepSwitch_ResetsScrollToTop()

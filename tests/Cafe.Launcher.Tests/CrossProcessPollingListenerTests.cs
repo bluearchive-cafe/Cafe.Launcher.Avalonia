@@ -54,8 +54,10 @@ public sealed class CrossProcessPollingListenerTests
                 {
                     enteredWait.Set();
                     // 阻塞"等待"直到外部 Dispose 取消，然后上报一个"迟到"的信号。
-                    var deadline = DateTime.UtcNow.AddSeconds(5);
-                    while (listener is null || (!listener.IsCancellationRequested && DateTime.UtcNow < deadline))
+                    var startedAt = Stopwatch.GetTimestamp();
+                    var timeout = TimeSpan.FromSeconds(5);
+                    while (listener is null
+                        || (!listener.IsCancellationRequested && Stopwatch.GetElapsedTime(startedAt) < timeout))
                     {
                         Thread.Sleep(5);
                     }
