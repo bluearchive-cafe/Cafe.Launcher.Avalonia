@@ -25,6 +25,7 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
     private readonly LocalizationService localizer;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly Func<CancellationToken, Task<IReadOnlyList<LogEntryDisplay>>> entryLoader;
+    private IReadOnlyList<LogEntryDisplay>? allLoadedEntries;
     private IReadOnlyList<LogEntryDisplay> allEntries = [];
     private readonly LatestRefresh filterRefresh = new();
     private int loadedPageCount = 1;
@@ -132,7 +133,8 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
         loadedPageCount = 1;
         try
         {
-            SetLoadedEntries(await entryLoader(cancellationToken));
+            allLoadedEntries = await entryLoader(cancellationToken);
+            SetLoadedEntries(allLoadedEntries);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -153,7 +155,8 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
                 ex,
                 CancellationToken.None);
 
-            allEntries = [];
+            allLoadedEntries = null;
+            SetLoadedEntries([]);
         }
 
         ApplyFilter();
@@ -163,6 +166,7 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
     private void Close()
     {
         filterRefresh.Cancel();
+        allLoadedEntries = null;
         IsVisible = false;
     }
 
@@ -172,7 +176,9 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
         loadedPageCount++;
         try
         {
-            SetLoadedEntries(await entryLoader(cancellationToken));
+            var entries = allLoadedEntries ?? await entryLoader(cancellationToken);
+            allLoadedEntries = entries;
+            SetLoadedEntries(entries);
             ApplyFilter();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -214,7 +220,22 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
     {
         totalEntryCount = entries.Count;
         var takeCount = Math.Min(entries.Count, checked(loadedPageCount * PageSize));
-        allEntries = entries.Skip(entries.Count - takeCount).ToArray();
+        var startIndex = entries.Count - takeCount;
+        if (startIndex == 0)
+        {
+            allEntries = entries;
+        }
+        else
+        {
+            var slice = new LogEntryDisplay[takeCount];
+            for (var i = 0; i < takeCount; i++)
+            {
+                slice[i] = entries[startIndex + i];
+            }
+
+            allEntries = slice;
+        }
+
         OnPropertyChanged(nameof(HasEarlierEntries));
         LoadEarlierCommand.NotifyCanExecuteChanged();
     }
@@ -291,5 +312,6 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
 
         disposed = true;
         filterRefresh.Cancel();
+        allLoadedEntries = null;
     }
 }

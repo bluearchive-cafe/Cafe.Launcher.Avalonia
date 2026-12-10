@@ -235,9 +235,10 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
             }
 
             var algorithm = editor.Current.ThemeColorExtractionAlgorithm;
-            var colors = await Task.Run(() => ThemeColorExtractionService.ExtractPalette(
+            var colors = await ThemeColorExtractionService.ExtractPaletteAsync(
                 bitmap,
-                algorithm));
+                algorithm,
+                cancellationToken);
 
             if (cancellationToken.IsCancellationRequested || disposed)
             {
@@ -317,7 +318,10 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
     public void ApplyFrom(LauncherSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        ApplyTheme(settings.ThemeMode);
+        var willApplyColorSynchronously =
+            settings.ThemeColorMode != ThemeColorModes.Wallpaper
+            || ThemeColorPaletteItems.Count > 0;
+        themeApplier.ApplyThemeMode(settings.ThemeMode, reapplyScheme: !willApplyColorSynchronously);
         ApplyThemeColor(settings.ThemeColorMode, ColorUtils.ParseColorOrDefault(settings.CustomThemeColor));
     }
 

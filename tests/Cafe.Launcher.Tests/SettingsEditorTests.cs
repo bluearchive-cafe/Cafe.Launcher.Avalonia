@@ -385,4 +385,22 @@ public sealed class SettingsEditorTests
 
         Assert.Contains(nameof(GameRuntimeSettings.ProtonPath), propertyNames);
     }
+
+    [Fact]
+    public void CurrentPropertyChange_DoesNotRaiseCurrentReferenceChanged()
+    {
+        var editor = new SettingsEditor();
+        editor.ApplySnapshot(new LauncherSettings { Language = LauncherLanguages.Auto });
+        var editorProperties = new List<string>();
+        editor.PropertyChanged += (_, e) => editorProperties.Add(e.PropertyName ?? string.Empty);
+
+        editor.Current.Language = LauncherLanguages.Japanese;
+
+        Assert.DoesNotContain(nameof(SettingsEditor.Current), editorProperties);
+        Assert.Contains(nameof(SettingsEditor.IsDirty), editorProperties);
+
+        editorProperties.Clear();
+        editor.Discard();
+        Assert.Contains(nameof(SettingsEditor.Current), editorProperties);
+    }
 }

@@ -16,6 +16,10 @@ namespace Cafe.Launcher.UI.Services;
 /// </summary>
 public sealed class LocalizedTextCatalog : INotifyPropertyChanged, IDisposable
 {
+    private static readonly PropertyChangedEventArgs ItemIndexerChangedArgs = new("Item[]");
+    private static readonly PropertyChangedEventArgs ItemPropertyChangedArgs = new("Item");
+    private static readonly PropertyChangedEventArgs AllPropertiesChangedArgs = new(string.Empty);
+
     private readonly LocalizationService localizer;
     private bool disposed;
 
@@ -34,9 +38,9 @@ public sealed class LocalizedTextCatalog : INotifyPropertyChanged, IDisposable
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item"));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        PropertyChanged?.Invoke(this, ItemIndexerChangedArgs);
+        PropertyChanged?.Invoke(this, ItemPropertyChangedArgs);
+        PropertyChanged?.Invoke(this, AllPropertiesChangedArgs);
     }
 
     public void Dispose()
@@ -117,6 +121,7 @@ public sealed class LocalizationService
 
     public string SetLanguage(string language)
     {
+        var previousLanguage = CurrentLanguage;
         if (language == LauncherLanguages.Auto)
         {
             cultureSnapshot.Restore();
@@ -130,7 +135,11 @@ public sealed class LocalizationService
             ApplyCulture(CurrentLanguage);
         }
 
-        LanguageChanged?.Invoke(this, EventArgs.Empty);
+        if (!string.Equals(previousLanguage, CurrentLanguage, StringComparison.Ordinal))
+        {
+            LanguageChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         return CurrentLanguage;
     }
 

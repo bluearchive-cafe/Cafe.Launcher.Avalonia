@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media;
@@ -32,6 +33,39 @@ internal static class ThemeColorExtractionService
             return [];
         }
 
+        var (buffer, width, height, rowBytes) = CopyScaledBgraBuffer(bitmap, sourceSize);
+        return ExtractPaletteFromBgraBuffer(buffer, width, height, rowBytes, algorithm);
+    }
+
+    public static async Task<IReadOnlyList<Color>> ExtractPaletteAsync(
+        Bitmap bitmap,
+        string algorithm,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var sourceSize = bitmap.PixelSize;
+        if (sourceSize.Width <= 0 || sourceSize.Height <= 0)
+        {
+            return [];
+        }
+
+        var (buffer, width, height, rowBytes) = await Task.Run(
+            () => CopyScaledBgraBuffer(bitmap, sourceSize),
+            cancellationToken).ConfigureAwait(false);
+
+        return await ExtractPaletteFromBgraBufferAsync(
+            buffer,
+            width,
+            height,
+            rowBytes,
+            algorithm,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static (byte[] Buffer, int Width, int Height, int RowBytes) CopyScaledBgraBuffer(
+        Bitmap bitmap,
+        PixelSize sourceSize)
+    {
         var scale = MaxScaledSide / (double)Math.Max(sourceSize.Width, sourceSize.Height);
         var targetSize = new PixelSize(
             Math.Max(1, (int)Math.Round(sourceSize.Width * scale)),
@@ -43,13 +77,7 @@ internal static class ThemeColorExtractionService
 
         var buffer = new byte[frameBuffer.RowBytes * frameBuffer.Size.Height];
         Marshal.Copy(frameBuffer.Address, buffer, 0, buffer.Length);
-
-        return ExtractPaletteFromBgraBuffer(
-            buffer,
-            frameBuffer.Size.Width,
-            frameBuffer.Size.Height,
-            frameBuffer.RowBytes,
-            algorithm);
+        return (buffer, frameBuffer.Size.Width, frameBuffer.Size.Height, frameBuffer.RowBytes);
     }
 
     public static IReadOnlyList<Color> ExtractPaletteFromBgraBuffer(byte[] buffer, int width, int height, int rowBytes)
@@ -77,6 +105,43 @@ internal static class ThemeColorExtractionService
             return ExtractPaletteWithMaterialQuantizer(buffer, width, height, rowBytes, algorithm);
         }
 
+        return ExtractPaletteWithOctree(buffer, width, height, rowBytes);
+    }
+
+    public static Task<IReadOnlyList<Color>> ExtractPaletteFromBgraBufferAsync(
+        byte[] buffer,
+        int width,
+        int height,
+        int rowBytes,
+        string algorithm,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (width <= 0 || height <= 0 || rowBytes <= 0)
+        {
+            return Task.FromResult<IReadOnlyList<Color>>([]);
+        }
+
+        if (algorithm != ThemeColorExtractionAlgorithms.Octree)
+        {
+            return ExtractPaletteWithMaterialQuantizerAsync(
+                buffer,
+                width,
+                height,
+                rowBytes,
+                algorithm,
+                cancellationToken);
+        }
+
+        return Task.FromResult(ExtractPaletteWithOctree(buffer, width, height, rowBytes));
+    }
+
+    private static IReadOnlyList<Color> ExtractPaletteWithOctree(
+        byte[] buffer,
+        int width,
+        int height,
+        int rowBytes)
+    {
         var root = new ColorOctreeNode();
         for (var y = 0; y < height; y++)
         {
@@ -139,6 +204,73 @@ internal static class ThemeColorExtractionService
         int rowBytes,
         string algorithm)
     {
+        var pixels = ExtractFilteredPixels(buffer, width, height, rowBytes);
+        if (pixels.Count == 0)
+        {
+            return [];
+        }
+
+        var result = algorithm switch
+        {
+            ThemeColorExtractionAlgorithms.Wu =>
+                Task.Run(() => new QuantizerWu().QuantizeAsync(pixels, MaxPaletteColors))
+                    .GetAwaiter()
+                    .GetResult(),
+            ThemeColorExtractionAlgorithms.Wsmeans =>
+                QuantizerWsmeans.Quantize(
+                    pixels,
+                    MaxPaletteColors,
+                    new List<ArgbColor>(),
+                    new PointProviderLab(),
+                    maxIterations: 10,
+                    returnInputPixelToClusterPixel: false),
+            _ => Task.Run(() => new QuantizerCelebi().QuantizeAsync(pixels, MaxPaletteColors))
+                .GetAwaiter()
+                .GetResult()
+        };
+
+        return RankQuantizedColors(result);
+    }
+
+    private static async Task<IReadOnlyList<Color>> ExtractPaletteWithMaterialQuantizerAsync(
+        byte[] buffer,
+        int width,
+        int height,
+        int rowBytes,
+        string algorithm,
+        CancellationToken cancellationToken)
+    {
+        var pixels = ExtractFilteredPixels(buffer, width, height, rowBytes);
+        if (pixels.Count == 0)
+        {
+            return [];
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = algorithm switch
+        {
+            ThemeColorExtractionAlgorithms.Wu =>
+                await new QuantizerWu().QuantizeAsync(pixels, MaxPaletteColors).ConfigureAwait(false),
+            ThemeColorExtractionAlgorithms.Wsmeans =>
+                QuantizerWsmeans.Quantize(
+                    pixels,
+                    MaxPaletteColors,
+                    new List<ArgbColor>(),
+                    new PointProviderLab(),
+                    maxIterations: 10,
+                    returnInputPixelToClusterPixel: false),
+            _ => await new QuantizerCelebi().QuantizeAsync(pixels, MaxPaletteColors).ConfigureAwait(false)
+        };
+
+        return RankQuantizedColors(result);
+    }
+
+    private static List<ArgbColor> ExtractFilteredPixels(
+        byte[] buffer,
+        int width,
+        int height,
+        int rowBytes)
+    {
         var pixels = new List<ArgbColor>(width * height);
         for (var y = 0; y < height; y++)
         {
@@ -177,37 +309,16 @@ internal static class ThemeColorExtractionService
             }
         }
 
-        if (pixels.Count == 0)
-        {
-            return [];
-        }
+        return pixels;
+    }
 
-        var result = algorithm switch
-        {
-            ThemeColorExtractionAlgorithms.Wu =>
-                Task.Run(() => new QuantizerWu().QuantizeAsync(pixels, MaxPaletteColors))
-                    .GetAwaiter()
-                    .GetResult(),
-            ThemeColorExtractionAlgorithms.Wsmeans =>
-                QuantizerWsmeans.Quantize(
-                    pixels,
-                    MaxPaletteColors,
-                    new List<ArgbColor>(),
-                    new PointProviderLab(),
-                    maxIterations: 10,
-                    returnInputPixelToClusterPixel: false),
-            _ => Task.Run(() => new QuantizerCelebi().QuantizeAsync(pixels, MaxPaletteColors))
-                .GetAwaiter()
-                .GetResult()
-        };
-
-        return result.ColorToCount
+    private static Color[] RankQuantizedColors(QuantizerResult result) =>
+        result.ColorToCount
             .OrderByDescending(item => Score(ToAvaloniaColor(item.Key), item.Value))
             .ThenByDescending(item => item.Value)
             .Take(MaxPaletteColors)
             .Select(item => ToAvaloniaColor(item.Key))
             .ToArray();
-    }
 
     private static Color ToAvaloniaColor(ArgbColor color) =>
         Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue);

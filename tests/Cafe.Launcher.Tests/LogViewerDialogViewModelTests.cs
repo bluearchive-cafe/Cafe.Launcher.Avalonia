@@ -167,6 +167,45 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadEarlierCommand_AfterInitialOpen_UsesCachedEntriesWithoutReloading()
+    {
+        var entries = Enumerable.Range(0, 600)
+            .Select(index => new LogEntryDisplay
+            {
+                TimestampText = "2026-06-22 00:27:57",
+                SeverityLabel = "INFO",
+                Title = $"Entry {index:D3}",
+                Details = "",
+                Severity = LogEntrySeverity.Info
+            })
+            .ToArray();
+        var loadCount = 0;
+        var viewModel = new LogViewerDialogViewModel(
+            logger,
+            new ToastService(),
+            new LocalizationService(),
+            new LocalDiagnostics(),
+            _ =>
+            {
+                loadCount++;
+                return Task.FromResult<IReadOnlyList<LogEntryDisplay>>(entries);
+            });
+
+        await viewModel.OpenCommand.ExecuteAsync(null);
+        await viewModel.LoadEarlierCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, loadCount);
+        Assert.Equal(600, viewModel.FilteredEntries.Count);
+        Assert.Equal("Entry 000", viewModel.FilteredEntries[0].Title);
+        Assert.False(viewModel.HasEarlierEntries);
+
+        // Close clears the cache so the next Open reloads fresh entries.
+        viewModel.CloseCommand.Execute(null);
+        await viewModel.OpenCommand.ExecuteAsync(null);
+        Assert.Equal(2, loadCount);
+    }
+
+    [Fact]
     public async Task FilterText_WhenChangedAgainBeforeDebounce_CompletesLatestSearchOnly()
     {
         await File.WriteAllLinesAsync(

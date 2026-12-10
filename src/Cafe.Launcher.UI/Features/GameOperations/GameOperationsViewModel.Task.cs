@@ -23,6 +23,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     private CancellationTokenSource? installSizeCancellation;
     private long? installDownloadBytes;
     private bool taskCreateDesktopShortcut;
+    private bool suppressTaskPresentationNotifications;
 
     /// <summary>Asks the shell to reveal the non-modal task, honoring existing draft and confirmation guards.</summary>
     public event Action? TaskSurfaceRequested;
@@ -258,33 +259,57 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         await AsyncEvent.InvokeSequentiallyAsync(OpenLogViewerRequested);
     }
 
-    private void BeginTask(GameOperationKind kind, bool automatic)
+    internal void BeginTask(GameOperationKind kind, bool automatic)
     {
-        taskVersion++;
-        taskResult = null;
-        taskKind = kind;
-        taskIsInstall = kind == GameOperationKind.Download
-            && (currentSnapshot is null || currentSnapshot.RuntimeState == LauncherRuntimeState.NotInstalled);
-        taskPath = currentSnapshot?.LocalGame.GamePath ?? "";
-        IsTaskStopping = false;
-        IsInstallPreparing = false;
-        IsTaskDialogVisible = false;
-        pendingTaskNotification = false;
-        IsTaskExecuting = true;
-        StartTaskActivity();
-        RefreshTaskPresentation();
+        var previousSuppress = suppressTaskPresentationNotifications;
+        suppressTaskPresentationNotifications = true;
+        try
+        {
+            taskVersion++;
+            taskResult = null;
+            taskKind = kind;
+            taskIsInstall = kind == GameOperationKind.Download
+                && (currentSnapshot is null || currentSnapshot.RuntimeState == LauncherRuntimeState.NotInstalled);
+            taskPath = currentSnapshot?.LocalGame.GamePath ?? "";
+            IsTaskStopping = false;
+            IsInstallPreparing = false;
+            IsTaskDialogVisible = false;
+            pendingTaskNotification = false;
+            IsTaskExecuting = true;
+            StartTaskActivity();
+        }
+        finally
+        {
+            suppressTaskPresentationNotifications = previousSuppress;
+            if (!suppressTaskPresentationNotifications)
+            {
+                RefreshTaskPresentation();
+            }
+        }
     }
 
     private void CompleteTask(GameOperationResult result)
     {
         if (disposed || journey.IsShuttingDown) return;
         if (dialogs.StopConfirm.IsVisible) dialogs.StopConfirm.CancelCommand.Execute(null);
-        taskResult = result;
-        IsTaskExecuting = false;
-        IsTaskStopping = false;
-        CanPauseOperation = false;
-        taskActivityTimer?.Stop();
-        RefreshTaskPresentation();
+        var previousSuppress = suppressTaskPresentationNotifications;
+        suppressTaskPresentationNotifications = true;
+        try
+        {
+            taskResult = result;
+            IsTaskExecuting = false;
+            IsTaskStopping = false;
+            CanPauseOperation = false;
+            taskActivityTimer?.Stop();
+        }
+        finally
+        {
+            suppressTaskPresentationNotifications = previousSuppress;
+            if (!suppressTaskPresentationNotifications)
+            {
+                RefreshTaskPresentation();
+            }
+        }
         if (isTaskWindowPresenting && isTaskSurfaceUnobscured) return;
         if (!isTaskWindowPresenting) { pendingTaskNotification = true; return; }
         ShowTaskResultNotification();
@@ -378,6 +403,11 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
 
     private void RefreshTaskPresentation()
     {
+        if (suppressTaskPresentationNotifications)
+        {
+            return;
+        }
+
         RefreshFloatingTaskPresentation();
         foreach (var args in TaskPresentationProperties)
         {

@@ -77,6 +77,22 @@ public sealed class LocalizationServiceTests
         Assert.Equal(1, changeCount);
     }
 
+    [Fact]
+    public void SetLanguage_SameEffectiveLanguage_DoesNotRaiseLanguageChangedAgain()
+    {
+        var service = new LocalizationService();
+        var changeCount = 0;
+        service.LanguageChanged += (_, _) => changeCount++;
+
+        service.SetLanguage(LauncherLanguages.SimplifiedChinese);
+        service.SetLanguage(LauncherLanguages.SimplifiedChinese);
+        Assert.Equal(1, changeCount);
+
+        service.SetLanguage(LauncherLanguages.English);
+        service.SetLanguage(LauncherLanguages.English);
+        Assert.Equal(2, changeCount);
+    }
+
     [Theory]
     [InlineData(LauncherLanguages.English, "Open the launcher window", "Close the launcher process")]
     [InlineData(LauncherLanguages.SimplifiedChinese, "打开启动器窗口", "关闭启动器进程")]

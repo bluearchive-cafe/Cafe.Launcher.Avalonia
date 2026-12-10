@@ -149,4 +149,37 @@ public sealed partial class GameOperationsViewModelTests
         Assert.Empty(notices);
         Assert.False(context.ViewModel.IsTaskCardVisible);
     }
+
+    [Fact]
+    public void CheckTaskActivity_WhenPresentationStateUnchanged_DoesNotEmitRedundantNotifications()
+    {
+        var context = CreateContext();
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Downloading,
+            DownloadedSize = 100,
+            TotalSize = 1000,
+            BytesPerSecond = 100,
+            ActivitySequence = 1
+        });
+
+        var notifications = new List<string?>();
+        context.ViewModel.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        // Neither stalled nor transfer-idle: must emit zero notifications.
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+        Assert.Empty(notifications);
+
+        // Transfer becomes idle (>= 3s): zeroes speed once and refreshes floating card.
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
+        Assert.NotEmpty(notifications);
+        Assert.Equal("0B/s", context.ViewModel.ProgressSpeed);
+
+        // Subsequent ticks with speed already zeroed and still not stalled: zero notifications.
+        notifications.Clear();
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(4));
+        Assert.Empty(notifications);
+    }
 }

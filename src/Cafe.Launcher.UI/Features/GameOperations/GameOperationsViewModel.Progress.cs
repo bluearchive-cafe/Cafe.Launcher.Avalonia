@@ -116,16 +116,46 @@ internal partial class GameOperationsViewModel
     internal void CheckTaskActivity(TimeSpan idleTime, TimeSpan? transferIdleTime = null)
     {
         if (!IsTaskExecuting || IsPaused || IsTaskStopping) return;
-        IsTaskStalled = idleTime >= TimeSpan.FromSeconds(30);
-        if (taskProgress?.Stage == GameOperationStage.Downloading && (transferIdleTime ?? Stopwatch.GetElapsedTime(lastTransferActivity)) >= TimeSpan.FromSeconds(3))
+
+        var stalled = idleTime >= TimeSpan.FromSeconds(30);
+        var stallChanged = IsTaskStalled != stalled;
+        if (stallChanged)
         {
-            ProgressSpeed = $"{FileSizeFormatter.Format(0)}/s";
-            ProgressEstimated = localizer.T(LocalizationKeys.TaskEstimating);
+            IsTaskStalled = stalled;
+        }
+
+        var transferDisplayChanged = false;
+        if (taskProgress?.Stage == GameOperationStage.Downloading
+            && (transferIdleTime ?? Stopwatch.GetElapsedTime(lastTransferActivity)) >= TimeSpan.FromSeconds(3))
+        {
+            var zeroSpeed = $"{FileSizeFormatter.Format(0)}/s";
+            var estimating = localizer.T(LocalizationKeys.TaskEstimating);
+            if (!string.Equals(ProgressSpeed, zeroSpeed, StringComparison.Ordinal))
+            {
+                ProgressSpeed = zeroSpeed;
+                transferDisplayChanged = true;
+            }
+
+            if (!string.Equals(ProgressEstimated, estimating, StringComparison.Ordinal))
+            {
+                ProgressEstimated = estimating;
+                transferDisplayChanged = true;
+            }
+
             smoothedDownloadRate = 0;
         }
+
+        if (!stallChanged && !transferDisplayChanged)
+        {
+            return;
+        }
+
         RefreshFloatingTaskPresentation();
-        OnPropertyChanged(PrimaryActionTextChangedArgs);
-        OnPropertyChanged(PrimaryActionIconChangedArgs);
+        if (stallChanged)
+        {
+            OnPropertyChanged(PrimaryActionTextChangedArgs);
+            OnPropertyChanged(PrimaryActionIconChangedArgs);
+        }
     }
 
     private void ApplyFileActivity(GameOperationProgress progress)

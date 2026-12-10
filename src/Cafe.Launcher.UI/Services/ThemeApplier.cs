@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Cafe.Launcher.UI.Constants;
@@ -24,17 +26,26 @@ namespace Cafe.Launcher.UI.Services;
 /// </remarks>
 internal sealed class ThemeApplier : IDisposable
 {
+    private static readonly ThemeVariant[] ThemeVariants = [ThemeVariant.Light, ThemeVariant.Dark];
+
     private bool lastSchemeApplied;
     private string lastThemeMode = ThemeModes.System;
-    private Color lastSchemeSeed = Color.Parse(LauncherConstants.DefaultThemeColor);
-    private string lastSchemeVariant = ThemeColorVariants.TonalSpot;
-    private string lastSchemeStrategy = NeutralColorStrategies.BrandBlue;
+    private SchemeKey lastSchemeKey = new(
+        Color.Parse(LauncherConstants.DefaultThemeColor),
+        ThemeColorVariants.TonalSpot,
+        IsDark: false,
+        NeutralColorStrategies.BrandBlue);
+    private IReadOnlyDictionary<string, SolidColorBrush>? lastRoleBrushes;
+    private WeakReference<IResourceDictionary>? lastResourceTarget;
     private Application? themeApplication;
+
+    internal int SchemeBuildCount { get; private set; }
+    internal int BrushMutationCount { get; private set; }
 
     /// <summary>
     /// 应用主题模式（<see cref="ThemeModes"/>），并按新的明暗把上次落地的方案重刷一遍。
     /// </summary>
-    public void ApplyThemeMode(string themeMode)
+    public void ApplyThemeMode(string themeMode, bool reapplyScheme = true)
     {
         var themeVariant = themeMode switch
         {
@@ -47,18 +58,21 @@ internal sealed class ThemeApplier : IDisposable
         {
             EnsureThemeSubscription(application);
             lastThemeMode = themeMode;
-            application.RequestedThemeVariant = themeVariant;
+            if (!Equals(application.RequestedThemeVariant, themeVariant))
+            {
+                application.RequestedThemeVariant = themeVariant;
+            }
 
             // M3: scheme roles are theme-dependent; re-apply the last scheme so a
             // theme-mode switch updates primary/secondary/tertiary and (optionally)
             // surface roles without requiring a separate colour edit.
-            if (lastSchemeApplied)
+            if (reapplyScheme && lastSchemeApplied)
             {
                 ApplyScheme(
-                    lastSchemeSeed,
-                    lastSchemeVariant,
+                    lastSchemeKey.Seed,
+                    lastSchemeKey.Variant,
                     IsDarkTheme(themeMode),
-                    lastSchemeStrategy);
+                    lastSchemeKey.NeutralStrategy);
             }
         }
     }
@@ -95,20 +109,65 @@ internal sealed class ThemeApplier : IDisposable
             return;
         }
 
-        var scheme = MaterialSchemeGenerator.CreateScheme(seed, variant, isDark);
-        var roleBrushes = MaterialSchemeGenerator.BuildRoleBrushes(
-            scheme,
-            seedFollowingNeutrals: neutralStrategy == NeutralColorStrategies.SeedFollowing,
-            isDark: isDark);
-        foreach (var (key, brush) in roleBrushes)
+        ApplyScheme(application.Resources, seed, variant, isDark, neutralStrategy);
+    }
+
+    internal void ApplyScheme(
+        IResourceDictionary resources,
+        Color seed,
+        string variant = ThemeColorVariants.TonalSpot,
+        bool isDark = false,
+        string neutralStrategy = NeutralColorStrategies.BrandBlue)
+    {
+        var key = new SchemeKey(seed, variant, isDark, neutralStrategy);
+        var sameTarget = lastResourceTarget is not null
+            && lastResourceTarget.TryGetTarget(out var cachedTarget)
+            && ReferenceEquals(cachedTarget, resources);
+
+        IReadOnlyDictionary<string, SolidColorBrush> roleBrushes;
+        if (lastSchemeApplied && lastRoleBrushes is not null && lastSchemeKey == key)
         {
-            SetBrush(application, key, brush);
+            roleBrushes = lastRoleBrushes;
+            if (sameTarget)
+            {
+                // 同参同目标：跳过 HCT 方案重建；仅在画刷被外部改写时补齐漂移，
+                // 常规重复调用不触发任何 SolidColorBrush 写操作与 UI 重绘。
+                foreach (var (brushKey, brush) in roleBrushes)
+                {
+                    if (SetBrush(resources, brushKey, brush))
+                    {
+                        BrushMutationCount++;
+                    }
+                }
+
+                return;
+            }
+        }
+        else
+        {
+            var scheme = MaterialSchemeGenerator.CreateScheme(seed, variant, isDark);
+            roleBrushes = MaterialSchemeGenerator.BuildRoleBrushes(
+                scheme,
+                seedFollowingNeutrals: neutralStrategy == NeutralColorStrategies.SeedFollowing,
+                isDark: isDark);
+            SchemeBuildCount++;
+        }
+
+        foreach (var (brushKey, brush) in roleBrushes)
+        {
+            if (SetBrush(resources, brushKey, brush))
+            {
+                BrushMutationCount++;
+            }
         }
 
         lastSchemeApplied = true;
-        lastSchemeSeed = seed;
-        lastSchemeVariant = variant;
-        lastSchemeStrategy = neutralStrategy;
+        lastSchemeKey = key;
+        lastRoleBrushes = roleBrushes;
+        if (!sameTarget)
+        {
+            lastResourceTarget = new WeakReference<IResourceDictionary>(resources);
+        }
     }
 
     /// <summary>Resolves whether the effective theme is dark for a theme mode.</summary>
@@ -134,28 +193,38 @@ internal sealed class ThemeApplier : IDisposable
         themeApplication.ActualThemeVariantChanged += OnActualThemeVariantChanged;
     }
 
-    private static void SetBrush(Application application, string key, SolidColorBrush source)
+    private static bool SetBrush(IResourceDictionary resources, string key, SolidColorBrush source)
     {
         // Mutate in place where a brush already exists (root or per-theme
         // dictionaries), so {DynamicResource} consumers observe the change.
+        bool foundThemed = false;
         bool mutated = false;
-        foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        foreach (var variant in ThemeVariants)
         {
-            if (application.Resources.TryGetResource(key, variant, out var themed)
+            if (resources.TryGetResource(key, variant, out var themed)
                 && themed is SolidColorBrush themedBrush)
             {
-                themedBrush.Color = source.Color;
-                themedBrush.Opacity = source.Opacity;
-                mutated = true;
+                foundThemed = true;
+                if (themedBrush.Color != source.Color)
+                {
+                    themedBrush.Color = source.Color;
+                    mutated = true;
+                }
+
+                if (themedBrush.Opacity != source.Opacity)
+                {
+                    themedBrush.Opacity = source.Opacity;
+                    mutated = true;
+                }
             }
         }
 
-        if (mutated)
+        if (foundThemed)
         {
-            return;
+            return mutated;
         }
 
-        if (application.Resources.TryGetResource(
+        if (resources.TryGetResource(
                 key,
                 ThemeVariant.Default,
                 out var value)
@@ -163,12 +232,23 @@ internal sealed class ThemeApplier : IDisposable
         {
             // Generated colors already include alpha; retaining the resource's old
             // opacity would multiply it again (Primary.Soft was only ~1.4% visible).
-            brush.Color = source.Color;
-            brush.Opacity = source.Opacity;
-            return;
+            if (brush.Color != source.Color)
+            {
+                brush.Color = source.Color;
+                mutated = true;
+            }
+
+            if (brush.Opacity != source.Opacity)
+            {
+                brush.Opacity = source.Opacity;
+                mutated = true;
+            }
+
+            return mutated;
         }
 
-        application.Resources[key] = new SolidColorBrush(source.Color, source.Opacity);
+        resources[key] = new SolidColorBrush(source.Color, source.Opacity);
+        return true;
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
@@ -179,10 +259,10 @@ internal sealed class ThemeApplier : IDisposable
         }
 
         ApplyScheme(
-            lastSchemeSeed,
-            lastSchemeVariant,
+            lastSchemeKey.Seed,
+            lastSchemeKey.Variant,
             IsDarkTheme(ThemeModes.System),
-            lastSchemeStrategy);
+            lastSchemeKey.NeutralStrategy);
     }
 
     /// <summary>
@@ -196,4 +276,10 @@ internal sealed class ThemeApplier : IDisposable
             themeApplication = null;
         }
     }
+
+    private readonly record struct SchemeKey(
+        Color Seed,
+        string Variant,
+        bool IsDark,
+        string NeutralStrategy);
 }

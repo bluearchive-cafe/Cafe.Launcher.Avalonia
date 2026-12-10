@@ -458,4 +458,34 @@ public sealed partial class GameOperationsViewModelTests
         Assert.Equal(context.Localizer.T(LocalizationKeys.StartGame), context.ViewModel.PrimaryActionText);
         Assert.Equal("PlayCircle", context.ViewModel.PrimaryActionIcon);
     }
+
+    [Fact]
+    public async Task BeginTask_FromInstallPreparation_NotifiesPresentationOnceInsteadOfPerFlag()
+    {
+        var context = CreateContext();
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.NotInstalled,
+            LocalGame = new LocalInstallationState { GamePath = "target" }
+        });
+        await context.ViewModel.OpenInstallPreparationCommand.ExecuteAsync(null);
+        Assert.True(context.ViewModel.IsInstallPreparing);
+
+        var primaryActionChanges = 0;
+        var hasTaskChanges = 0;
+        context.ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(GameOperationsViewModel.PrimaryActionText))
+                primaryActionChanges++;
+            if (e.PropertyName == nameof(GameOperationsViewModel.HasTask))
+                hasTaskChanges++;
+        };
+
+        context.ViewModel.BeginTask(GameOperationKind.Download, automatic: false);
+
+        Assert.True(context.ViewModel.IsTaskExecuting);
+        Assert.False(context.ViewModel.IsInstallPreparing);
+        Assert.Equal(1, primaryActionChanges);
+        Assert.Equal(1, hasTaskChanges);
+    }
 }

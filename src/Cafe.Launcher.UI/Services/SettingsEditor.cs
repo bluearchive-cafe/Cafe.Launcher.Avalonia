@@ -137,7 +137,6 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISettingsDraftOwn
     private void OnCurrentPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         CurrentPropertyChanged?.Invoke(this, e);
-        OnPropertyChanged(nameof(Current));
         var newIsDirty = !current.HasSameSettingsState(snapshot);
         if (isDirty != newIsDirty)
         {

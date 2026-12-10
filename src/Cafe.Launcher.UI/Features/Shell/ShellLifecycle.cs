@@ -326,7 +326,7 @@ internal sealed class ShellLifecycle : IDisposable
             var snapshot = await launcherStatusSnapshotService.LoadAsync(refreshToken);
             refreshToken.ThrowIfCancellationRequested();
             currentSnapshot = snapshot;
-            await ApplySnapshotAsync(snapshot);
+            await ApplySnapshotAsync(snapshot, settingsForLanguage);
             refreshToken.ThrowIfCancellationRequested();
             return true;
         }
@@ -447,8 +447,26 @@ internal sealed class ShellLifecycle : IDisposable
         string? propertyName,
         CancellationToken cancellationToken)
     {
-        settings.Appearance.ApplyFrom(previewSettings);
-        background.ApplyBackgroundPresentation(previewSettings);
+        // ThemeColorMode / ThemeColorVariant / NeutralColorStrategy / SelectedThemeColorPaletteIndex /
+        // ThemeColorExtractionAlgorithm 已在 SettingsAppearanceViewModel 中就地落色或触发异步取色，
+        // 此处仅在整体回滚 (propertyName == null) 或由预览链路负责落色的属性变化时应用主题。
+        if (propertyName is null
+            or nameof(LauncherSettings.ThemeMode)
+            or nameof(LauncherSettings.CustomThemeColor))
+        {
+            settings.Appearance.ApplyFrom(previewSettings);
+        }
+
+        if (propertyName is null
+            or nameof(LauncherSettings.BackgroundSource)
+            or nameof(LauncherSettings.CustomBackgroundPath)
+            or nameof(LauncherSettings.BackgroundFit)
+            or nameof(LauncherSettings.BackgroundFillColor)
+            or nameof(LauncherSettings.BackgroundVideoVolume)
+            or nameof(LauncherSettings.BackgroundVideoMuted))
+        {
+            background.ApplyBackgroundPresentation(previewSettings);
+        }
 
         if (!background.IsCurrentBackgroundSelection(previewSettings)
             || propertyName is null
@@ -540,11 +558,21 @@ internal sealed class ShellLifecycle : IDisposable
         }
     }
 
-    private async Task ApplySnapshotAsync(LauncherStatusSnapshot snapshot)
+    private async Task ApplySnapshotAsync(
+        LauncherStatusSnapshot snapshot,
+        LauncherSettings preloadedSettings)
     {
         ApplySettingsSnapshot(snapshot.Settings);
-        ApplyLanguage(snapshot.Settings.Language);
-        settings.Appearance.ApplyTheme(snapshot.Settings.ThemeMode);
+        if (!string.Equals(snapshot.Settings.Language, preloadedSettings.Language, StringComparison.Ordinal))
+        {
+            ApplyLanguage(snapshot.Settings.Language);
+        }
+
+        if (!string.Equals(snapshot.Settings.ThemeMode, preloadedSettings.ThemeMode, StringComparison.Ordinal))
+        {
+            settings.Appearance.ApplyTheme(snapshot.Settings.ThemeMode);
+        }
+
         await background.UpdateBackgroundImageAsync(
             snapshot.Settings,
             snapshot,
