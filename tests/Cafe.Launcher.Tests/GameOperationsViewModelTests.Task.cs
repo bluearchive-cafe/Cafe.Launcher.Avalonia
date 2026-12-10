@@ -488,4 +488,328 @@ public sealed partial class GameOperationsViewModelTests
         Assert.Equal(1, primaryActionChanges);
         Assert.Equal(1, hasTaskChanges);
     }
+
+    [Fact]
+    public async Task CanStartInstall_WhenDiskSpaceBlocked_UnblocksForDifferentPathAndRechecksAfterCommit()
+    {
+        var context = CreateContext();
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.NotInstalled,
+            LocalGame = new LocalInstallationState { GamePath = "C:/Games/Old" }
+        });
+        context.Shell.IsInstallBlockedByDiskSpace = true;
+
+        await context.ViewModel.OpenInstallPreparationCommand.ExecuteAsync(null);
+        Assert.True(context.ViewModel.CanCommitInstall);
+        Assert.False(context.ViewModel.CanStartInstall);
+
+        context.ViewModel.InstallPathDraft = "D:/Games/New";
+        Assert.True(context.ViewModel.CanStartInstall);
+
+        context.ViewModel.CommitInstallPathAsync = _ => Task.FromResult(true);
+        await context.ViewModel.ConfirmInstallCommand.ExecuteAsync(null);
+
+        // Disk space remained blocked after commit, so install must not start.
+        Assert.Equal(0, context.Backend.InstallCallCount);
+    }
+
+    [Fact]
+    public void TaskCapabilities_ReflectSnapshotAndShellBusyState()
+    {
+        var context = CreateContext();
+
+        Assert.False(context.ViewModel.CanTerminateGame);
+        Assert.False(context.ViewModel.CanRepairGame);
+        Assert.False(context.ViewModel.CanUninstallGame);
+        Assert.True(context.ViewModel.CanUsePrimaryAction);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.Close), context.ViewModel.TaskCloseText);
+
+        context.ViewModel.ApplySnapshot(ReadySnapshot());
+        Assert.True(context.ViewModel.CanTerminateGame);
+        Assert.True(context.ViewModel.CanRepairGame);
+        Assert.True(context.ViewModel.CanUninstallGame);
+
+        context.Shell.IsBusy = true;
+        Assert.False(context.ViewModel.CanManageGame);
+        Assert.False(context.ViewModel.CanTerminateGame);
+        Assert.False(context.ViewModel.CanRepairGame);
+        Assert.False(context.ViewModel.CanUninstallGame);
+        Assert.False(context.ViewModel.CanUsePrimaryAction);
+
+        context.Shell.IsBusy = false;
+        context.ViewModel.BeginTask(GameOperationKind.Download, automatic: false);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskHide), context.ViewModel.TaskCloseText);
+        Assert.True(context.ViewModel.CanUsePrimaryAction);
+    }
+
+    [Theory]
+    [InlineData(LauncherRuntimeState.NotInstalled, GameOperationKind.Download, true, nameof(GameOperationErrorCode.None), LocalizationKeys.TaskInstallCompleted, "Check")]
+    [InlineData(LauncherRuntimeState.NotInstalled, GameOperationKind.Download, false, nameof(GameOperationErrorCode.Stopped), LocalizationKeys.TaskInstallStopped, "Stop")]
+    [InlineData(LauncherRuntimeState.NotInstalled, GameOperationKind.Download, false, nameof(GameOperationErrorCode.Network), LocalizationKeys.TaskInstallFailed, "AlertCircleOutline")]
+    [InlineData(LauncherRuntimeState.UpdateAvailable, GameOperationKind.Download, true, nameof(GameOperationErrorCode.None), LocalizationKeys.TaskUpdateCompleted, "Check")]
+    [InlineData(LauncherRuntimeState.UpdateAvailable, GameOperationKind.Download, false, nameof(GameOperationErrorCode.Stopped), LocalizationKeys.TaskUpdateStopped, "Stop")]
+    [InlineData(LauncherRuntimeState.UpdateAvailable, GameOperationKind.Download, false, nameof(GameOperationErrorCode.Network), LocalizationKeys.TaskUpdateFailed, "AlertCircleOutline")]
+    [InlineData(LauncherRuntimeState.Ready, GameOperationKind.Repair, true, nameof(GameOperationErrorCode.None), LocalizationKeys.RepairCompleted, "Check")]
+    [InlineData(LauncherRuntimeState.Ready, GameOperationKind.Repair, false, nameof(GameOperationErrorCode.Stopped), LocalizationKeys.TaskRepairStopped, "Stop")]
+    [InlineData(LauncherRuntimeState.Ready, GameOperationKind.Repair, false, nameof(GameOperationErrorCode.Network), LocalizationKeys.TaskRepairFailed, "AlertCircleOutline")]
+    public void TaskTitleAndIcon_ReflectOperationKindAndTerminalOutcome(
+        LauncherRuntimeState runtimeState,
+        GameOperationKind kind,
+        bool success,
+        string errorCodeName,
+        LocalizationKeys expectedTitleKey,
+        string expectedIcon)
+    {
+        var errorCode = Enum.Parse<GameOperationErrorCode>(errorCodeName);
+        var context = CreateContext();
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = runtimeState,
+            LocalGame = new LocalInstallationState { GamePath = "target" }
+        });
+        context.ViewModel.BeginTask(kind, automatic: false);
+        ((IGameOperationJourneyHost)context.ViewModel).Present(new GameOperationPresentation.Completed(
+            new GameOperationResult
+            {
+                Success = success,
+                ErrorCode = errorCode,
+                Message = "result"
+            }));
+
+        Assert.Equal(context.Localizer.T(expectedTitleKey), context.ViewModel.TaskTitle);
+        Assert.Equal(expectedIcon, context.ViewModel.TaskIcon);
+    }
+
+    [Fact]
+    public async Task TaskTitleAndIcon_ReflectPreparationStoppingAndActiveProgressStages()
+    {
+        var context = CreateContext();
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.NotInstalled,
+            LocalGame = new LocalInstallationState { GamePath = "draft-path" }
+        });
+
+        await context.ViewModel.OpenInstallPreparationCommand.ExecuteAsync(null);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.InstallGame), context.ViewModel.TaskTitle);
+        Assert.Equal("Download", context.ViewModel.TaskIcon);
+        Assert.Equal("draft-path", context.ViewModel.TaskPath);
+
+        context.ViewModel.BeginTask(GameOperationKind.Download, automatic: false);
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.UpdateCheck
+        });
+        Assert.Equal("Magnify", context.ViewModel.TaskIcon);
+
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.VerificationRetry
+        });
+        Assert.Equal("Refresh", context.ViewModel.TaskIcon);
+
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Downloading,
+            Progress = 10
+        });
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(35));
+        Assert.Equal("ClockOutline", context.ViewModel.TaskIcon);
+
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Paused,
+            IsPaused = true
+        });
+        Assert.Equal("Pause", context.ViewModel.TaskIcon);
+
+        context.ViewModel.IsTaskStopping = true;
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskStopping), context.ViewModel.TaskTitle);
+        Assert.Equal("Stop", context.ViewModel.TaskIcon);
+    }
+
+    [Fact]
+    public async Task PrimaryActionAndLaunchTaskResult_WhenInstallSucceeds_ClosesTaskAndLaunchesGame()
+    {
+        var context = CreateContext();
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.NotInstalled,
+            LocalGame = new LocalInstallationState { GamePath = "target" }
+        });
+        context.Backend.InstallResult = new GameOperationResult { Success = true, Message = "installed" };
+        context.Backend.LaunchResult = new GameLaunchResult { Success = true, Message = "launched" };
+        context.ViewModel.RefreshRequested += _ =>
+        {
+            context.ViewModel.ApplySnapshot(ReadySnapshot("target"));
+            return Task.CompletedTask;
+        };
+
+        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        Assert.True(context.ViewModel.CanLaunchTaskResult);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.StartGame), context.ViewModel.PrimaryActionText);
+        Assert.Equal("PlayCircle", context.ViewModel.PrimaryActionIcon);
+
+        await context.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
+
+        Assert.False(context.ViewModel.HasTaskResult);
+        Assert.False(context.ViewModel.IsTaskDialogVisible);
+        Assert.Equal(1, context.Backend.LaunchCallCount);
+
+        // Once closed, LaunchTaskResultCommand is a no-op.
+        await context.ViewModel.LaunchTaskResultCommand.ExecuteAsync(null);
+        Assert.Equal(1, context.Backend.LaunchCallCount);
+    }
+
+    [Fact]
+    public async Task PrimaryAction_HandlesNullSnapshotBusyReadyAndUpdateAvailable()
+    {
+        var context = CreateContext();
+
+        // Null snapshot: no-op.
+        await context.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.Equal(0, context.Backend.LaunchCallCount);
+        Assert.Equal(0, context.Backend.InstallCallCount);
+
+        // Busy shell: no-op.
+        context.ViewModel.ApplySnapshot(ReadySnapshot());
+        context.Shell.IsBusy = true;
+        await context.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.Equal(0, context.Backend.LaunchCallCount);
+
+        // Ready and not busy: starts game.
+        context.Shell.IsBusy = false;
+        await context.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.Equal(1, context.Backend.LaunchCallCount);
+
+        // UpdateAvailable: starts update.
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.UpdateAvailable,
+            LocalGame = new LocalInstallationState { GamePath = "target" }
+        });
+        await context.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.Equal(1, context.Backend.InstallCallCount);
+    }
+
+    [Fact]
+    public async Task OpenInstallPreparation_HandlesNullSnapshotCancellationAndPreviewFailure()
+    {
+        var context = CreateContext();
+
+        // Null snapshot opens preparation cleanly without throwing.
+        await context.ViewModel.OpenInstallPreparationCommand.ExecuteAsync(null);
+        Assert.True(context.ViewModel.IsInstallPreparing);
+        Assert.Equal(string.Empty, context.ViewModel.InstallPathDraft);
+
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.NotInstalled
+        });
+
+        // Cancelled size preview is absorbed cleanly.
+        var cancelled = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        cancelled.SetCanceled();
+        context.Backend.InstallSizeCompletion = cancelled;
+        await context.ViewModel.OpenInstallPreparationCommand.ExecuteAsync(null);
+        Assert.Equal(context.Localizer.F(LocalizationKeys.TaskInstallDownloadSize, "—"), context.ViewModel.InstallDownloadSizeText);
+
+        // Faulted size preview leaves unknown size without crashing.
+        var faulted = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        faulted.SetException(new InvalidOperationException("remote unavailable"));
+        context.Backend.InstallSizeCompletion = faulted;
+        await context.ViewModel.OpenInstallPreparationCommand.ExecuteAsync(null);
+        Assert.Equal(context.Localizer.F(LocalizationKeys.TaskInstallDownloadSize, "—"), context.ViewModel.InstallDownloadSizeText);
+    }
+
+    [Fact]
+    public async Task InstallPreparationAndShowTask_EnforcePreconditionGuards()
+    {
+        var context = CreateContext();
+        var surfaceReveals = 0;
+        context.ViewModel.TaskSurfaceRequested += () => surfaceReveals++;
+
+        // ShowTask without an active task or result does nothing.
+        context.ViewModel.ShowTaskCommand.Execute(null);
+        Assert.Equal(0, surfaceReveals);
+
+        // ChooseInstallPath before preparing does nothing.
+        context.ViewModel.PickInstallPathAsync = _ => Task.FromResult<string?>("picked");
+        await context.ViewModel.ChooseInstallPathCommand.ExecuteAsync(null);
+        Assert.Equal(string.Empty, context.ViewModel.InstallPathDraft);
+
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.NotInstalled,
+            LocalGame = new LocalInstallationState { GamePath = "original" }
+        });
+        await context.ViewModel.OpenInstallPreparationCommand.ExecuteAsync(null);
+
+        // ShowTask while preparing is ignored.
+        context.ViewModel.ShowTaskCommand.Execute(null);
+        Assert.Equal(0, surfaceReveals);
+
+        // Blank picker result leaves draft unchanged.
+        context.ViewModel.PickInstallPathAsync = _ => Task.FromResult<string?>("   ");
+        await context.ViewModel.ChooseInstallPathCommand.ExecuteAsync(null);
+        Assert.Equal("original", context.ViewModel.InstallPathDraft);
+
+        // Missing CommitInstallPathAsync handler aborts confirm.
+        context.ViewModel.CommitInstallPathAsync = null;
+        await context.ViewModel.ConfirmInstallCommand.ExecuteAsync(null);
+        Assert.Equal(0, context.Backend.InstallCallCount);
+
+        // CommitInstallPathAsync returning false aborts confirm.
+        context.ViewModel.CommitInstallPathAsync = _ => Task.FromResult(false);
+        await context.ViewModel.ConfirmInstallCommand.ExecuteAsync(null);
+        Assert.Equal(0, context.Backend.InstallCallCount);
+
+        // Missing PickInstallPathAsync aborts IdentifyInstalledGame without committing.
+        var commits = 0;
+        context.ViewModel.PickInstallPathAsync = null;
+        context.ViewModel.CommitInstallPathAsync = _ => { commits++; return Task.FromResult(true); };
+        await context.ViewModel.IdentifyInstalledGameCommand.ExecuteAsync(null);
+        Assert.Equal(0, commits);
+    }
+
+    [Fact]
+    public async Task CompleteTask_WhenStopConfirmIsVisible_ClosesStopConfirmAndNotifiesResultSeverity()
+    {
+        var context = CreateContext();
+        var notices = SubscribeToasts(context);
+        context.ViewModel.SetTaskSurfaceVisibility(windowPresenting: true, unobscured: false);
+        context.ViewModel.ApplySnapshot(ReadySnapshot());
+        var completion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        context.Backend.RepairCompletion = completion;
+
+        var running = context.ViewModel.RepairAsync();
+        context.ViewModel.RequestStopCommand.Execute(null);
+        Assert.True(context.Dialogs.StopConfirm.IsVisible);
+
+        completion.SetResult(new GameOperationResult
+        {
+            ErrorCode = GameOperationErrorCode.Stopped,
+            Message = "cancelled"
+        });
+        await running;
+
+        Assert.False(context.Dialogs.StopConfirm.IsVisible);
+        Assert.Equal(ToastSeverity.Warning, Assert.Single(notices).Severity);
+
+        // Failed result notifies with Error severity.
+        context.ViewModel.BeginTask(GameOperationKind.Repair, automatic: false);
+        ((IGameOperationJourneyHost)context.ViewModel).Present(new GameOperationPresentation.Completed(
+            new GameOperationResult
+            {
+                ErrorCode = GameOperationErrorCode.Network,
+                Message = "network error"
+            }));
+        Assert.Equal(2, notices.Count);
+        Assert.Equal(ToastSeverity.Error, notices[1].Severity);
+    }
 }

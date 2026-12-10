@@ -382,6 +382,113 @@ public sealed class DiagnosticsServicesTests : IDisposable
             callSites);
     }
 
+    [Fact]
+    public void LocalDiagnostics_MinimumLevel_RoundTripsAllSeveritiesAndMapsUnknownToInfo()
+    {
+        using var logger = new UnifiedLogger(tempDir);
+        var diagnostics = new LocalDiagnostics(logger);
+
+        foreach (var severity in Enum.GetValues<LogEntrySeverity>())
+        {
+            diagnostics.SetMinimumLevel(severity);
+            Assert.Equal(severity, diagnostics.MinimumLevel);
+        }
+
+        diagnostics.SetMinimumLevel((LogEntrySeverity)999);
+        Assert.Equal(LogEntrySeverity.Info, diagnostics.MinimumLevel);
+    }
+
+    [Fact]
+    public async Task LocalDiagnostics_ErrorAsyncWithoutMessage_WritesErrorAndException()
+    {
+        using var logger = new UnifiedLogger(tempDir);
+        var diagnostics = new LocalDiagnostics(logger);
+
+        await diagnostics.ErrorAsync("ErrorOnlyTitle", new InvalidOperationException("inner failure"));
+
+        logger.Dispose();
+        var text = File.ReadAllText(logger.LogFilePath);
+        Assert.Contains("[ERR] [ErrorOnlyTitle]", text, StringComparison.Ordinal);
+        Assert.Contains("inner failure", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LocalDiagnostics_RegisterSharedLogger_FirstRegistrationWinsAndRejectsSubsequent()
+    {
+        var saved = LocalDiagnostics.SharedLoggerForTests;
+        try
+        {
+            LocalDiagnostics.SharedLoggerForTests = null;
+            using var first = new UnifiedLogger(Path.Combine(tempDir, "shared-first"));
+            using var second = new UnifiedLogger(Path.Combine(tempDir, "shared-second"));
+
+            Assert.True(LocalDiagnostics.RegisterSharedLogger(first));
+            Assert.Same(first, LocalDiagnostics.SharedLoggerForTests);
+            Assert.False(LocalDiagnostics.RegisterSharedLogger(second));
+            Assert.Same(first, LocalDiagnostics.SharedLoggerForTests);
+        }
+        finally
+        {
+            LocalDiagnostics.SharedLoggerForTests = saved;
+        }
+    }
+
+    [Fact]
+    public async Task LocalDiagnostics_LogAsync_WritesToSharedLoggerAndFallsBackWhenUnregistered()
+    {
+        var saved = LocalDiagnostics.SharedLoggerForTests;
+        try
+        {
+            LocalDiagnostics.SharedLoggerForTests = null;
+            await LocalDiagnostics.LogAsync(LogEntrySeverity.Info, "FallbackAsync", "no shared logger");
+
+            using var logger = new UnifiedLogger(Path.Combine(tempDir, "shared-async"));
+            LocalDiagnostics.SharedLoggerForTests = logger;
+
+            await LocalDiagnostics.LogAsync(LogEntrySeverity.Warn, "SharedAsync", "shared async payload");
+
+            logger.Dispose();
+            var text = File.ReadAllText(logger.LogFilePath);
+            Assert.Contains("[WRN] [SharedAsync]", text, StringComparison.Ordinal);
+            Assert.Contains("shared async payload", text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            LocalDiagnostics.SharedLoggerForTests = saved;
+        }
+    }
+
+    [Fact]
+    public void LocalDiagnostics_LogSync_WritesToSharedLoggerWhenRegistered()
+    {
+        var saved = LocalDiagnostics.SharedLoggerForTests;
+        try
+        {
+            using var logger = new UnifiedLogger(Path.Combine(tempDir, "shared-sync"));
+            LocalDiagnostics.SharedLoggerForTests = logger;
+
+            LocalDiagnostics.LogSync("SharedSyncInfo", "sync info payload");
+            LocalDiagnostics.LogSync(LogEntrySeverity.Error, "SharedSyncError", "sync error payload");
+
+            logger.Dispose();
+            var text = File.ReadAllText(logger.LogFilePath);
+            Assert.Contains("[INF] [SharedSyncInfo]", text, StringComparison.Ordinal);
+            Assert.Contains("sync info payload", text, StringComparison.Ordinal);
+            Assert.Contains("[ERR] [SharedSyncError]", text, StringComparison.Ordinal);
+            Assert.Contains("sync error payload", text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            LocalDiagnostics.SharedLoggerForTests = saved;
+        }
+    }
+
+    [Fact]
+    public void LocalDiagnostics_Owning_WhenLoggerIsNull_ThrowsArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>(() => LocalDiagnostics.Owning(null!));
+    }
+
     public void Dispose()
     {
         tempDir.Dispose();

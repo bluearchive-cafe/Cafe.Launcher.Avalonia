@@ -378,6 +378,305 @@ public sealed class VideoBackgroundRuntimeTests
         finally { native.DestroyPlayer(player); }
     }
 
+    [Fact]
+    public void SafeNativeLibraryHandle_WhenHandleIsInvalid_DoesNotIncrementActiveLibraryCount()
+    {
+        var before = MpvNative.ActiveLibraryCount;
+        using var invalid = new MpvNative.SafeNativeLibraryHandle(0, trackActiveCount: true);
+        Assert.True(invalid.IsInvalid);
+        Assert.Equal(before, MpvNative.ActiveLibraryCount);
+    }
+
+    [Fact]
+    public void GlInit_SetsCallbackAndZeroesContext()
+    {
+        var init = new MpvNative.GlInit(0x1234);
+        Assert.Equal((nint)0x1234, init.Callback);
+        Assert.Equal(0, init.Context);
+    }
+
+    [Fact]
+    public void TryReadVideoFrame_WhenNodeHeaderOrListIsInvalid_ReturnsNull()
+    {
+        using var arena = new UnmanagedNodeArena();
+
+        Assert.Null(MpvNative.TryReadVideoFrame(new MpvNative.Node
+        {
+            Format = MpvNative.MpvFormatInt64,
+            Pointer = 1
+        }));
+        Assert.Null(MpvNative.TryReadVideoFrame(new MpvNative.Node
+        {
+            Format = MpvNative.MpvFormatNodeMap,
+            Pointer = 0
+        }));
+
+        var nonZero = arena.AllocBytes([0]);
+        var negativeCountList = arena.AllocStruct(new MpvNative.NodeList
+        {
+            Count = -1,
+            Keys = nonZero,
+            Values = nonZero
+        });
+        Assert.Null(MpvNative.TryReadVideoFrame(new MpvNative.Node
+        {
+            Format = MpvNative.MpvFormatNodeMap,
+            Pointer = negativeCountList
+        }));
+
+        var nullKeysList = arena.AllocStruct(new MpvNative.NodeList
+        {
+            Count = 1,
+            Keys = 0,
+            Values = nonZero
+        });
+        Assert.Null(MpvNative.TryReadVideoFrame(new MpvNative.Node
+        {
+            Format = MpvNative.MpvFormatNodeMap,
+            Pointer = nullKeysList
+        }));
+
+        var nullValuesList = arena.AllocStruct(new MpvNative.NodeList
+        {
+            Count = 1,
+            Keys = nonZero,
+            Values = 0
+        });
+        Assert.Null(MpvNative.TryReadVideoFrame(new MpvNative.Node
+        {
+            Format = MpvNative.MpvFormatNodeMap,
+            Pointer = nullValuesList
+        }));
+    }
+
+    [Theory]
+    [InlineData("missing-w")]
+    [InlineData("wrong-w-format")]
+    [InlineData("missing-h")]
+    [InlineData("wrong-h-format")]
+    [InlineData("missing-stride")]
+    [InlineData("wrong-stride-format")]
+    [InlineData("missing-data")]
+    [InlineData("wrong-data-format")]
+    [InlineData("null-data-pointer")]
+    public void TryReadVideoFrame_WhenRequiredFieldIsMissingOrMalformed_ReturnsNull(string scenario)
+    {
+        using var arena = new UnmanagedNodeArena();
+        var pixelPtr = arena.AllocBytes(new byte[16]);
+        var byteArrayPtr = arena.AllocStruct(new MpvNative.ByteArray
+        {
+            Data = pixelPtr,
+            Size = 16
+        });
+
+        var entries = new List<(string? Key, MpvNative.Node Value)>();
+        if (scenario != "missing-w")
+        {
+            entries.Add(("w", new MpvNative.Node
+            {
+                Format = scenario == "wrong-w-format" ? MpvNative.MpvFormatNodeMap : MpvNative.MpvFormatInt64,
+                Integer = 2
+            }));
+        }
+
+        if (scenario != "missing-h")
+        {
+            entries.Add(("h", new MpvNative.Node
+            {
+                Format = scenario == "wrong-h-format" ? MpvNative.MpvFormatNodeMap : MpvNative.MpvFormatInt64,
+                Integer = 2
+            }));
+        }
+
+        if (scenario != "missing-stride")
+        {
+            entries.Add(("stride", new MpvNative.Node
+            {
+                Format = scenario == "wrong-stride-format" ? MpvNative.MpvFormatNodeMap : MpvNative.MpvFormatInt64,
+                Integer = 8
+            }));
+        }
+
+        if (scenario != "missing-data")
+        {
+            entries.Add(("data", new MpvNative.Node
+            {
+                Format = scenario == "wrong-data-format" ? MpvNative.MpvFormatInt64 : MpvNative.MpvFormatByteArray,
+                Pointer = scenario == "null-data-pointer" ? 0 : byteArrayPtr
+            }));
+        }
+
+        var mapNode = arena.CreateNodeMap(entries);
+        Assert.Null(MpvNative.TryReadVideoFrame(mapNode));
+    }
+
+    [Theory]
+    [InlineData(0L, 2L, 8L)]
+    [InlineData(-1L, 2L, 8L)]
+    [InlineData((long)(int.MaxValue / 4) + 1L, 1L, 8L)]
+    [InlineData(2L, 0L, 8L)]
+    [InlineData(2L, (long)int.MaxValue + 1L, 8L)]
+    [InlineData(100_000L, 10_000L, 400_000L)]
+    [InlineData(2L, 2L, -8L)]
+    [InlineData(2L, 2L, 7L)]
+    [InlineData(2L, 2L, (long)int.MaxValue + 1L)]
+    public void TryReadVideoFrame_WhenDimensionsOrStrideAreOutOfRange_ReturnsNull(
+        long width,
+        long height,
+        long stride)
+    {
+        using var arena = new UnmanagedNodeArena();
+        var pixelPtr = arena.AllocBytes(new byte[16]);
+        var byteArrayPtr = arena.AllocStruct(new MpvNative.ByteArray
+        {
+            Data = pixelPtr,
+            Size = 16
+        });
+        var mapNode = arena.CreateNodeMap(
+        [
+            ("w", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = width }),
+            ("h", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = height }),
+            ("stride", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = stride }),
+            ("data", new MpvNative.Node { Format = MpvNative.MpvFormatByteArray, Pointer = byteArrayPtr })
+        ]);
+
+        Assert.Null(MpvNative.TryReadVideoFrame(mapNode));
+    }
+
+    [Fact]
+    public void TryReadVideoFrame_WhenPixelBufferIsNullOrTruncated_ReturnsNull()
+    {
+        using var arena = new UnmanagedNodeArena();
+
+        var nullDataArray = arena.AllocStruct(new MpvNative.ByteArray { Data = 0, Size = 32 });
+        var nullDataMap = arena.CreateNodeMap(
+        [
+            ("w", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 2 }),
+            ("h", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 2 }),
+            ("stride", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 12 }),
+            ("data", new MpvNative.Node { Format = MpvNative.MpvFormatByteArray, Pointer = nullDataArray })
+        ]);
+        Assert.Null(MpvNative.TryReadVideoFrame(nullDataMap));
+
+        // 2x2 with stride=12 requires (2 - 1) * 12 + 8 = 20 bytes; 19 bytes must be rejected.
+        var shortBuffer = arena.AllocBytes(new byte[19]);
+        var shortArray = arena.AllocStruct(new MpvNative.ByteArray { Data = shortBuffer, Size = 19 });
+        var shortMap = arena.CreateNodeMap(
+        [
+            ("w", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 2 }),
+            ("h", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 2 }),
+            ("stride", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 12 }),
+            ("data", new MpvNative.Node { Format = MpvNative.MpvFormatByteArray, Pointer = shortArray })
+        ]);
+        Assert.Null(MpvNative.TryReadVideoFrame(shortMap));
+    }
+
+    [Fact]
+    public void TryReadVideoFrame_WhenRowsArePaddedAndMapHasNullKey_CopiesTightlyPackedPixels()
+    {
+        using var arena = new UnmanagedNodeArena();
+        // 2x2 BGRX (rowBytes = 8) with stride = 12 -> 4 padding bytes between row 0 and row 1;
+        // exact required size is 12 + 8 = 20 bytes.
+        byte[] raw =
+        [
+            1, 2, 3, 4, 5, 6, 7, 8,
+            0xAA, 0xBB, 0xCC, 0xDD,
+            9, 10, 11, 12, 13, 14, 15, 16
+        ];
+        var pixelPtr = arena.AllocBytes(raw);
+        var byteArrayPtr = arena.AllocStruct(new MpvNative.ByteArray
+        {
+            Data = pixelPtr,
+            Size = (nuint)raw.Length
+        });
+        var mapNode = arena.CreateNodeMap(
+        [
+            (null, new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 999 }),
+            ("w", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 2 }),
+            ("h", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 2 }),
+            ("stride", new MpvNative.Node { Format = MpvNative.MpvFormatInt64, Integer = 12 }),
+            ("data", new MpvNative.Node { Format = MpvNative.MpvFormatByteArray, Pointer = byteArrayPtr })
+        ]);
+
+        var frame = MpvNative.TryReadVideoFrame(mapNode);
+
+        Assert.NotNull(frame);
+        Assert.Equal(2, frame.Width);
+        Assert.Equal(2, frame.Height);
+        Assert.Equal(
+            new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 },
+            frame.Pixels);
+    }
+
+    private sealed class UnmanagedNodeArena : IDisposable
+    {
+        private readonly List<nint> pointers = [];
+
+        public nint AllocStruct<T>(T value) where T : struct
+        {
+            var ptr = Marshal.AllocHGlobal(Marshal.SizeOf<T>());
+            pointers.Add(ptr);
+            Marshal.StructureToPtr(value, ptr, fDeleteOld: false);
+            return ptr;
+        }
+
+        public nint AllocBytes(byte[] data)
+        {
+            var ptr = Marshal.AllocHGlobal(Math.Max(1, data.Length));
+            pointers.Add(ptr);
+            if (data.Length > 0)
+            {
+                Marshal.Copy(data, 0, ptr, data.Length);
+            }
+
+            return ptr;
+        }
+
+        public nint AllocUtf8(string text)
+        {
+            var bytes = Encoding.UTF8.GetBytes(text + '\0');
+            return AllocBytes(bytes);
+        }
+
+        public MpvNative.Node CreateNodeMap(IReadOnlyList<(string? Key, MpvNative.Node Value)> entries)
+        {
+            var keysPtr = Marshal.AllocHGlobal(Math.Max(1, IntPtr.Size * entries.Count));
+            pointers.Add(keysPtr);
+            var nodeSize = Marshal.SizeOf<MpvNative.Node>();
+            var valuesPtr = Marshal.AllocHGlobal(Math.Max(1, nodeSize * entries.Count));
+            pointers.Add(valuesPtr);
+
+            for (var index = 0; index < entries.Count; index++)
+            {
+                var (key, value) = entries[index];
+                Marshal.WriteIntPtr(keysPtr, index * IntPtr.Size, key is null ? 0 : AllocUtf8(key));
+                Marshal.StructureToPtr(value, valuesPtr + index * nodeSize, fDeleteOld: false);
+            }
+
+            var listPtr = AllocStruct(new MpvNative.NodeList
+            {
+                Count = entries.Count,
+                Keys = keysPtr,
+                Values = valuesPtr
+            });
+            return new MpvNative.Node
+            {
+                Format = MpvNative.MpvFormatNodeMap,
+                Pointer = listPtr
+            };
+        }
+
+        public void Dispose()
+        {
+            for (var index = pointers.Count - 1; index >= 0; index--)
+            {
+                Marshal.FreeHGlobal(pointers[index]);
+            }
+
+            pointers.Clear();
+        }
+    }
+
     private static async Task<bool> ObserveHttpRequestAsync(TcpListener listener, CancellationToken cancellationToken)
     {
         var connected = false;

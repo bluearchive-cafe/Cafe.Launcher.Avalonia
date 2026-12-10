@@ -782,6 +782,162 @@ public sealed class LauncherSettingsServiceTests : IDisposable
         Assert.False(File.Exists(backupPath));
     }
 
+    [Theory]
+    [InlineData("LocalManifest", LaunchCheckModes.LocalManifest)]
+    [InlineData("RemoteManifest", LaunchCheckModes.RemoteManifest)]
+    [InlineData("None", LaunchCheckModes.None)]
+    public async Task ReadAsync_WhenLegacyPascalCaseLaunchCheckModeIsPresent_NormalizesToCanonicalCode(
+        string legacyValue,
+        string expected)
+    {
+        await File.WriteAllTextAsync(settingsPath, $$"""{"LaunchCheckMode":"{{legacyValue}}"}""");
+        using var service = new LauncherSettingsService(TestDataRoot.ForFile(settingsPath));
+
+        var settings = await service.ReadAsync();
+
+        Assert.Equal(expected, settings.LaunchCheckMode);
+    }
+
+    [Theory]
+    [InlineData(GameRuntimeRunners.Umu)]
+    [InlineData(GameRuntimeRunners.Wine)]
+    public async Task SaveAsync_WhenGameRuntimeRunnerIsUmuOrWine_PreservesRunner(string runner)
+    {
+        using var service = new LauncherSettingsService(TestDataRoot.ForFile(settingsPath));
+        var settings = new LauncherSettings();
+        settings.GameRuntime.Runner = runner;
+
+        var saved = await service.SaveAsync(settings);
+        var reloaded = await service.ReadAsync();
+
+        Assert.Equal(runner, saved.GameRuntime.Runner);
+        Assert.Equal(runner, reloaded.GameRuntime.Runner);
+    }
+
+    [Fact]
+    public async Task ReadAsync_WhenNestedObjectOrArrayElementHasWrongType_DegradesOnlyTopLevelProperty()
+    {
+        await File.WriteAllTextAsync(
+            settingsPath,
+            """
+            {
+              "gamePath": "D:\\Games\\BlueArchive_JP",
+              "gameRuntime": { "runner": 123 },
+              "themeColorPalette": [456]
+            }
+            """);
+        var diagnostics = new RecordingDiagnostics();
+        using var service = new LauncherSettingsService(TestDataRoot.ForFile(settingsPath), diagnostics);
+
+        var settings = await service.ReadAsync();
+
+        Assert.Equal(@"D:\Games\BlueArchive_JP", settings.GamePath);
+        Assert.Equal(GameRuntimeRunners.Auto, settings.GameRuntime.Runner);
+        Assert.Empty(settings.ThemeColorPalette);
+        Assert.True(File.Exists(backupPath));
+        var entry = Assert.Single(diagnostics.Errors);
+        Assert.Contains("gameRuntime", entry.Message!, StringComparison.Ordinal);
+        Assert.Contains("themeColorPalette", entry.Message!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadAsync_WhenBackupDestinationIsBlockedByDirectory_StillRecoversDefaults()
+    {
+        Directory.CreateDirectory(backupPath);
+        await File.WriteAllTextAsync(settingsPath, "{");
+        using var service = new LauncherSettingsService(TestDataRoot.ForFile(settingsPath));
+
+        var settings = await service.ReadAsync();
+
+        Assert.Equal(LauncherLanguages.Auto, settings.Language);
+        Assert.Empty(Directory.EnumerateFiles(tempDir, "*.tmp"));
+    }
+
+    [Theory]
+    [InlineData(ThemeColorVariants.TonalSpot, ThemeColorVariants.TonalSpot)]
+    [InlineData(ThemeColorVariants.Vibrant, ThemeColorVariants.Vibrant)]
+    [InlineData(ThemeColorVariants.Expressive, ThemeColorVariants.Expressive)]
+    [InlineData(ThemeColorVariants.Fidelity, ThemeColorVariants.Fidelity)]
+    [InlineData(ThemeColorVariants.Content, ThemeColorVariants.Content)]
+    [InlineData(ThemeColorVariants.Monochrome, ThemeColorVariants.Monochrome)]
+    [InlineData(ThemeColorVariants.Neutral, ThemeColorVariants.Neutral)]
+    [InlineData(ThemeColorVariants.Rainbow, ThemeColorVariants.Rainbow)]
+    [InlineData("unknown-variant", ThemeColorVariants.TonalSpot)]
+    public async Task SaveAsync_NormalizesAllThemeColorVariants(string input, string expected)
+    {
+        using var service = new LauncherSettingsService(TestDataRoot.ForFile(settingsPath));
+
+        var saved = await service.SaveAsync(new LauncherSettings { ThemeColorVariant = input });
+
+        Assert.Equal(expected, saved.ThemeColorVariant);
+    }
+
+    [Theory]
+    [InlineData(LogLevels.Verbose, LogLevels.Verbose)]
+    [InlineData(LogLevels.Debug, LogLevels.Debug)]
+    [InlineData(LogLevels.Information, LogLevels.Information)]
+    [InlineData(LogLevels.Warning, LogLevels.Warning)]
+    [InlineData(LogLevels.Error, LogLevels.Error)]
+    [InlineData(LogLevels.Fatal, LogLevels.Fatal)]
+    [InlineData("unknown-level", LogLevels.Information)]
+    public async Task SaveAsync_NormalizesAllLogLevels(string input, string expected)
+    {
+        using var service = new LauncherSettingsService(TestDataRoot.ForFile(settingsPath));
+
+        var saved = await service.SaveAsync(new LauncherSettings { LogLevel = input });
+
+        Assert.Equal(expected, saved.LogLevel);
+    }
+
+    [Fact]
+    public async Task SaveAsync_NormalizesUpdateChannelBackgroundFitUidSourceAndEdgeValues()
+    {
+        using var service = new LauncherSettingsService(TestDataRoot.ForFile(settingsPath));
+
+        var valid = await service.SaveAsync(new LauncherSettings
+        {
+            UpdateChannel = UpdateChannels.Beta,
+            BackgroundFit = BackgroundFits.Uniform,
+            ResourcePanelUidSource = ResourcePanelUidSources.Custom,
+            ThemeColorPalette = ["#112233", "#445566"],
+            SelectedThemeColorPaletteIndex = -1,
+            CustomThemeColor = "   ",
+            BackgroundFillColor = "#GGGGGG",
+            ResourcePanelUid = null!,
+            WindowWidth = double.NaN,
+            WindowHeight = double.PositiveInfinity
+        });
+
+        Assert.Equal(UpdateChannels.Beta, valid.UpdateChannel);
+        Assert.Equal(BackgroundFits.Uniform, valid.BackgroundFit);
+        Assert.Equal(ResourcePanelUidSources.Custom, valid.ResourcePanelUidSource);
+        Assert.Equal(0, valid.SelectedThemeColorPaletteIndex);
+        Assert.Equal(LauncherConstants.DefaultThemeColor, valid.CustomThemeColor);
+        Assert.Equal(LauncherConstants.DefaultThemeColor, valid.BackgroundFillColor);
+        Assert.Equal("", valid.ResourcePanelUid);
+        Assert.Null(valid.WindowWidth);
+        Assert.Null(valid.WindowHeight);
+
+        var invalid = await service.SaveAsync(new LauncherSettings
+        {
+            UpdateChannel = "invalid",
+            BackgroundFit = "invalid",
+            ResourcePanelUidSource = "invalid",
+            CustomThemeColor = "#FFZZZZZZ"
+        });
+
+        Assert.Equal(UpdateChannels.Stable, invalid.UpdateChannel);
+        Assert.Equal(BackgroundFits.UniformToFill, invalid.BackgroundFit);
+        Assert.Equal(ResourcePanelUidSources.Auto, invalid.ResourcePanelUidSource);
+        Assert.Equal(LauncherConstants.DefaultThemeColor, invalid.CustomThemeColor);
+    }
+
+    [Fact]
+    public void Constructor_WhenDataRootIsNull_ThrowsArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>(() => new LauncherSettingsService(null!));
+    }
+
     public void Dispose()
     {
         tempDir.Dispose();

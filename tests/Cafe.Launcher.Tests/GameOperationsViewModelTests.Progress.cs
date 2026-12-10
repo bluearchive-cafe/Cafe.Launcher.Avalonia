@@ -182,4 +182,146 @@ public sealed partial class GameOperationsViewModelTests
         context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(4));
         Assert.Empty(notifications);
     }
+
+    [Theory]
+    [InlineData(LauncherRuntimeState.NotInstalled, GameOperationKind.Download, GameOperationStage.UpdateCheck, LocalizationKeys.TaskChecking)]
+    [InlineData(LauncherRuntimeState.Ready, GameOperationKind.Repair, GameOperationStage.RepairCheck, LocalizationKeys.TaskChecking)]
+    [InlineData(LauncherRuntimeState.Ready, GameOperationKind.Repair, GameOperationStage.FileCheck, LocalizationKeys.TaskVerifying)]
+    [InlineData(LauncherRuntimeState.NotInstalled, GameOperationKind.Download, GameOperationStage.VerificationRetry, LocalizationKeys.TaskRetrying)]
+    [InlineData(LauncherRuntimeState.NotInstalled, GameOperationKind.Download, GameOperationStage.Idle, LocalizationKeys.Preparing)]
+    [InlineData(LauncherRuntimeState.NotInstalled, GameOperationKind.Download, GameOperationStage.DiskCheck, LocalizationKeys.Preparing)]
+    [InlineData(LauncherRuntimeState.Ready, GameOperationKind.Repair, GameOperationStage.RepairConfirmation, LocalizationKeys.Preparing)]
+    [InlineData(LauncherRuntimeState.Ready, GameOperationKind.Repair, GameOperationStage.ApplyingFiles, LocalizationKeys.Repairing)]
+    [InlineData(LauncherRuntimeState.NotInstalled, GameOperationKind.Download, GameOperationStage.ApplyingFiles, LocalizationKeys.TaskInstalling)]
+    [InlineData(LauncherRuntimeState.UpdateAvailable, GameOperationKind.Download, GameOperationStage.ApplyingFiles, LocalizationKeys.TaskUpdating)]
+    [InlineData(LauncherRuntimeState.NotInstalled, GameOperationKind.Download, GameOperationStage.DownloadCompleted, LocalizationKeys.TaskInstalling)]
+    [InlineData(LauncherRuntimeState.Ready, GameOperationKind.Repair, GameOperationStage.RepairCompleted, LocalizationKeys.Repairing)]
+    public void TaskActionText_MapsEveryStageAndOperationKind(
+        LauncherRuntimeState runtimeState,
+        GameOperationKind kind,
+        GameOperationStage stage,
+        LocalizationKeys expectedKey)
+    {
+        var context = CreateContext();
+        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot { RuntimeState = runtimeState });
+        context.ViewModel.BeginTask(kind, automatic: false);
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = kind,
+            Stage = stage
+        });
+
+        Assert.Equal(context.Localizer.T(expectedKey), context.ViewModel.TaskActionText);
+    }
+
+    [Theory]
+    [InlineData(GameOperationStage.Idle, false, LocalizationKeys.Preparing)]
+    [InlineData(GameOperationStage.UpdateCheck, false, LocalizationKeys.TaskChecking)]
+    [InlineData(GameOperationStage.RepairCheck, false, LocalizationKeys.TaskChecking)]
+    [InlineData(GameOperationStage.FileCheck, false, LocalizationKeys.TaskVerifying)]
+    [InlineData(GameOperationStage.VerificationRetry, false, LocalizationKeys.TaskRetrying)]
+    [InlineData(GameOperationStage.ApplyingFiles, false, LocalizationKeys.TaskFinishing)]
+    [InlineData(GameOperationStage.DownloadCompleted, false, LocalizationKeys.TaskFinishing)]
+    [InlineData(GameOperationStage.RepairCompleted, false, LocalizationKeys.TaskFinishing)]
+    [InlineData(GameOperationStage.Downloading, false, LocalizationKeys.Downloading)]
+    [InlineData(GameOperationStage.Downloading, true, LocalizationKeys.TaskVerifying)]
+    public void CompactTaskTitle_MapsEveryActiveStage(
+        GameOperationStage stage,
+        bool isCheckingDownload,
+        LocalizationKeys expectedKey)
+    {
+        var context = CreateContext();
+        context.ViewModel.BeginTask(GameOperationKind.Download, automatic: false);
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = stage,
+            IsCheckingDownload = isCheckingDownload
+        });
+
+        Assert.Equal(context.Localizer.T(expectedKey), context.ViewModel.CompactTaskTitle);
+    }
+
+    [Fact]
+    public void CompactTaskPresentation_CoversStoppingPausedStalledResultAndDetailFallback()
+    {
+        var context = CreateContext();
+        context.ViewModel.ApplySnapshot(ReadySnapshot());
+        context.ViewModel.BeginTask(GameOperationKind.Repair, automatic: false);
+
+        // Non-downloading stage without TotalFileCount falls back to ProgressDetail.
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Repair,
+            Stage = GameOperationStage.FileCheck,
+            TotalFileCount = 0
+        });
+        Assert.Equal(context.ViewModel.ProgressDetail, context.ViewModel.CompactTaskSummary);
+
+        // Stalled state updates title, summary, action text, and clears speed.
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(35));
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskWaitingProgress), context.ViewModel.CompactTaskTitle);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskNoProgress), context.ViewModel.CompactTaskSummary);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskWaitingProgress), context.ViewModel.TaskActionText);
+        Assert.Empty(context.ViewModel.CompactTaskSpeed);
+
+        // Paused state overrides stalled title.
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Repair,
+            Stage = GameOperationStage.Paused,
+            IsPaused = true
+        });
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskDownloadPaused), context.ViewModel.CompactTaskTitle);
+
+        // Stopping state takes highest priority while executing.
+        context.ViewModel.IsTaskStopping = true;
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskStopping), context.ViewModel.CompactTaskTitle);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskFinishing), context.ViewModel.CompactTaskSummary);
+        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskStopping), context.ViewModel.TaskActionText);
+        Assert.Empty(context.ViewModel.CompactTaskSpeed);
+
+        // Completed result surfaces TaskTitle and TaskMessage.
+        ((IGameOperationJourneyHost)context.ViewModel).Present(new GameOperationPresentation.Completed(
+            new GameOperationResult { Success = true, Message = "all verified" }));
+        Assert.Equal(context.ViewModel.TaskTitle, context.ViewModel.CompactTaskTitle);
+        Assert.Equal("all verified", context.ViewModel.CompactTaskSummary);
+    }
+
+    [Fact]
+    public void CheckTaskActivity_IgnoresIdleOrStoppingTasksAndEmitsRecoveryNotifications()
+    {
+        var context = CreateContext();
+
+        // When no task is executing, CheckTaskActivity is a no-op.
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromMinutes(1));
+        Assert.False(context.ViewModel.IsTaskStalled);
+
+        context.ViewModel.BeginTask(GameOperationKind.Download, automatic: false);
+        context.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Downloading,
+            DownloadedSize = 100,
+            TotalSize = 1000,
+            BytesPerSecond = 100
+        });
+
+        // Transition into stalled, then recover via a shorter idleTime.
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(35));
+        Assert.True(context.ViewModel.IsTaskStalled);
+
+        var changedProperties = new List<string?>();
+        context.ViewModel.PropertyChanged += (_, e) => changedProperties.Add(e.PropertyName);
+
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(1));
+        Assert.False(context.ViewModel.IsTaskStalled);
+        Assert.Contains(nameof(GameOperationsViewModel.PrimaryActionText), changedProperties);
+        Assert.Contains(nameof(GameOperationsViewModel.PrimaryActionIcon), changedProperties);
+
+        // When stopping, CheckTaskActivity returns early without marking stalled.
+        context.ViewModel.IsTaskStopping = true;
+        context.ViewModel.CheckTaskActivity(TimeSpan.FromMinutes(2));
+        Assert.False(context.ViewModel.IsTaskStalled);
+    }
 }

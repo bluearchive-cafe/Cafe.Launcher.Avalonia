@@ -930,6 +930,310 @@ public sealed class LauncherUpdateServiceTests
         Assert.Equal(packageName, result.Files[0].Name);
     }
 
+    // ── 版本校验、排序、诊断日志与异常分支覆盖 ────────────────────────────
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    public async Task CheckForUpdateAsync_WhenReleaseListIsNullOrEmpty_ReturnsFailure(string payload)
+    {
+        var transport = CreateReleasesTransport(payload);
+        var service = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0");
+
+        var result = await service.CheckForUpdateAsync(UpdateChannels.Beta);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Equal("No release metadata was returned.", result.FailureMessage);
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WhenCurrentVersionIsInvalidOrMissingBuildIdentity_ReturnsFailure()
+    {
+        var transport = CreateReleasesTransport(
+            """
+            [
+              {
+                "version": "1.2.0",
+                "files": [
+                  {
+                    "name": "Cafe.Launcher_v1.2.0_win-x64.zip",
+                    "url": "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/v1.2.0/Cafe.Launcher_v1.2.0_win-x64.zip",
+                    "size": 100
+                  }
+                ]
+              }
+            ]
+            """);
+        var diagnostics = new RecordingDiagnostics();
+        // Production constructor with null buildIdentity produces an empty currentVersion.
+        var service = new LauncherUpdateService(
+            LauncherProfiles.Cafe,
+            transport,
+            diagnostics,
+            buildIdentity: null);
+
+        var result = await service.CheckForUpdateAsync(UpdateChannels.Beta);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Equal("The current launcher version is invalid.", result.FailureMessage);
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WhenReleasesAreUnsortedAndContainDuplicates_PicksHighestVersion()
+    {
+        var transport = CreateReleasesTransport(
+            """
+            [
+              {
+                "version": "1.0.0",
+                "files": [
+                  {
+                    "name": "Cafe.Launcher_v1.0.0_win-x64.zip",
+                    "url": "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/v1.0.0/Cafe.Launcher_v1.0.0_win-x64.zip",
+                    "size": 100
+                  }
+                ]
+              },
+              {
+                "version": "1.2.0",
+                "files": [
+                  {
+                    "name": "Cafe.Launcher_v1.2.0_win-x64.zip",
+                    "url": "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/v1.2.0/Cafe.Launcher_v1.2.0_win-x64.zip",
+                    "size": 100
+                  }
+                ]
+              },
+              {
+                "version": "1.2.0",
+                "files": [
+                  {
+                    "name": "Cafe.Launcher_v1.2.0_win-x64.zip",
+                    "url": "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/v1.2.0/Cafe.Launcher_v1.2.0_win-x64.zip",
+                    "size": 100
+                  }
+                ]
+              }
+            ]
+            """);
+        var service = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0");
+
+        var result = await service.CheckForUpdateAsync(UpdateChannels.Stable);
+
+        Assert.True(result.IsSuccessful);
+        Assert.True(result.IsUpdateAvailable);
+        Assert.Equal("1.2.0", result.LatestVersion);
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WhenCallerCancels_PropagatesCancellationWithoutFallback()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var transport = new StubRemoteHttpTransport(_ => new OperationCanceledException(cancellation.Token));
+        var service = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => service.CheckForUpdateAsync(UpdateChannels.Beta, cancellation.Token));
+        Assert.Equal(ProxyReleasesUri, Assert.Single(transport.RequestedUris));
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WhenReleaseFilesFailTrustValidation_LogsToDiagnostics()
+    {
+        var transport = CreateReleasesTransport("""[{"version":"1.2.0","files":[]}]""");
+        var diagnostics = new RecordingDiagnostics();
+        var service = new LauncherUpdateService(
+            LauncherProfiles.Cafe,
+            transport,
+            currentVersionOverride: "1.0.0",
+            diagnosticsOverride: diagnostics);
+
+        var result = await service.CheckForUpdateAsync(UpdateChannels.Beta);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Contains(
+            diagnostics.Messages,
+            message => message.Contains("LauncherUpdate", StringComparison.Ordinal)
+                && message.Contains("invalid release file data", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("http", "Launcher update check failed — HTTP request error")]
+    [InlineData("json", "Launcher update check failed — JSON deserialization error")]
+    [InlineData("timeout", "Launcher update check failed — request timeout")]
+    [InlineData("rejected", "Launcher update check failed — request URL was rejected")]
+    public async Task CheckForUpdateAsync_WhenBothEndpointsFailWithDiagnostics_LogsErrorAndReturnsFailure(
+        string failureKind,
+        string expectedDiagnosticsMessage)
+    {
+        Exception CreateException() => failureKind switch
+        {
+            "http" => new HttpRequestException("endpoint down"),
+            "json" => new JsonException("invalid json"),
+            "timeout" => new TaskCanceledException("request timed out"),
+            "rejected" => new InvalidOperationException("blocked private address"),
+            _ => throw new ArgumentOutOfRangeException(nameof(failureKind))
+        };
+
+        var transport = new StubRemoteHttpTransport(_ => CreateException());
+        var diagnostics = new RecordingDiagnostics();
+        var service = new LauncherUpdateService(
+            LauncherProfiles.Cafe,
+            transport,
+            diagnostics,
+            buildIdentity: BuildInfo.Identity);
+
+        var result = await service.CheckForUpdateAsync(UpdateChannels.Beta);
+
+        Assert.False(result.IsSuccessful);
+        Assert.NotNull(result.FailureException);
+        Assert.Equal(2, transport.RequestedUris.Count);
+        Assert.Contains(
+            diagnostics.Errors,
+            entry => entry.Title == "LauncherUpdate" && entry.Message == expectedDiagnosticsMessage);
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WhenBothEndpointsTimeOutWithoutDiagnostics_ReturnsFailure()
+    {
+        var transport = new StubRemoteHttpTransport(_ => new TaskCanceledException("request timed out"));
+        var service = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0");
+
+        var result = await service.CheckForUpdateAsync(UpdateChannels.Beta);
+
+        Assert.False(result.IsSuccessful);
+        Assert.IsType<TaskCanceledException>(result.FailureException);
+        Assert.Equal(2, transport.RequestedUris.Count);
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WhenGitHubFallbackHasPlainTagDraftAndPendingAsset_FiltersAndNormalizes()
+    {
+        const string gitHubPayload = """
+            [
+              {
+                "tag_name": "v2.0.0",
+                "draft": true,
+                "published_at": "2026-07-20T00:00:00Z",
+                "body": "draft notes",
+                "assets": []
+              },
+              {
+                "tag_name": "1.2.0",
+                "draft": false,
+                "published_at": "2026-07-19T00:00:00Z",
+                "body": "plain tag notes",
+                "assets": [
+                  {
+                    "name": "Cafe.Launcher_v1.2.0_win-x64.zip",
+                    "browser_download_url": "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/v1.2.0/Cafe.Launcher_v1.2.0_win-x64.zip",
+                    "size": 100,
+                    "state": "uploaded"
+                  },
+                  {
+                    "name": "partial.zip",
+                    "browser_download_url": "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/v1.2.0/partial.zip",
+                    "size": 50,
+                    "state": "starter"
+                  }
+                ]
+              }
+            ]
+            """;
+        var transport = CreateReleasesTransport(
+            gitHubReleasesJson: gitHubPayload,
+            proxyFailure: new HttpRequestException("proxy down"));
+        var service = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0");
+
+        var result = await service.CheckForUpdateAsync(UpdateChannels.Stable);
+
+        Assert.True(result.IsSuccessful);
+        Assert.True(result.IsUpdateAvailable);
+        Assert.Equal("1.2.0", result.LatestVersion);
+        Assert.Equal("plain tag notes", result.ReleaseNotes);
+        var asset = Assert.Single(result.Files);
+        Assert.Equal("Cafe.Launcher_v1.2.0_win-x64.zip", asset.Name);
+    }
+
+    [Fact]
+    public async Task LoadReleaseNotesAsync_WhenProxyOrGitHubReturnsNull_ReturnsEmptyString()
+    {
+        var proxyNullTransport = new StubRemoteHttpTransport(uri =>
+            uri == ProxyReleaseNotesUri("1.2.0")
+                ? "null"
+                : throw new InvalidOperationException($"Unexpected URI: {uri}"));
+        var proxyNullService = new LauncherUpdateService(
+            LauncherProfiles.Cafe,
+            proxyNullTransport,
+            currentVersionOverride: "1.0.0");
+
+        Assert.Empty(await proxyNullService.LoadReleaseNotesAsync("1.2.0"));
+        Assert.Single(proxyNullTransport.RequestedUris);
+
+        var gitHubNullTransport = new StubRemoteHttpTransport(uri =>
+            uri == ProxyReleaseNotesUri("1.2.0")
+                ? new HttpRequestException("proxy down")
+                : uri == GitHubReleaseNotesUri("1.2.0")
+                    ? "null"
+                    : throw new InvalidOperationException($"Unexpected URI: {uri}"));
+        var gitHubNullService = new LauncherUpdateService(
+            LauncherProfiles.Cafe,
+            gitHubNullTransport,
+            currentVersionOverride: "1.0.0");
+
+        Assert.Empty(await gitHubNullService.LoadReleaseNotesAsync("1.2.0"));
+        Assert.Equal(2, gitHubNullTransport.RequestedUris.Count);
+    }
+
+    [Fact]
+    public async Task LoadReleaseNotesAsync_WhenCancelledDuringGitHubFallback_PropagatesCancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var transport = new StubRemoteHttpTransport(uri =>
+        {
+            if (uri == ProxyReleaseNotesUri("1.2.0"))
+            {
+                return new HttpRequestException("proxy down");
+            }
+
+            cancellation.Cancel();
+            return new OperationCanceledException(cancellation.Token);
+        });
+        var service = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => service.LoadReleaseNotesAsync("1.2.0", cancellation.Token));
+        Assert.Equal(2, transport.RequestedUris.Count);
+    }
+
+    [Fact]
+    public async Task LoadReleaseNotesAsync_WhenBothEndpointsFailWithDiagnostics_LogsMessageAndReturnsEmpty()
+    {
+        var transport = new StubRemoteHttpTransport(_ => new HttpRequestException("both down"));
+        var diagnostics = new RecordingDiagnostics();
+        var service = new LauncherUpdateService(
+            LauncherProfiles.Cafe,
+            transport,
+            currentVersionOverride: "1.0.0",
+            diagnosticsOverride: diagnostics);
+
+        var notes = await service.LoadReleaseNotesAsync("1.2.0");
+
+        Assert.Empty(notes);
+        Assert.Contains(
+            diagnostics.Messages,
+            message => message.Contains("Release notes could not be loaded:", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("not-a-version", "1.0.0")]
+    [InlineData("1.0.0", "not-a-version")]
+    public void IsNewerVersion_WhenEitherVersionIsInvalid_ReturnsFalse(string latest, string current)
+    {
+        Assert.False(LauncherUpdateService.IsNewerVersion(latest, current));
+    }
+
     /// <summary>
     /// 一版发布，其 Windows 包携带 <paramref name="packageName"/>。URL 保持良性，这样拒绝
     /// 只可能来自包名校验，而不是 URI 规范化（"./.." 段会被 <see cref="Uri"/> 预先折叠）。

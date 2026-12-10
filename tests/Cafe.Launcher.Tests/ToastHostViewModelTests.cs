@@ -843,6 +843,314 @@ public sealed class ToastHostViewModelTests : IDisposable
         Assert.Equal(0, delays.RequestCount);
     }
 
+    [Fact]
+    public async Task DismissToast_WhileActionIsExecuting_CancelsActionAndExitsQuietly()
+    {
+        await using var provider = CreateProvider();
+        var toastService = provider.GetRequiredService<ToastService>();
+        var diagnostics = new RecordingDiagnostics();
+        var actionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tokenCancelled = false;
+        using var viewModel = new ToastHostViewModel(
+            toastService,
+            provider.GetRequiredService<LocalizationService>(),
+            diagnostics,
+            InvokeSerially,
+            static (_, _) => Task.CompletedTask);
+        toastService.Show(CreateActionOptions(async ct =>
+        {
+            actionStarted.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return ToastActionResult.Success();
+            }
+            catch (OperationCanceledException)
+            {
+                tokenCancelled = true;
+                throw;
+            }
+        }));
+        await WaitUntilAsync(() => viewModel.ActiveToasts.Count == 1);
+        var toast = viewModel.ActiveToasts.Single();
+
+        var actionTask = viewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
+        await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await viewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        await actionTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(tokenCancelled);
+        Assert.Empty(viewModel.ActiveToasts);
+        Assert.Empty(diagnostics.Errors);
+    }
+
+    [Fact]
+    public async Task ExecutePrimaryToastAction_WhenActionTimesOut_CancelsAndExitsQuietly()
+    {
+        await using var provider = CreateProvider();
+        var toastService = provider.GetRequiredService<ToastService>();
+        var diagnostics = new RecordingDiagnostics();
+        var timedOut = false;
+        using var viewModel = new ToastHostViewModel(
+            toastService,
+            provider.GetRequiredService<LocalizationService>(),
+            diagnostics,
+            InvokeSerially,
+            static (_, _) => Task.CompletedTask);
+        toastService.Show(new ToastOptions
+        {
+            Title = "Timeout",
+            Message = "Slow action",
+            PrimaryAction = new ToastAction(
+                "Run",
+                async ct =>
+                {
+                    try
+                    {
+                        await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                        return ToastActionResult.Success();
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        timedOut = true;
+                        throw;
+                    }
+                },
+                Timeout: TimeSpan.FromMilliseconds(30))
+        });
+        await WaitUntilAsync(() => viewModel.ActiveToasts.Count == 1);
+        var toast = viewModel.ActiveToasts.Single();
+
+        await viewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
+
+        Assert.True(timedOut);
+        Assert.Empty(viewModel.ActiveToasts);
+        Assert.Empty(diagnostics.Errors);
+    }
+
+    [Fact]
+    public async Task ExecutePrimaryToastAction_WhenHostDisposesMidExecution_AbortsWithoutLoggingError()
+    {
+        await using var provider = CreateProvider();
+        var toastService = provider.GetRequiredService<ToastService>();
+        var diagnostics = new RecordingDiagnostics();
+        var actionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var viewModel = new ToastHostViewModel(
+            toastService,
+            provider.GetRequiredService<LocalizationService>(),
+            diagnostics,
+            InvokeSerially,
+            static (_, _) => Task.CompletedTask);
+        toastService.Show(CreateActionOptions(async ct =>
+        {
+            actionStarted.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return ToastActionResult.Success();
+        }));
+        await WaitUntilAsync(() => viewModel.ActiveToasts.Count == 1);
+        var toast = viewModel.ActiveToasts.Single();
+
+        var actionTask = viewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
+        await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        viewModel.Dispose();
+        await actionTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(diagnostics.Errors);
+    }
+
+    [Fact]
+    public async Task ExecuteAndDismissCommands_ForMissingToastMissingActionOrDisposedHost_AreSafeNoOps()
+    {
+        await using var provider = CreateProvider();
+        var toastService = provider.GetRequiredService<ToastService>();
+        using var viewModel = new ToastHostViewModel(
+            toastService,
+            provider.GetRequiredService<LocalizationService>(),
+            new LocalDiagnostics(),
+            InvokeSerially,
+            static (_, _) => Task.CompletedTask);
+        toastService.Show(new ToastOptions
+        {
+            Title = "Primary only",
+            Message = "No secondary",
+            PrimaryAction = new ToastAction("Ok", _ => Task.FromResult(ToastActionResult.Success()))
+        });
+        await WaitUntilAsync(() => viewModel.ActiveToasts.Count == 1);
+        var toast = viewModel.ActiveToasts.Single();
+
+        Assert.False(viewModel.IsCountdownAwaitingResume("missing"));
+        Assert.Null(viewModel.PendingCountdownTask("missing"));
+
+        await viewModel.ExecuteSecondaryToastActionCommand.ExecuteAsync(toast.Id);
+        await viewModel.ExecutePrimaryToastActionCommand.ExecuteAsync("missing");
+        await viewModel.DismissToastCommand.ExecuteAsync("missing");
+
+        Assert.Contains(toast, viewModel.ActiveToasts);
+        Assert.False(toast.IsActionExecuting);
+
+        viewModel.Dispose();
+        await viewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        await viewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
+    }
+
+    [Fact]
+    public async Task ShowToast_WhenDelayThrowsUnexpectedException_LogsWarning()
+    {
+        await using var provider = CreateProvider();
+        var toastService = provider.GetRequiredService<ToastService>();
+        var diagnostics = new RecordingDiagnostics();
+        using var viewModel = new ToastHostViewModel(
+            toastService,
+            provider.GetRequiredService<LocalizationService>(),
+            diagnostics,
+            InvokeSerially,
+            static (_, _) => Task.FromException(new InvalidOperationException("timer fault")));
+
+        toastService.Show("broken-delay");
+        await WaitUntilAsync(() => diagnostics.Warnings.Count == 1);
+
+        Assert.Contains("timer fault", diagnostics.Warnings.Single(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ShowToast_WhenMessageIsWhitespaceOrDisposedBeforeInsertion_DoesNotInsertToast()
+    {
+        await using var provider = CreateProvider();
+        var toastService = provider.GetRequiredService<ToastService>();
+        var uiGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var uiEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delayCalls = 0;
+        using var viewModel = new ToastHostViewModel(
+            toastService,
+            provider.GetRequiredService<LocalizationService>(),
+            new LocalDiagnostics(),
+            async action =>
+            {
+                uiEntered.TrySetResult();
+                await uiGate.Task;
+                await InvokeSerially(action);
+            },
+            (_, _) =>
+            {
+                Interlocked.Increment(ref delayCalls);
+                return Task.CompletedTask;
+            });
+
+        toastService.Show("   ");
+        Assert.False(uiEntered.Task.IsCompleted);
+
+        toastService.Show("racing-dispose");
+        await uiEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        viewModel.Dispose();
+        uiGate.TrySetResult();
+
+        await TestWait.HoldsForAsync(
+            TimeSpan.FromMilliseconds(100),
+            () => viewModel.ActiveToasts.Count == 0 && delayCalls == 0,
+            "Disposed toast host inserted a toast or started a countdown.");
+    }
+
+    [Fact]
+    public async Task ExecutePrimaryToastAction_WhenToastAlreadyDismissedBeforeFailureReturns_DoesNotMutateOrReadd()
+    {
+        await using var provider = CreateProvider();
+        var toastService = provider.GetRequiredService<ToastService>();
+        var actionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFailure = new TaskCompletionSource<ToastActionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var viewModel = new ToastHostViewModel(
+            toastService,
+            provider.GetRequiredService<LocalizationService>(),
+            new LocalDiagnostics(),
+            InvokeSerially,
+            static (_, _) => Task.CompletedTask);
+        toastService.Show(CreateActionOptions(async _ =>
+        {
+            actionStarted.TrySetResult();
+            return await releaseFailure.Task;
+        }));
+        await WaitUntilAsync(() => viewModel.ActiveToasts.Count == 1);
+        var toast = viewModel.ActiveToasts.Single();
+
+        var actionTask = viewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
+        await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await viewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        releaseFailure.TrySetResult(ToastActionResult.Failure("late failure", "Late"));
+        await actionTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(viewModel.ActiveToasts);
+        Assert.NotEqual("late failure", toast.Message);
+    }
+
+    [Fact]
+    public async Task DismissToastCommand_WhenExitDelayThrowsUnexpectedException_PropagatesException()
+    {
+        await using var provider = CreateProvider();
+        var toastService = provider.GetRequiredService<ToastService>();
+        var displayDelay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var viewModel = new ToastHostViewModel(
+            toastService,
+            provider.GetRequiredService<LocalizationService>(),
+            new LocalDiagnostics(),
+            InvokeSerially,
+            (delay, ct) => delay == AnimationTimings.ExitAnimationDuration
+                ? Task.FromException(new InvalidOperationException("exit fault"))
+                : displayDelay.Task.WaitAsync(ct));
+        viewModel.ApplyMotionPreference(reduceMotion: false);
+        toastService.Show("exit-error");
+        await WaitUntilAsync(() => viewModel.ActiveToasts.Count == 1);
+        var toast = viewModel.ActiveToasts.Single();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => viewModel.DismissToastCommand.ExecuteAsync(toast.Id));
+
+        Assert.Equal("exit fault", ex.Message);
+        displayDelay.TrySetResult();
+    }
+
+    [Fact]
+    public async Task ToastExit_WhenHostDisposesWhileSecondaryWaiterAwaitsExit_SecondaryCompletesCleanly()
+    {
+        await using var provider = CreateProvider();
+        var toastService = provider.GetRequiredService<ToastService>();
+        var displayDelay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var exitStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseExit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var viewModel = new ToastHostViewModel(
+            toastService,
+            provider.GetRequiredService<LocalizationService>(),
+            new LocalDiagnostics(),
+            InvokeSerially,
+            async (delay, ct) =>
+            {
+                if (delay != AnimationTimings.ExitAnimationDuration)
+                {
+                    await displayDelay.Task.WaitAsync(ct);
+                    return;
+                }
+
+                exitStarted.TrySetResult();
+                await releaseExit.Task;
+            });
+        viewModel.ApplyMotionPreference(reduceMotion: false);
+        toastService.Show("overlap-dispose");
+        await WaitUntilAsync(() => viewModel.ActiveToasts.Count == 1);
+        var toast = viewModel.ActiveToasts.Single();
+
+        var primaryDismiss = viewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        await exitStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var secondaryDismiss = viewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        Assert.False(secondaryDismiss.IsCompleted);
+
+        viewModel.Dispose();
+        await secondaryDismiss.WaitAsync(TimeSpan.FromSeconds(5));
+
+        releaseExit.TrySetResult();
+        await primaryDismiss.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Empty(viewModel.ActiveToasts);
+    }
+
     private ServiceProvider CreateProvider()
     {
         var services = new ServiceCollection();

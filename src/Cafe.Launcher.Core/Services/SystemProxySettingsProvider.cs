@@ -51,40 +51,51 @@ internal static class SystemProxySettingsProvider
                 @"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
 
             var proxyEnable = internetSettings?.GetValue("ProxyEnable") as int?;
-            var proxyServer = internetSettings?.GetValue("ProxyServer") as string ?? string.Empty;
-            var autoConfigUrl = internetSettings?.GetValue("AutoConfigURL") as string ?? string.Empty;
-            var manualConfigured = proxyEnable == 1 && !string.IsNullOrWhiteSpace(proxyServer);
-            var pacConfigured = !string.IsNullOrWhiteSpace(autoConfigUrl);
-
-            // PAC 脚本（AutoConfigURL）是系统代理配置的一部分：WinINet 按
-            // "自动检测 → PAC → 手动"顺序解析，因此即使 ProxyEnable=0，
-            // AutoConfigURL 也构成有效的系统代理快照。快照必须携带它，指纹
-            // 才能在 PAC 变更时刷新处理器——对应 WinINet 的
-            // INTERNET_OPTION_SETTINGS_CHANGED + REFRESH 通知机制。
-            if (!manualConfigured && !pacConfigured)
-            {
-                return null;
-            }
-
+            var proxyServer = internetSettings?.GetValue("ProxyServer") as string;
+            var autoConfigUrl = internetSettings?.GetValue("AutoConfigURL") as string;
             var proxyOverride = internetSettings?.GetValue("ProxyOverride") as string;
-            var noProxy = string.IsNullOrWhiteSpace(proxyOverride)
-                ? new List<string>()
-                : proxyOverride.Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
-            noProxy.AddRange(["localhost", "127.0.0.1", "::1"]);
-
-            // 原始值原样交付：socks 等格式规范化由 ProxySettingsService 在
-            // 设置摄入点统一完成（全库唯一一处）。手动代理未启用时 ProxyUrl
-            // 交付空串（PAC-only 快照），由消费方退回系统默认检测。
-            return new SystemProxySettings(
-                manualConfigured ? proxyServer : string.Empty,
-                noProxy,
-                pacConfigured ? autoConfigUrl : null);
+            return BuildWindowsSettings(proxyEnable, proxyServer, autoConfigUrl, proxyOverride);
         }
         catch (Exception ex)
         {
             diagnostics?.LogMessage(LogEntrySeverity.Warn, "Proxy", $"failed to read system proxy settings from registry: {ex.Message}");
             return null;
         }
+    }
+
+    internal static SystemProxySettings? BuildWindowsSettings(
+        int? proxyEnable,
+        string? proxyServer,
+        string? autoConfigUrl,
+        string? proxyOverride)
+    {
+        var resolvedProxyServer = proxyServer ?? string.Empty;
+        var resolvedAutoConfigUrl = autoConfigUrl ?? string.Empty;
+        var manualConfigured = proxyEnable == 1 && !string.IsNullOrWhiteSpace(resolvedProxyServer);
+        var pacConfigured = !string.IsNullOrWhiteSpace(resolvedAutoConfigUrl);
+
+        // PAC 脚本（AutoConfigURL）是系统代理配置的一部分：WinINet 按
+        // "自动检测 → PAC → 手动"顺序解析，因此即使 ProxyEnable=0，
+        // AutoConfigURL 也构成有效的系统代理快照。快照必须携带它，指纹
+        // 才能在 PAC 变更时刷新处理器——对应 WinINet 的
+        // INTERNET_OPTION_SETTINGS_CHANGED + REFRESH 通知机制。
+        if (!manualConfigured && !pacConfigured)
+        {
+            return null;
+        }
+
+        var noProxy = string.IsNullOrWhiteSpace(proxyOverride)
+            ? new List<string>()
+            : proxyOverride.Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
+        noProxy.AddRange(["localhost", "127.0.0.1", "::1"]);
+
+        // 原始值原样交付：socks 等格式规范化由 ProxySettingsService 在
+        // 设置摄入点统一完成（全库唯一一处）。手动代理未启用时 ProxyUrl
+        // 交付空串（PAC-only 快照），由消费方退回系统默认检测。
+        return new SystemProxySettings(
+            manualConfigured ? resolvedProxyServer : string.Empty,
+            noProxy,
+            pacConfigured ? resolvedAutoConfigUrl : null);
     }
 
     private static SystemProxySettings? GetGnomeSettingsCached()
@@ -101,14 +112,17 @@ internal static class SystemProxySettingsProvider
         }
     }
 
-    private static SystemProxySettings? RunGnomeProbe()
+    private static SystemProxySettings? RunGnomeProbe() =>
+        RunGnomeProbe(static (schema, key) => GSettingsCli.Read(schema, key));
+
+    internal static SystemProxySettings? RunGnomeProbe(Func<string, string, string?> readGSettings)
     {
         var mode = ParseGSettingsString(
-            GSettingsCli.Read("org.gnome.system.proxy", "mode") ?? string.Empty);
+            readGSettings("org.gnome.system.proxy", "mode") ?? string.Empty);
         if (mode.Equals("auto", StringComparison.Ordinal))
         {
             var autoConfigUrl = ParseGSettingsString(
-                GSettingsCli.Read("org.gnome.system.proxy", "autoconfig-url") ?? string.Empty);
+                readGSettings("org.gnome.system.proxy", "autoconfig-url") ?? string.Empty);
             if (string.IsNullOrWhiteSpace(autoConfigUrl))
             {
                 return null;
@@ -125,9 +139,9 @@ internal static class SystemProxySettingsProvider
 
         // 快照只承载一个代理 URL（消费方对全部 scheme 共用）：
         // https 优先、退 http（GNOME 客户端对 https 也回落 http 代理）、再退 socks。
-        var proxyUrl = ReadManualSchemeProxy("https")
-            ?? ReadManualSchemeProxy("http")
-            ?? ReadSocksProxy();
+        var proxyUrl = ReadManualSchemeProxy("https", readGSettings)
+            ?? ReadManualSchemeProxy("http", readGSettings)
+            ?? ReadSocksProxy(readGSettings);
         if (proxyUrl is null)
         {
             return null;
@@ -136,39 +150,39 @@ internal static class SystemProxySettingsProvider
         return new SystemProxySettings(
             proxyUrl,
             ParseGSettingsStringArray(
-                GSettingsCli.Read("org.gnome.system.proxy", "ignore-hosts") ?? string.Empty),
+                readGSettings("org.gnome.system.proxy", "ignore-hosts") ?? string.Empty),
             null);
     }
 
-    private static string? ReadManualSchemeProxy(string scheme)
+    private static string? ReadManualSchemeProxy(string scheme, Func<string, string, string?> readGSettings)
     {
         var host = ParseGSettingsString(
-            GSettingsCli.Read($"org.gnome.system.proxy.{scheme}", "host") ?? string.Empty);
+            readGSettings($"org.gnome.system.proxy.{scheme}", "host") ?? string.Empty);
         if (string.IsNullOrWhiteSpace(host))
         {
             return null;
         }
 
-        return $"http://{host}{FormatPortSuffix(scheme)}";
+        return $"http://{host}{FormatPortSuffix(scheme, readGSettings)}";
     }
 
-    private static string? ReadSocksProxy()
+    private static string? ReadSocksProxy(Func<string, string, string?> readGSettings)
     {
         var host = ParseGSettingsString(
-            GSettingsCli.Read("org.gnome.system.proxy.socks", "host") ?? string.Empty);
+            readGSettings("org.gnome.system.proxy.socks", "host") ?? string.Empty);
         if (string.IsNullOrWhiteSpace(host))
         {
             return null;
         }
 
         // SocketsHttpHandler 只接受带版本的 socks 方案，直接交付规范化形态。
-        return $"socks5://{host}{FormatPortSuffix("socks")}";
+        return $"socks5://{host}{FormatPortSuffix("socks", readGSettings)}";
     }
 
-    private static string FormatPortSuffix(string scheme)
+    private static string FormatPortSuffix(string scheme, Func<string, string, string?> readGSettings)
     {
         return TryParseGSettingsPort(
-                GSettingsCli.Read($"org.gnome.system.proxy.{scheme}", "port") ?? string.Empty,
+                readGSettings($"org.gnome.system.proxy.{scheme}", "port") ?? string.Empty,
                 out var port)
             && port > 0
             ? $":{port.ToString(CultureInfo.InvariantCulture)}"

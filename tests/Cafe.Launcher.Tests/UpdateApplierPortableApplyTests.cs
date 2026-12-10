@@ -322,6 +322,364 @@ public sealed class UpdateApplierPortableApplyTests
         Assert.Contains("No backup directory exists to restore", log, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ApplyAsync_WhenArgumentsIsNull_ThrowsArgumentNullException()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => UpdateApplier.ApplyAsync(null!, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenAppImageModeOnNonLinux_ReturnsUsage()
+    {
+        Assert.SkipUnless(!OperatingSystem.IsLinux(), "Non-Linux guard only applies outside Linux.");
+
+        using var directory = TestDirectory.Create();
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+        var arguments = new UpdaterArguments(
+            UpdateApplyMode.AppImage,
+            Path.Combine(directory.Path, "Cafe.Launcher.AppImage"),
+            Path.Combine(directory.Path, "install"),
+            LauncherExeName,
+            int.MaxValue,
+            new string('a', 64),
+            logPath);
+
+        var exitCode = await UpdateApplier.ApplyAsync(arguments, CancellationToken.None);
+
+        Assert.Equal(UpdaterExitCode.Usage, exitCode);
+        var log = await File.ReadAllTextAsync(logPath);
+        Assert.Contains("AppImage updates are Linux-only.", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenPackageSha256DoesNotMatch_ReturnsPackageIntegrityFailure()
+    {
+        using var directory = TestDirectory.Create();
+        var packagePath = Path.Combine(directory.Path, "package.zip");
+        await File.WriteAllTextAsync(packagePath, "payload");
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+        var arguments = new UpdaterArguments(
+            UpdateApplyMode.Portable,
+            packagePath,
+            Path.Combine(directory.Path, "install"),
+            LauncherExeName,
+            int.MaxValue,
+            new string('0', 64),
+            logPath);
+
+        var exitCode = await UpdateApplier.ApplyAsync(arguments, CancellationToken.None);
+
+        Assert.Equal(UpdaterExitCode.PackageIntegrityFailure, exitCode);
+        var log = await File.ReadAllTextAsync(logPath);
+        Assert.Contains("Package SHA-256 verification failed; aborting.", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenInstallerCannotStart_ReturnsInstallerStartFailure()
+    {
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows(),
+            "ShellExecute runas start failure without a UAC prompt is deterministic on Windows with an unassociated extension.");
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var directory = TestDirectory.Create();
+        var packagePath = Path.Combine(directory.Path, "setup.cafe-invalid-installer");
+        await File.WriteAllTextAsync(packagePath, "not an installer");
+        var sha256 = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(packagePath)));
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+        var arguments = new UpdaterArguments(
+            UpdateApplyMode.Installer,
+            packagePath,
+            Path.Combine(directory.Path, "install"),
+            LauncherExeName,
+            int.MaxValue,
+            sha256,
+            logPath);
+
+        var exitCode = await UpdateApplier.ApplyAsync(arguments, CancellationToken.None);
+
+        Assert.Equal(UpdaterExitCode.InstallerStartFailure, exitCode);
+        var log = await File.ReadAllTextAsync(logPath);
+        Assert.Contains("Failed to start the installer:", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenParentProcessIsRunning_WaitsForExitBeforeContinuing()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Uses cmd.exe as a controlled short-lived parent process.");
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var directory = TestDirectory.Create();
+        var packagePath = Path.Combine(directory.Path, "package.zip");
+        await File.WriteAllTextAsync(packagePath, "payload");
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+
+        using var parent = StartBlockingParentProcess();
+        try
+        {
+            var arguments = new UpdaterArguments(
+                UpdateApplyMode.Portable,
+                packagePath,
+                Path.Combine(directory.Path, "install"),
+                LauncherExeName,
+                parent.Id,
+                new string('0', 64),
+                logPath);
+
+            var releaseTask = Task.Run(async () =>
+            {
+                await Task.Delay(80);
+                parent.StandardInput.Close();
+            });
+
+            var exitCode = await UpdateApplier.ApplyAsync(arguments, CancellationToken.None);
+            await releaseTask;
+
+            Assert.True(parent.HasExited);
+            Assert.Equal(UpdaterExitCode.PackageIntegrityFailure, exitCode);
+        }
+        finally
+        {
+            EnsureProcessExited(parent);
+        }
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenCancelledWhileWaitingForParentExit_PropagatesCancellation()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Uses cmd.exe as a controlled blocking parent process.");
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var directory = TestDirectory.Create();
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+
+        using var parent = StartBlockingParentProcess();
+        try
+        {
+            var arguments = new UpdaterArguments(
+                UpdateApplyMode.Portable,
+                Path.Combine(directory.Path, "package.zip"),
+                Path.Combine(directory.Path, "install"),
+                LauncherExeName,
+                parent.Id,
+                new string('0', 64),
+                logPath);
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => UpdateApplier.ApplyAsync(arguments, cts.Token));
+        }
+        finally
+        {
+            EnsureProcessExited(parent);
+        }
+    }
+
+    [Fact]
+    public async Task ApplyAsync_PortableSwap_WhenStaleStagingAndBackupExist_ReplacesThemCleanly()
+    {
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows(),
+            "The relaunch outcome of a placeholder executable is only deterministic under Windows ShellExecute.");
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var directory = TestDirectory.Create();
+        var install = Path.Combine(directory.Path, "install");
+        Directory.CreateDirectory(install);
+        File.WriteAllText(Path.Combine(install, LauncherExeName), "old launcher");
+
+        var content = Path.Combine(directory.Path, "content");
+        Directory.CreateDirectory(content);
+        File.WriteAllText(Path.Combine(content, LauncherExeName), "not a real executable");
+        var (package, sha256) = await PackAsync(directory.Path, content);
+
+        var parentPid = StartExitedParentProcess();
+        var staleStaging = UpdateApplyPlan.StagingDirectory(install, parentPid);
+        var staleBackup = UpdateApplyPlan.BackupDirectory(install, parentPid);
+        Directory.CreateDirectory(staleStaging);
+        File.WriteAllText(Path.Combine(staleStaging, "stale-staging.txt"), "stale");
+        Directory.CreateDirectory(staleBackup);
+        File.WriteAllText(Path.Combine(staleBackup, "stale-backup.txt"), "stale");
+
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+        var arguments = new UpdaterArguments(
+            UpdateApplyMode.Portable,
+            package,
+            install,
+            LauncherExeName,
+            parentPid,
+            sha256,
+            logPath);
+
+        var exitCode = await UpdateApplier.ApplyAsync(arguments, CancellationToken.None);
+
+        Assert.Equal(UpdaterExitCode.PreviousVersionRestored, exitCode);
+        Assert.Equal("old launcher", await File.ReadAllTextAsync(Path.Combine(install, LauncherExeName)));
+        Assert.False(Directory.Exists(staleStaging));
+        Assert.False(Directory.Exists(staleBackup));
+    }
+
+    [Fact]
+    public async Task RestorePreviousVersion_WhenStagingExistsAndIsLocked_DeletesNewVersionAndRestoresBackup()
+    {
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows(),
+            "Locked-file directory delete errors are only deterministic under Windows.");
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var directory = TestDirectory.Create();
+        var install = Path.Combine(directory.Path, "install");
+        Directory.CreateDirectory(install);
+        File.WriteAllText(Path.Combine(install, LauncherExeName), "new broken launcher");
+
+        var backup = UpdateApplyPlan.BackupDirectory(install, 42424);
+        Directory.CreateDirectory(backup);
+        File.WriteAllText(Path.Combine(backup, LauncherExeName), "old launcher");
+
+        var staging = UpdateApplyPlan.StagingDirectory(install, 42424);
+        Directory.CreateDirectory(staging);
+        var lockedStagingFile = Path.Combine(staging, "locked.tmp");
+        File.WriteAllText(lockedStagingFile, "locked");
+
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+        var arguments = new UpdaterArguments(
+            UpdateApplyMode.Portable,
+            Path.Combine(directory.Path, "pkg.zip"),
+            install,
+            LauncherExeName,
+            42424,
+            new string('a', 64),
+            logPath);
+
+        bool restored;
+        using (new FileStream(lockedStagingFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            restored = UpdateApplier.RestorePreviousVersion(arguments, staging, backup);
+        }
+
+        Assert.True(restored);
+        Assert.Equal("old launcher", await File.ReadAllTextAsync(Path.Combine(install, LauncherExeName)));
+        Assert.False(Directory.Exists(backup));
+        var log = await File.ReadAllTextAsync(logPath);
+        Assert.Contains("Could not move the new version aside", log, StringComparison.Ordinal);
+        Assert.Contains("Restored the previous version.", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RestorePreviousVersion_WhenInstallIsMissingAndBackupHasNoLauncher_RestoresAndLogsManualStart()
+    {
+        using var directory = TestDirectory.Create();
+        var install = Path.Combine(directory.Path, "install");
+        var staging = UpdateApplyPlan.StagingDirectory(install, 51515);
+        var backup = UpdateApplyPlan.BackupDirectory(install, 51515);
+        Directory.CreateDirectory(backup);
+        File.WriteAllText(Path.Combine(backup, "old-marker.txt"), "old");
+
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+        var arguments = new UpdaterArguments(
+            UpdateApplyMode.Portable,
+            Path.Combine(directory.Path, "pkg.zip"),
+            install,
+            LauncherExeName,
+            51515,
+            new string('a', 64),
+            logPath);
+
+        var restored = UpdateApplier.RestorePreviousVersion(arguments, staging, backup);
+
+        Assert.True(restored);
+        Assert.True(File.Exists(Path.Combine(install, "old-marker.txt")));
+        Assert.False(Directory.Exists(backup));
+        var log = await File.ReadAllTextAsync(logPath);
+        Assert.Contains("Restored the previous version.", log, StringComparison.Ordinal);
+        Assert.Contains("The previous version did not start either", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RestorePreviousVersion_WhenBackupCannotBeMoved_ReturnsFalseAndKeepsBackup()
+    {
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows(),
+            "Directory-move sharing violations are only deterministic under Windows.");
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var directory = TestDirectory.Create();
+        var install = Path.Combine(directory.Path, "install");
+        var staging = UpdateApplyPlan.StagingDirectory(install, 61616);
+        var backup = UpdateApplyPlan.BackupDirectory(install, 61616);
+        Directory.CreateDirectory(backup);
+        var lockedBackupFile = Path.Combine(backup, "locked.txt");
+        File.WriteAllText(lockedBackupFile, "old");
+
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+        var arguments = new UpdaterArguments(
+            UpdateApplyMode.Portable,
+            Path.Combine(directory.Path, "pkg.zip"),
+            install,
+            LauncherExeName,
+            61616,
+            new string('a', 64),
+            logPath);
+
+        bool restored;
+        using (new FileStream(lockedBackupFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            restored = UpdateApplier.RestorePreviousVersion(arguments, staging, backup);
+        }
+
+        Assert.False(restored);
+        Assert.True(Directory.Exists(backup));
+        var log = await File.ReadAllTextAsync(logPath);
+        Assert.Contains("Restoring the previous version failed:", log, StringComparison.Ordinal);
+    }
+
+    private static Process StartBlockingParentProcess()
+    {
+        var process = Process.Start(new ProcessStartInfo("cmd.exe", "/c set /p x=")
+        {
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            CreateNoWindow = true
+        });
+        Assert.NotNull(process);
+        return process;
+    }
+
+    private static void EnsureProcessExited(Process process)
+    {
+        if (!process.HasExited)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(TimeSpan.FromSeconds(5));
+            }
+            catch (InvalidOperationException)
+            {
+                // Process already exited.
+            }
+        }
+    }
+
     private static async Task<(string PackagePath, string Sha256)> PackAsync(string directoryPath, string contentDirectory)
     {
         var package = Path.Combine(directoryPath, "package.zip");

@@ -146,6 +146,181 @@ public sealed class ShellSelfUpdateCoordinatorTests
         Assert.Empty(reportedProgress);
     }
 
+    [Fact]
+    public async Task TryApplyPending_WhenApplierRefusesStart_ReturnsStartFailedAndRetainsPreparation()
+    {
+        var preparation = LauncherSelfUpdatePreparation.Ready(
+            LauncherUpdateTarget.WindowsPortable,
+            "C:/staged/pkg.zip",
+            new string('c', 64));
+        var applier = new StubLauncherUpdateApplier(isAvailable: false);
+        using var coordinator = new ShellSelfUpdateCoordinator(
+            new ScriptedSelfUpdateService(preparation), applier, CancellationToken.None);
+
+        Assert.Equal(ShellSelfUpdateApplyResult.NotReady, coordinator.TryApplyPending());
+
+        var finished = Subscribe(coordinator);
+        coordinator.Begin("9.9.9", []);
+        await finished.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ShellSelfUpdateApplyResult.StartFailed, coordinator.TryApplyPending());
+        Assert.Same(preparation, coordinator.PendingPreparation);
+        Assert.Equal(0, applier.StartCount);
+    }
+
+    [Fact]
+    public async Task Begin_WhenProgressArrives_RaisesPreparationStartedAndProgressReported()
+    {
+        var preparation = LauncherSelfUpdatePreparation.Ready(
+            LauncherUpdateTarget.WindowsPortable,
+            "C:/staged/pkg.zip",
+            new string('d', 64));
+        var service = new DelegateSelfUpdateService((_, _, progress, _) =>
+        {
+            progress?.Report(new LauncherUpdateProgress(256, 1024, 512));
+            return Task.FromResult(preparation);
+        });
+        using var coordinator = CreateCoordinator(service);
+        var startedCount = 0;
+        var progressReceived = new TaskCompletionSource<LauncherUpdateProgress>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        coordinator.PreparationStarted += () => startedCount++;
+        coordinator.ProgressReported += update => progressReceived.TrySetResult(update);
+        var finished = Subscribe(coordinator);
+
+        coordinator.Begin("9.9.9", []);
+
+        var outcome = await finished.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        var progress = await progressReceived.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, startedCount);
+        Assert.Equal(ShellSelfUpdateOutcome.Ready, outcome.Outcome);
+        Assert.Equal(256, progress.DownloadedBytes);
+        Assert.Equal(1024, progress.TotalBytes);
+    }
+
+    [Fact]
+    public async Task CancelPreparation_WhenRunObservesCancellation_ReportsCancelledOutcome()
+    {
+        var runStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new DelegateSelfUpdateService(async (_, _, _, ct) =>
+        {
+            runStarted.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return LauncherSelfUpdatePreparation.Failed("unreachable", LauncherSelfUpdateFailureKind.Network);
+        });
+        using var coordinator = CreateCoordinator(service);
+        var finished = Subscribe(coordinator);
+
+        coordinator.Begin("9.9.9", []);
+        await runStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        coordinator.CancelPreparation();
+
+        var result = await finished.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(ShellSelfUpdateOutcome.Cancelled, result.Outcome);
+        Assert.Null(result.Exception);
+        Assert.Null(coordinator.PendingPreparation);
+    }
+
+    [Fact]
+    public async Task Begin_WhenPreparationThrowsUnexpectedException_ReportsUnexpectedError()
+    {
+        var expected = new InvalidOperationException("unexpected disk failure");
+        var service = new DelegateSelfUpdateService((_, _, _, _) =>
+            Task.FromException<LauncherSelfUpdatePreparation>(expected));
+        using var coordinator = CreateCoordinator(service);
+        var finished = Subscribe(coordinator);
+
+        coordinator.Begin("9.9.9", []);
+
+        var result = await finished.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(ShellSelfUpdateOutcome.UnexpectedError, result.Outcome);
+        Assert.Same(expected, result.Exception);
+        Assert.Null(coordinator.PendingPreparation);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Begin_WhenStaleRunEndsWithCancellationOrError_SuppressesStaleFinishedEvent(bool throwCancellation)
+    {
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondPreparation = LauncherSelfUpdatePreparation.Ready(
+            LauncherUpdateTarget.WindowsPortable,
+            "C:/staged/v2.zip",
+            new string('e', 64));
+        var callCount = 0;
+
+        var service = new DelegateSelfUpdateService(async (_, _, _, ct) =>
+        {
+            if (Interlocked.Increment(ref callCount) == 1)
+            {
+                firstStarted.TrySetResult();
+                await releaseFirst.Task;
+                if (throwCancellation)
+                {
+                    ct.ThrowIfCancellationRequested();
+                }
+
+                throw new InvalidOperationException("stale failure");
+            }
+
+            return secondPreparation;
+        });
+
+        using var coordinator = CreateCoordinator(service);
+        var outcomes = new List<ShellSelfUpdateOutcome>();
+        var secondReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        coordinator.Finished += (outcome, _) =>
+        {
+            outcomes.Add(outcome);
+            if (outcome == ShellSelfUpdateOutcome.Ready)
+            {
+                secondReady.TrySetResult();
+            }
+        };
+
+        coordinator.Begin("1.0.0", []);
+        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        coordinator.Begin("2.0.0", []);
+        await secondReady.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        releaseFirst.TrySetResult();
+        await coordinator.WaitForInFlightAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal([ShellSelfUpdateOutcome.Ready], outcomes);
+        Assert.Same(secondPreparation, coordinator.PendingPreparation);
+    }
+
+    [Fact]
+    public async Task WaitForInFlightAsync_RespectsTimeoutAndCompletesWhenInFlightRunFinishes()
+    {
+        var runStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRun = new TaskCompletionSource<LauncherSelfUpdatePreparation>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new DelegateSelfUpdateService((_, _, _, _) =>
+        {
+            runStarted.TrySetResult();
+            return releaseRun.Task;
+        });
+        using var coordinator = CreateCoordinator(service);
+
+        coordinator.Begin("9.9.9", []);
+        await runStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        // Short timeout returns while the run is still pending.
+        await coordinator.WaitForInFlightAsync(TimeSpan.FromMilliseconds(25));
+        Assert.False(releaseRun.Task.IsCompleted);
+
+        // Once the run completes, WaitForInFlightAsync drains and returns cleanly.
+        var waitTask = coordinator.WaitForInFlightAsync(TimeSpan.FromSeconds(5));
+        releaseRun.TrySetResult(LauncherSelfUpdatePreparation.Failed("stopped", LauncherSelfUpdateFailureKind.Network));
+        await waitTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
     private static ShellSelfUpdateCoordinator CreateCoordinator(ILauncherSelfUpdateService service) =>
         new(service, new StubLauncherUpdateApplier(), CancellationToken.None);
 

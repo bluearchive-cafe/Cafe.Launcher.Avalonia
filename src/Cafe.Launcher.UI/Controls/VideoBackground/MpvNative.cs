@@ -10,9 +10,9 @@ namespace Cafe.Launcher.UI.Controls.VideoBackground;
 /// <summary>libmpv C ABI 与参数内存所有者；运行库由显式绝对路径加载，不改变进程搜索路径。</summary>
 internal sealed class MpvNative : IDisposable
 {
-    private const int MpvFormatInt64 = 4;
-    private const int MpvFormatNodeMap = 8;
-    private const int MpvFormatByteArray = 9;
+    internal const int MpvFormatInt64 = 4;
+    internal const int MpvFormatNodeMap = 8;
+    internal const int MpvFormatByteArray = 9;
 
     private readonly SafeNativeLibraryHandle library;
     private readonly List<SafeNativeLibraryHandle> dependencies = [];
@@ -114,7 +114,7 @@ internal sealed class MpvNative : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct NodeList
+    internal struct NodeList
     {
         internal int Count;
         internal nint Values;
@@ -122,7 +122,7 @@ internal sealed class MpvNative : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct ByteArray
+    internal struct ByteArray
     {
         internal nint Data;
         internal nuint Size;
@@ -322,94 +322,100 @@ internal sealed class MpvNative : IDisposable
 
         try
         {
-            // screenshot-raw returns a node map (MPV_FORMAT_NODE_MAP = 8);
-            // its pixels remain valid only until free_node_contents.
-            // https://mpv.io/manual/master/#command-screenshot-raw
-            if (result.Format != MpvFormatNodeMap || result.Pointer == 0)
-            {
-                return null;
-            }
-
-            var list = Marshal.PtrToStructure<NodeList>(result.Pointer);
-            if (list.Count < 0 || list.Keys == 0 || list.Values == 0)
-            {
-                return null;
-            }
-
-            var fields = new Dictionary<string, Node>(list.Count, StringComparer.Ordinal);
-            var nodeSize = Marshal.SizeOf<Node>();
-            for (var index = 0; index < list.Count; index++)
-            {
-                var keyPointer = Marshal.ReadIntPtr(list.Keys, index * IntPtr.Size);
-                if (keyPointer == 0)
-                {
-                    continue;
-                }
-
-                var key = Marshal.PtrToStringUTF8(keyPointer);
-                if (key is not null)
-                {
-                    fields[key] = Marshal.PtrToStructure<Node>(list.Values + index * nodeSize);
-                }
-            }
-
-            if (!fields.TryGetValue("w", out var widthNode) || widthNode.Format != MpvFormatInt64
-                || !fields.TryGetValue("h", out var heightNode) || heightNode.Format != MpvFormatInt64
-                || !fields.TryGetValue("stride", out var strideNode) || strideNode.Format != MpvFormatInt64
-                || !fields.TryGetValue("data", out var dataNode) || dataNode.Format != MpvFormatByteArray
-                || dataNode.Pointer == 0)
-            {
-                return null;
-            }
-
-            if (widthNode.Integer <= 0 || widthNode.Integer > int.MaxValue / 4
-                || heightNode.Integer <= 0 || heightNode.Integer > int.MaxValue)
-            {
-                return null;
-            }
-
-            var width = (int)widthNode.Integer;
-            var height = (int)heightNode.Integer;
-            var rowBytes = (long)width * 4;
-            var totalBytes = rowBytes * height;
-            if (totalBytes > int.MaxValue)
-            {
-                return null;
-            }
-
-            var stride = strideNode.Integer;
-            // Reject negative or undersized strides so row copies never underflow or overread native memory.
-            if (stride < rowBytes || stride > int.MaxValue)
-            {
-                return null;
-            }
-
-            var bytes = Marshal.PtrToStructure<ByteArray>(dataNode.Pointer);
-            if (bytes.Data == 0)
-            {
-                return null;
-            }
-
-            var requiredBytes = (ulong)(height - 1) * (ulong)stride + (ulong)rowBytes;
-            if (bytes.Size < requiredBytes)
-            {
-                return null;
-            }
-
-            var rowBytesInt = (int)rowBytes;
-            var pixels = new byte[(int)totalBytes];
-            // Native screenshots can include row padding. Copy rows before releasing the node.
-            for (var row = 0; row < height; row++)
-            {
-                Marshal.Copy(bytes.Data + (nint)((long)row * stride), pixels, row * rowBytesInt, rowBytesInt);
-            }
-
-            return new VideoFrame(width, height, pixels);
+            return TryReadVideoFrame(result);
         }
         finally
         {
             freeNode(ref result);
         }
+    }
+
+    /// <summary>Parses and copies a screenshot-raw mpv_node map into a tightly packed BGRX frame.</summary>
+    internal static VideoFrame? TryReadVideoFrame(Node result)
+    {
+        // screenshot-raw returns a node map (MPV_FORMAT_NODE_MAP = 8);
+        // its pixels remain valid only until free_node_contents.
+        // https://mpv.io/manual/master/#command-screenshot-raw
+        if (result.Format != MpvFormatNodeMap || result.Pointer == 0)
+        {
+            return null;
+        }
+
+        var list = Marshal.PtrToStructure<NodeList>(result.Pointer);
+        if (list.Count < 0 || list.Keys == 0 || list.Values == 0)
+        {
+            return null;
+        }
+
+        var fields = new Dictionary<string, Node>(list.Count, StringComparer.Ordinal);
+        var nodeSize = Marshal.SizeOf<Node>();
+        for (var index = 0; index < list.Count; index++)
+        {
+            var keyPointer = Marshal.ReadIntPtr(list.Keys, index * IntPtr.Size);
+            if (keyPointer == 0)
+            {
+                continue;
+            }
+
+            var key = Marshal.PtrToStringUTF8(keyPointer);
+            if (key is not null)
+            {
+                fields[key] = Marshal.PtrToStructure<Node>(list.Values + index * nodeSize);
+            }
+        }
+
+        if (!fields.TryGetValue("w", out var widthNode) || widthNode.Format != MpvFormatInt64
+            || !fields.TryGetValue("h", out var heightNode) || heightNode.Format != MpvFormatInt64
+            || !fields.TryGetValue("stride", out var strideNode) || strideNode.Format != MpvFormatInt64
+            || !fields.TryGetValue("data", out var dataNode) || dataNode.Format != MpvFormatByteArray
+            || dataNode.Pointer == 0)
+        {
+            return null;
+        }
+
+        if (widthNode.Integer <= 0 || widthNode.Integer > int.MaxValue / 4
+            || heightNode.Integer <= 0 || heightNode.Integer > int.MaxValue)
+        {
+            return null;
+        }
+
+        var width = (int)widthNode.Integer;
+        var height = (int)heightNode.Integer;
+        var rowBytes = (long)width * 4;
+        var totalBytes = rowBytes * height;
+        if (totalBytes > int.MaxValue)
+        {
+            return null;
+        }
+
+        var stride = strideNode.Integer;
+        // Reject negative or undersized strides so row copies never underflow or overread native memory.
+        if (stride < rowBytes || stride > int.MaxValue)
+        {
+            return null;
+        }
+
+        var bytes = Marshal.PtrToStructure<ByteArray>(dataNode.Pointer);
+        if (bytes.Data == 0)
+        {
+            return null;
+        }
+
+        var requiredBytes = (ulong)(height - 1) * (ulong)stride + (ulong)rowBytes;
+        if (bytes.Size < requiredBytes)
+        {
+            return null;
+        }
+
+        var rowBytesInt = (int)rowBytes;
+        var pixels = new byte[(int)totalBytes];
+        // Native screenshots can include row padding. Copy rows before releasing the node.
+        for (var row = 0; row < height; row++)
+        {
+            Marshal.Copy(bytes.Data + (nint)((long)row * stride), pixels, row * rowBytesInt, rowBytesInt);
+        }
+
+        return new VideoFrame(width, height, pixels);
     }
 
     internal static void Check(int result, string operation)
