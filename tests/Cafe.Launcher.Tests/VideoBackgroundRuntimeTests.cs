@@ -135,19 +135,23 @@ public sealed class VideoBackgroundRuntimeTests
     [Fact]
     public void SafeHandles_DisposeIsIdempotentAndTracksActiveLibraryCount()
     {
-        var memory = new MpvNative.SafeUnmanagedMemoryHandle(Marshal.AllocHGlobal(16));
+        using var memory = new MpvNative.SafeUnmanagedMemoryHandle(Marshal.AllocHGlobal(16));
         Assert.False(memory.IsClosed);
         memory.Dispose();
         Assert.True(memory.IsClosed);
         memory.Dispose();
 
-        var libraryPath = VideoBackgroundRuntime.FindLibraryPath()
-            ?? (OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "kernel32.dll") : null);
-        Assert.SkipUnless(libraryPath is not null, "Requires an available native library.");
+        // Test handle ownership with a system library so the test does not bypass
+        // MpvNative's dependency preloading for the bundled Linux libmpv.
+        var libraryPath = OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "kernel32.dll")
+            : OperatingSystem.IsLinux() ? "libc.so.6"
+            : OperatingSystem.IsMacOS() ? "/usr/lib/libSystem.B.dylib"
+            : null;
+        Assert.SkipUnless(libraryPath is not null, "Requires Windows, Linux, or macOS.");
         Assert.NotNull(libraryPath);
 
         var before = MpvNative.ActiveLibraryCount;
-        var library = new MpvNative.SafeNativeLibraryHandle(NativeLibrary.Load(libraryPath), trackActiveCount: true);
+        using var library = new MpvNative.SafeNativeLibraryHandle(NativeLibrary.Load(libraryPath), trackActiveCount: true);
         Assert.False(library.IsClosed);
         Assert.Equal(before + 1, MpvNative.ActiveLibraryCount);
         library.Dispose();
