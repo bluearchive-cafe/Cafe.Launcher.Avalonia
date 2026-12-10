@@ -40,11 +40,11 @@
 | **Update channel** | The release track the launcher follows when checking for its own updates. | Update frequency, channel setting |
 | **Stable** | The update channel that follows releases published without a prerelease tag. | Production build |
 | **Beta** | The update channel that also follows prerelease builds. | Preview, nightly |
-| **Launcher self-update** | The Windows flow that downloads the matching release package, verifies it against the release `SHA256SUMS`, and replaces the installation from an independent helper after the launcher exits. | Auto update, in-app upgrade |
+| **Launcher self-update** | The Windows and Linux x64 flow that downloads the matching release package, verifies it against the release `SHA256SUMS`, and applies it after the launcher exits via an independent updater helper (Windows and Linux AppImage) or the system package manager in an interactive terminal (Linux DEB, RPM, Arch). | Auto update, in-app upgrade |
 | **Restart to Update** | The action that hands a verified package to the updater and exits the launcher. | Update now, apply update |
 | **View Update** | The action that opens the update notes. | Show changelog |
 | **Open Release Page** | The fallback action that opens the release page in the browser when no verifiable package is available. | Manual download |
-| **In-app update unavailable** | The state where this host cannot apply an update itself, always with the cause the verdict reported: an unsupported platform, an installation without the Windows update helper, or a release with no verifiable package. The dialog names that cause before download and the primary action is **Open Release Page**. | Not supported, download manually, this device cannot |
+| **In-app update unavailable** | The state where this host cannot apply an update itself, always with the cause the verdict reported: an unsupported platform, an installation missing the required update tool (such as the updater helper, or the Linux package manager, terminal, and `sudo`), or a release with no verifiable package. The dialog names that cause before download and the primary action is **Open Release Page**. | Not supported, download manually, this device cannot |
 
 ### Game tasks
 

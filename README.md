@@ -26,12 +26,12 @@
 
 | 能力 | 说明 |
 | --- | --- |
-| 游戏管理 | 复用官方游戏目录与安装清单；安装、增量更新、CRC64 修复、启动和卸载 |
+| 游戏管理 | 复用官方游戏目录与安装清单；安装、增量更新、CRC64 修复、启动、终止游戏和卸载 |
 | 下载控制 | 官方下载源与 Cafe 下载源；最多 10 个并发传输，支持暂停、继续、断点续传和限速 |
 | 启动校验 | 可选本地文件清单、远程文件清单或不做检查；检查文件存在性与大小，内容完整性交给修复 |
 | 汉化资源 | 使用八位大写字母的汉化 UID，在资源面板管理游戏文本、主线中配、图像视频三类资源 |
 | 外观 | English、简体中文、繁體中文、日本語界面；主题、图片与视频背景、壁纸取色，改动可预览、保存或放弃 |
-| 诊断与更新 | 本地日志查看与导出；Windows 更新包按同一版本的 `SHA256SUMS` 校验，再由独立更新助手应用 |
+| 诊断与更新 | 本地日志查看与导出；Windows 与 Linux x64（AppImage、DEB、RPM、Arch）更新包按同一版本的 `SHA256SUMS` 校验，由独立更新助手或系统包管理器应用 |
 
 设置、下载恢复记录和诊断日志保存在本机，日志不会自动上传；资源面板会将汉化 UID 与资源开关提交到蔚蓝咖啡厅服务端。启动器不修改游戏进程，也不向游戏注入代码。
 
@@ -41,9 +41,9 @@
 | --- | --- | --- |
 | Windows 10 1809+ / Windows 11 | x64；安装程序、便携 ZIP | 正式支持，含游戏启动、视频背景和应用内更新 |
 | macOS | Apple Silicon；.app ZIP | 实验性；可安装、更新、修复游戏，暂不支持启动游戏 |
-| Linux | x64；DEB、RPM、Arch 包、AppImage、tar.gz | 实验性；通过自行安装的 UMU / Proton 或 Wine 启动游戏 |
+| Linux | x64；DEB、RPM、Arch 包、AppImage、tar.gz | 实验性；通过自行安装的 UMU / Proton 或 Wine 启动游戏，AppImage、DEB、RPM、Arch 支持应用内更新 |
 
-Windows x64 主程序与更新助手以 Native AOT 发布，无需另行安装 .NET；macOS 与 Linux 发行包自带 .NET Runtime。视频背景在 Windows x64、Linux x64 与 macOS Apple Silicon 版本中提供。macOS 与 Linux 更新启动器时前往发布页手动安装。带预发布标签的版本用于测试，日常使用请选择最新稳定版。
+Windows x64 主程序与更新助手以 Native AOT 发布，无需另行安装 .NET；macOS 与 Linux 发行包自带 .NET Runtime（Linux AppImage 另含独立 Native AOT 更新助手）。视频背景在 Windows x64、Linux x64 与 macOS Apple Silicon 版本中提供。Windows 与 Linux x64（AppImage、DEB、RPM、Arch）支持按 `SHA256SUMS` 校验并在应用内触发更新；macOS 与 Linux `tar.gz` 更新启动器时前往发布页手动安装。带预发布标签的版本用于测试，日常使用请选择最新稳定版。
 
 Linux 的反作弊兼容性取决于发行版、运行器、Proton 和驱动。历史实机记录包含 Arch Linux + UMU 1.4.4 + UMU-Proton 10.0-4 + NTFS3 组合，不能据此保证其他组合或后续游戏版本可用。配置与排障见[兼容运行环境](https://docs.bluearchive.cafe/cafe-launcher/settings#兼容运行环境-仅-linux)，其中 MangoHud 为需自行安装、默认关闭的可选性能叠层。
 
@@ -63,7 +63,7 @@ Windows 版发行包目前没有 Authenticode 代码签名。Microsoft Defender 
 1. 从 [Releases](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases) 下载对应平台的完整发行包。Windows 通常选择 `Cafe.Launcher_v<版本>_setup.exe`；便携版需完整解压后再运行 `Cafe.Launcher.exe`。安装程序可能触发 SmartScreen 或智能应用控制提示，请先阅读上一节。
 2. 完成首次向导：欢迎、语言、用户协议与隐私政策、游戏安装路径、下载源、代理、确认。未同意协议不能继续；中文系统默认选择 Cafe 下载源，其他语言环境默认选择官方下载源。
 3. 已有游戏时选择现有 `BlueArchive_JP` 目录；尚未安装时选择基础目录，确认最终路径为 `YostarGames/BlueArchive_JP` 后安装。
-4. 游戏就绪后点击“开始游戏”。“开始游戏”右侧的菜单提供检查更新、打开游戏目录、修复、卸载等操作；桌面快捷方式支持 Windows 和 Linux（AppImage 需保留镜像文件）。
+4. 游戏就绪后点击“开始游戏”（游戏启动中或运行中时主按钮切换为“终止游戏”）。主按钮右侧的菜单提供检查更新、打开游戏目录、修复、终止游戏、卸载等操作；桌面快捷方式支持 Windows 和 Linux（AppImage 需保留镜像文件）。
 
 完整步骤见[安装与首次使用](https://docs.bluearchive.cafe/cafe-launcher/installation)。切换下载源后按提示修复，使文件与所选清单一致；两个启动器共用同一游戏目录时，避免同时操作文件。
 

@@ -18,7 +18,7 @@ A community-built desktop launcher for Blue Archive JP, written in .NET 10 and A
 [Download](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases) | [Documentation](https://docs.bluearchive.cafe/en/cafe-launcher/) | [FAQ](https://docs.bluearchive.cafe/en/cafe-launcher/faq) | [Report a problem](https://docs.bluearchive.cafe/en/cafe-launcher/feedback)
 
 > [!IMPORTANT]
-> This community project is not affiliated with Nexon, Nexon Games, Yostar, or the official Blue Archive team. Read the [User Agreement](TERMS.md) and [Privacy Policy](PRIVACY.md) before use; the Chinese versions are authoritative. The Chinese versions of both documents are authoritative.
+> This community project is not affiliated with Nexon, Nexon Games, Yostar, or the official Blue Archive team. Read the [User Agreement](TERMS.md) and [Privacy Policy](PRIVACY.md) before use; the Chinese versions of both documents are authoritative.
 
 ![Cafe Launcher key visual](docs/assets/key-visual.png)
 
@@ -26,12 +26,12 @@ A community-built desktop launcher for Blue Archive JP, written in .NET 10 and A
 
 | Area | Details |
 | --- | --- |
-| Game management | Reuses the official game directory and manifest; installs, incrementally updates, repairs with CRC64, launches, and uninstalls |
+| Game management | Reuses the official game directory and manifest; installs, incrementally updates, repairs with CRC64, launches, terminates the game, and uninstalls |
 | Download control | Official and Cafe download sources; up to 10 concurrent transfers with pause, resume, resumable downloads, and speed limits |
 | Launch verification | Local manifest, remote manifest, or no check; verifies file existence and size, while Repair handles content integrity |
 | Chinese-localized resources | An eight-uppercase-letter localization UID manages game text, main-story Chinese voice, and image/video resources in the Resource Panel |
 | Appearance | English, Simplified Chinese, Traditional Chinese, and Japanese interfaces; themes, image and video backgrounds, wallpaper-derived colors; preview, save, or discard changes |
-| Diagnostics and updates | Local log viewer and export; Windows update packages are verified against the release `SHA256SUMS` and applied by a separate updater helper |
+| Diagnostics and updates | Local log viewer and export; Windows and Linux x64 (AppImage, DEB, RPM, Arch) update packages are verified against the release `SHA256SUMS` and applied by a separate updater helper or system package manager |
 
 Settings, download recovery records, and diagnostic logs stay on your device, and logs are never uploaded automatically. The Resource Panel submits the localization UID and resource switches to the BlueArchive.Cafe service. The launcher does not modify the game process or inject code into it.
 
@@ -41,9 +41,9 @@ Settings, download recovery records, and diagnostic logs stay on your device, an
 | --- | --- | --- |
 | Windows 10 1809+ / Windows 11 | x64; installer, portable ZIP | Supported, including game launch, video backgrounds, and in-app updates |
 | macOS | Apple Silicon; .app ZIP | Experimental; installs, updates, and repairs game files, but cannot launch the game |
-| Linux | x64; DEB, RPM, Arch package, AppImage, tar.gz | Experimental; launches the game through separately installed UMU / Proton or Wine |
+| Linux | x64; DEB, RPM, Arch package, AppImage, tar.gz | Experimental; launches the game through separately installed UMU / Proton or Wine, with in-app updates for AppImage, DEB, RPM, and Arch |
 
-The Windows x64 launcher and updater are published as Native AOT and need no separate .NET installation; macOS and Linux packages include the .NET Runtime. Video backgrounds are available on Windows x64, Linux x64, and macOS Apple Silicon builds. Update the launcher manually from the release page on macOS and Linux. Prereleases are testing builds; choose the latest stable release for everyday use.
+The Windows x64 launcher and updater are published as Native AOT and need no separate .NET installation; macOS and Linux packages include the .NET Runtime (Linux AppImage also bundles a Native AOT updater helper). Video backgrounds are available on Windows x64, Linux x64, and macOS Apple Silicon builds. Windows and Linux x64 (AppImage, DEB, RPM, Arch) support `SHA256SUMS`-verified in-app updates; update the launcher manually from the release page on macOS and Linux `tar.gz`. Prereleases are testing builds; choose the latest stable release for everyday use.
 
 Linux anti-cheat compatibility depends on the distribution, runner, Proton build, and drivers. Historical hardware testing covers Arch Linux + UMU 1.4.4 + UMU-Proton 10.0-4 with game files on NTFS3, which does not establish compatibility with other combinations or later game versions. See [Compatibility runtime](https://docs.bluearchive.cafe/en/cafe-launcher/settings#compatibility-runtime-linux-only), including the optional MangoHud overlay, which is disabled by default and installed separately.
 
@@ -63,7 +63,7 @@ See [Windows security warnings](https://docs.bluearchive.cafe/en/cafe-launcher/i
 1. Download the complete package for your platform from [Releases](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases). Most Windows users can use `Cafe.Launcher_v<version>_setup.exe`; extract the whole portable ZIP before running `Cafe.Launcher.exe`. The installer may trigger SmartScreen or Smart App Control; read the section above first.
 2. Complete the setup wizard: welcome, language, user agreement and privacy policy, game installation path, download source, proxy, and confirmation. Setup cannot continue without accepting the agreement. Chinese system languages default to Cafe; other languages default to Official.
 3. Select an existing `BlueArchive_JP` directory, or choose a base directory and confirm the final `YostarGames/BlueArchive_JP` path before installing.
-4. When ready, select **Start Game**. The adjacent menu provides update checks, opening the game directory, repair, uninstall, and other actions. Game desktop shortcuts support Windows and Linux (keep the AppImage file in place).
+4. When ready, select **Start Game** (while the game is starting or running, the primary button switches to **Terminate Game**). The adjacent menu provides update checks, opening the game directory, repair, terminate game, uninstall, and other actions. Game desktop shortcuts support Windows and Linux (keep the AppImage file in place).
 
 See [Installation and first run](https://docs.bluearchive.cafe/en/cafe-launcher/installation) for the full steps. After switching download sources, repair as prompted so files match the selected manifest. When two launchers share one game directory, avoid touching files at the same time.
 

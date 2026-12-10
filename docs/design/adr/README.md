@@ -40,7 +40,7 @@
 | [ADR-034](ADR-034-Unix单实例所有权用数据根内锁套接字判定.md) | Unix 单实例所有权用数据根内锁套接字判定，不用 .NET 命名互斥量 | ✅ 已接受 |
 | [ADR-035](ADR-035-游戏会话状态可见-启动后看护与状态行.md) | 游戏会话状态可见，启动后看护并在控制面板显示会话状态行 | ✅ 已接受 |
 | [ADR-036](ADR-036-Linux游戏进程按启动器所有权标记识别.md) | Linux 游戏进程按启动器所有权标记识别，名字家族退为回退 | ✅ 已接受 |
-| [ADR-037](ADR-037-Windows自更新走独立helper且以SHA256SUMS为信任锚.md) | Windows 启动器自更新走独立 helper，以同 release 的 SHA256SUMS 为信任锚 | ✅ 已接受 |
+| [ADR-037](ADR-037-Windows自更新走独立helper且以SHA256SUMS为信任锚.md) | Windows 启动器自更新走独立 helper，以同 release 的 SHA256SUMS 为信任锚（2026-11-29 扩展至 Linux AppImage 与系统包管理器） | ✅ 已接受 |
 | [ADR-038](ADR-038-Linux新增RPM安装包且与deb平行.md) | Linux 新增 RPM 安装包，与 deb 平行（只出 `.rpm` 产物，不自建 DNF 仓库） | ✅ 已接受 |
 | [ADR-039](ADR-039-Linux打包启动资产共用模板去重.md) | Linux 打包启动资产共用模板去重 | ✅ 已接受 |
 | [ADR-040](ADR-040-对话框动作按Fluent对齐顺序与默认按钮.md) | 对话框动作按 Fluent 对齐（顺序翻转、默认按钮、标准动作底色） | ✅ 已接受 |
