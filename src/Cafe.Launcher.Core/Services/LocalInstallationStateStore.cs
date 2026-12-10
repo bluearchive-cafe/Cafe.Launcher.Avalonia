@@ -22,7 +22,7 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
 {
 
     private readonly ConcurrentDictionary<string, PathLockEntry> pathLocks =
-        new(StringComparer.OrdinalIgnoreCase);
+        new(GamePathValidator.PathComparer);
     private readonly YostarGameProfile gameProfile;
     private readonly Func<string, CancellationToken, Task>? beforeTempValidation;
 
@@ -143,11 +143,17 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
 
             File.Move(tempManifestPath, manifestPath, overwrite: true);
             File.Move(tempConfigPath, configPath, overwrite: true);
-            return await ReadCoreAsync(
-                normalizedGamePath,
-                configPath,
-                manifestPath,
-                cancellationToken).ConfigureAwait(false);
+            // tempState 已通过完整 JSON 架构、版本号与全量 MD5 Vc 校验，原子替换成功后直接
+            // 构造最终状态，避免立刻二次全量读盘反序列化与重算整份清单 MD5。
+            return new LocalInstallationState
+            {
+                Kind = LocalInstallationStateKind.Valid,
+                GamePath = normalizedGamePath,
+                ConfigPath = configPath,
+                ManifestPath = manifestPath,
+                GameConfig = tempState.GameConfig,
+                Manifest = tempState.Manifest
+            };
         }
         catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
         {
@@ -393,7 +399,7 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
         }
 
         var files = commit.Files.ToArray();
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new HashSet<string>(GamePathValidator.PathComparer);
         foreach (var file in files)
         {
             ArgumentNullException.ThrowIfNull(file);
@@ -429,7 +435,7 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
                 throw new ArgumentException("File path escapes the game directory.", nameof(commit), exception);
             }
 
-            if (string.Equals(fullPath, gamePath, StringComparison.OrdinalIgnoreCase)
+            if (string.Equals(fullPath, gamePath, GamePathValidator.PathComparison)
                 || !paths.Add(fullPath))
             {
                 throw new ArgumentException("File paths must be unique files.", nameof(commit));

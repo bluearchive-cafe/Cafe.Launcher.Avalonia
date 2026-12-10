@@ -190,11 +190,15 @@ internal sealed class FileDownloadService : IFileDownloadService
                 }
 
                 string crc64;
+                var computeIncrementalCrc = fileMode == FileMode.Create && crc64Service is Crc64Service;
+                var incrementalCrc = Crc64Service.InitialValue;
+                long writtenBytes = 0;
                 // Rented rather than allocated: the buffer sits inside the retry loop, so a fresh
                 // 256 KiB array per attempt (>85 KiB LOH threshold) would put every download into
                 // the large object heap up to RetryDomainOrder.Length times per file — same LOH
                 // concern ICrc64Service already solves with the shared pool.
                 var buffer = ArrayPool<byte>.Shared.Rent(1024 * 256);
+                var idleReadCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 try
                 {
                     await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -218,17 +222,37 @@ internal sealed class FileDownloadService : IFileDownloadService
                         await pauseAwaiter().ConfigureAwait(false);
                         cancellationToken.ThrowIfCancellationRequested();
 
-                        var read = await ReadResponseBodyAsync(responseStream, buffer, cancellationToken).ConfigureAwait(false);
+                        ResponseBodyReader.EnsureLinkedCtsLive(ref idleReadCts, cancellationToken);
+                        var read = await ReadResponseBodyAsync(responseStream, buffer, idleReadCts, cancellationToken).ConfigureAwait(false);
                         if (read == 0) break;
+                        if (computeIncrementalCrc)
+                        {
+                            incrementalCrc = Crc64Service.Update(incrementalCrc, buffer.AsSpan(0, read));
+                            writtenBytes += read;
+                        }
                         await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                         await onProgressAsync(read, cancellationToken).ConfigureAwait(false);
                     }
 
                     await output.FlushAsync(cancellationToken).ConfigureAwait(false);
-                    crc64 = await crc64Service.ComputeFileAsync(targetTempPath, null, control.ReportVerificationProgress, cancellationToken).ConfigureAwait(false);
+                    if (computeIncrementalCrc)
+                    {
+                        control.ReportVerificationProgress?.Invoke(0, writtenBytes);
+                        if (writtenBytes > 0)
+                        {
+                            control.ReportVerificationProgress?.Invoke(writtenBytes, writtenBytes);
+                        }
+
+                        crc64 = Crc64Service.Finalize(incrementalCrc);
+                    }
+                    else
+                    {
+                        crc64 = await crc64Service.ComputeFileAsync(targetTempPath, null, control.ReportVerificationProgress, cancellationToken).ConfigureAwait(false);
+                    }
                 }
                 finally
                 {
+                    idleReadCts.Dispose();
                     ArrayPool<byte>.Shared.Return(buffer);
                 }
 
@@ -311,15 +335,16 @@ internal sealed class FileDownloadService : IFileDownloadService
     /// disk IO comes from the <see cref="FileStream"/> writes in <see cref="DownloadAsync"/>
     /// and is never tagged.
     /// </summary>
-    private async Task<int> ReadResponseBodyAsync(
+    private async ValueTask<int> ReadResponseBodyAsync(
         Stream responseStream,
         byte[] buffer,
+        CancellationTokenSource idleReadCts,
         CancellationToken cancellationToken)
     {
         try
         {
             return await ResponseBodyReader
-                .ReadAsync(responseStream, buffer, cancellationToken, idleReadTimeout)
+                .ReadAsync(responseStream, buffer, idleReadCts, cancellationToken, idleReadTimeout)
                 .ConfigureAwait(false);
         }
         catch (IOException networkFailure)

@@ -265,12 +265,13 @@ public sealed class LocalInstallationStateStoreTests : IDisposable
     public async Task CommitAsync_WhenResolvedPathsRepeat_ThrowsWithoutWritingState()
     {
         Directory.CreateDirectory(gamePath);
+        var duplicatePath = OperatingSystem.IsWindows() ? "data/FILE.bin" : "Data/./file.bin";
         var commit = CreateCommit("1.2.3") with
         {
             Files =
             [
                 new LocalInstallationFile("Data/file.bin", 4, "1"),
-                new LocalInstallationFile("data/FILE.bin", 4, "2")
+                new LocalInstallationFile(duplicatePath, 4, "2")
             ]
         };
 
@@ -278,6 +279,37 @@ public sealed class LocalInstallationStateStoreTests : IDisposable
 
         Assert.False(File.Exists(Path.Combine(gamePath, "manifest.json.tmp")));
         Assert.False(File.Exists(Path.Combine(gamePath, "game-launcher-config.json.tmp")));
+    }
+
+    [Fact]
+    public async Task CommitAsync_WhenValid_ReturnedStateUsesFinalPathsAndMatchesReadAsync()
+    {
+        Directory.CreateDirectory(gamePath);
+        var commit = new LocalInstallationStateCommit(
+            "1.4.0",
+            "manifest.json",
+            "BlueArchive",
+            ["--flag", "value"],
+            [
+                new LocalInstallationFile("BlueArchive.exe", 1024, "111"),
+                new LocalInstallationFile("Data/pack.bin", 2048, "222")
+            ]);
+
+        var committed = await store.CommitAsync(gamePath, commit);
+        var readBack = await store.ReadAsync(gamePath);
+
+        Assert.Equal(LocalInstallationStateKind.Valid, committed.Kind);
+        Assert.Equal(Path.Combine(Path.GetFullPath(gamePath), LauncherPaths.GameConfigFileName), committed.ConfigPath);
+        Assert.Equal(Path.Combine(Path.GetFullPath(gamePath), LauncherPaths.ManifestFileName), committed.ManifestPath);
+        Assert.Equal(readBack.ConfigPath, committed.ConfigPath);
+        Assert.Equal(readBack.ManifestPath, committed.ManifestPath);
+        Assert.Equal(readBack.GameConfig?.Version, committed.GameConfig?.Version);
+        Assert.Equal(readBack.GameConfig?.Vc, committed.GameConfig?.Vc);
+        Assert.Equal(readBack.Manifest?.Version, committed.Manifest?.Version);
+        Assert.Equal(readBack.Manifest?.Vc, committed.Manifest?.Vc);
+        Assert.Equal(
+            readBack.Manifest?.Files.Select(f => (f.Path, f.Size, f.Hash, f.Vc)),
+            committed.Manifest?.Files.Select(f => (f.Path, f.Size, f.Hash, f.Vc)));
     }
 
     [Fact]

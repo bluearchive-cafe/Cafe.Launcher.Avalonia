@@ -18,6 +18,7 @@ internal sealed class Crc64Service : ICrc64Service
     // 0x42F0E1EBA9EA3693 reversed → 0xC96C5795D7870F42
     private const ulong Polynomial = 0xC96C5795D7870F42;
     private const ulong XorOut = 0xFFFFFFFFFFFFFFFF;
+    internal const ulong InitialValue = XorOut;
     private static readonly ulong[][] Tables = BuildTables();
 
     public Task<string> ComputeFileAsync(string filePath, Action<int>? progress = null, CancellationToken cancellationToken = default) =>
@@ -29,7 +30,7 @@ internal sealed class Crc64Service : ICrc64Service
         Action<long, long>? byteProgress,
         CancellationToken cancellationToken)
     {
-        ulong crc = XorOut;
+        ulong crc = InitialValue;
         // Rented rather than allocated: this method runs once per file across the whole manifest, so
         // a fresh 1 MiB array per call would put every install and repair into the large object heap
         // tens of thousands of times. The pool also keeps the buffer safe under the concurrent
@@ -67,15 +68,19 @@ internal sealed class Crc64Service : ICrc64Service
         }
 
         progress?.Invoke(100);
-        return (crc ^ XorOut).ToString(CultureInfo.InvariantCulture);
+        return Finalize(crc);
     }
+
+    /// <summary>完成增量 CRC64 计算并返回无符号十进制字符串，与 <see cref="ComputeFileAsync(string, Action{int}?, CancellationToken)"/> 输出一致。</summary>
+    internal static string Finalize(ulong crc) =>
+        (crc ^ XorOut).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Reflected (right-shifting) CRC64 update. Slicing-by-8: 每次消费 8 字节，
     /// 查表结果与逐字节算法逐位一致，但吞吐量高一个数量级——该函数位于
     /// 下载验证热路径（整个安装目录被完整读盘哈希）。
     /// </summary>
-    private static ulong Update(ulong crc, ReadOnlySpan<byte> data)
+    internal static ulong Update(ulong crc, ReadOnlySpan<byte> data)
     {
         var tables = Tables;
         var offset = 0;

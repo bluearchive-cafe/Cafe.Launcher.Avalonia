@@ -46,7 +46,7 @@ public static class ProcessService
                 query.KnownExeNames,
                 query.InstallDirectory,
                 Process.GetProcesses,
-                ProbeProcessImagePath,
+                CreateProcessImagePathProber(),
                 IsDeadSnapshotProcess,
                 cancellationToken);
         return Task.FromResult(matches);
@@ -72,7 +72,7 @@ public static class ProcessService
                 query.KnownExeNames ?? [],
                 query.InstallDirectory,
                 Process.GetProcesses,
-                ProbeProcessImagePath,
+                CreateProcessImagePathProber(),
                 IsDeadSnapshotProcess,
                 KillProcess,
                 Environment.ProcessId,
@@ -135,7 +135,8 @@ public static class ProcessService
     {
         var matches = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var hasInstallDirectory = !string.IsNullOrWhiteSpace(installDirectory);
+        // 单次快照扫描入口预解析安装目录真实路径，避免逐进程重复解析 symlink/junction/subst。
+        var resolvedInstallDirectory = ResolvedInstallDirectory.Create(installDirectory);
         // 一次快照走完；整体枚举失败必须与成功扫描但没有匹配区分。
         var processes = enumerateProcesses();
         try
@@ -161,9 +162,9 @@ public static class ProcessService
                     continue;
                 }
 
-                if (hasInstallDirectory
+                if (resolvedInstallDirectory.HasRoot
                     && imageProbe.Status == ProcessImagePathProbeStatus.Found
-                    && !MatchesInstallDirectory(imageProbe.ImagePath, installDirectory))
+                    && !resolvedInstallDirectory.Matches(imageProbe.ImagePath))
                 {
                     continue;
                 }
@@ -265,7 +266,7 @@ public static class ProcessService
         var diagnostics = new List<string>();
         var terminatedCount = 0;
         var failedCount = 0;
-        var hasInstallDirectory = !string.IsNullOrWhiteSpace(installDirectory);
+        var resolvedInstallDirectory = ResolvedInstallDirectory.Create(installDirectory);
 
         try
         {
@@ -295,9 +296,9 @@ public static class ProcessService
                     continue;
                 }
 
-                if (hasInstallDirectory
+                if (resolvedInstallDirectory.HasRoot
                     && imageProbe.Status == ProcessImagePathProbeStatus.Found
-                    && !MatchesInstallDirectory(imageProbe.ImagePath, installDirectory))
+                    && !resolvedInstallDirectory.Matches(imageProbe.ImagePath))
                 {
                     continue;
                 }
@@ -569,28 +570,59 @@ public static class ProcessService
             return true;
         }
 
-        try
+        return ResolvedInstallDirectory.Create(installDirectory).Matches(processImagePath);
+    }
+
+    private readonly record struct ResolvedInstallDirectory(string NormalizedRoot, string? RealRoot)
+    {
+        public bool HasRoot => !string.IsNullOrEmpty(NormalizedRoot);
+
+        public static ResolvedInstallDirectory Create(string? installDirectory)
         {
-            var root = NormalizeComparablePath(installDirectory)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (root.Length == 0)
+            if (string.IsNullOrWhiteSpace(installDirectory))
             {
-                return true;
+                return default;
             }
 
-            var image = NormalizeComparablePath(processImagePath);
-            if (IsPathUnderRoot(image, root))
+            try
             {
-                return true;
-            }
+                var root = NormalizeComparablePath(installDirectory)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (root.Length == 0)
+                {
+                    return default;
+                }
 
-            // 安装目录可能是符号链接、NTFS Junction 或 subst 虚拟盘，而内核返回的是解析后的真实路径。
-            var resolvedRoot = TryResolveRealDirectoryPath(root);
-            return resolvedRoot is not null && IsPathUnderRoot(image, resolvedRoot);
+                // 安装目录可能是符号链接、NTFS Junction 或 subst 虚拟盘，而内核返回的是解析后的真实路径。
+                return new ResolvedInstallDirectory(root, TryResolveRealDirectoryPath(root));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return default;
+            }
         }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+
+        public bool Matches(string? processImagePath)
         {
-            return true;
+            if (!HasRoot || string.IsNullOrWhiteSpace(processImagePath))
+            {
+                return true;
+            }
+
+            try
+            {
+                var image = NormalizeComparablePath(processImagePath);
+                if (IsPathUnderRoot(image, NormalizedRoot))
+                {
+                    return true;
+                }
+
+                return RealRoot is not null && IsPathUnderRoot(image, RealRoot);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return true;
+            }
         }
     }
 
@@ -685,13 +717,27 @@ public static class ProcessService
     }
 
     /// <summary>
+    /// 为单次快照扫描构造镜像路径探测器，按单次扫描惰性缓存 Windows 盘符设备映射表，
+    /// 避免多个受保护进程进入内核回退路径时重复枚举逻辑盘符与调用 <c>QueryDosDeviceW</c>。
+    /// </summary>
+    private static Func<Process, ProcessImagePathProbe> CreateProcessImagePathProber()
+    {
+        IReadOnlyList<(string Drive, string DevicePrefix)>? cachedDriveMappings = null;
+        IReadOnlyList<(string Drive, string DevicePrefix)> GetDriveMappings() =>
+            cachedDriveMappings ??= GetWindowsDriveDeviceMappings();
+        return process => ProbeProcessImagePath(process, GetDriveMappings);
+    }
+
+    /// <summary>
     /// 仅在 Windows 上探测进程完整镜像路径：优先以最小查询权限调用 <c>QueryFullProcessImageNameW</c>；
     /// 句柄被拒绝时尝试通过 <c>NtQuerySystemInformation(SystemProcessIdInformation)</c> 从内核直接读取
     /// 镜像路径（不依赖 <c>OpenProcess</c>，可穿透句柄降权）；明确检测到进程已不存在或正在终止时返回
     /// <see cref="ProcessImagePathProbeStatus.ProcessExited"/>，其余不可读场景回退名字家族判据。
     /// 非 Windows 平台返回不可读（macOS 游戏运行于兼容层，镜像路径不在游戏目录内）。
     /// </summary>
-    private static ProcessImagePathProbe ProbeProcessImagePath(Process process)
+    private static ProcessImagePathProbe ProbeProcessImagePath(
+        Process process,
+        Func<IReadOnlyList<(string Drive, string DevicePrefix)>> getDriveMappings)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -715,7 +761,7 @@ public static class ProcessService
 
             if (openError == ErrorAccessDenied)
             {
-                return ProbeProcessImagePathFromKernel(processId.Value);
+                return ProbeProcessImagePathFromKernel(processId.Value, getDriveMappings);
             }
 
             return ProcessImagePathProbe.Unreadable();
@@ -747,7 +793,7 @@ public static class ProcessService
                     return ProcessImagePathProbe.ProcessExited();
                 }
 
-                return ProbeProcessImagePathFromKernel(processId.Value);
+                return ProbeProcessImagePathFromKernel(processId.Value, getDriveMappings);
             }
 
             return ProcessImagePathProbe.Unreadable();
@@ -758,7 +804,9 @@ public static class ProcessService
         }
     }
 
-    private static ProcessImagePathProbe ProbeProcessImagePathFromKernel(int processId)
+    private static ProcessImagePathProbe ProbeProcessImagePathFromKernel(
+        int processId,
+        Func<IReadOnlyList<(string Drive, string DevicePrefix)>> getDriveMappings)
     {
         var capacityBytes = 1024;
         for (var attempt = 0; attempt < 2; attempt++)
@@ -805,7 +853,7 @@ public static class ProcessService
                     return ProcessImagePathProbe.Unreadable();
                 }
 
-                var dosPath = TryMapNtDevicePath(ntPath, GetWindowsDriveDeviceMappings());
+                var dosPath = TryMapNtDevicePath(ntPath, getDriveMappings());
                 return string.IsNullOrWhiteSpace(dosPath)
                     ? ProcessImagePathProbe.Unreadable()
                     : ProcessImagePathProbe.Found(dosPath);

@@ -117,6 +117,37 @@ public sealed class Crc64ServiceTests : IDisposable
         Assert.NotEqual(hashA, hashB);
     }
 
+    [Fact]
+    public async Task IncrementalUpdateAndFinalize_WhenChunkedAcrossBoundaries_MatchesComputeFileAsync()
+    {
+        var payload = Enumerable.Range(0, 17_321).Select(i => (byte)((i * 29 + 13) & 0xFF)).ToArray();
+        var filePath = Path.Combine(tempDir, "incremental.bin");
+        await File.WriteAllBytesAsync(filePath, payload);
+        var service = new Crc64Service();
+
+        var expected = await service.ComputeFileAsync(filePath);
+
+        var chunkSizes = new[] { 1, 3, 7, 8, 9, 15, 64, 1024, 4097 };
+        var crc = Crc64Service.InitialValue;
+        var offset = 0;
+        var sizeIndex = 0;
+        while (offset < payload.Length)
+        {
+            var length = Math.Min(chunkSizes[sizeIndex % chunkSizes.Length], payload.Length - offset);
+            crc = Crc64Service.Update(crc, payload.AsSpan(offset, length));
+            offset += length;
+            sizeIndex++;
+        }
+
+        Assert.Equal(expected, Crc64Service.Finalize(crc));
+    }
+
+    [Fact]
+    public void IncrementalUpdateAndFinalize_WhenEmpty_ReturnsZero()
+    {
+        Assert.Equal("0", Crc64Service.Finalize(Crc64Service.InitialValue));
+    }
+
     public void Dispose()
     {
         tempDir.Dispose();

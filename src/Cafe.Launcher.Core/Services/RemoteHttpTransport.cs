@@ -486,10 +486,15 @@ internal sealed class RemoteHttpTransport : IRemoteHttpTransport
             .ConfigureAwait(false);
 
         MemoryStream buffer;
+        var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
             buffer = await RemoteBodyReader.ReadAllAsync(
-                (chunk, ct) => ResponseBodyReader.ReadAsync(networkStream, chunk, ct, idleReadTimeout),
+                (chunk, ct) =>
+                {
+                    ResponseBodyReader.EnsureLinkedCtsLive(ref idleCts, ct);
+                    return ResponseBodyReader.ReadAsync(networkStream, chunk, idleCts, ct, idleReadTimeout).AsTask();
+                },
                 maxBytes,
                 response.Content.Headers.ContentLength,
                 cancellationToken).ConfigureAwait(false);
@@ -503,6 +508,10 @@ internal sealed class RemoteHttpTransport : IRemoteHttpTransport
                 response,
                 tooLarge.ActualBytes,
                 tooLarge.DeclaredBytes);
+        }
+        finally
+        {
+            idleCts.Dispose();
         }
 
         using (buffer)
@@ -639,6 +648,8 @@ internal sealed class RemoteHttpTransport : IRemoteHttpTransport
         private readonly TimeSpan? idleReadTimeout;
         private readonly TimeSpan? totalBodyTimeout;
         private readonly CancellationTokenSource? totalBudget;
+        private CancellationTokenSource? reusableReadCts;
+        private CancellationToken reusableCallerToken;
 
         public OwnedRemoteResponseBodyStream(
             Stream content,
@@ -676,28 +687,48 @@ internal sealed class RemoteHttpTransport : IRemoteHttpTransport
             Memory<byte> buffer,
             CancellationToken cancellationToken = default)
         {
-            if (totalBudget is null)
-            {
-                return await ResponseBodyReader
-                    .ReadAsync(content, buffer, cancellationToken, idleReadTimeout)
-                    .ConfigureAwait(false);
-            }
-
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken,
-                totalBudget.Token);
+            var timeout = idleReadTimeout ?? ResponseBodyReader.DefaultIdleReadTimeout;
+            var linked = EnsureReusableReadCts(cancellationToken);
+            linked.CancelAfter(timeout);
             try
             {
-                return await ResponseBodyReader
-                    .ReadAsync(content, buffer, linked.Token, idleReadTimeout)
-                    .ConfigureAwait(false);
+                return await content.ReadAsync(buffer, linked.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
+                if (totalBudget?.IsCancellationRequested == true)
+                {
+                    throw new HttpRequestException(
+                        "Remote response body exceeded the total read budget of "
+                        + $"{ResponseBodyReader.FormatTimeout(totalBodyTimeout!.Value)}.");
+                }
+
                 throw new HttpRequestException(
-                    "Remote response body exceeded the total read budget of "
-                    + $"{ResponseBodyReader.FormatTimeout(totalBodyTimeout!.Value)}.");
+                    $"Remote response body stalled: no bytes within {ResponseBodyReader.FormatTimeout(timeout)}.");
             }
+            finally
+            {
+                linked.CancelAfter(Timeout.InfiniteTimeSpan);
+            }
+        }
+
+        private CancellationTokenSource EnsureReusableReadCts(CancellationToken cancellationToken)
+        {
+            var canReuse = reusableReadCts is not null
+                && reusableCallerToken == cancellationToken
+                && (!reusableReadCts.IsCancellationRequested
+                    || cancellationToken.IsCancellationRequested
+                    || totalBudget?.IsCancellationRequested == true);
+            if (!canReuse)
+            {
+                reusableReadCts?.Dispose();
+                reusableCallerToken = cancellationToken;
+                reusableReadCts = totalBudget is null
+                    ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
+                    : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, totalBudget.Token);
+            }
+
+            return reusableReadCts!;
         }
 
         public override int Read(byte[] buffer, int offset, int count) =>
@@ -719,6 +750,7 @@ internal sealed class RemoteHttpTransport : IRemoteHttpTransport
         {
             if (disposing)
             {
+                reusableReadCts?.Dispose();
                 totalBudget?.Dispose();
                 content.Dispose();
                 response.Dispose();
@@ -730,6 +762,7 @@ internal sealed class RemoteHttpTransport : IRemoteHttpTransport
 
         public override async ValueTask DisposeAsync()
         {
+            reusableReadCts?.Dispose();
             totalBudget?.Dispose();
             await content.DisposeAsync().ConfigureAwait(false);
             response.Dispose();

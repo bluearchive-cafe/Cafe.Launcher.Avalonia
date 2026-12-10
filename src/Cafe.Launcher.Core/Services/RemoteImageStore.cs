@@ -229,8 +229,26 @@ internal sealed class RemoteImageStore : IRemoteImageStore
 
         using (output)
         {
-            return output.ToArray();
+            return ExtractBytes(output);
         }
+    }
+
+    /// <summary>
+    /// 当 <see cref="MemoryStream"/> 的底层数组恰好与已写入字节完全对齐（如按声明的
+    /// Content-Length 预分配并恰好写满）时直接复用该数组，避免 <see cref="MemoryStream.ToArray"/>
+    /// 再做一次整块拷贝。
+    /// </summary>
+    internal static byte[] ExtractBytes(MemoryStream stream)
+    {
+        if (stream.TryGetBuffer(out var segment)
+            && segment.Array is not null
+            && segment.Offset == 0
+            && segment.Count == segment.Array.Length)
+        {
+            return segment.Array;
+        }
+
+        return stream.ToArray();
     }
 
     private RemoteRequestOptions ResolvedModeOptions() => new()

@@ -296,6 +296,34 @@ public sealed class FileDownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadAsync_WhenFreshMultiChunkDownloadCompletes_ComputesIncrementalCrcAcrossChunks()
+    {
+        var targetPath = Path.Combine(tempDir, "large.bin.tmp");
+        // 超过 256 KiB 下载缓冲，确保读循环跨多块复用 linked CTS 并多次增量更新 CRC64。
+        var expectedBytes = Enumerable.Range(0, 300 * 1024 + 19).Select(i => (byte)((i * 17 + 5) & 0xFF)).ToArray();
+        var expectedHash = await ComputeExpectedHashAsync(expectedBytes);
+        using var transport = new StubDownloadTransport((_, _) => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(expectedBytes)
+        });
+        var verificationProgress = new List<(long Read, long Total)>();
+
+        var outcome = await CreateService().DownloadAsync(
+            CreateRequest(targetPath, expectedBytes.Length, expectedHash),
+            CreateControl(transport) with
+            {
+                ReportVerificationProgress = (read, total) => verificationProgress.Add((read, total))
+            },
+            CancellationToken.None);
+
+        Assert.Equal(DownloadOutcomeKind.Transferred, outcome.Kind);
+        Assert.Equal(expectedHash, outcome.Crc64);
+        Assert.Equal(expectedBytes, await File.ReadAllBytesAsync(targetPath));
+        Assert.Equal((0L, expectedBytes.LongLength), verificationProgress[0]);
+        Assert.Equal((expectedBytes.LongLength, expectedBytes.LongLength), verificationProgress[^1]);
+    }
+
+    [Fact]
     public async Task DownloadAsync_WhenTempFileAlreadyComplete_ReturnsAlreadyCompleteOutcomeWithoutTransfer()
     {
         // 断点续传「已下满」早退路径不做哈希：Crc64 为空，安装阶段必须自行校验。

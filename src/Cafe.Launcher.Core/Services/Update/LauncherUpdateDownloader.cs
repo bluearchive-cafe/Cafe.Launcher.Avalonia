@@ -25,6 +25,7 @@ internal sealed class LauncherUpdateDownloader : ILauncherUpdateDownloader
     /// <summary>Upper bound for a text asset; SHA256SUMS is a few hundred bytes.</summary>
     internal const int MaxTextAssetBytes = 256 * 1024;
 
+    private static readonly TimeSpan TextAssetTimeout = TimeSpan.FromSeconds(30);
     private const int BufferSize = 81_920;
 
     private readonly IRemoteHttpTransport transport;
@@ -62,18 +63,40 @@ internal sealed class LauncherUpdateDownloader : ILauncherUpdateDownloader
     private async Task<string?> ReadTextOnceAsync(Uri uri, CancellationToken cancellationToken)
     {
         var body = await transport
-            .GetStreamAsync(uri, cancellationToken: cancellationToken)
+            .GetStreamAsync(
+                uri,
+                new RemoteRequestOptions
+                {
+                    Timeout = TextAssetTimeout,
+                    TotalBodyTimeout = TextAssetTimeout
+                },
+                cancellationToken)
             .ConfigureAwait(false);
         await using var stream = body.Content;
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        var buffer = new char[MaxTextAssetBytes + 1];
-        var read = await reader.ReadBlockAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
-        if (read > MaxTextAssetBytes)
+        MemoryStream buffer;
+        try
+        {
+            buffer = await RemoteBodyReader.ReadAllAsync(
+                (chunk, ct) => stream.ReadAsync(chunk.AsMemory(), ct).AsTask(),
+                MaxTextAssetBytes,
+                body.DeclaredContentLength,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (RemoteBodyTooLargeException)
         {
             return null;
         }
 
-        return new string(buffer, 0, read);
+        using (buffer)
+        {
+            buffer.Position = 0;
+            using var reader = new StreamReader(
+                buffer,
+                Encoding.UTF8,
+                detectEncodingFromByteOrderMarks: true,
+                leaveOpen: true);
+            return reader.ReadToEnd();
+        }
     }
 
     /// <inheritdoc />

@@ -30,19 +30,53 @@ internal static class ResponseBodyReader
         CancellationToken cancellationToken,
         TimeSpan? idleReadTimeout = null)
     {
-        var timeout = idleReadTimeout ?? DefaultIdleReadTimeout;
         using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        idleCts.CancelAfter(timeout);
+        return await ReadAsync(stream, buffer, idleCts, cancellationToken, idleReadTimeout)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 使用调用方复用的 linked <see cref="CancellationTokenSource"/> 执行单次带空闲超时的读取，
+    /// 避免在流式读取热路径中按块反复分配和释放 CTS。每次读前重置计时，读后立刻解除计时。
+    /// </summary>
+    public static async ValueTask<int> ReadAsync(
+        Stream stream,
+        Memory<byte> buffer,
+        CancellationTokenSource linkedCts,
+        CancellationToken callerCancellationToken,
+        TimeSpan? idleReadTimeout = null)
+    {
+        var timeout = idleReadTimeout ?? DefaultIdleReadTimeout;
+        linkedCts.CancelAfter(timeout);
         try
         {
-            return await stream.ReadAsync(buffer, idleCts.Token).ConfigureAwait(false);
+            return await stream.ReadAsync(buffer, linkedCts.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (!callerCancellationToken.IsCancellationRequested)
         {
             // The linked token fired while the caller's token is still live, so no
             // bytes arrived within budget: report a stall, not a cancellation.
             throw new HttpRequestException(
                 $"Remote response body stalled: no bytes within {FormatTimeout(timeout)}.");
+        }
+        finally
+        {
+            linkedCts.CancelAfter(Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>
+    /// 防御极小竞态窗口：若上一次读取刚成功返回、在解除计时前空闲计时器恰好触发，
+    /// 则在下一轮读取前重建 linked CTS，避免误把下一块判成停滞。
+    /// </summary>
+    public static void EnsureLinkedCtsLive(
+        ref CancellationTokenSource linkedCts,
+        CancellationToken callerCancellationToken)
+    {
+        if (linkedCts.IsCancellationRequested && !callerCancellationToken.IsCancellationRequested)
+        {
+            linkedCts.Dispose();
+            linkedCts = CancellationTokenSource.CreateLinkedTokenSource(callerCancellationToken);
         }
     }
 

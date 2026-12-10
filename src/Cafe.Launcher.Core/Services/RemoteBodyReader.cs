@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -55,10 +56,15 @@ internal static class RemoteBodyReader
             throw new RemoteBodyTooLargeException(declared, declared);
         }
 
-        var buffer = new MemoryStream();
+        var initialCapacity = declaredBytes is > 0 && maxBytes > 0
+            ? (int)Math.Min(declaredBytes.Value, maxBytes)
+            : 0;
+        var buffer = initialCapacity > 0
+            ? new MemoryStream(initialCapacity)
+            : new MemoryStream();
+        var chunk = ArrayPool<byte>.Shared.Rent(ChunkBytes);
         try
         {
-            var chunk = new byte[ChunkBytes];
             while (true)
             {
                 var read = await readAsync(chunk, cancellationToken).ConfigureAwait(false);
@@ -72,7 +78,7 @@ internal static class RemoteBodyReader
                     throw new RemoteBodyTooLargeException(buffer.Length + read, declaredBytes: null);
                 }
 
-                await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                buffer.Write(chunk, 0, read);
             }
         }
         catch
@@ -80,6 +86,10 @@ internal static class RemoteBodyReader
             // 越界时缓冲不交给调用方，由这里释放，调用方只需处理异常。
             buffer.Dispose();
             throw;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(chunk);
         }
     }
 }

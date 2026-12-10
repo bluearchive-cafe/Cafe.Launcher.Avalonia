@@ -68,6 +68,30 @@ public sealed class LinuxProcessScannerTests
     }
 
     [Fact]
+    public void Scan_WhenMapsContainsEscapedInstallPath_MatchesViaStreamingReader()
+    {
+        using var directory = TestDirectory.Create();
+        var process = directory.Sub("789");
+        Directory.CreateDirectory(process);
+        File.WriteAllText(Path.Combine(process, "comm"), "wine64-preloader");
+        File.WriteAllText(Path.Combine(process, "cmdline"), "wine64-preloader\0");
+        File.WriteAllText(Path.Combine(process, "environ"), "");
+        File.WriteAllText(
+            Path.Combine(process, "maps"),
+            "00400000-00401000 r-xp 00000000 00:00 0\n"
+            + "7fff0000-7fff1000 rw-p 00000000 00:00 0 [heap]\n"
+            + "7f000000-7f001000 r-xp 00000000 08:01 100 /usr/lib/libc.so.6\n"
+            + "1000-2000 r-xp 00000000 00:00 123 /games/Blue\\040Archive/BlueArchive.exe\n");
+
+        var running = LinuxProcessScanner.Scan(
+            new RunningGameQuery(Family, "/games/Blue Archive"),
+            directory.Path,
+            CancellationToken.None);
+
+        Assert.Equal(["BlueArchive"], running);
+    }
+
+    [Fact]
     public void SelectRunning_PrefersFamilyNamesWhenBothMarkerAndFamilyMatch()
     {
         var helper = Record(

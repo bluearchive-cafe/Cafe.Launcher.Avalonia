@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 
 namespace Cafe.Launcher.Core.Services.GameRuntime;
@@ -194,7 +195,9 @@ public static class LinuxProcessScanner
         string procRoot,
         CancellationToken cancellationToken)
     {
-        var readMaps = !string.IsNullOrWhiteSpace(query.InstallDirectory);
+        var installDirectory = query.InstallDirectory;
+        var readMaps = !string.IsNullOrWhiteSpace(installDirectory);
+        var knownNames = query.KnownExeNames ?? [];
         foreach (var directory in Directory.EnumerateDirectories(procRoot))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -212,8 +215,13 @@ public static class LinuxProcessScanner
 
             // XignCode 的 .xem 和无 PE 参数的 Wine 辅助进程也可能占用游戏目录，不能按名字预过滤。
             var environment = UnixProcessRecordParser.ParseEnvironment(ReadBytes(Path.Combine(directory, "environ")));
-            IReadOnlyList<string> mappedFiles = readMaps
-                ? UnixProcessRecordParser.ParseMappedFiles(ReadBytes(Path.Combine(directory, "maps")))
+            // 按信号阶梯惰性读取 maps：已命中所有权标记的进程无需再扫 /proc/<pid>/maps。
+            var hasOwnershipMarker = environment.TryGetValue(
+                    UnixGameProcessMatcher.OwnershipMarkerKey,
+                    out var marker)
+                && marker.Length > 0;
+            IReadOnlyList<string> mappedFiles = readMaps && !hasOwnershipMarker
+                ? ReadRelevantMappedFiles(Path.Combine(directory, "maps"), installDirectory!, comm, knownNames)
                 : [];
 
             yield return new UnixProcessRecord(
@@ -224,6 +232,137 @@ public static class LinuxProcessScanner
                 MappedFiles: mappedFiles,
                 Environment: environment);
         }
+    }
+
+    /// <summary>
+    /// 流式逐行扫描 <c>/proc/&lt;pid&gt;/maps</c>，避免整文件 <see cref="File.ReadAllBytes"/> 分配；
+    /// 命中安装目录映射时立即提前终止，仅在 comm 落在名字家族内时额外保留同族外部映射供冲突排除。
+    /// </summary>
+    private static IReadOnlyList<string> ReadRelevantMappedFiles(
+        string path,
+        string installDirectory,
+        string comm,
+        IReadOnlyList<string> knownNames)
+    {
+        var normalizedRoot = installDirectory.Length > 1
+            ? installDirectory.TrimEnd('/')
+            : installDirectory;
+        var commBelongsToFamily = GameProcessNames.BelongsToFamily(comm, knownNames);
+        List<string>? conflictingFiles = null;
+        HashSet<string>? seenConflicting = null;
+
+        try
+        {
+            using var reader = new StreamReader(path, Encoding.UTF8);
+            while (reader.ReadLine() is { } line)
+            {
+                var rawPath = ExtractMappedPathSpan(line.AsSpan());
+                if (rawPath.IsEmpty || rawPath[0] == '[')
+                {
+                    continue;
+                }
+
+                if (!rawPath.Contains('\\'))
+                {
+                    if (IsUnderDirectory(rawPath, normalizedRoot.AsSpan()))
+                    {
+                        return [rawPath.ToString()];
+                    }
+
+                    if (commBelongsToFamily)
+                    {
+                        var candidate = rawPath.ToString();
+                        if (GameProcessNames.BelongsToFamily(candidate, knownNames))
+                        {
+                            seenConflicting ??= new HashSet<string>(StringComparer.Ordinal);
+                            if (seenConflicting.Add(candidate))
+                            {
+                                conflictingFiles ??= [];
+                                conflictingFiles.Add(candidate);
+                            }
+                        }
+                    }
+
+                    continue;
+                }
+
+                var unescaped = UnescapeMappedPath(rawPath);
+                if (IsUnderDirectory(unescaped.AsSpan(), normalizedRoot.AsSpan()))
+                {
+                    return [unescaped];
+                }
+
+                if (commBelongsToFamily && GameProcessNames.BelongsToFamily(unescaped, knownNames))
+                {
+                    seenConflicting ??= new HashSet<string>(StringComparer.Ordinal);
+                    if (seenConflicting.Add(unescaped))
+                    {
+                        conflictingFiles ??= [];
+                        conflictingFiles.Add(unescaped);
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        return conflictingFiles ?? (IReadOnlyList<string>)[];
+    }
+
+    private static ReadOnlySpan<char> ExtractMappedPathSpan(ReadOnlySpan<char> line)
+    {
+        var index = 0;
+        for (var field = 0; field < 5; field++)
+        {
+            while (index < line.Length && line[index] == ' ')
+            {
+                index++;
+            }
+
+            while (index < line.Length && line[index] != ' ')
+            {
+                index++;
+            }
+        }
+
+        while (index < line.Length && line[index] == ' ')
+        {
+            index++;
+        }
+
+        return index < line.Length ? line[index..] : ReadOnlySpan<char>.Empty;
+    }
+
+    private static bool IsUnderDirectory(ReadOnlySpan<char> file, ReadOnlySpan<char> root) =>
+        file.Length > root.Length
+        && file.StartsWith(root, StringComparison.Ordinal)
+        && file[root.Length] == '/';
+
+    private static string UnescapeMappedPath(ReadOnlySpan<char> path)
+    {
+        var builder = new StringBuilder(path.Length);
+        for (var index = 0; index < path.Length; index++)
+        {
+            if (path[index] == '\\'
+                && index + 3 < path.Length
+                && path[index + 1] is >= '0' and <= '7'
+                && path[index + 2] is >= '0' and <= '7'
+                && path[index + 3] is >= '0' and <= '7')
+            {
+                builder.Append((char)(((path[index + 1] - '0') * 64)
+                    + ((path[index + 2] - '0') * 8)
+                    + (path[index + 3] - '0')));
+                index += 3;
+            }
+            else
+            {
+                builder.Append(path[index]);
+            }
+        }
+
+        return builder.ToString();
     }
 
     private static byte[] ReadBytes(string path)

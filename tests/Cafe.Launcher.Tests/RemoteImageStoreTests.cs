@@ -179,6 +179,33 @@ public sealed class RemoteImageStoreTests : IDisposable
                 cts.Token));
     }
 
+    [Fact]
+    public void ExtractBytes_WhenBufferMatchesStreamLength_ReusesUnderlyingArrayWithoutCopy()
+    {
+        var payload = "exact-size-image"u8.ToArray();
+        using var stream = new MemoryStream(payload.Length);
+        stream.Write(payload, 0, payload.Length);
+        Assert.True(stream.TryGetBuffer(out var segment));
+
+        var extracted = RemoteImageStore.ExtractBytes(stream);
+
+        Assert.Same(segment.Array, extracted);
+        Assert.Equal(payload, extracted);
+    }
+
+    [Fact]
+    public void ExtractBytes_WhenBufferExceedsStreamLength_ReturnsTrimmedCopy()
+    {
+        var payload = "small"u8.ToArray();
+        using var stream = new MemoryStream(64);
+        stream.Write(payload, 0, payload.Length);
+
+        var extracted = RemoteImageStore.ExtractBytes(stream);
+
+        Assert.Equal(payload, extracted);
+        Assert.Equal(payload.Length, extracted.Length);
+    }
+
     private RemoteImageStore CreateService(Func<Uri, object?>? responder) =>
         new(new StubRemoteHttpTransport(responder), new Crc64Service(), TestDataRoot.ForDirectory(rootDir));
 
