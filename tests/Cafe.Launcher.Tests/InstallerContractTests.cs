@@ -1059,7 +1059,7 @@ public sealed class InstallerContractTests
         var installerJob = workflow[installerJobStart..installerJobEnd];
 
         Assert.Contains("runs-on: windows-latest", installerJob, StringComparison.Ordinal);
-        Assert.Contains("INNO_SETUP_VERSION: 7.1.0", installerJob, StringComparison.Ordinal);
+        Assert.Contains("INNO_SETUP_VERSION: 7.1.1", installerJob, StringComparison.Ordinal);
         Assert.Contains("innosetup-$env:INNO_SETUP_VERSION-x64.exe", installerJob, StringComparison.Ordinal);
         Assert.Contains("--repo jrsoftware/issrc", installerJob, StringComparison.Ordinal);
         Assert.Contains(
