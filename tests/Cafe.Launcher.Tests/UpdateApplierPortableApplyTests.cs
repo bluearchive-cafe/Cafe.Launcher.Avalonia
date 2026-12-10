@@ -267,6 +267,61 @@ public sealed class UpdateApplierPortableApplyTests
         Assert.Contains("Failed to move the current installation aside:", log);
     }
 
+    [Fact]
+    public async Task ApplyAsync_PortableSwap_WhenPackageExtractionFails_CleansUpStagingDirectory()
+    {
+        using var directory = TestDirectory.Create();
+        var install = Path.Combine(directory.Path, "install");
+        Directory.CreateDirectory(install);
+        File.WriteAllText(Path.Combine(install, LauncherExeName), "old launcher");
+
+        var corruptPackage = Path.Combine(directory.Path, "corrupt.zip");
+        await File.WriteAllTextAsync(corruptPackage, "not a valid zip archive");
+        var sha256 = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(corruptPackage)));
+
+        var parentPid = int.MaxValue;
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+        var arguments = new UpdaterArguments(
+            UpdateApplyMode.Portable,
+            corruptPackage,
+            install,
+            LauncherExeName,
+            parentPid,
+            sha256,
+            logPath);
+
+        var exitCode = await UpdateApplier.ApplyAsync(arguments, CancellationToken.None);
+
+        Assert.Equal(UpdaterExitCode.PackageExtractionFailure, exitCode);
+        Assert.False(Directory.Exists(UpdateApplyPlan.StagingDirectory(install, parentPid)));
+        Assert.Equal("old launcher", await File.ReadAllTextAsync(Path.Combine(install, LauncherExeName)));
+    }
+
+    [Fact]
+    public async Task RestorePreviousVersion_WhenBackupDirectoryIsMissing_ReturnsFalse()
+    {
+        using var directory = TestDirectory.Create();
+        var install = Path.Combine(directory.Path, "install");
+        Directory.CreateDirectory(install);
+        var staging = UpdateApplyPlan.StagingDirectory(install, 99999);
+        var missingBackup = UpdateApplyPlan.BackupDirectory(install, 99999);
+        var logPath = Path.Combine(directory.Path, "update-apply.log");
+        var arguments = new UpdaterArguments(
+            UpdateApplyMode.Portable,
+            Path.Combine(directory.Path, "pkg.zip"),
+            install,
+            LauncherExeName,
+            99999,
+            new string('a', 64),
+            logPath);
+
+        var restored = UpdateApplier.RestorePreviousVersion(arguments, staging, missingBackup);
+
+        Assert.False(restored);
+        var log = await File.ReadAllTextAsync(logPath);
+        Assert.Contains("No backup directory exists to restore", log, StringComparison.Ordinal);
+    }
+
     private static async Task<(string PackagePath, string Sha256)> PackAsync(string directoryPath, string contentDirectory)
     {
         var package = Path.Combine(directoryPath, "package.zip");

@@ -8,6 +8,28 @@ namespace Cafe.Launcher.Tests;
 public sealed class ProgramCommandLineTests
 {
     [Fact]
+    public void ResolveDataRootWithFallback_WhenRootResolutionFails_DegradesToTempRoot()
+    {
+        var root = Program.ResolveDataRootWithFallback(
+            () => throw new IOException("data root is unavailable"));
+
+        Assert.Equal(
+            Path.Combine(Path.GetTempPath(), "Cafe.Launcher"),
+            root.Root);
+    }
+
+    [Fact]
+    public void ResolveDataRootWithFallback_WhenRootResolutionSucceeds_UsesTheResolvedRoot()
+    {
+        using var directory = TestDirectory.Create();
+        var expected = new LauncherDataRoot(directory.Sub("data"));
+
+        var root = Program.ResolveDataRootWithFallback(() => expected);
+
+        Assert.Equal(expected.Root, root.Root);
+    }
+
+    [Fact]
     public void ResolveDataRootAndReportStore_WhenRootResolutionFails_DegradesToTempRoot()
     {
         // 守卫（AUD-ARCH-020）：根解析失败不得在崩溃处理就位前逸出 Main；

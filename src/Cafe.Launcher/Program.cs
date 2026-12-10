@@ -83,6 +83,13 @@ sealed class Program
     internal static bool FirstLaunch { get; private set; }
 
     /// <summary>
+    /// The process-wide <see cref="LauncherDataRoot"/> resolved before DI exists.
+    /// <see cref="App"/> passes this to <see cref="ServiceConfiguration.AddLauncherServices"/>
+    /// so pre-DI diagnostics and DI services always share the exact same root.
+    /// </summary>
+    internal static LauncherDataRoot? PreDiDataRoot { get; private set; }
+
+    /// <summary>
     /// The pre-DI <see cref="UnifiedLogger"/> created before the DI container
     /// exists. <see cref="App"/> consumes this so a single logger instance
     /// serves both crash handling and application logging.
@@ -126,6 +133,7 @@ sealed class Program
         // 失败时退化到临时根，保证 ADR-019 的报告路径仍可启动（AUD-ARCH-020）。
         var (dataRoot, reportStore) = ResolveDataRootAndReportStore(
             () => LauncherDataRoot.ForCurrentProcess(LauncherProfiles.Cafe.ProductName));
+        PreDiDataRoot = dataRoot;
         UnifiedLogger crashLogger;
         try
         {
@@ -157,8 +165,6 @@ sealed class Program
         var sessionFailureCaptured = false;
         try
         {
-            reportStore.CleanupOldReports();
-
             // The isolated reporter bypasses this handshake above. Normal launches still
             // forward to the first instance instead of starting a duplicate process.
             var instanceSuffix = "";
@@ -175,6 +181,8 @@ sealed class Program
             {
                 return;
             }
+
+            reportStore.CleanupOldReports();
 
             LaunchGameSignal = launchBridge.Signal;
             ShowWindowSignal = launchBridge.ShowSignal;
@@ -202,7 +210,32 @@ sealed class Program
 
             Environment.ExitCode = 1;
         }
+        finally
+        {
+            PreDiLogger?.Dispose();
+        }
     }
+
+    /// <summary>
+    /// Resolves a data root with the same temp-directory fallback used by <see cref="Main"/>,
+    /// so the isolated crash reporter cannot crash on root-resolution failures either.
+    /// </summary>
+    internal static LauncherDataRoot ResolveDataRootWithFallback(Func<LauncherDataRoot> resolveRoot)
+    {
+        ArgumentNullException.ThrowIfNull(resolveRoot);
+        try
+        {
+            return resolveRoot();
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Falling back to the temp data root: {exception}");
+            return CreateFallbackDataRoot();
+        }
+    }
+
+    private static LauncherDataRoot CreateFallbackDataRoot() =>
+        new(Path.Combine(Path.GetTempPath(), "Cafe.Launcher"));
 
     /// <summary>
     /// Resolves the process data root and constructs the crash snapshot store inside a
@@ -226,8 +259,7 @@ sealed class Program
         catch (Exception exception)
         {
             Debug.WriteLine($"Falling back to the temp data root: {exception}");
-            var fallback = new LauncherDataRoot(
-                Path.Combine(Path.GetTempPath(), "Cafe.Launcher"));
+            var fallback = CreateFallbackDataRoot();
             return (fallback, new CrashReportStore(
                 fallback,
                 CrashReportStore.DefaultFallbackDirectory,
@@ -363,6 +395,10 @@ sealed class Program
             var exception = e.ExceptionObject as Exception
                             ?? new InvalidOperationException($"Unhandled object: {e.ExceptionObject}");
             fatalCrashService.HandleUnhandledCrash(CrashOrigin.AppDomainUnhandledException, exception);
+            if (e.IsTerminating)
+            {
+                logger.Dispose();
+            }
         };
 
         TaskScheduler.UnobservedTaskException += (_, e) =>

@@ -27,7 +27,8 @@ public sealed class CrashReporterLauncher : ICrashReporterLauncher
                 startInfo.ArgumentList.Add(snapshotPath);
             }
 
-            return Process.Start(startInfo) is not null;
+            using var process = Process.Start(startInfo);
+            return process is not null;
         }
         catch (Exception exception) when (exception is InvalidOperationException
                                            or System.ComponentModel.Win32Exception

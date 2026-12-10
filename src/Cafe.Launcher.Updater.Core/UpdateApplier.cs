@@ -74,14 +74,20 @@ public static class UpdateApplier
         try
         {
             using var parent = Process.GetProcessById(parentProcessId);
-            await parent
-                .WaitForExitAsync(cancellationToken)
-                .WaitAsync(ParentExitTimeout, cancellationToken)
-                .ConfigureAwait(false);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(ParentExitTimeout);
+            try
+            {
+                await parent.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException($"Parent process {parentProcessId} did not exit within {ParentExitTimeout}.");
+            }
         }
-        catch (ArgumentException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
-            // The process already exited before we looked it up.
+            // The process already exited before we could wait on it.
         }
     }
 
@@ -161,6 +167,7 @@ public static class UpdateApplier
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
             UpdateLog.Write(arguments, $"Failed to extract the package: {exception.Message}");
+            TryDeleteDirectory(staging);
             return UpdaterExitCode.PackageExtractionFailure;
         }
 
@@ -199,6 +206,7 @@ public static class UpdateApplier
         {
             UpdateLog.Write(arguments, $"Failed to install the new version: {exception.Message}");
             TryRollBack(arguments, backup);
+            TryDeleteDirectory(staging);
             return UpdaterExitCode.InstallMoveFailure;
         }
 
@@ -210,8 +218,9 @@ public static class UpdateApplier
         }
 
         UpdateLog.Write(arguments, "The new version did not start; restoring the previous version.");
-        RestorePreviousVersion(arguments, staging, backup);
-        return UpdaterExitCode.PreviousVersionRestored;
+        return RestorePreviousVersion(arguments, staging, backup)
+            ? UpdaterExitCode.PreviousVersionRestored
+            : UpdaterExitCode.LauncherStartFailure;
     }
 
     /// <summary>
@@ -221,14 +230,14 @@ public static class UpdateApplier
     /// effort. The backup directory is only consumed once it has been restored, so a
     /// failure here still leaves the old version on disk under the backup path.
     /// </summary>
-    private static void RestorePreviousVersion(UpdaterArguments arguments, string staging, string backup)
+    internal static bool RestorePreviousVersion(UpdaterArguments arguments, string staging, string backup)
     {
         try
         {
             if (!Directory.Exists(backup))
             {
                 UpdateLog.Write(arguments, "No backup directory exists to restore; keeping the new version in place.");
-                return;
+                return false;
             }
 
             if (Directory.Exists(arguments.InstallDirectory))
@@ -259,12 +268,15 @@ public static class UpdateApplier
                     arguments,
                     "The previous version did not start either; start it manually from the installation directory.");
             }
+
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             UpdateLog.Write(
                 arguments,
                 $"Restoring the previous version failed: {exception.Message}. The backup is kept at '{backup}'.");
+            return false;
         }
     }
 
@@ -333,12 +345,18 @@ public static class UpdateApplier
         UpdateLog.Write(arguments, $"Starting the launcher: {executablePath}");
         try
         {
-            Process.Start(new ProcessStartInfo
+            using var process = Process.Start(new ProcessStartInfo
             {
                 FileName = executablePath,
                 WorkingDirectory = arguments.InstallDirectory,
                 UseShellExecute = true
             });
+            if (process is null)
+            {
+                UpdateLog.Write(arguments, $"Failed to relaunch the launcher: Process.Start returned null for '{executablePath}'.");
+                return false;
+            }
+
             return true;
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)

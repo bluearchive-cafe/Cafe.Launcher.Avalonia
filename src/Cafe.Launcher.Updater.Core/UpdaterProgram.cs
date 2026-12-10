@@ -1,6 +1,4 @@
 using System;
-using System.ComponentModel;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -36,7 +34,7 @@ public static class UpdaterProgram
                 .ConfigureAwait(false);
             return (int)exitCode;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
+        catch (Exception exception)
         {
             UpdateLog.Write(arguments!, $"Fatal: {exception}");
             return (int)UpdaterExitCode.UnexpectedFailure;

@@ -53,6 +53,7 @@ internal sealed class CrossProcessLaunchSignal : IDisposable
 
     private readonly string signalName;
     private readonly string? socketDirectory;
+    private readonly int bindWaitTimeoutMilliseconds;
     private readonly EventWaitHandle? windowsEvent;
     private AutoResetEvent? unixPending;
     private Socket? unixListener;
@@ -60,9 +61,13 @@ internal sealed class CrossProcessLaunchSignal : IDisposable
     private Task? acceptLoop;
     private bool disposed;
 
-    private CrossProcessLaunchSignal(string signalName, string? socketDirectory)
+    private CrossProcessLaunchSignal(
+        string signalName,
+        string? socketDirectory,
+        int bindWaitTimeoutMilliseconds = BindWaitTimeoutMilliseconds)
     {
         this.signalName = signalName;
+        this.bindWaitTimeoutMilliseconds = bindWaitTimeoutMilliseconds;
         if (socketDirectory is null)
         {
             // create-or-open：第二个实例在第一个实例已建好事件时会打开同一个内核对象，
@@ -94,6 +99,15 @@ internal sealed class CrossProcessLaunchSignal : IDisposable
     /// </summary>
     internal static CrossProcessLaunchSignal ListenAt(string signalName, string socketDirectory) =>
         new CrossProcessLaunchSignal(signalName, socketDirectory);
+
+    /// <summary>
+    /// 测试缝：允许指定较短的绑定等待上限，快速验证不可绑定路径下的超时退出路径。
+    /// </summary>
+    internal static CrossProcessLaunchSignal ListenAt(
+        string signalName,
+        string socketDirectory,
+        int bindWaitTimeoutMilliseconds) =>
+        new CrossProcessLaunchSignal(signalName, socketDirectory, bindWaitTimeoutMilliseconds);
 
     /// <summary>
     /// Windows 上是无操作（命名事件已随 <see cref="Listen"/> 创建）；
@@ -144,65 +158,42 @@ internal sealed class CrossProcessLaunchSignal : IDisposable
         {
             return TryBindExclusively(GetSocketFilePath(socketDirectory, signalName));
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
-            // AF_UNIX 的字节长度限制不是普通文件路径限制；无效端点同样按路径不可用降级。
+            // AF_UNIX 的字节长度限制或文件系统不可用/无权限：均按路径不可用降级，不阻止用户启动。
             LauncherLog.LogSync(LogEntrySeverity.Warn, "CrossProcess",
                 $"single-instance lock socket is unusable; starting without single-instance enforcement: {ex.Message}");
             return true;
         }
     }
 
+    private enum UnixBindOutcome
+    {
+        Bound,
+        LiveListener,
+        TimedOut
+    }
+
     /// <summary>在截止时间前完成绑定争夺；存活监听者坚持到期即判负。</summary>
     private bool TryBindExclusively(string socketPath)
     {
-        Directory.CreateDirectory(socketDirectory!);
-        var listenerDeadline = Environment.TickCount64 + ExclusiveBindWaitMilliseconds;
-        var retryDeadline = Environment.TickCount64 + BindWaitTimeoutMilliseconds;
-        while (true)
+        var outcome = TryBindUnixSocketWithRetry(
+            socketPath,
+            ExclusiveBindWaitMilliseconds,
+            bindWaitTimeoutMilliseconds);
+        if (outcome == UnixBindOutcome.Bound)
         {
-            if (TryBind(socketPath) is { } socket)
-            {
-                unixListener = socket;
-                unixPending = new AutoResetEvent(false);
-                acceptLoop = Task.Run(AcceptLoop);
-                return true;
-            }
-
-            if (IsLiveListener(socketPath))
-            {
-                // 有存活监听者持有锁：不是残留文件，是另一个实例。只在短窗口内等待，
-                // 跨越「旧实例正在退场」的重启竞态；坚持到期即判负。
-                if (Environment.TickCount64 >= listenerDeadline)
-                {
-                    return false;
-                }
-
-                Thread.Sleep(PollIntervalMilliseconds);
-                continue;
-            }
-
-            // 文件背后没有活着的监听者：上次进程的残留文件或路径不可用。
-            // 删除残留后重试；到期仍未成功视为路径不可用——放行启动（单实例失效）
-            // 并记录警告，绝不因文件系统问题拒绝用户启动。
-            try
-            {
-                File.Delete(socketPath);
-            }
-            catch (IOException)
-            {
-                // 文件不存在或权限问题——交给下一次重试或超时退出。
-            }
-
-            if (Environment.TickCount64 >= retryDeadline)
-            {
-                LauncherLog.LogSync(LogEntrySeverity.Warn, "CrossProcess",
-                    $"single-instance lock socket '{socketPath}' is unusable; starting without single-instance enforcement.");
-                return true;
-            }
-
-            Thread.Sleep(PollIntervalMilliseconds);
+            return true;
         }
+
+        if (outcome == UnixBindOutcome.LiveListener)
+        {
+            return false;
+        }
+
+        LauncherLog.LogSync(LogEntrySeverity.Warn, "CrossProcess",
+            $"single-instance lock socket '{socketPath}' is unusable; starting without single-instance enforcement.");
+        return true;
     }
 
     /// <summary>
@@ -210,8 +201,27 @@ internal sealed class CrossProcessLaunchSignal : IDisposable
     /// </summary>
     private void BindUnixSocket(string socketPath)
     {
+        var outcome = TryBindUnixSocketWithRetry(
+            socketPath,
+            bindWaitTimeoutMilliseconds,
+            bindWaitTimeoutMilliseconds);
+        if (outcome == UnixBindOutcome.Bound)
+        {
+            return;
+        }
+
+        LauncherLog.LogSync(LogEntrySeverity.Warn, "CrossProcess", $"could not bind Unix socket '{socketPath}' in time; --launch-game forwarding is unavailable for this process.");
+    }
+
+    private UnixBindOutcome TryBindUnixSocketWithRetry(
+        string socketPath,
+        int liveListenerWaitMilliseconds,
+        int staleRetryWaitMilliseconds)
+    {
         Directory.CreateDirectory(socketDirectory!);
-        var deadline = Environment.TickCount64 + BindWaitTimeoutMilliseconds;
+        var now = Environment.TickCount64;
+        var listenerDeadline = now + liveListenerWaitMilliseconds;
+        var retryDeadline = now + staleRetryWaitMilliseconds;
         while (true)
         {
             if (TryBind(socketPath) is { } socket)
@@ -219,37 +229,39 @@ internal sealed class CrossProcessLaunchSignal : IDisposable
                 unixListener = socket;
                 unixPending = new AutoResetEvent(false);
                 acceptLoop = Task.Run(AcceptLoop);
-                return;
+                return UnixBindOutcome.Bound;
             }
 
             if (IsLiveListener(socketPath))
             {
-                // 仍有进程在监听（大概率是刚释放互斥量的旧进程正在退出）：等它关闭套接字，
-                // 再由下方的“陈旧文件”分支接管重绑。
-                if (Environment.TickCount64 >= deadline)
+                // 有存活监听者：可能是另一个实例，也可能是刚释放互斥量正在退场的旧进程。
+                if (Environment.TickCount64 >= listenerDeadline)
                 {
-                    break;
+                    return UnixBindOutcome.LiveListener;
                 }
 
                 Thread.Sleep(PollIntervalMilliseconds);
                 continue;
             }
 
-            // 文件背后没有活着的监听者：要么是上次进程留下的残留文件，要么是路径不可用
-            // （如超长路径）。删除残留后重试；到达截止时间仍未成功则放弃绑定。
+            // 文件背后没有活着的监听者：要么是上次进程留下的残留文件，要么是路径不可用。
+            // 删除残留后重试；到达截止时间仍未成功则超时退出。
             try
             {
                 File.Delete(socketPath);
             }
             catch (IOException)
             {
-                // 文件不存在或权限问题——交给下一次重试或超时退出。
+                // 文件不存在或暂不可删——交给下一次重试或超时退出。
+            }
+
+            if (Environment.TickCount64 >= retryDeadline)
+            {
+                return UnixBindOutcome.TimedOut;
             }
 
             Thread.Sleep(PollIntervalMilliseconds);
         }
-
-        LauncherLog.LogSync(LogEntrySeverity.Warn, "CrossProcess", $"could not bind Unix socket '{socketPath}' in time; --launch-game forwarding is unavailable for this process.");
     }
 
     /// <summary>

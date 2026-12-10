@@ -29,9 +29,9 @@ public partial class CrashReportApp : Application
             var report = CrashReportBootstrap.Resolve(Program.CrashReportPath, BuildInfo.Identity);
             CrashReportBootstrap.ApplyCulture(report.UiCulture);
 
-            var crashWindow = new CrashReportWindow(
-                report,
-                LauncherDataRoot.ForCurrentProcess(LauncherProfiles.Cafe.ProductName));
+            var dataRoot = Program.ResolveDataRootWithFallback(
+                () => LauncherDataRoot.ForCurrentProcess(LauncherProfiles.Cafe.ProductName));
+            var crashWindow = new CrashReportWindow(report, dataRoot);
             desktop.MainWindow = crashWindow;
         }
 

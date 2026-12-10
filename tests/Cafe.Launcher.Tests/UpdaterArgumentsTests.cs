@@ -6,6 +6,8 @@ namespace Cafe.Launcher.Tests;
 public sealed class UpdaterArgumentsTests
 {
     private static readonly string ValidSha = new('a', 64);
+    private static readonly string ValidInstallDirectory =
+        OperatingSystem.IsWindows() ? @"C:\tmp\app" : "/tmp/app";
 
     [Fact]
     public void TryParse_WhenAllOptionsArePresent_ReturnsParsedArguments()
@@ -16,7 +18,7 @@ public sealed class UpdaterArgumentsTests
         Assert.NotNull(arguments);
         Assert.Equal(UpdateApplyMode.Portable, arguments!.Mode);
         Assert.Equal("/tmp/pkg.zip", arguments.PackagePath);
-        Assert.Equal("/tmp/app", arguments.InstallDirectory);
+        Assert.Equal(ValidInstallDirectory, arguments.InstallDirectory);
         Assert.Equal("Cafe.Launcher.exe", arguments.ExecutableName);
         Assert.Equal(1234, arguments.ParentProcessId);
         Assert.Equal(ValidSha, arguments.ExpectedSha256);
@@ -138,6 +140,34 @@ public sealed class UpdaterArgumentsTests
         Assert.Contains("repeated", error, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("app")]
+    [InlineData("./app")]
+    [InlineData("../app")]
+    public void TryParse_WhenInstallDirectoryIsNotFullyQualified_Fails(string installDirectory)
+    {
+        var arguments = ValidArguments();
+        SetOption(arguments, UpdaterArguments.InstallDirOption, installDirectory);
+
+        Assert.False(UpdaterArguments.TryParse(arguments, out _, out var error));
+        Assert.Contains("fully qualified", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("sub/Cafe.Launcher.exe")]
+    [InlineData(@"sub\Cafe.Launcher.exe")]
+    [InlineData("../Cafe.Launcher.exe")]
+    public void TryParse_WhenExecutableNameIsNotSingleSegment_Fails(string executableName)
+    {
+        var arguments = ValidArguments();
+        SetOption(arguments, UpdaterArguments.ExeOption, executableName);
+
+        Assert.False(UpdaterArguments.TryParse(arguments, out _, out var error));
+        Assert.Contains("single file name", error, StringComparison.Ordinal);
+    }
+
     private static string[] ValidArguments() =>
     [
         UpdaterArguments.ApplyCommand,
@@ -145,7 +175,7 @@ public sealed class UpdaterArgumentsTests
         UpdaterArguments.CurrentProtocolVersion.ToString(CultureInfo.InvariantCulture),
         UpdaterArguments.ModeOption, "portable",
         UpdaterArguments.PackageOption, "/tmp/pkg.zip",
-        UpdaterArguments.InstallDirOption, "/tmp/app",
+        UpdaterArguments.InstallDirOption, ValidInstallDirectory,
         UpdaterArguments.ExeOption, "Cafe.Launcher.exe",
         UpdaterArguments.ParentPidOption, "1234",
         UpdaterArguments.Sha256Option, ValidSha,

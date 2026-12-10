@@ -157,10 +157,11 @@ public sealed class UpdateHelperCommandTests
     [InlineData(LauncherUpdateTarget.LinuxAppImage)]
     public void BuildArguments_RoundTripsThroughTheHelperParser(LauncherUpdateTarget target)
     {
+        var installDirectory = OperatingSystem.IsWindows() ? @"C:\opt\app" : "/opt/app";
         var arguments = UpdateHelperCommand.BuildArguments(
             target,
             packagePath: "/opt/downloads/pkg",
-            installDirectory: "/opt/app",
+            installDirectory: installDirectory,
             executableName: "Cafe.Launcher.exe",
             parentProcessId: 4242,
             expectedSha256: Sha,
@@ -174,7 +175,7 @@ public sealed class UpdateHelperCommandTests
         Assert.NotNull(parsed);
         Assert.Equal(UpdateHelperCommand.ModeName(target), parsed!.Mode.ToString().ToLowerInvariant());
         Assert.Equal("/opt/downloads/pkg", parsed.PackagePath);
-        Assert.Equal("/opt/app", parsed.InstallDirectory);
+        Assert.Equal(installDirectory, parsed.InstallDirectory);
         Assert.Equal("Cafe.Launcher.exe", parsed.ExecutableName);
         Assert.Equal(4242, parsed.ParentProcessId);
         Assert.Equal(Sha, parsed.ExpectedSha256);

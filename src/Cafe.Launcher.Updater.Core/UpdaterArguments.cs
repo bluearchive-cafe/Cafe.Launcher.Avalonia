@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 
 namespace Cafe.Launcher.Updater.Core;
 
@@ -159,6 +160,18 @@ public sealed record UpdaterArguments(
             return false;
         }
 
+        if (!Path.IsPathFullyQualified(installDirectory))
+        {
+            error = $"Install directory '{installDirectory}' must be a fully qualified path.";
+            return false;
+        }
+
+        if (!IsSingleSegmentFileName(executableName))
+        {
+            error = $"Executable name '{executableName}' must be a single file name without path separators.";
+            return false;
+        }
+
         if (!int.TryParse(parentPidText, NumberStyles.None, CultureInfo.InvariantCulture, out var parentProcessId)
             || parentProcessId <= 0)
         {
@@ -182,6 +195,12 @@ public sealed record UpdaterArguments(
             logPath);
         return true;
     }
+
+    private static bool IsSingleSegmentFileName(string name) =>
+        !string.IsNullOrWhiteSpace(name)
+        && name is not ("." or "..")
+        && name.IndexOfAny(['/', '\\']) < 0
+        && string.Equals(Path.GetFileName(name), name, StringComparison.Ordinal);
 
     private static bool TryGetRequired(
         IReadOnlyDictionary<string, string> values,

@@ -24,4 +24,17 @@ public sealed class ShutdownDeferralTests
 
         Assert.False(deferral.ShouldCancelRequest);
     }
+
+    [Fact]
+    public void IsCommitted_BeforeAndAfterCommit_ReflectsCommittedState()
+    {
+        var deferral = new ShutdownDeferral();
+        Assert.False(deferral.IsCommitted);
+
+        deferral.Defer();
+        Assert.False(deferral.IsCommitted);
+
+        deferral.Commit();
+        Assert.True(deferral.IsCommitted);
+    }
 }

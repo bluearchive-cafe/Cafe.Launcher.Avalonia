@@ -179,6 +179,42 @@ public sealed class CrossProcessLaunchSignalTests : IDisposable
     }
 
     [Fact]
+    public void TryBindExclusive_WhenSocketDirectoryIsAnExistingFile_AllowsStartupWithoutBinding()
+    {
+        var filePath = Path.Combine(tempDir, "not-a-directory");
+        File.WriteAllText(filePath, "blocker");
+        using var signal = CrossProcessLaunchSignal.ListenAt(UniqueName(), filePath);
+
+        Assert.True(signal.TryBindExclusive());
+        Assert.Null(signal.AcceptLoopCompletion);
+        Assert.False(signal.WaitOne(TimeSpan.Zero));
+    }
+
+    [Fact]
+    public void EnsureBound_WhenStaleSocketFileCannotBeDeleted_TimesOutWithoutHanging()
+    {
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows(),
+            "File-lock deletion failures via FileShare.None are only deterministic under Windows.");
+        if (!OperatingSystem.IsWindows())
+        {
+            return; // CA1416 平台守卫。
+        }
+
+        var name = UniqueName();
+        var socketPath = CrossProcessLaunchSignal.GetSocketFilePath(tempDir, name);
+        File.WriteAllText(socketPath, "locked");
+
+        using var lockHandle = new FileStream(socketPath, FileMode.Open, FileAccess.Read, FileShare.None);
+        using var signal = CrossProcessLaunchSignal.ListenAt(name, tempDir, bindWaitTimeoutMilliseconds: 100);
+
+        signal.EnsureBound();
+
+        Assert.Null(signal.AcceptLoopCompletion);
+        Assert.False(signal.WaitOne(TimeSpan.Zero));
+    }
+
+    [Fact]
     public void GetSocketFilePath_WithSameAndDifferentNames_IsStableShortAndDistinct()
     {
         var first = CrossProcessLaunchSignal.GetSocketFilePath(tempDir, "name-a");

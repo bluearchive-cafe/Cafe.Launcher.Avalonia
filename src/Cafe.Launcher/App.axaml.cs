@@ -45,11 +45,11 @@ public partial class App : Application
             // a single Serilog pipeline for the entire process.
             var serviceCollection = new ServiceCollection();
             var shutdownDeferral = new ShutdownDeferral();
-            // 组合根解析唯一的数据根并先注册 Core；表现层随后注册，容器反向释放时先释放 UI。
-            // 宿主不再自己解析数据根，也不再单独调用 AddLauncherCore（那会造成两处注册顺序契约）。
+            // 组合根复用 Program.Main 解析的唯一数据根并先注册 Core；表现层随后注册，容器反向释放时先释放 UI。
             serviceCollection.AddLauncherServices(
                 existingLogger: Program.PreDiLogger,
-                existingFatalCrashService: Program.PreDiFatalCrashService);
+                existingFatalCrashService: Program.PreDiFatalCrashService,
+                launcherDataRoot: Program.PreDiDataRoot);
             serviceProvider = serviceCollection.BuildServiceProvider();
             Program.ServiceProvider = serviceProvider;
 
@@ -105,7 +105,7 @@ public partial class App : Application
 
             async void HandleShutdownRequested(object? _, ShutdownRequestedEventArgs eventArgs)
             {
-                if (fatalShutdown)
+                if (fatalShutdown || shutdownDeferral.IsCommitted)
                 {
                     return;
                 }
