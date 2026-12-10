@@ -602,19 +602,25 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             GameOperationStage.RepairConfirmation or GameOperationStage.Paused
             or GameOperationStage.DiskCheck or GameOperationStage.VerificationRetry
             or GameOperationStage.VerificationFailed;
-        ProgressSpeed = clearsDownloadMetrics || progress.BytesPerSecond <= 0
-            ? ""
-            : $"{FileSizeFormatter.Format(progress.BytesPerSecond)}/S";
+        var isActiveDownloadTransfer = progress.Stage == GameOperationStage.Downloading
+            && !progress.IsPaused
+            && !progress.IsCheckingDownload;
         ProgressSize = progress.TotalSize > 0 && (!clearsDownloadMetrics || progress.IsPaused || progress.Stage == GameOperationStage.Paused)
             ? $"{FileSizeFormatter.Format(progress.DownloadedSize)} / {FileSizeFormatter.Format(progress.TotalSize)}"
             : "";
-        ProgressEstimated = progress.TotalSize > 0
-            && progress.Stage == GameOperationStage.Downloading
-            && progress.EstimatedRemaining.HasValue
-            ? localizer.F(
-                LocalizationKeys.EstimatedTimeRemaining,
-                progress.EstimatedRemaining.Value.ToString(@"hh\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture))
-            : "";
+        if (!isActiveDownloadTransfer)
+        {
+            ProgressSpeed = clearsDownloadMetrics || progress.BytesPerSecond <= 0
+                ? ""
+                : $"{FileSizeFormatter.Format(progress.BytesPerSecond)}/S";
+            ProgressEstimated = progress.TotalSize > 0
+                && progress.Stage == GameOperationStage.Downloading
+                && progress.EstimatedRemaining.HasValue
+                ? localizer.F(
+                    LocalizationKeys.EstimatedTimeRemaining,
+                    progress.EstimatedRemaining.Value.ToString(@"hh\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture))
+                : "";
+        }
         IsPaused = progress.IsPaused;
         CanPauseOperation = progress.CanPause;
         ApplyPausePresentation();

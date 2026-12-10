@@ -82,6 +82,70 @@ public sealed class ShellSelfUpdateCoordinatorTests
         Assert.Equal(1, applier.StartCount);
     }
 
+    [Fact]
+    public async Task Begin_WhenRetriedImmediatelyAfterCancel_IsolatesGenerationsAndIgnoresStaleCallbacks()
+    {
+        var firstRunStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstRun = new TaskCompletionSource<LauncherSelfUpdatePreparation>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondPreparation = LauncherSelfUpdatePreparation.Ready(
+            LauncherUpdateTarget.WindowsPortable,
+            "C:/staged/v2.zip",
+            new string('b', 64));
+        var stalePreparation = LauncherSelfUpdatePreparation.Ready(
+            LauncherUpdateTarget.WindowsPortable,
+            "C:/staged/v1.zip",
+            new string('a', 64));
+        var callCount = 0;
+        IProgress<LauncherUpdateProgress>? firstProgress = null;
+        CancellationToken firstToken = default;
+
+        var service = new DelegateSelfUpdateService((files, version, progress, cancellationToken) =>
+        {
+            var run = Interlocked.Increment(ref callCount);
+            if (run == 1)
+            {
+                firstProgress = progress;
+                firstToken = cancellationToken;
+                firstRunStarted.TrySetResult();
+                return releaseFirstRun.Task;
+            }
+
+            return Task.FromResult(secondPreparation);
+        });
+
+        using var coordinator = CreateCoordinator(service);
+        var outcomes = new List<ShellSelfUpdateOutcome>();
+        var reportedProgress = new List<double>();
+        var secondFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        coordinator.ProgressReported += update => reportedProgress.Add(update.Fraction);
+        coordinator.Finished += (outcome, _) =>
+        {
+            outcomes.Add(outcome);
+            if (outcome == ShellSelfUpdateOutcome.Ready)
+            {
+                secondFinished.TrySetResult();
+            }
+        };
+
+        coordinator.Begin("1.0.0", []);
+        await firstRunStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        coordinator.CancelPreparation();
+        Assert.True(firstToken.IsCancellationRequested);
+
+        coordinator.Begin("2.0.0", []);
+        await secondFinished.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        // First run finishes late with both a stale progress report and a stale Ready result.
+        firstProgress?.Report(new LauncherUpdateProgress(512, 1024, 1024));
+        releaseFirstRun.TrySetResult(stalePreparation);
+        await coordinator.WaitForInFlightAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal([ShellSelfUpdateOutcome.Ready], outcomes);
+        Assert.Same(secondPreparation, coordinator.PendingPreparation);
+        Assert.Empty(reportedProgress);
+    }
+
     private static ShellSelfUpdateCoordinator CreateCoordinator(ILauncherSelfUpdateService service) =>
         new(service, new StubLauncherUpdateApplier(), CancellationToken.None);
 
@@ -105,5 +169,19 @@ public sealed class ShellSelfUpdateCoordinatorTests
             string version,
             IProgress<LauncherUpdateProgress>? progress,
             CancellationToken cancellationToken) => Task.FromResult(preparation);
+    }
+
+    private sealed class DelegateSelfUpdateService(
+        Func<IReadOnlyList<ReleaseFile>, string, IProgress<LauncherUpdateProgress>?, CancellationToken, Task<LauncherSelfUpdatePreparation>> prepareAsync)
+        : ILauncherSelfUpdateService
+    {
+        public LauncherUpdateInAppAvailability ResolveInAppAvailability(IReadOnlyList<ReleaseFile> files) =>
+            LauncherUpdateInAppAvailability.Available;
+
+        public Task<LauncherSelfUpdatePreparation> PrepareAsync(
+            IReadOnlyList<ReleaseFile> files,
+            string version,
+            IProgress<LauncherUpdateProgress>? progress,
+            CancellationToken cancellationToken) => prepareAsync(files, version, progress, cancellationToken);
     }
 }

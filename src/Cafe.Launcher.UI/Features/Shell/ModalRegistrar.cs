@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
 using System.Windows.Input;
 using Cafe.Launcher.UI.ViewModels;
 
@@ -32,6 +31,8 @@ internal sealed class ModalRegistrar : IDisposable
 {
     private readonly ModalHostViewModel modalHost;
     private readonly List<ModalRegistration> registrations = [];
+    private readonly Dictionary<object, List<ModalRegistration>> registrationsBySource =
+        new(ReferenceEqualityComparer.Instance);
 
     public ModalRegistrar(ModalHostViewModel modalHost)
     {
@@ -41,7 +42,14 @@ internal sealed class ModalRegistrar : IDisposable
     public void Register(ModalRegistration registration)
     {
         registrations.Add(registration);
-        registration.Source.PropertyChanged += OnSourcePropertyChanged;
+        if (!registrationsBySource.TryGetValue(registration.Source, out var sourceRegistrations))
+        {
+            sourceRegistrations = [];
+            registrationsBySource.Add(registration.Source, sourceRegistrations);
+            registration.Source.PropertyChanged += OnSourcePropertyChanged;
+        }
+
+        sourceRegistrations.Add(registration);
     }
 
     /// <summary>Executes the escape command registered for <paramref name="kind"/>; false when unregistered.</summary>
@@ -59,12 +67,16 @@ internal sealed class ModalRegistrar : IDisposable
 
     private void OnSourcePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // 同一来源（如 DialogsViewModel）可承载多个模态的可见性旗标，
-        // 必须遍历全部匹配的注册，而不是只取第一个 source 相同的。
-        foreach (var registration in registrations)
+        if (sender is null || !registrationsBySource.TryGetValue(sender, out var sourceRegistrations))
         {
-            if (ReferenceEquals(registration.Source, sender)
-                && e.PropertyName == registration.VisibilityPropertyName)
+            return;
+        }
+
+        // 同一来源（如 DialogsViewModel）可承载多个模态的可见性旗标，
+        // 仅遍历该来源下已注册的项并匹配对应的可见性属性名。
+        foreach (var registration in sourceRegistrations)
+        {
+            if (e.PropertyName == registration.VisibilityPropertyName)
             {
                 Sync(registration);
             }
@@ -85,11 +97,12 @@ internal sealed class ModalRegistrar : IDisposable
 
     public void Dispose()
     {
-        foreach (var registration in registrations)
+        foreach (var source in registrationsBySource.Keys)
         {
-            registration.Source.PropertyChanged -= OnSourcePropertyChanged;
+            ((INotifyPropertyChanged)source).PropertyChanged -= OnSourcePropertyChanged;
         }
 
+        registrationsBySource.Clear();
         registrations.Clear();
     }
 }

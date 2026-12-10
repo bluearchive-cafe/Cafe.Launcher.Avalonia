@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Threading;
@@ -11,6 +12,20 @@ namespace Cafe.Launcher.UI.Features.GameOperations;
 
 internal partial class GameOperationsViewModel
 {
+    private static readonly PropertyChangedEventArgs[] FloatingTaskPresentationProperties =
+    [
+        new(nameof(IsTaskCardVisible)),
+        new(nameof(ShowTaskPercent)),
+        new(nameof(ShowTaskProgress)),
+        new(nameof(CompactTaskTitle)),
+        new(nameof(CompactTaskSummary)),
+        new(nameof(CompactTaskSpeed)),
+        new(nameof(TaskActionText))
+    ];
+
+    private static readonly PropertyChangedEventArgs PrimaryActionTextChangedArgs = new(nameof(PrimaryActionText));
+    private static readonly PropertyChangedEventArgs PrimaryActionIconChangedArgs = new(nameof(PrimaryActionIcon));
+
     private bool taskIsInstall;
     private bool isTaskWindowPresenting = true;
     private bool isTaskSurfaceUnobscured = true;
@@ -109,8 +124,8 @@ internal partial class GameOperationsViewModel
             smoothedDownloadRate = 0;
         }
         RefreshFloatingTaskPresentation();
-        OnPropertyChanged(nameof(PrimaryActionText));
-        OnPropertyChanged(nameof(PrimaryActionIcon));
+        OnPropertyChanged(PrimaryActionTextChangedArgs);
+        OnPropertyChanged(PrimaryActionIconChangedArgs);
     }
 
     private void ApplyFileActivity(GameOperationProgress progress)
@@ -142,7 +157,9 @@ internal partial class GameOperationsViewModel
 
     private void RefreshFloatingTaskPresentation()
     {
-        foreach (var name in new[] { nameof(IsTaskCardVisible), nameof(ShowTaskPercent), nameof(ShowTaskProgress),
-            nameof(CompactTaskTitle), nameof(CompactTaskSummary), nameof(CompactTaskSpeed), nameof(TaskActionText) }) OnPropertyChanged(name);
+        foreach (var args in FloatingTaskPresentationProperties)
+        {
+            OnPropertyChanged(args);
+        }
     }
 }

@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 
 namespace Cafe.Launcher.UI.Features.GameOperations;
 
-/// <summary>Writes a Shell Link through the native COM ABI, which also works under Native AOT.</summary>
+/// <summary>Writes a Shell Link directly through the native COM ABI without depending on a COM interop PIA.</summary>
 [SupportedOSPlatform("windows")]
 internal static class WindowsShellLink
 {
@@ -78,12 +78,15 @@ internal static class WindowsShellLink
     private delegate int SetStringAndInt(IntPtr instance, [MarshalAs(UnmanagedType.LPWStr)] string value, int argument);
 
     [DllImport("ole32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int CoInitializeEx(IntPtr reserved, uint coInit);
 
     [DllImport("ole32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern void CoUninitialize();
 
     [DllImport("ole32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int CoCreateInstance(
         in Guid classId, IntPtr outer, uint context, in Guid interfaceId, out IntPtr instance);
 }

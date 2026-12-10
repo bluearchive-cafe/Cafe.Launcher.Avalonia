@@ -170,13 +170,34 @@ internal sealed class VideoBackgroundControl : OpenGlControlBase
         if (player == 0) throw new InvalidOperationException("mpv_create failed.");
         ConfigurePlayer(native, player, PlaybackPaused);
         MpvNative.Check(native.InitializePlayer(player), "initialize");
-        getProc = (_, name) => gl.GetProcAddress(name);
+        getProc = (_, name) =>
+        {
+            try
+            {
+                return gl.GetProcAddress(name);
+            }
+            catch
+            {
+                // Never allow a managed exception to unwind across the libmpv C ABI boundary.
+                return 0;
+            }
+        };
         var init = native.Allocate(new MpvNative.GlInit(Marshal.GetFunctionPointerForDelegate(getProc)));
         MpvNative.Check(native.NewRender(out renderer, player,
             native.Parameters(new(1, native.String("opengl")), new(2, init))), "render_context_create");
         framebuffer = native.Allocate(new MpvNative.Framebuffer(0, 1, 1));
         renderParameters = native.Parameters(new(3, framebuffer), new(4, native.Allocate(1)), new(12, native.Allocate(0)));
-        update = _ => QueueFrame();
+        update = _ =>
+        {
+            try
+            {
+                QueueFrame();
+            }
+            catch
+            {
+                // Never allow a managed exception to unwind across the libmpv C ABI boundary.
+            }
+        };
         native.SetUpdateCallback(renderer, Marshal.GetFunctionPointerForDelegate(update), 0);
         ApplyPlaybackProperties();
         eventTimer.Start();
@@ -231,7 +252,17 @@ internal sealed class VideoBackgroundControl : OpenGlControlBase
 
     private void QueueFrame()
     {
-        if (Interlocked.Exchange(ref pendingFrame, 1) == 0) Dispatcher.UIThread.Post(requestFrame, DispatcherPriority.Render);
+        try
+        {
+            if (Interlocked.Exchange(ref pendingFrame, 1) == 0)
+            {
+                Dispatcher.UIThread.Post(requestFrame, DispatcherPriority.Render);
+            }
+        }
+        catch
+        {
+            // Never allow a managed exception to escape back into libmpv's render update callback.
+        }
     }
 
     private void RequestFrameOnUiThread()
@@ -250,7 +281,9 @@ internal sealed class VideoBackgroundControl : OpenGlControlBase
         }
         for (var i = 0; i < 32; i++)
         {
-            var playerEvent = Marshal.PtrToStructure<MpvNative.PlayerEvent>(native.WaitEvent(player, 0));
+            var eventPointer = native.WaitEvent(player, 0);
+            if (eventPointer == 0) break;
+            var playerEvent = Marshal.PtrToStructure<MpvNative.PlayerEvent>(eventPointer);
             if (playerEvent.Id == 0) break;
             // MPV_EVENT_END_FILE: an error reason is followed by the libmpv error code.
             if (playerEvent.Id == 7 && playerEvent.Data != 0 && Marshal.ReadInt32(playerEvent.Data) == 4)

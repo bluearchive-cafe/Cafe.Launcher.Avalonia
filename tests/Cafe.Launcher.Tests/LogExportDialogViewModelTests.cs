@@ -253,6 +253,27 @@ public sealed class LogExportDialogViewModelTests : IDisposable
         Assert.True(viewModel.IsEmptyRangeWarningVisible);
     }
 
+    [Fact]
+    public async Task Dispose_CancelsPendingProbeAndInFlightExport()
+    {
+        WriteLog("");
+        var pickerResult = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var viewModel = CreateViewModel(folderPicker: (_, _) => pickerResult.Task);
+        viewModel.OpenCommand.Execute(null);
+        var pendingProbe = viewModel.PendingRangeProbeTask;
+
+        var exportTask = viewModel.ExportCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsExporting);
+
+        viewModel.Dispose();
+        await pendingProbe.WaitAsync(TimeSpan.FromSeconds(5));
+        pickerResult.SetResult(Path.Combine(tempDir, "disposed-export"));
+        await exportTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(viewModel.IsExporting);
+        Assert.False(Directory.Exists(Path.Combine(tempDir, "disposed-export")));
+    }
+
     /// <summary>
     /// Replaces the log with deterministic content: the sink is released first, so the file the
     /// export and the range probe read is exactly this text.

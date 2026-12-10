@@ -554,7 +554,11 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
                     cancellationToken);
                 if (bytes is null)
                 {
-                    await Dispatcher.UIThread.InvokeAsync(item.MarkImageLoadFailed);
+                    if (!disposed)
+                    {
+                        await InvokeOnUiThreadAsync(item.MarkImageLoadFailed);
+                    }
+
                     return;
                 }
 
@@ -562,13 +566,13 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
                 // 卡顿。常规图不降采样（UniformToFill 全宽显示），仅钳制超大图的
                 // 驻留尺寸（见 BannerImageDecoder）。
                 var banner = await Task.Run(() => BannerImageDecoder.Decode(bytes));
-                if (cancellationToken.IsCancellationRequested)
+                if (disposed || cancellationToken.IsCancellationRequested)
                 {
                     banner.Dispose();
                     return;
                 }
 
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                await InvokeOnUiThreadAsync(() =>
                 {
                     if (disposed || !BannerItems.Contains(item))
                     {
@@ -590,17 +594,41 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
                 concurrencyGate.Release();
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (disposed || cancellationToken.IsCancellationRequested)
         {
         }
         catch (Exception ex)
         {
+            if (disposed)
+            {
+                return;
+            }
+
             await diagnostics.WarningAsync(
                 "RemoteContent",
                 $"banner image load failed for '{item.ImageUrl}': {ex.Message}",
                 CancellationToken.None);
-            await Dispatcher.UIThread.InvokeAsync(item.MarkImageLoadFailed);
+            if (!disposed)
+            {
+                await InvokeOnUiThreadAsync(item.MarkImageLoadFailed);
+            }
         }
+    }
+
+    private Task InvokeOnUiThreadAsync(Action action)
+    {
+        if (disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            action();
+            return Task.CompletedTask;
+        }
+
+        return Dispatcher.UIThread.InvokeAsync(action).GetTask();
     }
 
     private async Task ScheduleCarouselResumeAfterDelayAsync()

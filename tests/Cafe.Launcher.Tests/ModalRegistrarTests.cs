@@ -102,20 +102,68 @@ public sealed class ModalRegistrarTests
         Assert.Null(host.Top);
     }
 
+    [Fact]
+    public void Register_MultipleRegistrationsOnSameSource_SubscribesOnceAndDispatchesOnce()
+    {
+        var host = new ModalHostViewModel();
+        using var registrar = new ModalRegistrar(host);
+        var source = new FakeSource();
+        var visibleNotifications = 0;
+        host.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ModalHostViewModel.Top))
+            {
+                visibleNotifications++;
+            }
+        };
+
+        registrar.Register(new ModalRegistration(
+            ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), new FakeCommand()));
+        registrar.Register(new ModalRegistration(
+            ModalKind.Debug, source, nameof(FakeSource.Other), () => source.Other, new FakeContent(), new FakeCommand()));
+
+        Assert.Equal(1, source.SubscriberCount);
+
+        source.Visible = true;
+        source.Raise(nameof(FakeSource.Visible));
+
+        Assert.Equal(ModalKind.Settings, host.Top?.Kind);
+        Assert.Equal(1, visibleNotifications);
+
+        registrar.Dispose();
+        Assert.Equal(0, source.SubscriberCount);
+    }
+
     private sealed class FakeContent : IModalContentViewModel
     {
     }
 
     private sealed class FakeSource : INotifyPropertyChanged
     {
-        public event PropertyChangedEventHandler? PropertyChanged;
+        private PropertyChangedEventHandler? propertyChanged;
+
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add
+            {
+                propertyChanged += value;
+                SubscriberCount++;
+            }
+            remove
+            {
+                propertyChanged -= value;
+                SubscriberCount--;
+            }
+        }
+
+        public int SubscriberCount { get; private set; }
 
         public bool Visible { get; set; }
 
         public bool Other { get; set; }
 
         public void Raise(string propertyName) =>
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+            propertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 
     private sealed class FakeCommand : ICommand

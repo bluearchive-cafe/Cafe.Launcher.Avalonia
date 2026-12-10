@@ -115,7 +115,9 @@ internal sealed class VideoThumbnailService(ILauncherDiagnostics diagnostics)
             while (timer.Elapsed < CaptureTimeout)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var playerEvent = Marshal.PtrToStructure<MpvNative.PlayerEvent>(native.WaitEvent(player, 0.05));
+                var eventPointer = native.WaitEvent(player, 0.05);
+                if (eventPointer == 0) continue;
+                var playerEvent = Marshal.PtrToStructure<MpvNative.PlayerEvent>(eventPointer);
                 if (playerEvent.Id == 7) return null;
                 if (native.Read(player, "video-params/w") != "unavailable"
                     && native.CaptureVideoFrame(player) is { } frame)

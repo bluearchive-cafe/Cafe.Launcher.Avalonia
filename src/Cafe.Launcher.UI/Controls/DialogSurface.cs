@@ -70,6 +70,10 @@ internal class DialogSurface : TemplatedControl
     public static readonly StyledProperty<string?> CloseToolTipProperty =
         AvaloniaProperty.Register<DialogSurface, string?>(nameof(CloseToolTip));
 
+    /// <summary>绕过外层 ScrollViewer，由正文内容自行管理有界高度与虚拟化滚动（如日志列表）。</summary>
+    public static readonly StyledProperty<bool> UseDirectContentProperty =
+        AvaloniaProperty.Register<DialogSurface, bool>(nameof(UseDirectContent));
+
     public DialogSurfaceForm Form
     {
         get => GetValue(FormProperty);
@@ -136,6 +140,12 @@ internal class DialogSurface : TemplatedControl
         set => SetValue(CloseToolTipProperty, value);
     }
 
+    public bool UseDirectContent
+    {
+        get => GetValue(UseDirectContentProperty);
+        set => SetValue(UseDirectContentProperty, value);
+    }
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
@@ -171,7 +181,8 @@ internal class DialogSurface : TemplatedControl
             change.Property == FooterLeadingProperty ||
             change.Property == ToolbarProperty ||
             change.Property == ContentProperty ||
-            change.Property == ContentTemplateProperty)
+            change.Property == ContentTemplateProperty ||
+            change.Property == UseDirectContentProperty)
         {
             SyncSlotContents();
         }
@@ -187,8 +198,9 @@ internal class DialogSurface : TemplatedControl
         var isPanel = Form == DialogSurfaceForm.Panel;
         var hasTitle = !string.IsNullOrEmpty(Title);
         var isShellMode = isPanel && !hasTitle;
+        var useDirectContent = isShellMode || UseDirectContent;
 
-        if (isShellMode)
+        if (useDirectContent)
         {
             SetContent(scrollContentPresenter, null, null);
             SetContent(directContentPresenter, Content, ContentTemplate);
@@ -216,7 +228,7 @@ internal class DialogSurface : TemplatedControl
             toolbarPresenter.IsVisible = Toolbar is not null;
         }
 
-        RefreshChrome(isPanel, hasTitle, isShellMode);
+        RefreshChrome(isPanel, hasTitle, useDirectContent);
     }
 
     private static void SetContent(ContentPresenter? presenter, object? content, IDataTemplate? template)
@@ -228,7 +240,7 @@ internal class DialogSurface : TemplatedControl
         }
     }
 
-    private void RefreshChrome(bool isPanel, bool hasTitle, bool isShellMode)
+    private void RefreshChrome(bool isPanel, bool hasTitle, bool useDirectContent)
     {
         if (closeButton is not null)
         {
@@ -251,14 +263,14 @@ internal class DialogSurface : TemplatedControl
 
         if (scrollViewer is not null)
         {
-            // 常规形态经滚动脚手架并按形态取边距；外壳模式整体绕过，
-            // 让内容获得模板行高的有界高度，内部滚动区才能正常工作。
-            scrollViewer.IsVisible = !isShellMode;
+            // 常规形态经滚动脚手架并按形态取边距；外壳模式或显式直连正文整体绕过，
+            // 让内容获得模板行高的有界高度，内部虚拟化列表与滚动区才能正常工作。
+            scrollViewer.IsVisible = !useDirectContent;
         }
 
         if (directContentPresenter is not null)
         {
-            directContentPresenter.IsVisible = isShellMode;
+            directContentPresenter.IsVisible = useDirectContent;
         }
 
         if (footerBand is not null)

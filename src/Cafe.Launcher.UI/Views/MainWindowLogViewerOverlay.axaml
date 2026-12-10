@@ -15,6 +15,7 @@
         <!-- Panel 形态：过滤栏走固定工具行，导出/关闭分居发丝底带左右槽。 -->
         <controls:DialogSurface
             Form="Panel"
+            UseDirectContent="True"
             Classes="log-surface motion-surface"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
@@ -75,7 +76,8 @@
             </controls:DialogSurface.Toolbar>
             <controls:DialogSurface.Content>
                 <Grid RowDefinitions="Auto,*"
-                      Classes="log-content">
+                      Classes="log-content"
+                      Margin="{StaticResource Launcher.Component.LogViewer.Body.Padding}">
                     <Button Grid.Row="0"
                             Classes="flat-action dialog-action log-load-earlier"
                             Margin="{StaticResource Launcher.Component.Dialog.Content.BottomMargin}"

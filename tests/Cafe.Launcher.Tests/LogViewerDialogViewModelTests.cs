@@ -216,6 +216,24 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
         Assert.True(viewModel.IsFilterAllActive);
     }
 
+    [Fact]
+    public async Task Dispose_CancelsPendingDebouncedFilterWithoutApplyingIt()
+    {
+        await File.WriteAllLinesAsync(
+            logger.LogFilePath,
+            ["2026-06-22T00:27:57.4750472+08:00 [INF] Kept entry"]);
+        var viewModel = CreateViewModel();
+        await viewModel.OpenCommand.ExecuteAsync(null);
+        Assert.Single(viewModel.FilteredEntries);
+
+        viewModel.FilterText = "no-match";
+        var pending = viewModel.PendingFilterTask;
+        viewModel.Dispose();
+        await pending.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Single(viewModel.FilteredEntries);
+    }
+
     private LogViewerDialogViewModel CreateViewModel() =>
         new(logger, new ToastService(), new LocalizationService(), new LocalDiagnostics());
 

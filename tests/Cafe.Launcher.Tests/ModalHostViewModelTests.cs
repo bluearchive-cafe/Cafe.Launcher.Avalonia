@@ -46,6 +46,24 @@ public sealed class ModalHostViewModelTests
     }
 
     [Fact]
+    public void Open_WhenSameKindAndContentAlreadyOnTop_DoesNotEmitStackNotifications()
+    {
+        var host = new ModalHostViewModel();
+        var content = new TestModalContent();
+        host.Open(ModalKind.Settings, content);
+
+        var notifications = 0;
+        host.PropertyChanged += (_, _) => notifications++;
+
+        host.Open(ModalKind.Settings, content);
+
+        Assert.Equal(0, notifications);
+        Assert.Single(host.Entries);
+        Assert.Equal(ModalKind.Settings, host.Top?.Kind);
+        Assert.Same(content, host.Top?.Content);
+    }
+
+    [Fact]
     public void Close_WhenKindIsAbsent_LeavesStackUnchanged()
     {
         var host = new ModalHostViewModel();

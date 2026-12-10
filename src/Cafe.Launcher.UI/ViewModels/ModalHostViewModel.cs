@@ -46,6 +46,11 @@ internal sealed partial class ModalHostViewModel : ObservableObject
     /// <summary>Opens a modal or moves an already open modal kind to the top.</summary>
     public void Open(ModalKind kind, IModalContentViewModel content)
     {
+        if (Top is { } top && top.Kind == kind && Equals(top.Content, content))
+        {
+            return;
+        }
+
         Close(kind);
         entries.Add(new ModalEntry(kind, content));
         NotifyStackChanged();

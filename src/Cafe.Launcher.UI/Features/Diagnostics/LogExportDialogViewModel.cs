@@ -20,7 +20,7 @@ namespace Cafe.Launcher.UI.Features.Diagnostics;
 /// Collects the diagnostics export options (time range and optional content) and owns the
 /// export flow, so every export entry point shares one implementation.
 /// </summary>
-internal sealed partial class LogExportDialogViewModel : ObservableObject, IModalContentViewModel, ILanguageAwarePresentation
+internal sealed partial class LogExportDialogViewModel : ObservableObject, IModalContentViewModel, ILanguageAwarePresentation, IDisposable
 {
     private static readonly TimeSpan RangeProbeDebounceDelay = TimeSpan.FromMilliseconds(200);
 
@@ -33,6 +33,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     private readonly LatestRefresh rangeProbeRefresh = new();
     private CancellationTokenSource? exportCancellationTokenSource;
     private bool isEmptyRangeWarningVisible;
+    private bool disposed;
 
     /// <summary>Gets the active debounced range probe, for deterministic coordination.</summary>
     internal Task PendingRangeProbeTask => rangeProbeRefresh.Pending;
@@ -169,7 +170,15 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     /// only the latest selection decides, and the short delay keeps a dragged date picker from
     /// reading the log files on every intermediate value.
     /// </summary>
-    private void QueueRangeProbe() => rangeProbeRefresh.Run(RangeProbeDebounceDelay, ProbeRangeAsync);
+    private void QueueRangeProbe()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        rangeProbeRefresh.Run(RangeProbeDebounceDelay, ProbeRangeAsync);
+    }
 
     private async Task ProbeRangeAsync(CancellationToken cancellationToken)
     {
@@ -202,9 +211,10 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     {
         var options = BuildOptions();
         rangeProbeRefresh.Cancel();
+        var exportCts = new CancellationTokenSource();
         exportCancellationTokenSource?.Dispose();
-        exportCancellationTokenSource = new CancellationTokenSource();
-        var cancellationToken = exportCancellationTokenSource.Token;
+        exportCancellationTokenSource = exportCts;
+        var cancellationToken = exportCts.Token;
         IsExporting = true;
         // Kept outside the try so the failure diagnostic can name the folder it was writing to.
         string? destination = null;
@@ -246,8 +256,12 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
         finally
         {
             IsExporting = false;
-            exportCancellationTokenSource.Dispose();
-            exportCancellationTokenSource = null;
+            if (ReferenceEquals(exportCancellationTokenSource, exportCts))
+            {
+                exportCancellationTokenSource = null;
+            }
+
+            exportCts.Dispose();
         }
 
         await TryOpenDestinationAsync(destination);
@@ -284,5 +298,30 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
             IncludeCrashReports = IncludeCrashReports,
             IncludeUserData = IncludeUserData
         };
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+        rangeProbeRefresh.Cancel();
+        var exportCts = exportCancellationTokenSource;
+        exportCancellationTokenSource = null;
+        if (exportCts is not null)
+        {
+            try
+            {
+                exportCts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
+            exportCts.Dispose();
+        }
     }
 }

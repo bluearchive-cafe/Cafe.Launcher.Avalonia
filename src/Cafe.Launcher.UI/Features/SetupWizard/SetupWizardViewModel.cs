@@ -517,7 +517,7 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
         }
         catch (Exception ex)
         {
-            _ = diagnostics.WarningAsync("SetupWizardGamePathRead", ex.Message, cancellationToken);
+            _ = diagnostics.WarningAsync("SetupWizardGamePathRead", ex.Message, CancellationToken.None);
             SetGamePathStatusIfCurrent(
                 SetupWizardGamePathStatus.Inaccessible,
                 version,

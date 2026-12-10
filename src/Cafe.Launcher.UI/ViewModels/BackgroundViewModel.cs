@@ -41,7 +41,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     private bool hasAppliedSelection;
     private int backgroundLoadGeneration;
     private int bundledRefreshGeneration;
-    private int resizeReloadVersion;
+    private readonly LatestRefresh resizeReloadRefresh = new();
     private volatile bool disposed;
 
     /// <summary>
@@ -61,13 +61,6 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private IBrush? backgroundFillBrush;
-
-    /// <summary>Overlay layer showing the previous wallpaper while it fades out during a swap.</summary>
-    [ObservableProperty]
-    private IImage? wallpaperCrossFadeSource;
-
-    [ObservableProperty]
-    private double wallpaperCrossFadeOpacity;
 
     /// <summary>
     /// Raised right after the logical wallpaper source switches, carrying the previous image for
@@ -642,23 +635,13 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var version = ++resizeReloadVersion;
-        _ = ReloadAtNewSizeAfterDebounceAsync(version);
+        resizeReloadRefresh.Run(ResizeReloadDebounce, ReloadAtNewSizeAsync);
     }
 
-    private async Task ReloadAtNewSizeAfterDebounceAsync(int version)
+    private async Task ReloadAtNewSizeAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await Task.Delay(ResizeReloadDebounce);
-        }
-        catch (TaskCanceledException)
-        {
-            return;
-        }
-
         if (disposed
-            || version != resizeReloadVersion
+            || cancellationToken.IsCancellationRequested
             || windowMetrics is null
             || currentDecodedImagePath is null)
         {
@@ -680,7 +663,11 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         IImage? reloaded;
         try
         {
-            reloaded = await Task.Run(() => imageLoader(decodedPath, decodeSize));
+            reloaded = await Task.Run(() => imageLoader(decodedPath, decodeSize), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
         }
         catch (Exception ex)
         {
@@ -697,7 +684,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         }
 
         if (disposed
-            || version != resizeReloadVersion
+            || cancellationToken.IsCancellationRequested
             || sourceGeneration != Volatile.Read(ref backgroundLoadGeneration)
             || !string.Equals(decodedPath, currentDecodedImagePath, StringComparison.Ordinal))
         {
@@ -1097,7 +1084,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         CurrentBackgroundFilePath = null;
         CurrentBackgroundLocation = null;
         Interlocked.Increment(ref backgroundLoadGeneration);
-        resizeReloadVersion++;
+        resizeReloadRefresh.Cancel();
         windowMetrics?.PhysicalSizeChanged -= OnPhysicalSizeChanged;
         wallpaperFadeCancellation?.Cancel();
         // 先摘除属性引用（绑定同步清空 Image.Source），再释放位图：即使窗口尚在收尾

@@ -41,7 +41,16 @@ internal partial class ToastHostViewModel : ObservableObject, IDisposable
             toastService,
             localizer,
             diagnostics,
-            async action => await Dispatcher.UIThread.InvokeAsync(action),
+            static action =>
+            {
+                if (Dispatcher.UIThread.CheckAccess())
+                {
+                    action();
+                    return Task.CompletedTask;
+                }
+
+                return Dispatcher.UIThread.InvokeAsync(action).GetTask();
+            },
             static (delay, cancellationToken) => Task.Delay(delay, cancellationToken))
     {
     }
@@ -179,8 +188,14 @@ internal partial class ToastHostViewModel : ObservableObject, IDisposable
             }
 
         var lifecycle = new ToastLifecycle();
+        var inserted = false;
         await invokeOnUiAsync(() =>
         {
+            if (disposed)
+            {
+                return;
+            }
+
             // 记录的建立与拆除各只有一处：随提示条进入栈建立，随其离开栈拆除。
             if (!notification.HasActions)
             {
@@ -189,8 +204,9 @@ internal partial class ToastHostViewModel : ObservableObject, IDisposable
 
             lifecycles[notification.Id] = lifecycle;
             ActiveToasts.Insert(0, notification);
+            inserted = true;
         });
-        if (notification.HasActions)
+        if (!inserted || notification.HasActions)
         {
             return;
         }
@@ -199,19 +215,18 @@ internal partial class ToastHostViewModel : ObservableObject, IDisposable
         await lifecycle.CountdownTask;
         await ExitToastAsync(notification.Id, cancellationToken);
         }
-        catch (OperationCanceledException exception) when (
-            exception.CancellationToken == cancellationToken
-            && cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (disposed || cancellationToken.IsCancellationRequested)
         {
-            // Toast lifecycle was cancelled — nothing to do.
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
+            // Toast lifecycle was cancelled or host is shutting down — nothing to do.
         }
         catch (Exception ex)
         {
-            // 取消已在上方过滤分支中重抛；此处为真实失败，需确保日志不被取消吞掉。
+            if (disposed)
+            {
+                return;
+            }
+
+            // 取消已在上方过滤分支中处理；此处为真实失败，需确保日志不被取消吞掉。
             await diagnostics.WarningAsync(
                 "ToastLifecycleFailed",
                 $"ToastHost: toast notification lifecycle failed: {ex.Message}",
@@ -397,15 +412,23 @@ internal partial class ToastHostViewModel : ObservableObject, IDisposable
         }
         catch (Exception exception)
         {
+            if (disposed)
+            {
+                return;
+            }
+
             await diagnostics.ErrorAsync(
                 "Toast",
                 "Running the toast action failed.",
                 exception,
                 CancellationToken.None);
-            await ApplyActionFailureAsync(
-                toast,
-                localizer.T(LocalizationKeys.ToastActionFailedMessage),
-                localizer.T(LocalizationKeys.ToastActionFailedTitle));
+            if (!disposed)
+            {
+                await ApplyActionFailureAsync(
+                    toast,
+                    localizer.T(LocalizationKeys.ToastActionFailedMessage),
+                    localizer.T(LocalizationKeys.ToastActionFailedTitle));
+            }
         }
         finally
         {

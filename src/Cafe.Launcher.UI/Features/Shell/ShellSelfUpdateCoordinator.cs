@@ -54,12 +54,15 @@ internal enum ShellSelfUpdateApplyResult
 /// A re-run replaces the previous run; the shell lifetime token (linked into every run)
 /// cancels whatever is in flight when the window closes.
 /// </summary>
-internal sealed class ShellSelfUpdateCoordinator
+internal sealed class ShellSelfUpdateCoordinator : IDisposable
 {
     private readonly ILauncherSelfUpdateService selfUpdateService;
     private readonly ILauncherUpdateApplier updateApplier;
     private readonly CancellationToken lifetimeToken;
+    private readonly Lock stateLock = new();
+    private readonly List<Task> inFlightTasks = [];
     private CancellationTokenSource? preparationCts;
+    private long runVersion;
 
     /// <summary>Raised synchronously when a run starts, before the first await.</summary>
     public event Action? PreparationStarted;
@@ -85,10 +88,86 @@ internal sealed class ShellSelfUpdateCoordinator
     }
 
     /// <summary>Starts a download-and-verify run; outcomes arrive through <see cref="Finished"/>.</summary>
-    public void Begin(string version, IReadOnlyList<ReleaseFile> files) => _ = RunAsync(version, files);
+    public void Begin(string version, IReadOnlyList<ReleaseFile> files)
+    {
+        CancellationTokenSource? previousCts;
+        CancellationTokenSource runCts;
+        long versionNumber;
+        lock (stateLock)
+        {
+            versionNumber = ++runVersion;
+            previousCts = preparationCts;
+            runCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken);
+            preparationCts = runCts;
+            PendingPreparation = null;
+        }
+
+        CancelSafely(previousCts);
+
+        var task = RunAsync(version, files, runCts, versionNumber);
+        if (!task.IsCompleted)
+        {
+            lock (stateLock)
+            {
+                inFlightTasks.Add(task);
+            }
+
+            _ = task.ContinueWith(
+                static (completed, state) =>
+                {
+                    var self = (ShellSelfUpdateCoordinator)state!;
+                    lock (self.stateLock)
+                    {
+                        self.inFlightTasks.Remove(completed);
+                    }
+                },
+                this,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+    }
 
     /// <summary>Cancels the in-flight run, if any; the run reports <see cref="ShellSelfUpdateOutcome.Cancelled"/>.</summary>
-    public void CancelPreparation() => preparationCts?.Cancel();
+    public void CancelPreparation()
+    {
+        CancellationTokenSource? cts;
+        lock (stateLock)
+        {
+            cts = preparationCts;
+        }
+
+        CancelSafely(cts);
+    }
+
+    /// <summary>Waits up to <paramref name="timeout"/> for in-flight preparation runs to settle.</summary>
+    public async Task WaitForInFlightAsync(TimeSpan timeout)
+    {
+        Task[] tasks;
+        lock (stateLock)
+        {
+            if (inFlightTasks.Count == 0)
+            {
+                return;
+            }
+
+            tasks = [.. inFlightTasks];
+        }
+
+        var allTasks = Task.WhenAll(tasks);
+        if (allTasks.IsCompleted)
+        {
+            return;
+        }
+
+        using var timeoutCts = new CancellationTokenSource();
+        var delayTask = Task.Delay(timeout, timeoutCts.Token);
+        var completed = await Task.WhenAny(allTasks, delayTask).ConfigureAwait(false);
+        if (ReferenceEquals(completed, allTasks))
+        {
+            await timeoutCts.CancelAsync().ConfigureAwait(false);
+        }
+    }
 
     /// <summary>
     /// Hands a ready preparation to the apply seam. Not-ready requests stay silent —
@@ -111,35 +190,77 @@ internal sealed class ShellSelfUpdateCoordinator
         return ShellSelfUpdateApplyResult.Started;
     }
 
-    /// <summary>Cancels the in-flight run. The source is intentionally not disposed: in-flight
-    /// code must still be able to read its token, and the next Begin reclaims it.</summary>
+    /// <summary>Cancels the in-flight run; each run disposes its own token source in its finally block.</summary>
     public void Dispose() => CancelPreparation();
 
-    private async Task RunAsync(string version, IReadOnlyList<ReleaseFile> files)
+    private bool IsCurrentVersion(long versionNumber)
     {
-        PendingPreparation = null;
-        preparationCts?.Dispose();
-        preparationCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken);
-        var token = preparationCts.Token;
-        PreparationStarted?.Invoke();
+        lock (stateLock)
+        {
+            return versionNumber == runVersion;
+        }
+    }
+
+    private static void CancelSafely(CancellationTokenSource? cts)
+    {
+        if (cts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private async Task RunAsync(
+        string version,
+        IReadOnlyList<ReleaseFile> files,
+        CancellationTokenSource runCts,
+        long versionNumber)
+    {
+        var token = runCts.Token;
+        if (IsCurrentVersion(versionNumber))
+        {
+            PreparationStarted?.Invoke();
+        }
+
         try
         {
             // Progress<T> 把回调投递回 Begin 被调用时捕获的上下文，事件处理器因此
             // 始终在 UI 线程上运行——这里的 await 不得加 ConfigureAwait(false)。
-            var progress = new Progress<LauncherUpdateProgress>(update => ProgressReported?.Invoke(update));
+            var progress = new Progress<LauncherUpdateProgress>(update =>
+            {
+                if (IsCurrentVersion(versionNumber))
+                {
+                    ProgressReported?.Invoke(update);
+                }
+            });
             var preparation = await selfUpdateService
                 .PrepareAsync(files, version, progress, token)
                 .ConfigureAwait(true);
-            if (token.IsCancellationRequested)
+            if (token.IsCancellationRequested || !IsCurrentVersion(versionNumber))
             {
-                // PrepareAsync 在取消后正常返回的窄竞态：没有失败可报告，也不把
-                // 对话框从“准备中”改写成任何终态。
+                // PrepareAsync 在取消或被新一轮取代后正常返回的窄竞态：不写终态，也不覆盖新一轮。
                 return;
             }
 
             if (preparation.Status == LauncherSelfUpdatePreparationStatus.Ready)
             {
-                PendingPreparation = preparation;
+                lock (stateLock)
+                {
+                    if (versionNumber != runVersion)
+                    {
+                        return;
+                    }
+
+                    PendingPreparation = preparation;
+                }
+
                 Finished?.Invoke(ShellSelfUpdateOutcome.Ready, null);
                 return;
             }
@@ -152,11 +273,29 @@ internal sealed class ShellSelfUpdateCoordinator
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            Finished?.Invoke(ShellSelfUpdateOutcome.Cancelled, null);
+            if (IsCurrentVersion(versionNumber))
+            {
+                Finished?.Invoke(ShellSelfUpdateOutcome.Cancelled, null);
+            }
         }
         catch (Exception exception)
         {
-            Finished?.Invoke(ShellSelfUpdateOutcome.UnexpectedError, exception);
+            if (IsCurrentVersion(versionNumber))
+            {
+                Finished?.Invoke(ShellSelfUpdateOutcome.UnexpectedError, exception);
+            }
+        }
+        finally
+        {
+            lock (stateLock)
+            {
+                if (ReferenceEquals(preparationCts, runCts))
+                {
+                    preparationCts = null;
+                }
+            }
+
+            runCts.Dispose();
         }
     }
 }

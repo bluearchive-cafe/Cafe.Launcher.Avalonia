@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.UI.ViewModels;
@@ -73,6 +74,9 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
     /// <summary>Cancels the in-flight preparation; the run reports its cancellation.</summary>
     public void Cancel() => coordinator.CancelPreparation();
 
+    /// <summary>Waits up to <paramref name="timeout"/> for any in-flight preparation to settle.</summary>
+    public Task WaitForInFlightAsync(TimeSpan timeout) => coordinator.WaitForInFlightAsync(timeout);
+
     /// <summary>Clears helper copies left by a previous session before the shell starts.</summary>
     public void CleanupAbandonedHelpers()
     {
@@ -83,7 +87,13 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
     }
 
     /// <summary>Cancels the in-flight run and releases the coordinator's lifetime resources.</summary>
-    public void Dispose() => coordinator.Dispose();
+    public void Dispose()
+    {
+        coordinator.PreparationStarted -= OnPreparationStarted;
+        coordinator.ProgressReported -= OnProgressReported;
+        coordinator.Finished -= OnFinished;
+        coordinator.Dispose();
+    }
 
     private void OnPreparationStarted() => updateDialog.BeginApply();
 

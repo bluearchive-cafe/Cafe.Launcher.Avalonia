@@ -43,7 +43,7 @@ public sealed class DialogSurfaceHeadlessTests
         var panelHead = FindPart<Border>(surface, "PART_PanelHead");
         var closeButton = FindPart<Button>(surface, "PART_CloseButton");
         var scrollViewer = FindPart<ScrollViewer>(surface, "PART_ScrollViewer");
-        var scrollContent = FindPart<ContentPresenter>(surface, "PART_ScrollContentPresenter");
+        var scrollContent = Assert.IsType<ContentPresenter>(scrollViewer.Content);
         var directContent = FindPart<ContentPresenter>(surface, "PART_DirectContentPresenter");
         var surfaceBorder = FindPart<Border>(surface, "PART_SurfaceBorder");
 
@@ -178,9 +178,49 @@ public sealed class DialogSurfaceHeadlessTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void PanelForm_WithUseDirectContent_BypassesScrollViewerWhileKeepingHeaderChrome()
+    {
+        var closeCommand = new RecorderCommand();
+        var content = new ListBox();
+        var surface = new DialogSurface
+        {
+            Form = DialogSurfaceForm.Panel,
+            Title = "Session log",
+            CloseCommand = closeCommand,
+            UseDirectContent = true,
+            Content = content
+        };
+        var window = new Window { Content = surface };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var panelHead = FindPart<Border>(surface, "PART_PanelHead");
+        var closeButton = FindPart<Button>(surface, "PART_CloseButton");
+        var scrollViewer = FindPart<ScrollViewer>(surface, "PART_ScrollViewer");
+        var scrollContent = Assert.IsType<ContentPresenter>(scrollViewer.Content);
+        var directContent = FindPart<ContentPresenter>(surface, "PART_DirectContentPresenter");
+
+        Assert.True(panelHead.IsVisible);
+        Assert.True(closeButton.IsVisible);
+        Assert.False(scrollViewer.IsVisible);
+        Assert.Null(scrollContent.Content);
+        Assert.True(directContent.IsVisible);
+        Assert.Same(content, directContent.Content);
+
+        surface.UseDirectContent = false;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(scrollViewer.IsVisible);
+        Assert.Same(content, scrollContent.Content);
+        Assert.False(directContent.IsVisible);
+        Assert.Null(directContent.Content);
+        window.Close();
+    }
+
     private static T FindPart<T>(DialogSurface surface, string name)
         where T : Control =>
         surface.GetVisualDescendants()
             .OfType<T>()
-            .Single(control => control.Name == name);
+            .Single(control => ReferenceEquals(control.TemplatedParent, surface) && control.Name == name);
 }

@@ -134,6 +134,11 @@ internal static class ToastStackMotion
 
         private void OnLayoutUpdated(object? sender, EventArgs args)
         {
+            if (panel.Children.Count == 0 && previousY.Count == 0)
+            {
+                return;
+            }
+
             var children = panel.Children.ToArray();
             var activeChildren = new HashSet<Control>(children);
             foreach (var child in previousY.Keys.Where(child => !activeChildren.Contains(child)).ToArray())

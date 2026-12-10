@@ -16,7 +16,7 @@ using Cafe.Launcher.UI.Helpers;
 
 namespace Cafe.Launcher.UI.Features.Diagnostics;
 
-internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModalContentViewModel
+internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModalContentViewModel, IDisposable
 {
     private const int PageSize = 500;
     private static readonly TimeSpan FilterDebounceDelay = TimeSpan.FromMilliseconds(200);
@@ -29,6 +29,7 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
     private readonly LatestRefresh filterRefresh = new();
     private int loadedPageCount = 1;
     private int totalEntryCount;
+    private bool disposed;
 
     /// <summary>Gets the active debounced filter operation for deterministic coordination.</summary>
     internal Task PendingFilterTask => filterRefresh.Pending;
@@ -92,8 +93,18 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
 
     partial void OnFilterTextChanged(string value)
     {
+        if (disposed)
+        {
+            return;
+        }
+
         filterRefresh.Run(FilterDebounceDelay, _ =>
         {
+            if (disposed)
+            {
+                return Task.CompletedTask;
+            }
+
             ApplyFilter();
             return Task.CompletedTask;
         });
@@ -270,4 +281,15 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
             "FTL" => (LogEntrySeverity.Fatal, "FATAL"),
             _ => (LogEntrySeverity.Info, severityCode)
         };
+
+    public void Dispose()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+        filterRefresh.Cancel();
+    }
 }

@@ -327,23 +327,61 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         RefreshTaskPresentation();
     }
 
+    private static readonly PropertyChangedEventArgs[] TaskProgressPresentationProperties =
+    [
+        new(nameof(TaskTitle)),
+        new(nameof(TaskIcon)),
+        new(nameof(PrimaryActionText)),
+        new(nameof(PrimaryActionIcon))
+    ];
+
+    private static readonly PropertyChangedEventArgs[] TaskPresentationProperties =
+    [
+        new(nameof(HasTask)),
+        new(nameof(HasTaskResult)),
+        new(nameof(IsTaskResultOnPrimary)),
+        new(nameof(IsTaskResultVisible)),
+        new(nameof(IsTaskFailed)),
+        new(nameof(IsGameSessionActive)),
+        new(nameof(CanTerminateGame)),
+        new(nameof(CanRepairGame)),
+        new(nameof(CanUninstallGame)),
+        new(nameof(CanStopTask)),
+        new(nameof(CanManageGame)),
+        new(nameof(CanUsePrimaryAction)),
+        new(nameof(CanLaunchTaskResult)),
+        new(nameof(CanRetryTask)),
+        new(nameof(CanStartInstall)),
+        new(nameof(CanChooseInstallPath)),
+        new(nameof(CanViewTaskLog)),
+        new(nameof(CanCommitInstall)),
+        new(nameof(TaskTitle)),
+        new(nameof(TaskIcon)),
+        new(nameof(TaskMessage)),
+        new(nameof(TaskPath)),
+        new(nameof(InstallDownloadSizeText)),
+        new(nameof(InstallRequiredSizeText)),
+        new(nameof(TaskCloseText)),
+        new(nameof(PrimaryActionText)),
+        new(nameof(PrimaryActionIcon))
+    ];
+
     private void RefreshTaskProgressPresentation()
     {
-        OnPropertyChanged(nameof(TaskTitle));
-        OnPropertyChanged(nameof(TaskIcon));
-        OnPropertyChanged(nameof(PrimaryActionText));
-        OnPropertyChanged(nameof(PrimaryActionIcon));
+        foreach (var args in TaskProgressPresentationProperties)
+        {
+            OnPropertyChanged(args);
+        }
+
         RefreshFloatingTaskPresentation();
     }
 
     private void RefreshTaskPresentation()
     {
         RefreshFloatingTaskPresentation();
-        foreach (var name in new[] { nameof(HasTask), nameof(HasTaskResult), nameof(IsTaskResultOnPrimary), nameof(IsTaskResultVisible), nameof(IsTaskFailed),
-            nameof(IsGameSessionActive), nameof(CanTerminateGame),
-            nameof(CanRepairGame), nameof(CanUninstallGame), nameof(CanStopTask), nameof(CanManageGame), nameof(CanUsePrimaryAction), nameof(CanLaunchTaskResult),
-            nameof(CanRetryTask), nameof(CanStartInstall), nameof(CanChooseInstallPath), nameof(CanViewTaskLog), nameof(CanCommitInstall), nameof(TaskTitle), nameof(TaskIcon), nameof(TaskMessage), nameof(TaskPath),
-            nameof(InstallDownloadSizeText), nameof(InstallRequiredSizeText), nameof(TaskCloseText), nameof(PrimaryActionText), nameof(PrimaryActionIcon) })
-            OnPropertyChanged(name);
+        foreach (var args in TaskPresentationProperties)
+        {
+            OnPropertyChanged(args);
+        }
     }
 }

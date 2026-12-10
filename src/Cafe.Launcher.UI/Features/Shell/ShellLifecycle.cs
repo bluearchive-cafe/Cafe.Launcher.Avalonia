@@ -50,8 +50,11 @@ internal sealed class ShellLifecycle : IDisposable
     private readonly DialogsViewModel dialogs;
     private readonly GameOperationsViewModel operations;
     private readonly ToastHostViewModel toasts;
+    private static readonly TimeSpan SelfUpdateShutdownWaitTimeout = TimeSpan.FromSeconds(5);
+
     private readonly SettingsViewModel settings;
     private readonly ResourcePanelViewModel resourcePanel;
+    private readonly LogViewerDialogViewModel logViewer;
     private readonly LogExportDialogViewModel logExport;
     private readonly DebugViewModel debug;
 
@@ -160,6 +163,7 @@ internal sealed class ShellLifecycle : IDisposable
         toasts = family.Toasts;
         settings = family.Settings;
         resourcePanel = family.ResourcePanel;
+        logViewer = family.LogViewer;
         logExport = family.LogExport;
         debug = family.Debug;
         languageAwarePresentations =
@@ -365,13 +369,17 @@ internal sealed class ShellLifecycle : IDisposable
         return Task.CompletedTask;
     }
 
-    /// <summary>封闭操作入口并取消生命周期工作，等待刷新与游戏操作收尾后才允许宿主释放依赖。</summary>
+    /// <summary>封闭操作入口并取消生命周期工作，等待刷新、自更新准备与游戏操作收尾后才允许宿主释放依赖。</summary>
     public async Task PrepareForShutdownAsync()
     {
         Task pendingRefreshes = refreshCoordinator.BeginShutdown();
         Task pendingOperations = operations.PrepareForShutdownAsync();
         refreshCoordinator.CancelLifetime();
-        await Task.WhenAll(pendingOperations, refreshCoordinator.WaitForShutdownWorkAsync(pendingRefreshes));
+        selfUpdateFlow.Cancel();
+        await Task.WhenAll(
+            pendingOperations,
+            refreshCoordinator.WaitForShutdownWorkAsync(pendingRefreshes),
+            selfUpdateFlow.WaitForInFlightAsync(SelfUpdateShutdownWaitTimeout));
     }
 
     /// <summary>Applies the follow-through of one persisted settings snapshot.</summary>
@@ -483,6 +491,8 @@ internal sealed class ShellLifecycle : IDisposable
             background.Dispose();
             toasts.Dispose();
             resourcePanel.Dispose();
+            logViewer.Dispose();
+            logExport.Dispose();
             debug.Dispose();
             dialogs.SetupWizard.Dispose();
         }
