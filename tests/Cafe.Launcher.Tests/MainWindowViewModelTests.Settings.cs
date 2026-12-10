@@ -346,13 +346,6 @@ public partial class MainWindowViewModelTests
         using var viewModel = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()), savedSettings,
             filePickerService: filePicker);
         await viewModel.InitializeAsync();
-        LauncherSettings? preview = null;
-        var previewAppearance = viewModel.Settings.PreviewAppearanceAsync!;
-        viewModel.Settings.PreviewAppearanceAsync = async (settings, propertyName, cancellationToken) =>
-        {
-            await previewAppearance(settings, propertyName, cancellationToken);
-            preview = settings.DeepClone();
-        };
         bool? videoVisibleAtNotification = null;
         viewModel.Background.PropertyChanged += (_, e) =>
         {
@@ -361,24 +354,32 @@ public partial class MainWindowViewModelTests
         };
 
         await viewModel.Settings.ChooseBackgroundFileCommand.ExecuteAsync(null);
-        viewModel.Settings.Editor.Current.BackgroundVideoVolume = 35;
-        viewModel.Settings.Editor.Current.BackgroundVideoMuted = true;
-        await TestWait.UntilAsync(() => preview?.BackgroundVideoVolume == 35, TimeSpan.FromSeconds(5));
-
-        Assert.True(preview!.BackgroundVideoMuted);
-        Assert.False((await savedSettings.SettingsService.ReadAsync()).BackgroundVideoMuted);
+        await viewModel.Settings.PendingAppearancePreview.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(videoVisibleAtNotification);
+        Assert.Equal(pickedPath, viewModel.Background.BackgroundVideoPath);
+
+        viewModel.Settings.Editor.Current.BackgroundVideoVolume = 35;
+        await viewModel.Settings.PendingAppearancePreview.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(35, viewModel.Background.BackgroundVideoVolume);
+
+        viewModel.Settings.Editor.Current.BackgroundVideoMuted = true;
+        await viewModel.Settings.PendingAppearancePreview.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, viewModel.Background.BackgroundVideoVolume);
+        Assert.Equal(35, viewModel.Settings.Editor.Current.BackgroundVideoVolume);
+
+        var beforeSave = await savedSettings.SettingsService.ReadAsync();
+        Assert.False(beforeSave.BackgroundVideoMuted);
+        Assert.Equal(0, beforeSave.BackgroundVideoVolume);
+        Assert.Equal("", beforeSave.CustomBackgroundPath);
         Assert.True(viewModel.Settings.IsSettingsDirty);
-        Assert.Equal(pickedPath, preview!.CustomBackgroundPath);
-        Assert.Equal("", (await savedSettings.SettingsService.ReadAsync()).CustomBackgroundPath);
+
         viewModel.WindowChrome.IsSettingsVisible = true;
         await viewModel.WindowChrome.DiscardSettingsChangesCommand.ExecuteAsync(null);
         Assert.Equal("", viewModel.Settings.Editor.Current.CustomBackgroundPath);
         Assert.Equal(0, viewModel.Settings.Editor.Current.BackgroundVideoVolume);
         Assert.False(viewModel.Settings.Editor.Current.BackgroundVideoMuted);
-        Assert.False(preview!.BackgroundVideoMuted);
         Assert.False(viewModel.Background.IsVideoBackgroundSelected);
-        Assert.Equal("", preview.CustomBackgroundPath);
+        Assert.Null(viewModel.Background.BackgroundVideoPath);
 
         await viewModel.Settings.ChooseBackgroundFileCommand.ExecuteAsync(null);
         viewModel.Settings.Editor.Current.BackgroundVideoVolume = 35;
@@ -389,7 +390,6 @@ public partial class MainWindowViewModelTests
         Assert.Equal(35, persisted.BackgroundVideoVolume);
         Assert.True(persisted.BackgroundVideoMuted);
         Assert.False(viewModel.Settings.IsSettingsDirty);
-
     }
 
     [Theory]
