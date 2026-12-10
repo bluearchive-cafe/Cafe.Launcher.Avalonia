@@ -244,7 +244,7 @@
 
 ### 12.2 测试运行时
 
-测试基于 `global.json` 选择的原生 Microsoft.Testing.Platform 2。两个测试工程使用 `xunit.v3.mtp-v2`、`OutputType=Exe` 和 `UseMicrosoftTestingPlatformRunner=true`，不依赖 VSTest 适配器。Unit 使用中央 xUnit 版本，Headless 通过 `VersionOverride` 保留 3.2.2 扩展 API；升级前验证 Avalonia 扩展兼容性。并行化声明分别为 `[assembly: Parallelization(Mode = ParallelMode.None)]` 与 `[assembly: CollectionBehavior(DisableTestParallelization = true)]`。
+测试基于 `global.json` 选择的原生 Microsoft.Testing.Platform 2。两个测试工程使用 `xunit.v3.mtp-v2`、`OutputType=Exe` 和 `UseMicrosoftTestingPlatformRunner=true`，不依赖 VSTest 适配器。Unit 使用中央 xUnit 版本，Headless 通过 `VersionOverride` 保留 3.2.2 扩展 API；升级前验证 Avalonia 扩展兼容性。并行化声明分别为 `[assembly: Parallelization(Mode = ParallelMode.Collections)]`（修改全局静态状态的测试归入 `DisableParallelization = true` 集合）与 `[assembly: CollectionBehavior(DisableTestParallelization = true)]`。
 
 两套测试显式引用中央版本的 `Microsoft.Testing.Platform.MSBuild`，使构建集成与报告、挂起保护使用同一 MTP 版本，避免 Headless 的 xUnit 3.2.2 默认解析到已弃用的 2.0.2 构建集成包。
 

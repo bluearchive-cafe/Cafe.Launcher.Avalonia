@@ -8,6 +8,7 @@ using Cafe.Launcher.UI.ViewModels;
 
 namespace Cafe.Launcher.Tests;
 
+[Collection(GlobalStateTestIsolation.Name)]
 public sealed class EasterEggTests
 {
     [Theory]

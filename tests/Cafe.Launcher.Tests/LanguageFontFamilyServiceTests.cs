@@ -5,6 +5,7 @@ using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Tests;
 
+[Collection(GlobalStateTestIsolation.Name)]
 public sealed class LanguageFontFamilyServiceTests
 {
     [Theory]

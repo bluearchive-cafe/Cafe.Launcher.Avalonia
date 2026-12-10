@@ -10,6 +10,7 @@ namespace Cafe.Launcher.Tests;
 /// 后续构造的容器（多容器测试）不得改绑共享缝，各自的实例门面走自己注入的
 /// <see cref="UnifiedLogger"/>。
 /// </summary>
+[Collection(GlobalStateTestIsolation.Name)]
 public sealed class DiagnosticsStaticSealTests
 {
     /// <summary>允许出现 <c>RegisterSharedLogger(</c> 的生产文件：定义、静态门面转发与组合根。</summary>

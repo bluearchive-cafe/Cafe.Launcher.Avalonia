@@ -14,6 +14,7 @@ using Cafe.Launcher.Core.Constants;
 
 namespace Cafe.Launcher.Tests;
 
+[Collection(GlobalStateTestIsolation.Name)]
 public sealed class LogExportServiceTests : IDisposable
 {
     private readonly TestDirectory tempDir = TestDirectory.Create();

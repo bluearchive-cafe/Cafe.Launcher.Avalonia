@@ -3,6 +3,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 
 [assembly: AvaloniaTestApplication(typeof(Cafe.Launcher.HeadlessTests.HeadlessTestAppBuilder))]
+// 显式锁定 PerTest 隔离语义，确保每个无头测试拥有独立的 Avalonia 应用会话状态。
+[assembly: AvaloniaTestIsolation(AvaloniaTestIsolationLevel.PerTest)]
 
 namespace Cafe.Launcher.HeadlessTests;
 

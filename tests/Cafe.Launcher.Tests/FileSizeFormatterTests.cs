@@ -4,6 +4,7 @@ using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Tests;
 
+[Collection(GlobalStateTestIsolation.Name)]
 public sealed class FileSizeFormatterTests
 {
     [Theory]

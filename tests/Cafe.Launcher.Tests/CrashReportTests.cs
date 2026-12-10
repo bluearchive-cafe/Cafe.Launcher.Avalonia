@@ -8,6 +8,7 @@ using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.Tests;
 
+[Collection(GlobalStateTestIsolation.Name)]
 public sealed class CrashReportTests : IDisposable
 {
     private readonly TestDirectory tempDirectory = TestDirectory.Create();

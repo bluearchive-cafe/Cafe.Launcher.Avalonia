@@ -1,10 +1,11 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Cafe.Launcher.UI.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 
+[Collection(GlobalStateTestIsolation.Name)]
 public sealed class CrashReportBootstrapTests : IDisposable
 {
     private readonly TestDirectory tempDirectory = TestDirectory.Create();

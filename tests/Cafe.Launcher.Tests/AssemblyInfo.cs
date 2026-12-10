@@ -1,9 +1,11 @@
 using Xunit.Sdk;
 using Xunit.v3;
 
-// 全程序集串行执行是测试隔离的基石，以下共享静态状态都依赖它，移除前必须先按
-// Collection 隔离（见 LocalizationServiceTestIsolation）：
-// - TestAnimationSetup 清零的 AnimationTimings.ExitAnimationDuration
-// - ThemeApplier.ApplyScheme 改写的 Application 级资源
-// - CultureInfo 的临时全局修改（LocalizationServiceTests / FileSizeFormatterTests 等）
-[assembly: Parallelization(Mode = ParallelMode.None)]
+// 启用 Collection 级并行执行：默认每个测试类为独立集合并行运行；
+// 改写进程级全局静态状态的测试通过 DisableParallelization = true 集合串行隔离
+// （见 GlobalStateTestIsolation 与 LocalizationServiceTestIsolation）：
+// - CultureInfo / LocalizationService.SetLanguage 的进程级区域设置改写
+// - Environment.SetEnvironmentVariable 改写的环境变量
+// - LocalDiagnostics.SharedLoggerForTests 与 Program.FatalCrashExitRequested 等静态状态
+// - SettingsViewModel.AppearancePreviewSettleTimeout 等测试期可写静态超时
+[assembly: Parallelization(Mode = ParallelMode.Collections)]
