@@ -164,6 +164,7 @@ internal sealed class LauncherTestGraph : IDisposable
                 ?? (options.ToastDelayAsync is not null ? DispatchSynchronously : environment.InvokeOnUiAsync),
             DelayAsync = options.ToastDelayAsync ?? environment.DelayAsync,
             DelayBeforeWindowActionAsync = static _ => Task.CompletedTask,
+            CreateCarouselTimer = static () => new ManualCarouselTimer(),
             OpenExternalUrl = options.OpenExternalUrl ?? (_ => { }),
             OpenDirectory = options.OpenDirectory ?? (_ => { })
         });

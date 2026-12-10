@@ -281,6 +281,10 @@ Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
         var services = new ServiceCollection();
         var logger = new UnifiedLogger(Path.Combine(tempDir, "logs"));
         services.AddLauncherServices(logger);
+        services.AddSingleton(new PresentationEnvironment
+        {
+            CreateCarouselTimer = static () => new ManualCarouselTimer()
+        });
         var provider = services.BuildServiceProvider();
         var settings = provider.GetRequiredService<SettingsViewModel>();
         var remoteContent = provider.GetRequiredService<RemoteContentViewModel>();

@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.UI.Helpers;
 
 namespace Cafe.Launcher.UI.Services;
 
@@ -22,6 +23,9 @@ internal sealed record PresentationEnvironment
     public Func<TimeSpan, CancellationToken, Task> DelayUntilDateCheckAsync { get; init; } = Task.Delay;
 
     public Func<TimeSpan, Task> DelayBeforeWindowActionAsync { get; init; } = delay => Task.Delay(delay);
+
+    /// <summary>Creates the timer owned by the remote-content view model.</summary>
+    public Func<ICarouselTimer> CreateCarouselTimer { get; init; } = static () => new DispatcherCarouselTimer();
 
     public Action<string?> OpenExternalUrl { get; init; } = ExternalLinkService.Open;
 

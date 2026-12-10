@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace Cafe.Launcher.Core.Helpers;
 
@@ -68,8 +69,8 @@ internal static class VersionComparer
             if (i >= parts1.Length) return -1;
             if (i >= parts2.Length) return 1;
 
-            var n1IsNumeric = int.TryParse(parts1[i], out var n1);
-            var n2IsNumeric = int.TryParse(parts2[i], out var n2);
+            var n1IsNumeric = TryParseNumericSegment(parts1[i], out var n1);
+            var n2IsNumeric = TryParseNumericSegment(parts2[i], out var n2);
 
             if (n1IsNumeric && n2IsNumeric)
             {
@@ -94,6 +95,9 @@ internal static class VersionComparer
     private static int ParseSegment(string[] values, int index)
     {
         if (index >= values.Length) return 0;
-        return int.TryParse(values[index], out var value) ? value : 0;
+        return TryParseNumericSegment(values[index], out var value) ? value : 0;
     }
+
+    private static bool TryParseNumericSegment(string segment, out int value) =>
+        int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out value);
 }

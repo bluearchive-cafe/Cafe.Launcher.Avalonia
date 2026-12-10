@@ -14,7 +14,7 @@ public sealed class ProcessServiceTests
     {
         Exception failure = accessDenied ? new Win32Exception(5) : new InvalidOperationException("snapshot failed");
 
-        var actual = Assert.ThrowsAny<Exception>(() => ProcessService.FindRunningExeNamesBySnapshot(
+        var actual = Assert.ThrowsAny<Exception>(() => ProcessSnapshotTestHelpers.FindNames(
             ["BlueArchive"], () => throw failure, CancellationToken.None));
 
         Assert.Same(failure, actual);
@@ -24,7 +24,7 @@ public sealed class ProcessServiceTests
     public void FindRunningExeNamesBySnapshot_WhenOneProcessIsUnavailable_StillFindsOtherProcesses()
     {
         using var current = Process.GetCurrentProcess();
-        var names = ProcessService.FindRunningExeNamesBySnapshot(
+        var names = ProcessSnapshotTestHelpers.FindNames(
             [current.ProcessName], () => [new Process(), Process.GetCurrentProcess()], CancellationToken.None);
 
         Assert.Equal([current.ProcessName], names);
@@ -60,7 +60,8 @@ public sealed class ProcessServiceTests
             [current.ProcessName],
             installDir,
             () => [Process.GetCurrentProcess()],
-            _ => steamExe,
+            _ => ProcessImagePathProbe.Found(steamExe),
+            _ => false,
             CancellationToken.None);
 
         Assert.Empty(names);
@@ -77,7 +78,8 @@ public sealed class ProcessServiceTests
             [current.ProcessName],
             installDir,
             () => [Process.GetCurrentProcess()],
-            _ => null,
+            _ => ProcessImagePathProbe.Unreadable(),
+            _ => false,
             CancellationToken.None);
 
         Assert.Equal([current.ProcessName], names);
@@ -91,7 +93,12 @@ public sealed class ProcessServiceTests
         var ownedExe = Path.Combine(installDir, "BlueArchive.exe");
         var steamExe = Path.Combine(root.Path, "Steam", "BlueArchive", "BlueArchive.exe");
         using var current = Process.GetCurrentProcess();
-        var paths = new Queue<string?>([steamExe, ownedExe, null]);
+        var imagePaths = new Queue<ProcessImagePathProbe>(
+        [
+            ProcessImagePathProbe.Found(steamExe),
+            ProcessImagePathProbe.Found(ownedExe),
+            ProcessImagePathProbe.Unreadable()
+        ]);
         var killedIndices = new List<int>();
         var callIndex = 0;
 
@@ -102,8 +109,9 @@ public sealed class ProcessServiceTests
             _ =>
             {
                 callIndex++;
-                return paths.Dequeue();
+                return imagePaths.Dequeue();
             },
+            _ => false,
             _ =>
             {
                 killedIndices.Add(callIndex);
@@ -130,7 +138,7 @@ public sealed class ProcessServiceTests
             [current.ProcessName],
             installDir,
             () => [Process.GetCurrentProcess()],
-            _ => null,
+            _ => ProcessImagePathProbe.Unreadable(),
             _ => true,
             CancellationToken.None);
 
@@ -149,7 +157,7 @@ public sealed class ProcessServiceTests
             [current.ProcessName],
             installDir,
             () => [Process.GetCurrentProcess()],
-            _ => null,
+            _ => ProcessImagePathProbe.Unreadable(),
             _ => true,
             _ =>
             {
@@ -210,34 +218,10 @@ public sealed class ProcessServiceTests
     }
 
     [Fact]
-    public void TryMapNtDevicePath_MapsVolumeUncAndDosPrefixPathsWithBoundaryChecks()
-    {
-        var mappings = new (string Drive, string DevicePrefix)[]
-        {
-            ("C:", @"\Device\HarddiskVolume3"),
-            ("D:", @"\Device\HarddiskVolume30")
-        };
-
-        Assert.Equal(
-            @"C:\Steam\BlueArchive\BlueArchive.exe",
-            ProcessService.TryMapNtDevicePath(@"\Device\HarddiskVolume3\Steam\BlueArchive\BlueArchive.exe", mappings));
-        Assert.Equal(
-            @"D:\Games\BlueArchive_JP\BlueArchive.exe",
-            ProcessService.TryMapNtDevicePath(@"\Device\HarddiskVolume30\Games\BlueArchive_JP\BlueArchive.exe", mappings));
-        Assert.Equal(
-            @"\\server\share\BlueArchive.exe",
-            ProcessService.TryMapNtDevicePath(@"\Device\Mup\server\share\BlueArchive.exe", mappings));
-        Assert.Equal(
-            @"E:\Games\BlueArchive.exe",
-            ProcessService.TryMapNtDevicePath(@"\??\E:\Games\BlueArchive.exe", mappings));
-        Assert.Null(ProcessService.TryMapNtDevicePath(@"\Device\HarddiskVolume99\BlueArchive.exe", mappings));
-    }
-
-    [Fact]
     public void TerminateBySnapshot_WhenKnownNamesEmpty_ReturnsNotRunningWithoutEnumerating()
     {
         var enumerated = false;
-        var result = ProcessService.TerminateBySnapshot(
+        var result = ProcessSnapshotTestHelpers.Terminate(
             [],
             () =>
             {
@@ -260,7 +244,7 @@ public sealed class ProcessServiceTests
         using var current = Process.GetCurrentProcess();
         var killCalls = 0;
 
-        var result = ProcessService.TerminateBySnapshot(
+        var result = ProcessSnapshotTestHelpers.Terminate(
             [current.ProcessName],
             () => [Process.GetCurrentProcess()],
             _ =>
@@ -281,7 +265,7 @@ public sealed class ProcessServiceTests
         using var current = Process.GetCurrentProcess();
         var killCalls = 0;
 
-        var result = ProcessService.TerminateBySnapshot(
+        var result = ProcessSnapshotTestHelpers.Terminate(
             [current.ProcessName],
             () => [new Process(), Process.GetCurrentProcess()],
             _ =>
@@ -304,7 +288,7 @@ public sealed class ProcessServiceTests
         using var current = Process.GetCurrentProcess();
         var call = 0;
 
-        var result = ProcessService.TerminateBySnapshot(
+        var result = ProcessSnapshotTestHelpers.Terminate(
             [current.ProcessName],
             () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()],
             _ => ++call == 1 ? ProcessKillOutcome.Terminated() : ProcessKillOutcome.Failed("Access denied"),
@@ -532,25 +516,10 @@ public sealed class ProcessServiceTests
     }
 
     [Fact]
-    public void TryMapNtDevicePath_HandlesBlankInputsBlankMappingsAndExactDevicePrefixMatch()
-    {
-        var mappings = new (string Drive, string DevicePrefix)[]
-        {
-            ("", @"\Device\HarddiskVolume1"),
-            ("B:", "   "),
-            ("C:", @"\Device\HarddiskVolume3")
-        };
-
-        Assert.Null(ProcessService.TryMapNtDevicePath(null, mappings));
-        Assert.Null(ProcessService.TryMapNtDevicePath("   ", mappings));
-        Assert.Equal("C:", ProcessService.TryMapNtDevicePath(@"\Device\HarddiskVolume3", mappings));
-    }
-
-    [Fact]
     public void FindRunningExeNamesBySnapshot_DeduplicatesMatchesAndHonorsCancellation()
     {
         using var current = Process.GetCurrentProcess();
-        var names = ProcessService.FindRunningExeNamesBySnapshot(
+        var names = ProcessSnapshotTestHelpers.FindNames(
             [current.ProcessName],
             () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()],
             CancellationToken.None);
@@ -559,7 +528,7 @@ public sealed class ProcessServiceTests
 
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        Assert.Throws<OperationCanceledException>(() => ProcessService.FindRunningExeNamesBySnapshot(
+        Assert.Throws<OperationCanceledException>(() => ProcessSnapshotTestHelpers.FindNames(
             [current.ProcessName],
             () => [Process.GetCurrentProcess()],
             cts.Token));
@@ -570,7 +539,7 @@ public sealed class ProcessServiceTests
     {
         using var current = Process.GetCurrentProcess();
 
-        var result = ProcessService.TerminateBySnapshot(
+        var result = ProcessSnapshotTestHelpers.Terminate(
             [current.ProcessName],
             () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()],
             _ => ProcessKillOutcome.Failed(null),

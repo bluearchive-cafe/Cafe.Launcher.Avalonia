@@ -114,13 +114,14 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
     public RemoteContentViewModel(
         LocalizationService localizer,
         IRemoteImageStore remoteImageStore,
-        ILauncherDiagnostics diagnostics)
+        ILauncherDiagnostics diagnostics,
+        PresentationEnvironment environment)
         : this(
             localizer,
             remoteImageStore,
             diagnostics,
             static (delay, cancellationToken) => Task.Delay(delay, cancellationToken),
-            new DispatcherCarouselTimer())
+            environment.CreateCarouselTimer())
     {
     }
 

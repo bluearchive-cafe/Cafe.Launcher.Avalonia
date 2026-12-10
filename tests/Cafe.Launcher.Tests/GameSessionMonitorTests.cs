@@ -28,7 +28,7 @@ public sealed class GameSessionMonitorTests
             new FakeTracker(),
             (names, token) => Task.FromResult(linux
                 ? LinuxProcessScanner.Scan(new RunningGameQuery(names), procRoot, token)
-                : ProcessService.FindRunningExeNamesBySnapshot(names,
+                : ProcessSnapshotTestHelpers.FindNames(names,
                     () => failing ? throw new System.ComponentModel.Win32Exception(5) : [], token)),
             (_, _) => ++delays == 2 ? resume.Task : Task.CompletedTask);
 

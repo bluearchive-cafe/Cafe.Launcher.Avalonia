@@ -1,4 +1,4 @@
-using Cafe.Launcher.UI.Helpers;
+using System.Globalization;
 using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Tests;
@@ -38,5 +38,26 @@ public sealed class VersionComparerTests
     public void Compare_HandlesPreReleaseSuffixes(string left, string right, int expected)
     {
         Assert.Equal(expected, VersionComparer.Compare(left, right));
+    }
+
+    [Fact]
+    public void Compare_WhenSegmentsContainSignsOrWhitespace_TreatsThemAsNonNumericRegardlessOfCulture()
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.NumberFormat.PositiveSign = "n";
+
+        try
+        {
+            CultureInfo.CurrentCulture = culture;
+            Assert.Equal(0, VersionComparer.Compare("1.n2.0", "1.0.0"));
+            Assert.Equal(0, VersionComparer.Compare("1. 2.0", "1.0.0"));
+            Assert.Equal(1, VersionComparer.Compare("1.0.0-n2", "1.0.0-2"));
+            Assert.Equal(1, VersionComparer.Compare("1.0.0-beta. 2", "1.0.0-beta.2"));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
     }
 }

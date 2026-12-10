@@ -67,6 +67,8 @@ pwsh ./verify.ps1
 
 `test.ps1` 使用原生 Microsoft.Testing.Platform，保留五分钟无活动挂起保护，空筛选返回失败。类名和方法名筛选支持首尾 `*`。直接调用时使用 `dotnet test --project <csproj>` 与 `--filter-class`，并保留挂起保护参数；不要使用 VSTest 筛选参数。运行带 `--no-restore` 的命令前先还原依赖。
 
+Avalonia 12 的无参 `DispatcherTimer` 绑定创建线程。横幅轮播和游戏任务计时器在 UI 线程创建。轮播 ViewModel 通过 `PresentationEnvironment` 创建并持有计时器，普通单元测试在同一接缝提供手动计时器，Headless 验证真实计时器的线程约束。[Avalonia 12.2.1 源码](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Avalonia.Base/Threading/DispatcherTimer.cs#L12-L18)
+
 Windows CI 的 Debug 阶段通过 `coverage.ps1` 各运行一次 Unit 与 Headless，同时生成 TRX 与 Cobertura 报告。收集失败时直接报错并保留已生成的结果。覆盖率校验的范围、统计口径及门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)，测试设施见[规范 §8](../PROJECT_CONVENTIONS.md#8-测试)。
 
 XAML 或样式变更先运行 `UiStyleContractTests`，较大 UI 改动运行 `dev.ps1 ui`。只有有意改变视觉时才使用 `-UpdateGolden`；该参数不能与筛选或 `-Suite Unit` 混用。Headless 与黄金截图在 Windows 验证，Linux CI 只运行 Unit。`dotnet format` 按需用于本次触及的文件，不是 CI 门禁。
@@ -108,6 +110,8 @@ Linux x64 的 AppImage 单独收录 Native AOT 更新助手 `usr/bin/Cafe.Launch
 ```powershell
 pwsh ./scripts/Test-VideoBackgroundPrototypeRetention.ps1 -ProbeMode Production -ExerciseSettings -Cycles 8 -SteadySeconds 60
 ```
+
+2026-12-10 复核后保留 Debug 视频探针。生产复测通过它采集真实播放器的帧数和原生资源计数，并驱动背景释放、重建与设置保存。迁出原型前，需有能执行同一复测的替代入口。
 
 要求与实验边界见[视频背景验证记录](research/video-background-prototype.md#复测要求)，当前尚未关闭的风险以[审计台账](../CODEBASE_AUDIT.md)为准。
 

@@ -183,20 +183,28 @@ public sealed class ServiceConfigurationTests : IDisposable
     [Fact]
     public async Task SavedBlockedAddressSetting_IsReadByTheRegisteredValidator_WithoutAnyPush()
     {
-        await using var provider = CreateServices().BuildServiceProvider();
+        var services = CreateServices();
+        var resolvedHosts = new List<string>();
+        services.AddSingleton<RemoteHttpUrlValidator.HostResolver>((host, _) =>
+        {
+            resolvedHosts.Add(host);
+            return Task.FromResult<IPAddress[]>([IPAddress.Loopback]);
+        });
+        await using var provider = services.BuildServiceProvider();
         var editor = provider.GetRequiredService<SettingsEditor>();
         var validator = provider.GetRequiredService<IRemoteHttpUrlValidator>();
 
-        // 关闭时，保留域名（无 DNS 应答）不可能通过校验：解析失败或整体被拒都算失败。
+        // 关闭时拒绝解析到回环地址的域名。
         editor.ApplySnapshot(new LauncherSettings { AllowBlockedNetworkAddresses = false });
-        await Assert.ThrowsAnyAsync<Exception>(
+        await Assert.ThrowsAsync<InvalidOperationException>(
             () => validator.ValidateAsync("https://example.invalid/file"));
 
-        // 开启后校验在解析之前返回，因此这个用例不产生真实 DNS 查询。
+        // 开启后校验在解析之前返回。
         editor.ApplySnapshot(new LauncherSettings { AllowBlockedNetworkAddresses = true });
         var uri = await validator.ValidateAsync("https://example.invalid/file");
 
         Assert.Equal("example.invalid", uri.Host);
+        Assert.Equal(["example.invalid"], resolvedHosts);
     }
 
     /// <summary>

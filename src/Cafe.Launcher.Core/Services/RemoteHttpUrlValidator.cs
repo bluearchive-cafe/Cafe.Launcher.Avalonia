@@ -11,6 +11,12 @@ namespace Cafe.Launcher.Core.Services;
 
 internal sealed class RemoteHttpUrlValidator : IRemoteHttpUrlValidator
 {
+    /// <summary>Resolves a hostname for the direct-connection address check.</summary>
+    internal delegate Task<IPAddress[]> HostResolver(string host, CancellationToken cancellationToken);
+
+    /// <summary>Uses the operating system resolver for direct connections.</summary>
+    internal static HostResolver SystemHostResolver { get; } = Dns.GetHostAddressesAsync;
+
     /// <summary>
     /// How long a successful all-public DNS resolution may be reused across
     /// requests. This is an IO-saving cache, not a rebinding defense: because
@@ -31,22 +37,20 @@ internal sealed class RemoteHttpUrlValidator : IRemoteHttpUrlValidator
     /// </summary>
     internal const string BlockedAddressDataKey = "Cafe.Launcher.BlockedAddress";
 
-    private readonly Func<string, CancellationToken, Task<IPAddress[]>> resolveHostAsync;
+    private readonly HostResolver resolveHostAsync;
     private readonly TimeSpan cacheLifetime;
     private readonly Func<DateTimeOffset> utcNow;
     private readonly Func<bool>? allowBlockedNetworkAddresses;
     private readonly ConcurrentDictionary<string, CacheEntry> resolutionCache =
         new(StringComparer.Ordinal);
 
-    public RemoteHttpUrlValidator(Func<bool>? allowBlockedNetworkAddresses = null)
-        : this(
-            static (host, cancellationToken) => Dns.GetHostAddressesAsync(host, cancellationToken),
-            allowBlockedNetworkAddresses: allowBlockedNetworkAddresses)
+    internal RemoteHttpUrlValidator()
+        : this(SystemHostResolver)
     {
     }
 
     internal RemoteHttpUrlValidator(
-        Func<string, CancellationToken, Task<IPAddress[]>> resolveHostAsync,
+        HostResolver resolveHostAsync,
         TimeSpan? cacheLifetime = null,
         Func<DateTimeOffset>? utcNow = null,
         Func<bool>? allowBlockedNetworkAddresses = null)

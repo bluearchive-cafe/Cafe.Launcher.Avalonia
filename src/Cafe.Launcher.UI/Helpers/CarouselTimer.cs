@@ -28,9 +28,12 @@ internal sealed class DispatcherCarouselTimer : ICarouselTimer
     /// <inheritdoc />
     public bool IsRunning => timer?.IsEnabled == true;
 
-    /// <inheritdoc />
+    /// <summary>Starts periodic ticks on the current UI dispatcher, replacing any existing schedule.</summary>
+    /// <exception cref="InvalidOperationException">Called from a thread other than the Avalonia UI thread.</exception>
     public void Start(TimeSpan interval, Action onTick)
     {
+        // The parameterless timer binds to Avalonia's dispatcher for the calling thread.
+        Dispatcher.UIThread.VerifyAccess();
         Stop();
         timer = new DispatcherTimer { Interval = interval };
         timer.Tick += (_, _) => onTick();

@@ -22,7 +22,7 @@ public sealed class RunningGameGateTests
         using var directory = TestDirectory.Create();
         var tracker = new GameProcessTracker((query, token) => Task.FromResult(linux
             ? LinuxProcessScanner.Scan(query, directory.Sub("missing-proc"), token)
-            : ProcessService.FindRunningExeNamesBySnapshot(query.KnownExeNames,
+            : ProcessSnapshotTestHelpers.FindNames(query.KnownExeNames,
                 () => throw new System.ComponentModel.Win32Exception(5), token)));
 
         var result = await RunningGameGate.FindFailureAsync(tracker, new LocalizationService(),

@@ -23,7 +23,9 @@ public sealed class RemoteContentViewModelTests
         using var viewModel = new RemoteContentViewModel(
             new LocalizationService(),
             imageCacheService,
-            new LocalDiagnostics());
+            new LocalDiagnostics(),
+            Task.Delay,
+            new ManualCarouselTimer());
         var settings = new LauncherSettings();
 
         viewModel.Apply(
@@ -782,7 +784,7 @@ public sealed class RemoteContentViewModelTests
         }
 
         return new TestContext(
-            new RemoteContentViewModel(localizer, cache, new LocalDiagnostics()),
+            new RemoteContentViewModel(localizer, cache, new LocalDiagnostics(), Task.Delay, new ManualCarouselTimer()),
             cache);
     }
 
@@ -825,30 +827,6 @@ public sealed class RemoteContentViewModelTests
             timer,
             delay,
             cache);
-    }
-
-    /// <summary>手动触发 tick 的计时器替身：Stop 之后触发必须无效，与 DispatcherTimer 语义一致。</summary>
-    private sealed class ManualCarouselTimer : ICarouselTimer
-    {
-        private Action? onTick;
-
-        public bool IsRunning { get; private set; }
-
-        public void Start(TimeSpan interval, Action onTick)
-        {
-            this.onTick = onTick;
-            IsRunning = true;
-        }
-
-        public void Stop() => IsRunning = false;
-
-        public void Fire()
-        {
-            if (IsRunning)
-            {
-                onTick?.Invoke();
-            }
-        }
     }
 
     /// <summary>每次调用生成独立闸门的延迟替身：Release 放行，取消令牌使等待以 OCE 结束。</summary>

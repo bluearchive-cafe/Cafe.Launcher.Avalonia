@@ -97,6 +97,8 @@ internal partial class GameOperationsViewModel
         if (Application.Current is null) return;
         if (taskActivityTimer is null)
         {
+            // 无参 DispatcherTimer 绑定调用线程的 Dispatcher（Avalonia 12）：先断言在 UI 线程。
+            Dispatcher.UIThread.VerifyAccess();
             taskActivityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             taskActivityTimer.Tick += OnTaskActivityTick;
         }
