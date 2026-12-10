@@ -3,7 +3,6 @@
              xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
              xmlns:services="using:Cafe.Launcher.UI.Services"
             xmlns:models="using:Cafe.Launcher.UI.Models"
-             xmlns:converters="using:Cafe.Launcher.UI.Converters"
              xmlns:controls="using:Cafe.Launcher.UI.Controls"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cafe.Launcher.UI.Views.MainWindowToastOverlay"
@@ -24,6 +23,10 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="models:ToastNotification">
                     <Border Classes="toast-card"
+                            Classes.toast-info="{Binding IsInfoSeverity}"
+                            Classes.toast-success="{Binding IsSuccessSeverity}"
+                            Classes.toast-warning="{Binding IsWarningSeverity}"
+                            Classes.toast-error="{Binding IsErrorSeverity}"
                             Classes.motion-enabled="{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).IsMotionEnabled}"
                             Classes.motion-exit="{Binding IsExiting}"
                             controls:MotionEntrance.IsTriggered="True"
@@ -38,7 +41,6 @@
                                 <Grid Classes="toast-layout" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
                                     <materialIcons:MaterialIcon Grid.Row="0" Grid.Column="0"
                                                                 Kind="{Binding IconKind}" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
-                                                                Foreground="{Binding Severity, Converter={x:Static converters:ToastSeverityToBrushConverter.Instance}}"
                                                                 VerticalAlignment="Center"
                                                                 Classes="toast-icon"
                                                                 AutomationProperties.Name="{Binding SeverityLabel}"/>
@@ -85,8 +87,7 @@
                             <ProgressBar Grid.Row="1"
                                          Classes="toast-progress"
                                          IsVisible="{Binding IsActionExecuting}"
-                                         IsIndeterminate="True"
-                                         Foreground="{Binding Severity, Converter={x:Static converters:ToastSeverityToBrushConverter.Instance}}"/>
+                                         IsIndeterminate="True"/>
                         </Grid>
                     </Border>
                 </DataTemplate>

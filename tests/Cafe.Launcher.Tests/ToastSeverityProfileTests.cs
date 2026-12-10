@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Cafe.Launcher.UI.Models;
 
@@ -42,5 +43,42 @@ public sealed class ToastSeverityProfileTests
         Assert.Equal(
             profiles.Count,
             profiles.Select(profile => profile.BrushResourceKey).Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void ToastNotification_SeverityFlags_TrackSeverityAndRaiseNotifications()
+    {
+        var toast = new ToastNotification { Severity = ToastSeverity.Info };
+        Assert.True(toast.IsInfoSeverity);
+        Assert.False(toast.IsSuccessSeverity);
+        Assert.False(toast.IsWarningSeverity);
+        Assert.False(toast.IsErrorSeverity);
+
+        var changedProperties = new List<string>();
+        toast.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is not null)
+            {
+                changedProperties.Add(args.PropertyName);
+            }
+        };
+
+        toast.Severity = ToastSeverity.Success;
+        Assert.False(toast.IsInfoSeverity);
+        Assert.True(toast.IsSuccessSeverity);
+        Assert.False(toast.IsWarningSeverity);
+        Assert.False(toast.IsErrorSeverity);
+        Assert.Contains(nameof(ToastNotification.IsInfoSeverity), changedProperties);
+        Assert.Contains(nameof(ToastNotification.IsSuccessSeverity), changedProperties);
+        Assert.Contains(nameof(ToastNotification.IsWarningSeverity), changedProperties);
+        Assert.Contains(nameof(ToastNotification.IsErrorSeverity), changedProperties);
+
+        toast.Severity = ToastSeverity.Warning;
+        Assert.True(toast.IsWarningSeverity);
+        Assert.False(toast.IsSuccessSeverity);
+
+        toast.Severity = ToastSeverity.Error;
+        Assert.True(toast.IsErrorSeverity);
+        Assert.False(toast.IsWarningSeverity);
     }
 }

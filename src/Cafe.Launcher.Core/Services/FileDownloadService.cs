@@ -36,16 +36,37 @@ internal sealed class FileDownloadService : IFileDownloadService
     private readonly ICrc64Service crc64Service;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly TimeSpan? idleReadTimeout;
+    private readonly Func<TimeSpan, CancellationToken, Task> retryDelayAsync;
 
     public FileDownloadService(
         ICrc64Service crc64Service,
         ILauncherDiagnostics diagnostics,
         TimeSpan? idleReadTimeout = null)
+        : this(crc64Service, diagnostics, idleReadTimeout, retryDelayAsync: null)
+    {
+    }
+
+    internal FileDownloadService(
+        ICrc64Service crc64Service,
+        ILauncherDiagnostics diagnostics,
+        TimeSpan? idleReadTimeout,
+        Func<TimeSpan, CancellationToken, Task>? retryDelayAsync)
     {
         this.crc64Service = crc64Service;
         this.diagnostics = diagnostics;
         this.idleReadTimeout = idleReadTimeout;
+        this.retryDelayAsync = retryDelayAsync ?? DefaultRetryDelayAsync;
     }
+
+    private static Task DefaultRetryDelayAsync(TimeSpan delay, CancellationToken cancellationToken) =>
+        Task.Delay(delay, cancellationToken);
+
+    /// <summary>
+    /// Computes the bounded exponential backoff before retry <paramref name="attempt"/>
+    /// (0-based retry index: 100ms, 200ms, 400ms, 800ms, capped at 1000ms).
+    /// </summary>
+    internal static TimeSpan ComputeRetryDelay(int attempt) =>
+        TimeSpan.FromMilliseconds(Math.Min(1000, 100 * (1 << Math.Min(Math.Max(attempt, 0), 4))));
 
     /// <inheritdoc />
     public long GetExistingDownloadedSize(string targetTempPath, long expectedSize) =>
@@ -92,6 +113,11 @@ internal sealed class FileDownloadService : IFileDownloadService
         for (var retryIndex = 0; retryIndex < RetryDomainOrder.Length; retryIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (retryIndex > 0)
+            {
+                await retryDelayAsync(ComputeRetryDelay(retryIndex - 1), cancellationToken).ConfigureAwait(false);
+            }
+
             var retryType = RetryDomainOrder[retryIndex];
             var downloadUrl = BuildDownloadUrl(ResolveRetryDomain(cdnConfig, retryType), source, filePath);
 

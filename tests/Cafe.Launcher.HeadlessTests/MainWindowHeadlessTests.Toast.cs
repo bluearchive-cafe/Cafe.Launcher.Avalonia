@@ -4,10 +4,13 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.UI.Models;
+using Material.Icons.Avalonia;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.HeadlessTests;
@@ -151,5 +154,49 @@ public sealed partial class MainWindowHeadlessTests
         await toasts.ExecutePrimaryToastActionCommand.ExecuteAsync(toastId);
         await toasts.DismissToastCommand.ExecuteAsync(toastId);
         toasts.Dispose();
+    }
+
+    [AvaloniaFact]
+    public void Toast_WhenThemeVariantChanges_UpdatesSuccessIconAndProgressForegroundDynamically()
+    {
+        using var theme = ThemeVariantSnapshot.Capture(ThemeVariant.Light);
+        using var context = CreateContext();
+        var toastService = context.Provider.GetRequiredService<ToastService>();
+        context.Window.Show();
+        toastService.Show(new ToastOptions
+        {
+            Title = "Updated",
+            Message = "You are up to date.",
+            Severity = ToastSeverity.Success,
+            Duration = ToastDuration.Extended
+        });
+        Dispatcher.UIThread.RunJobs();
+
+        var icon = context.Window.GetVisualDescendants().OfType<MaterialIcon>()
+            .Single(control => control.Classes.Contains("toast-icon"));
+        var progress = context.Window.GetVisualDescendants().OfType<ProgressBar>()
+            .Single(control => control.Classes.Contains("toast-progress"));
+
+        var app = Application.Current!;
+        var lightSuccess = Assert.IsType<SolidColorBrush>(
+            app.FindResource(ThemeVariant.Light, "Launcher.Color.Success"));
+        var darkSuccess = Assert.IsType<SolidColorBrush>(
+            app.FindResource(ThemeVariant.Dark, "Launcher.Color.Success"));
+        Assert.NotEqual(lightSuccess.Color, darkSuccess.Color);
+
+        Assert.Same(lightSuccess, icon.Foreground);
+        Assert.Same(lightSuccess, progress.Foreground);
+
+        app.RequestedThemeVariant = ThemeVariant.Dark;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(darkSuccess, icon.Foreground);
+        Assert.Same(darkSuccess, progress.Foreground);
+
+        app.RequestedThemeVariant = ThemeVariant.Light;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(lightSuccess, icon.Foreground);
+        Assert.Same(lightSuccess, progress.Foreground);
     }
 }

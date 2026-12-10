@@ -626,7 +626,13 @@ public sealed class FileDownloadServiceTests : IDisposable
             };
         });
 
-        var outcome = await CreateService().DownloadAsync(
+        var delays = new List<TimeSpan>();
+        var outcome = await CreateService(retryDelayAsync: (delay, ct) =>
+            {
+                ct.ThrowIfCancellationRequested();
+                delays.Add(delay);
+                return Task.CompletedTask;
+            }).DownloadAsync(
             CreateRequest(targetPath, expectedBytes.Length, expectedHash),
             CreateControl(transport, reset: _ =>
             {
@@ -640,7 +646,69 @@ public sealed class FileDownloadServiceTests : IDisposable
         Assert.Equal(2, transport.RequestedUris.Count);
         Assert.Equal([existingBytes, null], transport.RangeStarts);
         Assert.Equal(1, resetCount);
+        Assert.Equal(new[] { TimeSpan.FromMilliseconds(100) }, delays);
         Assert.Equal(expectedBytes, await File.ReadAllBytesAsync(targetPath));
+    }
+
+    [Fact]
+    public async Task DownloadAsync_WhenRetriesFailConsecutively_AppliesBoundedIncreasingBackoffBetweenAttempts()
+    {
+        var targetPath = Path.Combine(tempDir, "file.bin.tmp");
+        var recordedDelays = new List<TimeSpan>();
+        using var transport = new StubDownloadTransport((_, _) => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        var downloader = CreateService(retryDelayAsync: (delay, ct) =>
+        {
+            ct.ThrowIfCancellationRequested();
+            recordedDelays.Add(delay);
+            return Task.CompletedTask;
+        });
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => downloader.DownloadAsync(
+            CreateRequest(targetPath, 16, "0"),
+            CreateControl(transport),
+            CancellationToken.None));
+
+        Assert.Equal(FileDownloadService.RetryDomainOrder.Length, transport.RequestedUris.Count);
+        Assert.Equal(
+            new[]
+            {
+                TimeSpan.FromMilliseconds(100),
+                TimeSpan.FromMilliseconds(200),
+                TimeSpan.FromMilliseconds(400),
+                TimeSpan.FromMilliseconds(800),
+                TimeSpan.FromMilliseconds(1000),
+                TimeSpan.FromMilliseconds(1000),
+                TimeSpan.FromMilliseconds(1000),
+                TimeSpan.FromMilliseconds(1000),
+                TimeSpan.FromMilliseconds(1000),
+            },
+            recordedDelays);
+    }
+
+    [Fact]
+    public async Task DownloadAsync_WhenCancelledDuringRetryBackoff_InterruptsDelayImmediatelyWithoutNextAttempt()
+    {
+        var targetPath = Path.Combine(tempDir, "file.bin.tmp");
+        var backoffEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancellationSource = new CancellationTokenSource();
+        using var transport = new StubDownloadTransport((_, _) => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        var downloader = CreateService(retryDelayAsync: (_, ct) =>
+        {
+            backoffEntered.TrySetResult();
+            return Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        });
+
+        var downloadTask = downloader.DownloadAsync(
+            CreateRequest(targetPath, 16, "0"),
+            CreateControl(transport),
+            cancellationSource.Token);
+
+        await backoffEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cancellationSource.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => downloadTask.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Single(transport.RequestedUris);
     }
 
     [Theory]
@@ -687,10 +755,18 @@ public sealed class FileDownloadServiceTests : IDisposable
 
     private FileDownloadService CreateService(
         TimeSpan? idleReadTimeout = null,
-        ICrc64Service? crc64Service = null) => new(
+        ICrc64Service? crc64Service = null,
+        Func<TimeSpan, CancellationToken, Task>? retryDelayAsync = null) => new(
         crc64Service ?? new Crc64Service(),
         new LocalDiagnostics(),
-        idleReadTimeout);
+        idleReadTimeout,
+        retryDelayAsync ?? NoOpRetryDelayAsync);
+
+    private static Task NoOpRetryDelayAsync(TimeSpan _, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
 
     /// <summary>在本地校验阶段抛出指定失败的 CRC64 替身，用于注入磁盘/权限类 IO 异常。</summary>
     private sealed class ThrowingCrc64Service(Exception failure) : ICrc64Service

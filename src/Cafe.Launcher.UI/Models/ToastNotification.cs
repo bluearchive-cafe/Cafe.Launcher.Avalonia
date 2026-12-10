@@ -80,6 +80,10 @@ internal sealed partial class ToastNotification : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IconKind))]
+    [NotifyPropertyChangedFor(nameof(IsInfoSeverity))]
+    [NotifyPropertyChangedFor(nameof(IsSuccessSeverity))]
+    [NotifyPropertyChangedFor(nameof(IsWarningSeverity))]
+    [NotifyPropertyChangedFor(nameof(IsErrorSeverity))]
     private ToastSeverity severity = ToastSeverity.Info;
 
     [ObservableProperty]
@@ -99,6 +103,10 @@ internal sealed partial class ToastNotification : ObservableObject
     public string SecondaryActionLabel => SecondaryAction?.Label ?? "";
 
     public string IconKind => ToastSeverityProfile.For(Severity).IconKind;
+    public bool IsInfoSeverity => Severity == ToastSeverity.Info;
+    public bool IsSuccessSeverity => Severity == ToastSeverity.Success;
+    public bool IsWarningSeverity => Severity == ToastSeverity.Warning;
+    public bool IsErrorSeverity => Severity == ToastSeverity.Error;
 }
 
 public enum ToastSeverity

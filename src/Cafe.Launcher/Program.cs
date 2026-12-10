@@ -154,6 +154,7 @@ sealed class Program
         }
 
         PreDiLogger = crashLogger;
+        LauncherLog.BindProcessLogger(crashLogger);
         var fatalCrashService = new FatalCrashService(
             crashLogger,
             reportStore,

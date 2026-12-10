@@ -133,6 +133,31 @@ public sealed class VideoBackgroundRuntimeTests
     }
 
     [Fact]
+    public void SafeHandles_DisposeIsIdempotentAndTracksActiveLibraryCount()
+    {
+        var memory = new MpvNative.SafeUnmanagedMemoryHandle(Marshal.AllocHGlobal(16));
+        Assert.False(memory.IsClosed);
+        memory.Dispose();
+        Assert.True(memory.IsClosed);
+        memory.Dispose();
+
+        var libraryPath = VideoBackgroundRuntime.FindLibraryPath()
+            ?? (OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "kernel32.dll") : null);
+        Assert.SkipUnless(libraryPath is not null, "Requires an available native library.");
+        Assert.NotNull(libraryPath);
+
+        var before = MpvNative.ActiveLibraryCount;
+        var library = new MpvNative.SafeNativeLibraryHandle(NativeLibrary.Load(libraryPath), trackActiveCount: true);
+        Assert.False(library.IsClosed);
+        Assert.Equal(before + 1, MpvNative.ActiveLibraryCount);
+        library.Dispose();
+        Assert.True(library.IsClosed);
+        Assert.Equal(before, MpvNative.ActiveLibraryCount);
+        library.Dispose();
+        Assert.Equal(before, MpvNative.ActiveLibraryCount);
+    }
+
+    [Fact]
     public async Task BundledRuntime_AppliesPlaybackSettingsReportsInvalidMediaAndReleasesArena()
     {
         var library = VideoBackgroundRuntime.FindLibraryPath();

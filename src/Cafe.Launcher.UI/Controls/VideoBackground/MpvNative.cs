@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace Cafe.Launcher.UI.Controls.VideoBackground;
 
@@ -13,12 +14,53 @@ internal sealed class MpvNative : IDisposable
     private const int MpvFormatNodeMap = 8;
     private const int MpvFormatByteArray = 9;
 
-    private readonly nint library;
-    private readonly List<nint> dependencies = [];
-    private readonly List<nint> allocations = [];
+    private readonly SafeNativeLibraryHandle library;
+    private readonly List<SafeNativeLibraryHandle> dependencies = [];
+    private readonly List<SafeUnmanagedMemoryHandle> allocations = [];
     private static int activeLibraryCount;
     private bool disposed;
     private nint screenshotArguments;
+
+    internal sealed class SafeNativeLibraryHandle : SafeHandleZeroOrMinusOneIsInvalid
+    {
+        private readonly bool trackActiveCount;
+
+        internal SafeNativeLibraryHandle(nint handle, bool trackActiveCount = false)
+            : base(ownsHandle: true)
+        {
+            SetHandle(handle);
+            this.trackActiveCount = trackActiveCount;
+            if (trackActiveCount && !IsInvalid)
+            {
+                Interlocked.Increment(ref activeLibraryCount);
+            }
+        }
+
+        protected override bool ReleaseHandle()
+        {
+            NativeLibrary.Free(handle);
+            if (trackActiveCount)
+            {
+                Interlocked.Decrement(ref activeLibraryCount);
+            }
+
+            return true;
+        }
+    }
+
+    internal sealed class SafeUnmanagedMemoryHandle : SafeHandleZeroOrMinusOneIsInvalid
+    {
+        internal SafeUnmanagedMemoryHandle(nint handle) : base(ownsHandle: true)
+        {
+            SetHandle(handle);
+        }
+
+        protected override bool ReleaseHandle()
+        {
+            Marshal.FreeHGlobal(handle);
+            return true;
+        }
+    }
 
     internal int AllocationCount => allocations.Count;
     internal static int ActiveLibraryCount => Volatile.Read(ref activeLibraryCount);
@@ -144,18 +186,17 @@ internal sealed class MpvNative : IDisposable
                     foreach (var candidate in VideoBackgroundRuntime.GetLinuxSystemLibraryPaths(RuntimeInformation.ProcessArchitecture, name))
                     {
                         if (!File.Exists(candidate) || !NativeLibrary.TryLoad(candidate, out var dependency)) continue;
-                        dependencies.Add(dependency);
+                        dependencies.Add(new SafeNativeLibraryHandle(dependency));
                         loaded = true;
                         break;
                     }
                     if (loaded) continue;
                     var fallback = Path.Combine(directory, name);
                     if (File.Exists(fallback) && NativeLibrary.TryLoad(fallback, out var bundled))
-                        dependencies.Add(bundled);
+                        dependencies.Add(new SafeNativeLibraryHandle(bundled));
                 }
             }
-            library = NativeLibrary.Load(path);
-            Interlocked.Increment(ref activeLibraryCount);
+            library = new SafeNativeLibraryHandle(NativeLibrary.Load(path), trackActiveCount: true);
         }
         catch
         {
@@ -182,21 +223,22 @@ internal sealed class MpvNative : IDisposable
         }
         catch
         {
-            NativeLibrary.Free(library);
-            Interlocked.Decrement(ref activeLibraryCount);
+            library.Dispose();
             ReleaseDependencies();
             throw;
         }
     }
 
     private T Export<T>(string name) where T : Delegate =>
-        Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        Marshal.GetDelegateForFunctionPointer<T>(
+            NativeLibrary.GetExport(library.DangerousGetHandle(), name));
 
     internal nint Allocate<T>(T value) where T : struct
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        var pointer = Marshal.AllocHGlobal(Marshal.SizeOf<T>());
-        allocations.Add(pointer);
+        var allocation = new SafeUnmanagedMemoryHandle(Marshal.AllocHGlobal(Marshal.SizeOf<T>()));
+        allocations.Add(allocation);
+        var pointer = allocation.DangerousGetHandle();
         Marshal.StructureToPtr(value, pointer, false);
         return pointer;
     }
@@ -205,8 +247,9 @@ internal sealed class MpvNative : IDisposable
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         var bytes = System.Text.Encoding.UTF8.GetBytes(text + '\0');
-        var pointer = Marshal.AllocHGlobal(bytes.Length);
-        allocations.Add(pointer);
+        var allocation = new SafeUnmanagedMemoryHandle(Marshal.AllocHGlobal(bytes.Length));
+        allocations.Add(allocation);
+        var pointer = allocation.DangerousGetHandle();
         Marshal.Copy(bytes, 0, pointer, bytes.Length);
         return pointer;
     }
@@ -215,8 +258,9 @@ internal sealed class MpvNative : IDisposable
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         var size = Marshal.SizeOf<Parameter>();
-        var pointer = Marshal.AllocHGlobal(size * (values.Length + 1));
-        allocations.Add(pointer);
+        var allocation = new SafeUnmanagedMemoryHandle(Marshal.AllocHGlobal(size * (values.Length + 1)));
+        allocations.Add(allocation);
+        var pointer = allocation.DangerousGetHandle();
         for (var i = 0; i <= values.Length; i++)
         {
             Marshal.StructureToPtr(i == values.Length ? default : values[i], pointer + i * size, false);
@@ -230,19 +274,19 @@ internal sealed class MpvNative : IDisposable
         // libmpv interprets URI-looking relative names as protocols before
         // FFmpeg's nested-protocol restrictions apply. Always pass a file path.
         var absolutePath = Path.GetFullPath(path);
-        var arguments = Marshal.AllocHGlobal(IntPtr.Size * 3);
+        using var arguments = new SafeUnmanagedMemoryHandle(Marshal.AllocHGlobal(IntPtr.Size * 3));
+        var argumentsPointer = arguments.DangerousGetHandle();
         var command = Marshal.StringToCoTaskMemUTF8("loadfile");
         var file = Marshal.StringToCoTaskMemUTF8(absolutePath);
         try
         {
-            Marshal.WriteIntPtr(arguments, command);
-            Marshal.WriteIntPtr(arguments, IntPtr.Size, file);
-            Marshal.WriteIntPtr(arguments, IntPtr.Size * 2, 0);
-            Check(SendCommand(player, arguments), "loadfile");
+            Marshal.WriteIntPtr(argumentsPointer, command);
+            Marshal.WriteIntPtr(argumentsPointer, IntPtr.Size, file);
+            Marshal.WriteIntPtr(argumentsPointer, IntPtr.Size * 2, 0);
+            Check(SendCommand(player, argumentsPointer), "loadfile");
         }
         finally
         {
-            Marshal.FreeHGlobal(arguments);
             Marshal.FreeCoTaskMem(command);
             Marshal.FreeCoTaskMem(file);
         }
@@ -263,8 +307,9 @@ internal sealed class MpvNative : IDisposable
         ObjectDisposedException.ThrowIf(disposed, this);
         if (screenshotArguments == 0)
         {
-            screenshotArguments = Marshal.AllocHGlobal(IntPtr.Size * 3);
-            allocations.Add(screenshotArguments);
+            var allocation = new SafeUnmanagedMemoryHandle(Marshal.AllocHGlobal(IntPtr.Size * 3));
+            allocations.Add(allocation);
+            screenshotArguments = allocation.DangerousGetHandle();
             Marshal.WriteIntPtr(screenshotArguments, String("screenshot-raw"));
             Marshal.WriteIntPtr(screenshotArguments, IntPtr.Size, String("video"));
             // bgr0 is the default on both older and current mpv; 0.37 does not
@@ -376,17 +421,17 @@ internal sealed class MpvNative : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        foreach (var pointer in allocations) Marshal.FreeHGlobal(pointer);
+        foreach (var allocation in allocations) allocation.Dispose();
         allocations.Clear();
-        NativeLibrary.Free(library);
-        Interlocked.Decrement(ref activeLibraryCount);
+        screenshotArguments = 0;
+        library.Dispose();
         ReleaseDependencies();
     }
 
     private void ReleaseDependencies()
     {
         for (var index = dependencies.Count - 1; index >= 0; index--)
-            NativeLibrary.Free(dependencies[index]);
+            dependencies[index].Dispose();
         dependencies.Clear();
     }
 }
