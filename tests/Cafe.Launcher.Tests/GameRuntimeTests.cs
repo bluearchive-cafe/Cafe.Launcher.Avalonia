@@ -139,27 +139,44 @@ public sealed class GameRuntimeTests
     [Fact]
     public async Task LaunchAsync_RedirectsRunnerOutputOnlyForCompatibilityRunners()
     {
-        var launcher = new RecordingProcessLauncher();
+        using var tempDir = TestDirectory.Create();
+        // RecordingProcessLauncher 返回未启动的假 Process，读取其 StandardOutput 会抛
+        // InvalidOperationException；此处只验证 BuildStartInfo 对 Native 与兼容运行器的重定向策略。
+        var launcher = new RecordingProcessLauncher { FailStart = true };
         var runtime = CreateRuntime(
             [
                 Definition("native", true, null, GameRuntimeEnvironmentStyle.Native, "Native execution"),
                 Definition("umu")
             ],
-            launcher);
+            launcher,
+            capture: new RunnerOutputCapture(tempDir.DataRoot));
 
-        var native = await runtime.LaunchAsync(
+        _ = await runtime.LaunchAsync(
             CreateRequest(),
             new GameRuntimeConfiguration { PreferredRunnerId = "native" });
-        var umu = await runtime.LaunchAsync(
+        _ = await runtime.LaunchAsync(
             CreateRequest(),
             new GameRuntimeConfiguration { PreferredRunnerId = "umu" });
 
-        Assert.True(native.Success);
-        Assert.True(umu.Success);
+        Assert.Equal(2, launcher.StartInfos.Count);
         Assert.False(launcher.StartInfos[0].RedirectStandardOutput);
         Assert.False(launcher.StartInfos[0].RedirectStandardError);
         Assert.True(launcher.StartInfos[1].RedirectStandardOutput);
         Assert.True(launcher.StartInfos[1].RedirectStandardError);
+    }
+
+    [Fact]
+    public async Task LaunchAsync_WithoutRunnerOutputCapture_DoesNotRedirectCompatibilityRunnerOutput()
+    {
+        var launcher = new RecordingProcessLauncher();
+        var runtime = CreateRuntime([Definition("umu")], launcher, capture: null);
+
+        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
+
+        Assert.True(result.Success);
+        var startInfo = Assert.Single(launcher.StartInfos);
+        Assert.False(startInfo.RedirectStandardOutput);
+        Assert.False(startInfo.RedirectStandardError);
     }
 
     [Fact]
@@ -532,12 +549,13 @@ public sealed class GameRuntimeTests
             [Definition("native", supported: true, executableName: null, GameRuntimeEnvironmentStyle.Native, "Native execution")],
             launcher);
 
-        await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
+        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
 
         var startInfo = Assert.Single(launcher.StartInfos);
         Assert.Equal(@"C:\Games\BlueArchive_JP\BlueArchive.exe", startInfo.FileName);
         Assert.False(startInfo.Environment.ContainsKey("WINEPREFIX"));
         Assert.Empty(startInfo.ArgumentList);
+        Assert.Null(result.Diagnostic.PrefixPath);
     }
 
     [Fact]

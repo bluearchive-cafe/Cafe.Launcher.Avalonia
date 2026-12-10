@@ -39,8 +39,15 @@ internal sealed class Crc64Service : ICrc64Service
 
         try
         {
-            await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            byteProgress?.Invoke(0, stream.Length);
+            await using var stream = new FileStream(
+                filePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite,
+                bufferSize: 1,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var totalLength = stream.Length;
+            byteProgress?.Invoke(0, totalLength);
             while (true)
             {
                 var read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
@@ -48,10 +55,10 @@ internal sealed class Crc64Service : ICrc64Service
 
                 crc = Update(crc, buffer.AsSpan(0, read));
                 readTotal += read;
-                byteProgress?.Invoke(readTotal, stream.Length);
+                byteProgress?.Invoke(readTotal, totalLength);
 
-                if (stream.Length > 0)
-                    progress?.Invoke((int)Math.Round(readTotal * 100d / stream.Length));
+                if (totalLength > 0)
+                    progress?.Invoke((int)Math.Round(readTotal * 100d / totalLength));
             }
         }
         finally

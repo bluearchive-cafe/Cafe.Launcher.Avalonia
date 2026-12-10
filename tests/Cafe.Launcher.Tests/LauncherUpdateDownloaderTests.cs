@@ -85,6 +85,30 @@ public sealed class LauncherUpdateDownloaderTests
     }
 
     [Fact]
+    public async Task DownloadAndVerifyAsync_WhenMirrorStreamThrowsHttpIOException_FallsBackToGitHub()
+    {
+        using var directory = TestDirectory.Create();
+        var destination = Path.Combine(directory, "pkg.zip");
+        var transport = new StubRemoteHttpTransport(uri =>
+            uri.Host == "download.cafe-launcher.saibamidori.com"
+                ? new RemoteBody(
+                    new FailingReadStream(new HttpIOException(HttpRequestError.ResponseEnded, "premature EOF")),
+                    PackageBytes.LongLength)
+                : PackageBytes);
+        var downloader = new LauncherUpdateDownloader(transport);
+
+        var result = await downloader.DownloadAndVerifyAsync(
+            PackageFile(withMirror: true), Sha256(PackageBytes), destination, progress: null, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, transport.RequestedUris.Count);
+        Assert.Equal("github.com", transport.RequestedUris[1].Host);
+        Assert.Equal(
+            PackageBytes,
+            await System.IO.File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task DownloadAndVerifyAsync_WhenMirrorBytesMismatch_FallsBackToGitHub()
     {
         using var directory = TestDirectory.Create();
@@ -351,5 +375,39 @@ public sealed class LauncherUpdateDownloaderTests
 
             base.Dispose(disposing);
         }
+    }
+
+    private sealed class FailingReadStream(Exception failure) : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw failure;
+
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default) =>
+            ValueTask.FromException<int>(failure);
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

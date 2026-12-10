@@ -55,7 +55,7 @@ internal static class LauncherReleaseTrustValidator
                 return false;
             }
 
-            if (IsWindowsPackageAsset(file.Name))
+            if (IsInAppUpdatePackageAsset(file.Name))
             {
                 // 包名会成为数据根下的落点文件名：越界形态（分隔符、"." / ".."、非法字符）
                 // 在这里就拒绝，别让「路径拼接」替元数据做净化。
@@ -141,11 +141,16 @@ internal static class LauncherReleaseTrustValidator
     }
 
     /// <summary>
-    /// The two assets the Windows self-update can apply in-app. Only their names are
-    /// bound to the version: SHA256SUMS has no version segment by design, and other
-    /// platforms' assets are only ever handed to the browser.
+    /// Assets that Windows or Linux self-update can stage and apply in-app. Their names
+    /// are bound to the declared version and restricted to a single file name segment:
+    /// SHA256SUMS has no version segment by design, and other assets are only handed to
+    /// the browser.
     /// </summary>
-    private static bool IsWindowsPackageAsset(string name) =>
+    private static bool IsInAppUpdatePackageAsset(string name) =>
         name.EndsWith(LauncherUpdatePackageSelector.WindowsInstallerSuffix, StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(LauncherUpdatePackageSelector.WindowsPortableSuffix, StringComparison.OrdinalIgnoreCase);
+        || name.EndsWith(LauncherUpdatePackageSelector.WindowsPortableSuffix, StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".deb", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".rpm", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".pkg.tar.zst", StringComparison.OrdinalIgnoreCase);
 }

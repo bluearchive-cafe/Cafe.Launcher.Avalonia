@@ -97,6 +97,36 @@ public sealed class RunnerOutputCaptureTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task BeginAsync_WhenPreviousCaptureExceedsReplacementTimeout_SkipsOverwriteLogsWarningAndStillDrainsPipes()
+    {
+        var diagnostics = new RecordingDiagnostics();
+        var capture = new RunnerOutputCapture(tempDir.DataRoot, diagnostics, TimeSpan.FromMilliseconds(50));
+        var stuck = new UncancelableBlockingReader("first launch");
+
+        var first = capture.BeginAsync(stuck, new StringReader(""));
+        await stuck.SecondReadStarted.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var secondOutput = new TrackingReader("second launch");
+        var secondError = new TrackingReader("second err");
+        var second = capture.BeginAsync(secondOutput, secondError);
+
+        await second.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(secondOutput.IsDrained);
+        Assert.True(secondError.IsDrained);
+        Assert.Contains(
+            diagnostics.Messages,
+            message => message.Contains(RunnerOutputCapture.RecordingUnavailableTitle, StringComparison.Ordinal));
+
+        stuck.Release();
+        await first.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var text = await File.ReadAllTextAsync(capture.FilePath);
+        Assert.Contains("[out] first launch", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("second launch", text, StringComparison.Ordinal);
+    }
+
     public void Dispose()
     {
         tempDir.Dispose();
@@ -120,6 +150,37 @@ public sealed class RunnerOutputCaptureTests : IDisposable
                 static state => ((TaskCompletionSource<string?>)state!).TrySetCanceled(),
                 firstLine);
             return await firstLine.Task.ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>第一行立即返回，第二次读取无视取消并持续挂起直到手动放行，模拟超时未释放的旧捕获。</summary>
+    private sealed class UncancelableBlockingReader(string firstLine) : TextReader
+    {
+        private readonly TaskCompletionSource secondReadStarted =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<string?> release =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int reads;
+
+        public Task SecondReadStarted => secondReadStarted.Task;
+
+        public void Release() => release.TrySetResult(null);
+
+        public override async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken)
+        {
+            var count = Interlocked.Increment(ref reads);
+            if (count == 1)
+            {
+                return firstLine;
+            }
+
+            if (count == 2)
+            {
+                secondReadStarted.TrySetResult();
+                return await release.Task.ConfigureAwait(false);
+            }
+
+            return null;
         }
     }
 

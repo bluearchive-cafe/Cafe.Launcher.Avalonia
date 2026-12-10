@@ -36,14 +36,24 @@ internal sealed class RunnerOutputCapture
     private readonly object gate = new();
     private readonly LauncherDataRoot dataRoot;
     private readonly ILauncherDiagnostics? diagnostics;
+    private readonly TimeSpan replacementWaitTimeout;
     private CancellationTokenSource? current;
     private Task currentCapture = Task.CompletedTask;
 
     public RunnerOutputCapture(LauncherDataRoot dataRoot, ILauncherDiagnostics? diagnostics = null)
+        : this(dataRoot, diagnostics, ReplacementWaitTimeout)
+    {
+    }
+
+    internal RunnerOutputCapture(
+        LauncherDataRoot dataRoot,
+        ILauncherDiagnostics? diagnostics,
+        TimeSpan replacementWaitTimeout)
     {
         ArgumentNullException.ThrowIfNull(dataRoot);
         this.dataRoot = dataRoot;
         this.diagnostics = diagnostics;
+        this.replacementWaitTimeout = replacementWaitTimeout;
     }
 
     /// <summary>捕获文件的绝对路径。</summary>
@@ -83,11 +93,22 @@ internal sealed class RunnerOutputCapture
         StreamWriter? writer = null;
         try
         {
-            await WaitForReplacementAsync(previous, cancellationToken).ConfigureAwait(false);
+            var previousCompleted = await WaitForReplacementAsync(previous, cancellationToken).ConfigureAwait(false);
             // 被更新的一次 BeginAsync 取代时不再碰录制文件，交给新的捕获。
             cancellationToken.ThrowIfCancellationRequested();
 
-            writer = TryOpenWriter();
+            if (previousCompleted)
+            {
+                writer = TryOpenWriter();
+            }
+            else
+            {
+                diagnostics?.LogMessage(
+                    LogEntrySeverity.Warn,
+                    RecordingUnavailableTitle,
+                    $"{FilePath}: timed out waiting for previous capture to finish; draining output without recording.");
+            }
+
             var state = writer is null ? null : new BoundedWriter(writer);
 
             await Task.WhenAll(
@@ -135,21 +156,31 @@ internal sealed class RunnerOutputCapture
         }
     }
 
-    /// <summary>等上一次捕获释放录制文件；超时就放弃覆盖，退化为只排空。</summary>
-    private static async Task WaitForReplacementAsync(Task previous, CancellationToken cancellationToken)
+    /// <summary>等上一次捕获释放录制文件；旧捕获完成返回 true，超时返回 false。</summary>
+    private async Task<bool> WaitForReplacementAsync(Task previous, CancellationToken cancellationToken)
     {
         if (previous.IsCompleted)
         {
-            return;
+            return true;
         }
 
         try
         {
-            await previous.WaitAsync(ReplacementWaitTimeout, cancellationToken).ConfigureAwait(false);
+            await previous.WaitAsync(replacementWaitTimeout, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception)
         {
-            // 旧捕获不会抛出（内部已吞掉）；超时或取消都只意味着不能安全覆盖。
+            // 旧捕获不会抛出（内部已吞掉）；其他异常视为未安全释放。
+            return false;
         }
     }
 

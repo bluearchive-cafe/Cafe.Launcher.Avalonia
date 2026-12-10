@@ -193,6 +193,7 @@ internal sealed class LauncherUpdateService : ILauncherUpdateService
             return await FetchProxyReleasesAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is HttpRequestException
+            || exception is JsonException
             || exception is InvalidOperationException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
@@ -337,11 +338,11 @@ internal sealed class LauncherUpdateService : ILauncherUpdateService
             : tagName;
 
     /// <summary>
-    /// Detects whether a version string represents a pre-release by checking for a hyphen suffix
-    /// (e.g. "1.0.0-beta.1"). Consistent with <see cref="LauncherSettings"/> channel auto-detection.
+    /// Detects whether a version string represents a SemVer pre-release (ignoring build metadata
+    /// after <c>+</c>, which may itself contain hyphens).
     /// </summary>
     private static bool IsPrereleaseVersion(string version) =>
-        version.Contains('-');
+        LauncherVersionParser.TryParse(version, out var parsed) && parsed.IsPrerelease;
 
     internal static bool IsNewerVersion(string latestVersion, string currentVersion)
     {

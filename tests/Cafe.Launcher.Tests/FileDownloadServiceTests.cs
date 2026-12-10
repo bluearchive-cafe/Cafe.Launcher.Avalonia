@@ -580,6 +580,69 @@ public sealed class FileDownloadServiceTests : IDisposable
         Assert.Equal(expectedBytes, await File.ReadAllBytesAsync(targetPath));
     }
 
+    [Fact]
+    public async Task DownloadAsync_WhenFailureHasFakeIpDnsMarker_PropagatesImmediatelyWithoutRetry()
+    {
+        var targetPath = Path.Combine(tempDir, "file.bin.tmp");
+        var partialBytes = Encoding.UTF8.GetBytes("part");
+        await File.WriteAllBytesAsync(targetPath, partialBytes);
+        using var transport = new StubDownloadTransport((_, _) =>
+        {
+            var failure = new HttpRequestException("Connection refused on Fake-IP");
+            failure.Data[RemoteHttpRequestService.FakeIpDnsDataKey] = true;
+            throw failure;
+        });
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => CreateService().DownloadAsync(
+            CreateRequest(targetPath, 16, "0"),
+            CreateControl(transport),
+            CancellationToken.None));
+
+        Assert.True(RemoteHttpRequestService.HasFakeIpDnsMarker(exception));
+        Assert.Single(transport.RequestedUris);
+        Assert.Equal(partialBytes, await File.ReadAllBytesAsync(targetPath));
+    }
+
+    [Fact]
+    public async Task DownloadAsync_WhenServerResponds416_DeletesTempFileResetsProgressAndRetriesFullDownload()
+    {
+        var targetPath = Path.Combine(tempDir, "file.bin.tmp");
+        var expectedBytes = Encoding.UTF8.GetBytes("complete-content");
+        const int existingBytes = 4;
+        await File.WriteAllBytesAsync(targetPath, expectedBytes[..existingBytes]);
+        var expectedHash = await ComputeExpectedHashAsync(expectedBytes);
+        var resetCount = 0;
+        var attempt = 0;
+        using var transport = new StubDownloadTransport((_, _) =>
+        {
+            if (++attempt == 1)
+            {
+                return new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(expectedBytes)
+            };
+        });
+
+        var outcome = await CreateService().DownloadAsync(
+            CreateRequest(targetPath, expectedBytes.Length, expectedHash),
+            CreateControl(transport, reset: _ =>
+            {
+                resetCount++;
+                return Task.CompletedTask;
+            }),
+            CancellationToken.None);
+
+        Assert.Equal(DownloadOutcomeKind.Transferred, outcome.Kind);
+        Assert.Equal(expectedHash, outcome.Crc64);
+        Assert.Equal(2, transport.RequestedUris.Count);
+        Assert.Equal([existingBytes, null], transport.RangeStarts);
+        Assert.Equal(1, resetCount);
+        Assert.Equal(expectedBytes, await File.ReadAllBytesAsync(targetPath));
+    }
+
     [Theory]
     [InlineData(4, 16)]
     [InlineData(16, 16)]

@@ -137,6 +137,47 @@ public sealed class GamePathValidatorTests
         }
     }
 
+    [Fact]
+    public void EnsureGameDirectoryName_WhenPathHasTrailingSeparator_AcceptsExpectedFolderName()
+    {
+        var gamePath = Path.Combine(Path.GetTempPath(), "YostarGames", "BlueArchive_JP") + Path.DirectorySeparatorChar;
+
+        GamePathValidator.EnsureGameDirectoryName(gamePath, "BlueArchive_JP");
+    }
+
+    [Fact]
+    public void GetSafePath_WhenExistingComponentIsDanglingSymbolicLink_ThrowsInvalidOperation()
+    {
+        var tempDir = TestDirectory.Create();
+        var gamePath = Path.Combine(tempDir, "GameDir");
+        var outsidePath = Path.Combine(tempDir, "Outside");
+        var linkPath = Path.Combine(gamePath, "dangling");
+        Directory.CreateDirectory(gamePath);
+        Directory.CreateDirectory(outsidePath);
+
+        try
+        {
+            TestSymlinks.CreateDirectorySymbolicLinkOrSkip(linkPath, outsidePath);
+            Directory.Delete(outsidePath);
+
+            var exception = Assert.Throws<InvalidOperationException>(
+                () => GamePathValidator.GetSafePath(gamePath, "dangling/file.bin"));
+
+            Assert.Contains("reparse point", exception.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(linkPath);
+            }
+            catch (IOException)
+            {
+            }
+
+            tempDir.Dispose();
+        }
+    }
 }
 
 public sealed class GamePathValidatorPlatformTests

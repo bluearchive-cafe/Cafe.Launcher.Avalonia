@@ -20,6 +20,8 @@ internal static class RuntimeVersionProbe
     /// <summary>Version commands of healthy runtimes complete well within this budget.</summary>
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
 
+    private static readonly TimeSpan PostKillPipeDrainTimeout = TimeSpan.FromMilliseconds(500);
+
     private static readonly Regex VersionTokenPattern = new("""\d+(\.\d+)+""", RegexOptions.Compiled);
 
     public static async Task<RuntimeProbeResult> ProbeAsync(
@@ -67,15 +69,17 @@ internal static class RuntimeVersionProbe
                 var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
                 var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
                 var exitTask = process.WaitForExitAsync(cancellationToken);
+                using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 var completed = await Task
-                    .WhenAny(exitTask, Task.Delay(timeout, cancellationToken))
+                    .WhenAny(exitTask, Task.Delay(timeout, delayCts.Token))
                     .ConfigureAwait(false);
+                delayCts.Cancel();
                 if (completed != exitTask)
                 {
                     KillProcessTree(process);
                     cancellationToken.ThrowIfCancellationRequested();
-                    var timedOutOutput = await ReadCapturedOutputAsync(outputTask).ConfigureAwait(false);
-                    var timedOutError = await ReadCapturedOutputAsync(errorTask).ConfigureAwait(false);
+                    var timedOutOutput = await ReadCapturedOutputAsync(outputTask, PostKillPipeDrainTimeout).ConfigureAwait(false);
+                    var timedOutError = await ReadCapturedOutputAsync(errorTask, PostKillPipeDrainTimeout).ConfigureAwait(false);
                     return new RuntimeProbeResult(
                         RuntimeProbeFailureKind.TimedOut,
                         StandardOutput: timedOutOutput,
@@ -157,11 +161,19 @@ internal static class RuntimeVersionProbe
         }
     }
 
-    private static async Task<string> ReadCapturedOutputAsync(Task<string> outputTask)
+    private static async Task<string> ReadCapturedOutputAsync(
+        Task<string> outputTask,
+        TimeSpan? boundedWait = null)
     {
         try
         {
-            return await outputTask.ConfigureAwait(false);
+            return boundedWait.HasValue
+                ? await outputTask.WaitAsync(boundedWait.Value).ConfigureAwait(false)
+                : await outputTask.ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return "<capture timed out>";
         }
         catch (Exception exception)
             when (exception is IOException or InvalidOperationException or ObjectDisposedException)
@@ -175,6 +187,18 @@ internal static class RuntimeVersionProbe
         try
         {
             process.Kill(entireProcessTree: true);
+        }
+        catch (AggregateException)
+        {
+            try
+            {
+                process.Kill();
+            }
+            catch (Exception fallbackException)
+                when (ProcessService.IsProcessUnavailable(fallbackException))
+            {
+                // Already exited or no longer killable; nothing left to clean up.
+            }
         }
         catch (Exception exception)
             when (ProcessService.IsProcessUnavailable(exception))

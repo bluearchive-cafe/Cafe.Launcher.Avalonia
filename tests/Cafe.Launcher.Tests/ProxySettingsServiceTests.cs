@@ -101,6 +101,11 @@ public sealed class ProxySettingsServiceTests : IDisposable
     [InlineData("http=web.example.invalid:80;https=secure.example.invalid:443", "http://web.example.invalid:80")]
     [InlineData("socks=socks.example.invalid:1080;https=secure.example.invalid:443", "socks5://socks.example.invalid:1080")]
     [InlineData("socks://socks.example.invalid:1080", "socks5://socks.example.invalid:1080")]
+    [InlineData("socks5://socks.example.invalid:1080", "socks5://socks.example.invalid:1080")]
+    [InlineData("SOCKS5://socks.example.invalid:1080", "socks5://socks.example.invalid:1080")]
+    [InlineData("socks4://socks.example.invalid:1080", "socks4://socks.example.invalid:1080")]
+    [InlineData("socks4a://socks.example.invalid:1080", "socks4a://socks.example.invalid:1080")]
+    [InlineData("http=first.example.invalid:80;http=second.example.invalid:80", "http://first.example.invalid:80")]
     [InlineData("https=secure.example.invalid:443", "http://secure.example.invalid:443")]
     public async Task GetOrCreateHandlerAsync_WhenRegistryUsesRawUrlForm_NormalizesProxyAddress(
         string rawUrl,
@@ -264,6 +269,23 @@ public sealed class ProxySettingsServiceTests : IDisposable
         Assert.NotSame(first, second);
         Assert.Same(second, third);
         Assert.Equal(1, service.CachedHandlerCount);
+    }
+
+    [Fact]
+    public async Task GetOrCreateHandlerAsync_WhenCreatingHandler_ReadsSystemProxySnapshotOnce()
+    {
+        var readCount = 0;
+        var service = new ProxySettingsService(() =>
+        {
+            readCount++;
+            return new SystemProxySettings("socks5://socks.example.invalid:1080", []);
+        });
+
+        using var handler = await service.GetOrCreateHandlerAsync(ProxyModes.System);
+
+        Assert.Equal(1, readCount);
+        var proxy = Assert.IsType<WebProxy>(handler.Proxy);
+        Assert.Equal(new Uri("socks5://socks.example.invalid:1080"), proxy.Address);
     }
 
     [Fact]

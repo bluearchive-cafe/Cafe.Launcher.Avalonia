@@ -99,4 +99,56 @@ public sealed class BestHttpCookieLibraryServiceTests
 
         Assert.Throws<InvalidDataException>(() => service.Read(stream));
     }
+
+    [Fact]
+    public void BestHttpCookie_ToString_RedactsValue()
+    {
+        var cookie = new Cafe.Launcher.Core.Models.BestHttpCookie(
+            Version: 1,
+            Name: "uid",
+            Value: "SECRET-SESSION-TOKEN",
+            Date: new DateTime(2026, 6, 10, 0, 0, 0, DateTimeKind.Utc),
+            LastAccess: new DateTime(2026, 6, 10, 0, 0, 0, DateTimeKind.Utc),
+            Expires: new DateTime(2026, 6, 11, 0, 0, 0, DateTimeKind.Utc),
+            MaxAge: 3600,
+            IsSession: false,
+            Domain: "bluearchive.cafe",
+            Path: "/",
+            IsSecure: true,
+            IsHttpOnly: true);
+
+        var formatted = cookie.ToString();
+
+        Assert.DoesNotContain("SECRET-SESSION-TOKEN", formatted, StringComparison.Ordinal);
+        Assert.Contains("Value = [REDACTED]", formatted, StringComparison.Ordinal);
+        Assert.Contains("Name = uid", formatted, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Read_FromFilePath_AllowsConcurrentReadWriteShare()
+    {
+        using var directory = TestDirectory.Create();
+        var path = Path.Combine(directory, "Library");
+        using (var source = BestHttpCookieLibraryFixture.Stream(writer =>
+               {
+                   writer.Write(1);
+                   writer.Write(0);
+               }))
+        using (var output = File.Create(path))
+        {
+            source.CopyTo(output);
+        }
+
+        using var writerLock = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.ReadWrite,
+            FileShare.ReadWrite | FileShare.Delete);
+        var service = new BestHttpCookieLibraryService();
+
+        var library = service.Read(path);
+
+        Assert.Equal(1, library.Version);
+        Assert.Empty(library.Cookies);
+    }
 }

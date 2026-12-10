@@ -221,7 +221,7 @@ internal sealed class CompatibilityEnvironmentPrecheck
                 continue;
             }
 
-            if (bestMountPoint is null || mountPoint.Length > bestMountPoint.Length)
+            if (bestMountPoint is null || mountPoint.Length >= bestMountPoint.Length)
             {
                 bestMountPoint = mountPoint;
                 bestOptions = fields[3];

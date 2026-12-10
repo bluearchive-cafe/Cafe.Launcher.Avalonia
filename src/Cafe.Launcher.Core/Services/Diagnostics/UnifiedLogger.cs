@@ -22,6 +22,7 @@ namespace Cafe.Launcher.Core.Services.Diagnostics;
 /// </summary>
 public sealed class UnifiedLogger : IDisposable
 {
+    private const string LiteralMessageTemplate = "{MessageBody:l}";
     private readonly Logger serilogLogger;
     private readonly LoggingLevelSwitch levelSwitch;
     private readonly string logFilePath;
@@ -272,7 +273,7 @@ public sealed class UnifiedLogger : IDisposable
     /// </summary>
     public LogEventLevel MinimumLevel => levelSwitch.MinimumLevel;
 
-    public async Task LogAsync(
+    internal void Log(
         LogEntrySeverity severity,
         string title,
         string? message = null,
@@ -301,11 +302,12 @@ public sealed class UnifiedLogger : IDisposable
                 msg += "\n" + message;
 
             // Attach structured properties for searchability without changing
-            // the human-readable log line.
+            // the human-readable log line; pass dynamic text through a constant
+            // literal template so braces in messages are never parsed as holes.
             serilogLogger
                 .ForContext("LogTitle", title)
                 .ForContext("LogMessage", message)
-                .Write(level, exception, msg);
+                .Write(level, exception, LiteralMessageTemplate, msg);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -319,7 +321,18 @@ public sealed class UnifiedLogger : IDisposable
         }
     }
 
-    public async Task WriteSessionStartAsync(CancellationToken cancellationToken = default)
+    public Task LogAsync(
+        LogEntrySeverity severity,
+        string title,
+        string? message = null,
+        Exception? exception = null,
+        CancellationToken cancellationToken = default)
+    {
+        Log(severity, title, message, exception, cancellationToken);
+        return Task.CompletedTask;
+    }
+
+    public Task WriteSessionStartAsync(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -344,15 +357,17 @@ public sealed class UnifiedLogger : IDisposable
                 .ForContext("SessionOS", os)
                 .ForContext("SessionFramework", framework)
                 .ForContext("SessionBuildConfig", buildConfig)
-                .Information(message.ToString());
+                .Information(LiteralMessageTemplate, message.ToString());
         }
         catch
         {
             // Best-effort.
         }
+
+        return Task.CompletedTask;
     }
 
-    public async Task WriteSessionEndAsync(CancellationToken cancellationToken = default)
+    public Task WriteSessionEndAsync(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -362,6 +377,8 @@ public sealed class UnifiedLogger : IDisposable
         {
             // Best-effort.
         }
+
+        return Task.CompletedTask;
     }
 
     // ── IDisposable ────────────────────────────────────────────────────

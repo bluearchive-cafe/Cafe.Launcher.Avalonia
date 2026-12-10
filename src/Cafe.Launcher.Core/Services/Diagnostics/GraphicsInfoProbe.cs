@@ -137,7 +137,12 @@ internal sealed class GraphicsInfoProbe : IGraphicsInfoProbe
 
             try
             {
-                return output.GetAwaiter().GetResult();
+                if (process.ExitCode != 0)
+                {
+                    return null;
+                }
+
+                return output.WaitAsync(TimeSpan.FromMilliseconds(500)).GetAwaiter().GetResult();
             }
             catch (Exception)
             {

@@ -12,7 +12,11 @@ internal sealed class BestHttpCookieLibraryService : IBestHttpCookieLibraryReade
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(libraryPath);
 
-        using var stream = File.OpenRead(libraryPath);
+        using var stream = new FileStream(
+            libraryPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
         return Read(stream);
     }
 

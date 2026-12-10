@@ -50,6 +50,19 @@ public sealed class RemoteHttpUrlValidatorTests
             () => validator.ValidateAsync(url));
     }
 
+    [Theory]
+    [InlineData("http://localhost./file")]
+    [InlineData("https://service.localhost./file")]
+    public async Task ValidateAsync_WhenHostHasTrailingDotLocalhost_ThrowsBlockedAddress(string url)
+    {
+        var validator = RemoteHttpUrlValidator.CreateForTesting();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => validator.ValidateAsync(url));
+
+        Assert.True(RemoteHttpRequestService.IsBlockedAddressRejection(exception));
+    }
+
     [Fact]
     public async Task ValidateAsync_WhenHostEndsWithDotLocalhost_Throws()
     {

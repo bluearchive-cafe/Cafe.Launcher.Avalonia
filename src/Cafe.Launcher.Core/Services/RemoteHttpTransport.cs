@@ -260,12 +260,19 @@ internal sealed class RemoteHttpTransport : IRemoteHttpTransport
             cancellationToken,
             ex => IsRetryable(policy.RetryScope, ex),
             delayAsync).ConfigureAwait(false);
-        // ReadAsStreamAsync cannot throw after a successful send, and the lease is
-        // handed to the owning stream, so no disposal gap exists between here and
-        // the caller's dispose.
-        var content = await response.Content
-            .ReadAsStreamAsync(cancellationToken)
-            .ConfigureAwait(false);
+        Stream content;
+        try
+        {
+            content = await response.Content
+                .ReadAsStreamAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            response.Dispose();
+            lease.Dispose();
+            throw;
+        }
         return new RemoteBody(
             new OwnedRemoteResponseBodyStream(
                 content,

@@ -137,11 +137,13 @@ public static class ProcessService
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hasInstallDirectory = !string.IsNullOrWhiteSpace(installDirectory);
         // 一次快照走完；整体枚举失败必须与成功扫描但没有匹配区分。
-        foreach (var process in enumerateProcesses())
+        var processes = enumerateProcesses();
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            using (process)
+            for (var index = 0; index < processes.Length; index++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                var process = processes[index];
                 var name = TryReadProcessName(process);
                 if (name.Length == 0 || !GameProcessNames.BelongsToFamily(name, knownNames))
                 {
@@ -170,6 +172,13 @@ public static class ProcessService
                 {
                     matches.Add(name);
                 }
+            }
+        }
+        finally
+        {
+            foreach (var process in processes)
+            {
+                process.Dispose();
             }
         }
 

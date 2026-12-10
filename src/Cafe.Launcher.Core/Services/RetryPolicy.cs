@@ -55,10 +55,12 @@ internal static class RetryPolicy
             catch (Exception ex) when (isRetryable(ex))
             {
                 lastException = ex;
-                if (attempt < maxAttempts - 1)
+                if (attempt >= maxAttempts - 1)
                 {
-                    await waitForBackoff(backoff(attempt), cancellationToken).ConfigureAwait(false);
+                    throw;
                 }
+
+                await waitForBackoff(backoff(attempt), cancellationToken).ConfigureAwait(false);
             }
         }
 

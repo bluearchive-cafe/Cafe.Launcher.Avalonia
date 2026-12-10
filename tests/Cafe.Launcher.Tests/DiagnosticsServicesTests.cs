@@ -37,6 +37,44 @@ public sealed class DiagnosticsServicesTests : IDisposable
     }
 
     [Fact]
+    public async Task UnifiedLogger_WhenMessageContainsBraces_WritesLiteralTextAndParsesWithLogEntryReader()
+    {
+        const string payload = """{"key":"value"} {0} {LogTitle} {unclosed""";
+        using var logger = new UnifiedLogger(tempDir);
+        await logger.LogAsync(LogEntrySeverity.Warn, "BraceTitle", payload);
+
+        logger.Dispose();
+        var lines = File.ReadAllLines(logger.LogFilePath);
+        var record = Assert.Single(LogEntryReader.Read(lines));
+        Assert.Equal("WRN", record.SeverityCode);
+        Assert.StartsWith("[BraceTitle] BraceTitle", record.Title, StringComparison.Ordinal);
+        Assert.Contains(payload, record.Lines);
+    }
+
+    [Fact]
+    public void LocalDiagnostics_LogMessage_WritesDirectlyToInstanceLogger()
+    {
+        var saved = LocalDiagnostics.SharedLoggerForTests;
+        try
+        {
+            LocalDiagnostics.SharedLoggerForTests = null;
+            using var logger = new UnifiedLogger(tempDir);
+            var diagnostics = new LocalDiagnostics(logger);
+
+            diagnostics.LogMessage(LogEntrySeverity.Warn, "InstanceSync", "direct payload");
+
+            logger.Dispose();
+            var text = File.ReadAllText(logger.LogFilePath);
+            Assert.Contains("[WRN] [InstanceSync]", text, StringComparison.Ordinal);
+            Assert.Contains("direct payload", text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            LocalDiagnostics.SharedLoggerForTests = saved;
+        }
+    }
+
+    [Fact]
     public async Task DebugLevel_WrittenWhenMinLevelIsVerbose()
     {
         using var logger = new UnifiedLogger(tempDir);

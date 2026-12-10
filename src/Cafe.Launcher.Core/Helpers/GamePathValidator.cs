@@ -68,7 +68,7 @@ public static class GamePathValidator
     /// </param>
     public static void EnsureGameDirectoryName(string gamePath, string expectedFolderName)
     {
-        var fullPath = Path.GetFullPath(gamePath);
+        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gamePath));
         if (!string.Equals(Path.GetFileName(fullPath), expectedFolderName, StringComparison.Ordinal))
         {
             throw new InvalidOperationException($"Game directory name must be {expectedFolderName}.");
@@ -101,7 +101,10 @@ public static class GamePathValidator
         string target,
         string relativePath)
     {
-        ThrowIfReparsePoint(root, relativePath);
+        if (!ThrowIfReparsePoint(Path.TrimEndingDirectorySeparator(root), relativePath))
+        {
+            return;
+        }
 
         var relativeTarget = Path.GetRelativePath(root, target);
         if (relativeTarget == ".")
@@ -115,26 +118,31 @@ public static class GamePathValidator
                      StringSplitOptions.RemoveEmptyEntries))
         {
             current = Path.Combine(current, segment);
-            if (!File.Exists(current) && !Directory.Exists(current))
+            if (!ThrowIfReparsePoint(current, relativePath))
             {
                 break;
             }
-
-            ThrowIfReparsePoint(current, relativePath);
         }
     }
 
-    private static void ThrowIfReparsePoint(string path, string relativePath)
+    private static bool ThrowIfReparsePoint(string path, string relativePath)
     {
-        if (!File.Exists(path) && !Directory.Exists(path))
+        FileAttributes attributes;
+        try
         {
-            return;
+            attributes = File.GetAttributes(path);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
         }
 
-        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
         {
             throw new InvalidOperationException(
                 $"Path contains a reparse point and is not safe for game file operations: {relativePath}");
         }
+
+        return true;
     }
 }

@@ -306,6 +306,49 @@ public sealed class LauncherUpdateServiceTests
     }
 
     [Fact]
+    public async Task CheckForUpdateAsync_WhenProxyReturnsInvalidJson_UsesGitHubReleases()
+    {
+        var transport = CreateReleasesTransport(
+            gitHubReleasesJson: GitHubReleasesJson,
+            proxyFailure: new JsonException("malformed proxy payload"));
+        var service = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0-beta.7");
+
+        var result = await service.CheckForUpdateAsync(UpdateChannels.Beta);
+
+        Assert.True(result.IsSuccessful);
+        Assert.True(result.IsUpdateAvailable);
+        Assert.Equal("1.0.0-beta.8", result.LatestVersion);
+        Assert.Equal(GitHubReleasesUri, transport.RequestedUris[1]);
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WhenStableChannel_TreatsHyphenatedBuildMetadataAsStable()
+    {
+        var transport = CreateReleasesTransport(
+            """
+            [
+              {
+                "version": "1.2.0+build-1",
+                "files": [
+                  {
+                    "name": "Cafe.Launcher_v1.2.0+build-1_win-x64.zip",
+                    "url": "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/v1.2.0+build-1/Cafe.Launcher_v1.2.0+build-1_win-x64.zip",
+                    "size": 100
+                  }
+                ]
+              }
+            ]
+            """);
+        var service = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0");
+
+        var result = await service.CheckForUpdateAsync(UpdateChannels.Stable);
+
+        Assert.True(result.IsSuccessful);
+        Assert.True(result.IsUpdateAvailable);
+        Assert.Equal("1.2.0+build-1", result.LatestVersion);
+    }
+
+    [Fact]
     public async Task CheckForUpdateAsync_WhenProxyTimesOut_UsesGitHubReleases()
     {
         var transport = CreateReleasesTransport(
@@ -741,6 +784,11 @@ public sealed class LauncherUpdateServiceTests
     [InlineData("1.2.0-beta.1", "v1.2.0-beta.1", "Cafe.Launcher_v1.2.0-beta.11_win-x64.zip")]
     // 稳定版 tag 不能携带预发布命名的包。
     [InlineData("1.2.0", "v1.2.0", "Cafe.Launcher_v1.2.0-beta.1_win-x64.zip")]
+    // Linux 应用内更新包同样受版本绑定约束。
+    [InlineData("1.2.0", "v1.2.0", "Cafe.Launcher_v1.1.0_linux-x64.AppImage")]
+    [InlineData("1.2.0", "v1.2.0", "Cafe.Launcher_v1.1.0_linux-x64.deb")]
+    [InlineData("1.2.0", "v1.2.0", "Cafe.Launcher_v1.1.0_linux-x64.rpm")]
+    [InlineData("1.2.0", "v1.2.0", "Cafe.Launcher_v1.1.0_linux-x64.pkg.tar.zst")]
     public async Task CheckForUpdateAsync_WhenPackageTrustChainIsMismatched_ReturnsFailure(
         string declaredVersion,
         string downloadTag,
@@ -780,6 +828,11 @@ public sealed class LauncherUpdateServiceTests
     [InlineData("1.2.0", "Cafe.Launcher_v1.2.0_setup.exe")]
     // 合法 prerelease：便携包名与 SHA256SUMS 都在同一 tag 下。
     [InlineData("1.2.0-beta.1", "Cafe.Launcher_v1.2.0-beta.1_win-x64.zip")]
+    // 合法 Linux 应用内更新包。
+    [InlineData("1.2.0", "Cafe.Launcher_v1.2.0_linux-x64.AppImage")]
+    [InlineData("1.2.0", "Cafe.Launcher_v1.2.0_linux-x64.deb")]
+    [InlineData("1.2.0", "Cafe.Launcher_v1.2.0_linux-x64.rpm")]
+    [InlineData("1.2.0", "Cafe.Launcher_v1.2.0_linux-x64.pkg.tar.zst")]
     public async Task CheckForUpdateAsync_WhenPackageTrustChainIsBound_Succeeds(
         string version,
         string packageName)

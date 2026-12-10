@@ -181,6 +181,29 @@ public sealed class LocalInstallationStateStoreTests : IDisposable
         Assert.Equal(LocalInstallationStateKind.Corrupted, result.Kind);
         Assert.Equal(LocalInstallationStateKind.Valid, state.Kind);
         Assert.Equal("1.2.3", state.Manifest?.Version);
+        Assert.False(File.Exists(Path.Combine(gamePath, "manifest.json.tmp")));
+        Assert.False(File.Exists(Path.Combine(gamePath, "game-launcher-config.json.tmp")));
+    }
+
+    [Fact]
+    public async Task CommitAsync_WhenCancelledAfterWritingTempFiles_DeletesTemporaryFiles()
+    {
+        Directory.CreateDirectory(gamePath);
+        using var cancellation = new CancellationTokenSource();
+        var cancellingStore = new LocalInstallationStateStore(
+            LauncherProfiles.BlueArchiveJapan,
+            (_, cancellationToken) =>
+            {
+                cancellation.Cancel();
+                cancellationToken.ThrowIfCancellationRequested();
+                return Task.CompletedTask;
+            });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => cancellingStore.CommitAsync(gamePath, CreateCommit("2.0.0"), cancellation.Token));
+
+        Assert.False(File.Exists(Path.Combine(gamePath, "manifest.json.tmp")));
+        Assert.False(File.Exists(Path.Combine(gamePath, "game-launcher-config.json.tmp")));
     }
 
     [Fact]

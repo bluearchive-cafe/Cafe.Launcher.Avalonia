@@ -86,16 +86,8 @@ internal sealed class LocalDiagnostics : ILauncherDiagnostics, IDisposable
     /// 多容器测试）不得改绑共享静态缝，各自的实例门面走自己注入的
     /// <see cref="UnifiedLogger"/>。返回是否由本次调用完成登记。
     /// </summary>
-    internal static bool RegisterSharedLogger(UnifiedLogger logger)
-    {
-        if (Volatile.Read(ref syncLogger) is not null)
-        {
-            return false;
-        }
-
-        Volatile.Write(ref syncLogger, logger);
-        return true;
-    }
+    internal static bool RegisterSharedLogger(UnifiedLogger logger) =>
+        Interlocked.CompareExchange(ref syncLogger, logger, null) is null;
 
     /// <summary>Only for test projects (see <c>InternalsVisibleTo</c>): save/restore the shared slot around registration tests.</summary>
     internal static UnifiedLogger? SharedLoggerForTests
@@ -134,9 +126,18 @@ internal sealed class LocalDiagnostics : ILauncherDiagnostics, IDisposable
         _ => LogEntrySeverity.Info
     };
 
-    /// <summary><see cref="ILauncherDiagnostics"/>：同步诊断，转发到静态实现。</summary>
-    public void LogMessage(LogEntrySeverity severity, string title, string? message = null) =>
-        LogSync(severity, title, message);
+    /// <summary><see cref="ILauncherDiagnostics"/>：同步诊断，直接写入本实例持有的日志器。</summary>
+    public void LogMessage(LogEntrySeverity severity, string title, string? message = null)
+    {
+        try
+        {
+            logger.Log(severity, title, message: message);
+        }
+        catch
+        {
+            // Best-effort — diagnostic logging must never crash the app.
+        }
+    }
 
     public Task ErrorAsync(string title, Exception exception, CancellationToken cancellationToken = default)
         => ErrorAsync(title, message: null, exception, cancellationToken);
@@ -264,7 +265,7 @@ internal sealed class LocalDiagnostics : ILauncherDiagnostics, IDisposable
             var logger = Volatile.Read(ref syncLogger);
             if (logger is not null)
             {
-                logger.LogAsync(severity, title, message: message).GetAwaiter().GetResult();
+                logger.Log(severity, title, message: message);
                 return;
             }
         }

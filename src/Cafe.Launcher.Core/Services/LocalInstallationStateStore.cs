@@ -158,6 +158,11 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
                 manifestPath,
                 exception.Message);
         }
+        finally
+        {
+            FileCleanup.TryDelete(tempManifestPath);
+            FileCleanup.TryDelete(tempConfigPath);
+        }
     }
 
     /// <summary>删除安装状态文件并返回卸载前的最终状态快照。</summary>

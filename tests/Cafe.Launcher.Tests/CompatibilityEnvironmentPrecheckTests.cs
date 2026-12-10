@@ -40,6 +40,24 @@ public sealed class CompatibilityEnvironmentPrecheckTests : IDisposable
     }
 
     [Fact]
+    public void IsNoExecMount_WhenSameMountPointAppearsLater_UsesLaterMountOptions()
+    {
+        Assert.SkipUnless(
+            OperatingSystem.IsLinux(),
+            "Mount-table matching follows the Unix path separator semantics.");
+
+        const string execOverridesNoExec =
+            "/dev/sda1 /mnt/games ext4 rw,noexec 0 0\n"
+            + "/dev/sdb1 /mnt/games ext4 rw,relatime 0 0\n";
+        const string noExecOverridesExec =
+            "/dev/sda1 /mnt/games ext4 rw,relatime 0 0\n"
+            + "/dev/sdb1 /mnt/games ext4 rw,noexec 0 0\n";
+
+        Assert.False(CompatibilityEnvironmentPrecheck.IsNoExecMount(execOverridesNoExec, "/mnt/games/prefix"));
+        Assert.True(CompatibilityEnvironmentPrecheck.IsNoExecMount(noExecOverridesExec, "/mnt/games/prefix"));
+    }
+
+    [Fact]
     public void ParseDistroName_ReadsPrettyNameAndIgnoresOtherFields()
     {
         Assert.Equal(

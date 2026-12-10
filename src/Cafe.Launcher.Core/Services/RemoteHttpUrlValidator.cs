@@ -103,8 +103,9 @@ internal sealed class RemoteHttpUrlValidator : IRemoteHttpUrlValidator
             throw new InvalidOperationException("Remote URL uses a blocked port.");
         }
 
-        if (string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase)
-            || uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        var hostWithoutTrailingDot = uri.Host.TrimEnd('.');
+        if (string.Equals(hostWithoutTrailingDot, "localhost", StringComparison.OrdinalIgnoreCase)
+            || hostWithoutTrailingDot.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
         {
             throw BlockedAddress("Remote URL resolves to a blocked host.");
         }

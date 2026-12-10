@@ -42,7 +42,7 @@ internal sealed class ProxySettingsService : IDisposable
     private readonly Func<SystemProxySettings?> systemProxySettingsProvider;
     private readonly Dictionary<string, CachedProxyHandler> proxyHandlers = new(StringComparer.Ordinal);
     private readonly object proxyHandlerLock = new();
-    private bool disposed;
+    private volatile bool disposed;
 
     public ProxySettingsService() : this(() => SystemProxySettingsProvider.GetSettings())
     {
@@ -71,7 +71,7 @@ internal sealed class ProxySettingsService : IDisposable
     /// shared direct handler before ever reaching this method; the branch only
     /// exists for completeness and tests.
     /// </summary>
-    public async Task<SocketsHttpHandler> GetOrCreateHandlerAsync(
+    public Task<SocketsHttpHandler> GetOrCreateHandlerAsync(
         string proxyMode,
         CancellationToken cancellationToken = default)
     {
@@ -81,22 +81,26 @@ internal sealed class ProxySettingsService : IDisposable
             var directHandler = new SocketsHttpHandler();
             HttpClientFactory.ConfigureConnectionDefaults(directHandler);
             directHandler.UseProxy = false;
-            return directHandler;
+            return Task.FromResult(directHandler);
         }
 
-        var fingerprint = GetFingerprint(proxyMode);
+        // Single snapshot read drives both cache fingerprint and handler construction
+        // so fingerprint and proxy configuration can never diverge mid-call.
+        var settings = GetNormalizedSettings();
+        var fingerprint = BuildFingerprint(proxyMode, settings);
         lock (proxyHandlerLock)
         {
+            ObjectDisposedException.ThrowIf(disposed, this);
             if (proxyHandlers.TryGetValue(proxyMode, out var cached)
                 && cached.Fingerprint == fingerprint)
             {
-                return cached.Handler;
+                return Task.FromResult(cached.Handler);
             }
         }
 
-        // Handler creation is async (system-proxy resolution), so it happens
-        // outside the lock; a concurrent lease may cache an equivalent handler
-        // first, in which case the freshly created one is disposed unused.
+        // Handler creation happens outside the lock; a concurrent lease may cache an
+        // equivalent handler first, or Dispose() may run concurrently, in which case
+        // the freshly created handler is disposed unused.
         // Disposing the stale handler below also pulls it out from under leases
         // that still wrap it (leases hold the handler with disposeHandler:false):
         // in-flight transfers of a running download batch fail fast, and the
@@ -104,14 +108,20 @@ internal sealed class ProxySettingsService : IDisposable
         // tradeoff (AUD-ARCH-007): a system-proxy change mid-download costs one
         // failed round, never correctness — lease refcounting was judged to be
         // more concurrency risk than this recoverable hiccup.
-        var created = await CreateHandlerAsync(proxyMode, cancellationToken).ConfigureAwait(false);
+        var created = CreateHandler(proxyMode, settings);
         lock (proxyHandlerLock)
         {
+            if (disposed)
+            {
+                created.Dispose();
+                ObjectDisposedException.ThrowIf(disposed, this);
+            }
+
             if (proxyHandlers.TryGetValue(proxyMode, out var existing)
                 && existing.Fingerprint == fingerprint)
             {
                 created.Dispose();
-                return existing.Handler;
+                return Task.FromResult(existing.Handler);
             }
 
             if (proxyHandlers.TryGetValue(proxyMode, out var stale))
@@ -120,7 +130,7 @@ internal sealed class ProxySettingsService : IDisposable
             }
 
             proxyHandlers[proxyMode] = new CachedProxyHandler(fingerprint, created);
-            return created;
+            return Task.FromResult(created);
         }
     }
 
@@ -130,17 +140,16 @@ internal sealed class ProxySettingsService : IDisposable
         get { lock (proxyHandlerLock) return proxyHandlers.Count; }
     }
 
-    private async Task<SocketsHttpHandler> CreateHandlerAsync(
+    private static SocketsHttpHandler CreateHandler(
         string proxyMode,
-        CancellationToken cancellationToken)
+        SystemProxySettings? settings)
     {
         var handler = new SocketsHttpHandler();
         HttpClientFactory.ConfigureConnectionDefaults(handler);
         handler.UseProxy = true;
         handler.Proxy = proxyMode == ProxyModes.Auto
             ? WebRequest.GetSystemWebProxy()
-            : BuildConfiguredProxy();
-        await Task.CompletedTask.ConfigureAwait(false);
+            : BuildConfiguredProxy(settings);
         return handler;
     }
 
@@ -151,9 +160,8 @@ internal sealed class ProxySettingsService : IDisposable
     /// separate. A PAC-only snapshot also routes to default detection: WinINet
     /// resolves "auto-detect → PAC → manual" and executes the script itself.
     /// </summary>
-    private IWebProxy BuildConfiguredProxy()
+    private static IWebProxy BuildConfiguredProxy(SystemProxySettings? settings)
     {
-        var settings = GetNormalizedSettings();
         if (settings is null || string.IsNullOrEmpty(settings.ProxyUrl))
         {
             return WebRequest.GetSystemWebProxy();
@@ -175,9 +183,8 @@ internal sealed class ProxySettingsService : IDisposable
         };
     }
 
-    private string GetFingerprint(string proxyMode)
+    private static string BuildFingerprint(string proxyMode, SystemProxySettings? settings)
     {
-        var settings = GetNormalizedSettings();
         var identity = settings is null
             ? "system-default"
             : $"{settings.ProxyUrl}|{settings.AutoConfigUrl}|{string.Join(",", settings.NoProxy)}";
@@ -244,7 +251,10 @@ internal sealed class ProxySettingsService : IDisposable
     private static string ResolveProxyUrl(string value)
     {
         if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("socks4://", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("socks4a://", StringComparison.OrdinalIgnoreCase))
         {
             return value;
         }
@@ -260,11 +270,15 @@ internal sealed class ProxySettingsService : IDisposable
 
         if (value.Contains('=', StringComparison.Ordinal))
         {
-            var pairs = value
-                .Split(';', StringSplitOptions.RemoveEmptyEntries)
-                .Select(item => item.Split('=', 2))
-                .Where(item => item.Length == 2)
-                .ToDictionary(item => item[0], item => item[1], StringComparer.OrdinalIgnoreCase);
+            var pairs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in value.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = item.Split('=', 2);
+                if (parts.Length == 2)
+                {
+                    pairs.TryAdd(parts[0].Trim(), parts[1].Trim());
+                }
+            }
 
             if (pairs.TryGetValue("http", out var http))
             {
@@ -287,10 +301,10 @@ internal sealed class ProxySettingsService : IDisposable
 
     public void Dispose()
     {
-        if (disposed) return;
-        disposed = true;
         lock (proxyHandlerLock)
         {
+            if (disposed) return;
+            disposed = true;
             foreach (var cached in proxyHandlers.Values)
             {
                 cached.Handler.Dispose();

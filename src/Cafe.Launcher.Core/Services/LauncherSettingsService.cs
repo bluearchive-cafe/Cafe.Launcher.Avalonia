@@ -53,41 +53,49 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
 
     public async Task<LauncherSettings> ReadAsync(CancellationToken cancellationToken = default)
     {
-        if (!File.Exists(SettingsPath))
-        {
-            return CreateDefaultSettings();
-        }
-
+        await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var json = await File.ReadAllTextAsync(SettingsPath, cancellationToken).ConfigureAwait(false);
-            var result = ParseSettings(json);
-            if (result.StructureProblem is not null || result.DegradedFields.Count > 0)
+            if (!File.Exists(SettingsPath))
             {
-                await ReportSettingsRecoveryAsync(result).ConfigureAwait(false);
+                return CreateDefaultSettings();
             }
 
-            return result.Settings;
+            try
+            {
+                var json = await File.ReadAllTextAsync(SettingsPath, cancellationToken).ConfigureAwait(false);
+                var result = ParseSettings(json);
+                if (result.StructureProblem is not null || result.DegradedFields.Count > 0)
+                {
+                    await ReportSettingsRecoveryAsync(result).ConfigureAwait(false);
+                }
+
+                return result.Settings;
+            }
+            catch (Exception exception) when (StorageFailure.IsRecoverableOrInvalidJson(exception))
+            {
+                if (exception is JsonException)
+                {
+                    // A truncated document is still evidence: keep a copy before a later save
+                    // replaces it, so a "my settings were reset" report has something to inspect.
+                    await CopySettingsFileToBackupAsync().ConfigureAwait(false);
+                }
+
+                if (diagnostics is not null)
+                {
+                    await diagnostics.ErrorAsync(
+                        "Settings",
+                        "Reading settings.json failed; defaults were applied.",
+                        exception,
+                        CancellationToken.None).ConfigureAwait(false);
+                }
+
+                return CreateDefaultSettings();
+            }
         }
-        catch (Exception exception) when (StorageFailure.IsRecoverableOrInvalidJson(exception))
+        finally
         {
-            if (exception is JsonException)
-            {
-                // A truncated document is still evidence: keep a copy before a later save
-                // replaces it, so a "my settings were reset" report has something to inspect.
-                await CopySettingsFileToBackupAsync().ConfigureAwait(false);
-            }
-
-            if (diagnostics is not null)
-            {
-                await diagnostics.ErrorAsync(
-                    "Settings",
-                    "Reading settings.json failed; defaults were applied.",
-                    exception,
-                    CancellationToken.None).ConfigureAwait(false);
-            }
-
-            return CreateDefaultSettings();
+            writeLock.Release();
         }
     }
 

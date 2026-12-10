@@ -364,8 +364,10 @@ internal sealed class GameRuntime : IGameRuntime
         };
 
         // Wine/UMU output is the only place a first-run failure explains itself; native Windows
-        // launches stay untouched. UseShellExecute is already false, so redirecting is safe.
-        var captureOutput = runner.EnvironmentStyle != GameRuntimeEnvironmentStyle.Native;
+        // launches stay untouched. Only redirect when a capture sink is wired, otherwise an
+        // unread pipe would block the runner once its buffer fills.
+        var captureOutput = runnerOutputCapture is not null
+            && runner.EnvironmentStyle != GameRuntimeEnvironmentStyle.Native;
         startInfo.RedirectStandardOutput = captureOutput;
         startInfo.RedirectStandardError = captureOutput;
 
@@ -452,7 +454,9 @@ internal sealed class GameRuntime : IGameRuntime
             RunnerId: runner?.Id ?? "",
             RunnerVersion: availability?.Version,
             RunnerExecutable: availability?.ExecutablePath,
-            PrefixPath: runner is null ? null : GetEffectivePrefixPath(request, runner.Id, configuration),
+            PrefixPath: runner is null || runner.EnvironmentStyle == GameRuntimeEnvironmentStyle.Native
+                ? null
+                : GetEffectivePrefixPath(request, runner.Id, configuration),
             ProtonPath: runner is null ? null : GetEffectiveProtonPath(runner.Id, configuration),
             GameId: request.GameId,
             GameExecutable: request.ExecutablePath,

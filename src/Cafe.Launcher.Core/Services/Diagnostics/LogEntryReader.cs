@@ -22,11 +22,12 @@ public sealed record LogRecord(
 /// text, so any line that is not a header belongs to the entry above it. Shared by the log
 /// viewer and the export filter so both agree on entry boundaries.
 /// </summary>
-public static class LogEntryReader
+public static partial class LogEntryReader
 {
-    internal static readonly Regex HeaderLineRegex = new(
+    [GeneratedRegex(
         @"^(\d{4}-\d{2}-\d{2}T[\d:.+-]+) \[(ERR|WRN|INF|VRB|DBG|FTL)\] (.+)",
-        RegexOptions.CultureInvariant);
+        RegexOptions.CultureInvariant)]
+    internal static partial Regex HeaderLineRegex();
 
     /// <summary>Reads entries in file order; lines before the first header are ignored.</summary>
     public static IEnumerable<LogRecord> Read(IEnumerable<string> lines)
@@ -39,7 +40,7 @@ public static class LogEntryReader
 
         foreach (var line in lines)
         {
-            var match = HeaderLineRegex.Match(line);
+            var match = HeaderLineRegex().Match(line);
             if (match.Success)
             {
                 if (entryLines is not null)

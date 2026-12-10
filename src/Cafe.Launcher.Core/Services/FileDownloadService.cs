@@ -129,6 +129,17 @@ internal sealed class FileDownloadService : IFileDownloadService
                         return request;
                     },
                     cancellationToken).ConfigureAwait(false);
+                if (response.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
+                {
+                    if (File.Exists(targetTempPath))
+                    {
+                        File.Delete(targetTempPath);
+                        await onProgressResetAsync(cancellationToken).ConfigureAwait(false);
+                    }
+
+                    response.EnsureSuccessStatusCode();
+                }
+
                 response.EnsureSuccessStatusCode();
 
                 var fileMode = FileMode.Create;
@@ -161,7 +172,13 @@ internal sealed class FileDownloadService : IFileDownloadService
                 try
                 {
                     await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                    await using var output = new FileStream(targetTempPath, fileMode, FileAccess.Write, FileShare.Read);
+                    await using var output = new FileStream(
+                        targetTempPath,
+                        fileMode,
+                        FileAccess.Write,
+                        FileShare.Read,
+                        bufferSize: 1,
+                        FileOptions.Asynchronous);
                     if (restartProgressFromZero)
                     {
                         // FileMode.Create already truncated the .tmp when the stream opened, so
@@ -299,6 +316,11 @@ internal sealed class FileDownloadService : IFileDownloadService
     /// </summary>
     private static bool IsRetryableTransferFailure(Exception exception, CancellationToken cancellationToken)
     {
+        if (RemoteHttpRequestService.HasFakeIpDnsMarker(exception))
+        {
+            return false;
+        }
+
         if (exception is OperationCanceledException)
         {
             return !cancellationToken.IsCancellationRequested;

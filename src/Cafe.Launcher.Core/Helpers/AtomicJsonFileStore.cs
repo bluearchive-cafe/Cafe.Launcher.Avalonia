@@ -54,10 +54,7 @@ public static class AtomicJsonFileStore
         }
         finally
         {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
+            FileCleanup.TryDelete(temporaryPath);
         }
     }
 }

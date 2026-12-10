@@ -181,11 +181,27 @@ internal sealed class LauncherUpdateDownloader : ILauncherUpdateDownloader
                 long total = 0;
                 long lastReported = 0;
                 var startedAt = Stopwatch.GetTimestamp();
-                int read;
-                while ((read = await source
-                    .ReadAsync(buffer.AsMemory(0, BufferSize), cancellationToken)
-                    .ConfigureAwait(false)) > 0)
+                while (true)
                 {
+                    int read;
+                    try
+                    {
+                        read = await source
+                            .ReadAsync(buffer.AsMemory(0, BufferSize), cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch (IOException exception)
+                    {
+                        // 网络流读取失败（含 HttpIOException、连接重置、提前 EOF）属于传输故障，
+                        // 包装为 HttpRequestException 以触发镜像→GitHub 回退，区别于本地磁盘写盘失败。
+                        throw new HttpRequestException(exception.Message, exception);
+                    }
+
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+
                     await destination
                         .WriteAsync(buffer.AsMemory(0, read), cancellationToken)
                         .ConfigureAwait(false);

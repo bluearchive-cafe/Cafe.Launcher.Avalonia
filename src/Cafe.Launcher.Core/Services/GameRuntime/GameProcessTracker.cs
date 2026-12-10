@@ -135,14 +135,25 @@ internal sealed class GameProcessTracker : IGameProcessTracker
             // 但已知仍存活的宿主继续优先。会话监控直接消费扫描器，不继承此策略。
             scanned = [];
         }
-        if (scanned.Count > 0 || !HasLiveTrackedProcess)
+        if (scanned.Count > 0)
         {
             return scanned;
         }
 
+        string trackedName;
+        lock (gate)
+        {
+            if (trackedProcess is null || trackedProcess.HasExited)
+            {
+                return scanned;
+            }
+
+            trackedName = trackedProcessName;
+        }
+
         // 句柄还活着但名字扫描没看见：宿主进程在本会话里由我们启动，句柄比扫描权威。
-        var name = trackedProcessName.Length > 0
-            ? trackedProcessName
+        var name = trackedName.Length > 0
+            ? trackedName
             : query.KnownExeNames.Count > 0 ? query.KnownExeNames[0] : "";
         return name.Length > 0 ? [name] : [];
     }
