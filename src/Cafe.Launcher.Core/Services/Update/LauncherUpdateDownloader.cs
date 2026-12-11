@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Core.Services.Update;
@@ -144,14 +145,14 @@ internal sealed class LauncherUpdateDownloader : ILauncherUpdateDownloader
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                DeleteFileIfExists(partPath);
+                FileCleanup.TryDelete(partPath);
                 return LauncherUpdateDownloadResult.Failed(
                     LauncherUpdateDownloadStatus.Cancelled,
                     "The launcher update download was cancelled.");
             }
             catch (Exception exception) when (IsRetryableTransportFailure(exception, cancellationToken))
             {
-                DeleteFileIfExists(partPath);
+                FileCleanup.TryDelete(partPath);
                 lastFailure = exception;
                 if (isLast)
                 {
@@ -160,7 +161,7 @@ internal sealed class LauncherUpdateDownloader : ILauncherUpdateDownloader
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                DeleteFileIfExists(partPath);
+                FileCleanup.TryDelete(partPath);
                 return LauncherUpdateDownloadResult.Failed(
                     LauncherUpdateDownloadStatus.IoFailure,
                     exception.Message);
@@ -183,7 +184,7 @@ internal sealed class LauncherUpdateDownloader : ILauncherUpdateDownloader
         IProgress<LauncherUpdateProgress>? progress,
         CancellationToken cancellationToken)
     {
-        DeleteFileIfExists(partPath);
+        FileCleanup.TryDelete(partPath);
 
         var body = await transport
             .GetStreamAsync(uri, cancellationToken: cancellationToken)
@@ -248,7 +249,7 @@ internal sealed class LauncherUpdateDownloader : ILauncherUpdateDownloader
         var actual = Convert.ToHexString(hash.GetHashAndReset());
         if (!string.Equals(actual, expectedSha256, StringComparison.OrdinalIgnoreCase))
         {
-            DeleteFileIfExists(partPath);
+            FileCleanup.TryDelete(partPath);
             return LauncherUpdateDownloadResult.Failed(
                 LauncherUpdateDownloadStatus.ChecksumMismatch,
                 $"SHA-256 mismatch for {file.Name}: expected {expectedSha256}, got {actual}.");
@@ -297,21 +298,5 @@ internal sealed class LauncherUpdateDownloader : ILauncherUpdateDownloader
             ? (long)(downloadedBytes / elapsedSeconds)
             : 0;
         return new LauncherUpdateProgress(downloadedBytes, totalBytes, bytesPerSecond);
-    }
-
-    private static void DeleteFileIfExists(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Best-effort cleanup: a stranded .part file is a maintenance annoyance,
-            // never a reason to change the operation's reported outcome.
-        }
     }
 }

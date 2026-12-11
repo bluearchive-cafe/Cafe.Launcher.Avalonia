@@ -157,7 +157,6 @@ public sealed partial class UiStyleContractTests
             "TextBlock.group-title",
             "TextBlock.category-title",
             "TextBlock.about-product-name, Button.about-product-name",
-            "TextBlock.operation-status-title",
             "ListBox.settings-navigation > ListBoxItem:selected",
             "Button.primary-action",
             "Button.danger-action",
@@ -225,11 +224,6 @@ public sealed partial class UiStyleContractTests
             "{StaticResource Launcher.Control.Height.Dialog}",
             dialogAction["MinHeight"]);
 
-        var bottomAction = GetStyleSetters(document, "Button.bottom-action");
-        Assert.Equal(
-            "{StaticResource Launcher.Control.Height.Bottom}",
-            bottomAction["MinHeight"]);
-
         var launchAction = GetStyleSetters(document, "SplitButton.launcher-control.start");
         Assert.Equal(
             "{StaticResource Launcher.Control.Height.Launch}",
@@ -256,15 +250,9 @@ public sealed partial class UiStyleContractTests
             Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", GetStyleSetters(document, selector)["Template"]);
         }
 
-        var iconLink = GetStyleSetters(document, "Button.icon-link");
-        Assert.Equal("{StaticResource Launcher.Radius.Sm}", iconLink["CornerRadius"]);
-        Assert.Equal("{StaticResource Launcher.Typography.FontSize.Body.Md}", iconLink["FontSize"]);
         var focus = GetStyleSetters(document, "Button:focus-visible");
         Assert.Equal("{DynamicResource Launcher.Color.FocusRing}", focus["BorderBrush"]);
         Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", focus["BorderThickness"]);
-        var path = GetStyleSetters(document, "Border.path-field");
-        Assert.Equal("{StaticResource Launcher.Control.Height.Field}", path["Height"]);
-        Assert.Equal("{StaticResource Launcher.Component.PathField.Padding}", path["Padding"]);
     }
 
     [Fact]

@@ -90,47 +90,23 @@ public static class ProcessService
     {
         var matches = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        // 单次快照扫描入口预解析安装目录真实路径，避免逐进程重复解析 symlink/junction/subst。
-        var resolvedInstallDirectory = ResolvedInstallDirectory.Create(installDirectory);
         // 一次快照走完；整体枚举失败必须与成功扫描但没有匹配区分。
-        return ScanSnapshot(enumerateProcesses, processes =>
-        {
-            for (var index = 0; index < processes.Length; index++)
+        return ScanMatchingSnapshotProcesses(
+            knownNames,
+            installDirectory,
+            enumerateProcesses,
+            probeImagePath,
+            isDeadProcess,
+            excludedProcessId: null,
+            (_, name) =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var process = processes[index];
-                var name = TryReadProcessName(process);
-                if (name.Length == 0 || !GameProcessNames.BelongsToFamily(name, knownNames))
-                {
-                    continue;
-                }
-
-                if (isDeadProcess(process))
-                {
-                    continue;
-                }
-
-                var imageProbe = probeImagePath(process);
-                if (imageProbe.Status == ProcessImagePathProbeStatus.ProcessExited)
-                {
-                    continue;
-                }
-
-                if (resolvedInstallDirectory.HasRoot
-                    && imageProbe.Status == ProcessImagePathProbeStatus.Found
-                    && !resolvedInstallDirectory.Matches(imageProbe.ImagePath))
-                {
-                    continue;
-                }
-
                 if (seen.Add(name))
                 {
                     matches.Add(name);
                 }
-            }
-
-            return (IReadOnlyList<string>)matches;
-        });
+            },
+            () => (IReadOnlyList<string>)matches,
+            cancellationToken);
     }
 
     /// <summary>按系统快照终止属于安装目录的存活名字家族进程（区分路径命中、不可读与进程已退出）。</summary>
@@ -149,22 +125,39 @@ public static class ProcessService
             return new GameProcessTerminationResult(GameProcessTerminationStatus.NotRunning, [], []);
         }
 
-        var terminatedNames = new List<string>();
-        var failedNames = new List<string>();
-        var seenTerminated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var diagnostics = new List<string>();
-        var terminatedCount = 0;
-        var failedCount = 0;
-        var resolvedInstallDirectory = ResolvedInstallDirectory.Create(installDirectory);
+        var accumulator = new TerminationAccumulator();
+        return ScanMatchingSnapshotProcesses(
+            knownNames,
+            installDirectory,
+            enumerateProcesses,
+            probeImagePath,
+            isDeadProcess,
+            currentProcessId,
+            (process, name) => accumulator.Record(killProcess(process), name, isFamilyName: true, name),
+            accumulator.Build,
+            cancellationToken);
+    }
 
+    private static TResult ScanMatchingSnapshotProcesses<TResult>(
+        IReadOnlyList<string> knownNames,
+        string? installDirectory,
+        Func<Process[]> enumerateProcesses,
+        Func<Process, ProcessImagePathProbe> probeImagePath,
+        Func<Process, bool> isDeadProcess,
+        int? excludedProcessId,
+        Action<Process, string> onMatch,
+        Func<TResult> buildResult,
+        CancellationToken cancellationToken)
+    {
+        // 单次快照扫描入口预解析安装目录真实路径，避免逐进程重复解析 symlink/junction/subst。
+        var resolvedInstallDirectory = ResolvedInstallDirectory.Create(installDirectory);
         return ScanSnapshot(enumerateProcesses, processes =>
         {
             for (var index = 0; index < processes.Length; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var process = processes[index];
-                if (ProcessMetadata.TryReadId(process) == currentProcessId)
+                if (excludedProcessId.HasValue && ProcessMetadata.TryReadId(process) == excludedProcessId.Value)
                 {
                     continue;
                 }
@@ -193,31 +186,10 @@ public static class ProcessService
                     continue;
                 }
 
-                var outcome = killProcess(process);
-                if (outcome.Succeeded)
-                {
-                    terminatedCount++;
-                    if (seenTerminated.Add(name))
-                    {
-                        terminatedNames.Add(name);
-                    }
-                }
-                else
-                {
-                    failedCount++;
-                    if (seenFailed.Add(name))
-                    {
-                        failedNames.Add(name);
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(outcome.FailureReason))
-                    {
-                        diagnostics.Add($"{name}: {outcome.FailureReason}");
-                    }
-                }
+                onMatch(process, name);
             }
 
-            return BuildTerminationResult(terminatedCount, failedCount, terminatedNames, failedNames, diagnostics);
+            return buildResult();
         });
     }
 
@@ -252,54 +224,69 @@ public static class ProcessService
             return new GameProcessTerminationResult(GameProcessTerminationStatus.NotRunning, [], []);
         }
 
-        var terminatedFamilyNames = new List<string>();
-        var terminatedStrongNames = new List<string>();
-        var failedNames = new List<string>();
-        var seenTerminatedFamily = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenTerminatedStrong = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var diagnostics = new List<string>();
-        var terminatedCount = 0;
-        var failedCount = 0;
-
+        var accumulator = new TerminationAccumulator();
         foreach (var match in matches)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var outcome = killProcessById(match.ProcessId);
+            accumulator.Record(
+                killProcessById(match.ProcessId),
+                match.DisplayName,
+                match.IsFamilyName,
+                $"{match.DisplayName} (PID {match.ProcessId})");
+        }
+
+        return accumulator.Build();
+    }
+
+    private sealed class TerminationAccumulator
+    {
+        private readonly List<string> terminatedFamilyNames = [];
+        private readonly List<string> terminatedStrongNames = [];
+        private readonly List<string> failedNames = [];
+        private readonly HashSet<string> seenTerminatedFamily = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> seenTerminatedStrong = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> seenFailed = new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<string> diagnostics = [];
+        private int terminatedCount;
+        private int failedCount;
+
+        public void Record(ProcessKillOutcome outcome, string displayName, bool isFamilyName, string diagnosticLabel)
+        {
             if (outcome.Succeeded)
             {
                 terminatedCount++;
-                if (match.IsFamilyName)
+                var (seen, target) = isFamilyName
+                    ? (seenTerminatedFamily, terminatedFamilyNames)
+                    : (seenTerminatedStrong, terminatedStrongNames);
+                if (seen.Add(displayName))
                 {
-                    if (seenTerminatedFamily.Add(match.DisplayName))
-                    {
-                        terminatedFamilyNames.Add(match.DisplayName);
-                    }
-                }
-                else if (seenTerminatedStrong.Add(match.DisplayName))
-                {
-                    terminatedStrongNames.Add(match.DisplayName);
-                }
-            }
-            else
-            {
-                failedCount++;
-                if (seenFailed.Add(match.DisplayName))
-                {
-                    failedNames.Add(match.DisplayName);
+                    target.Add(displayName);
                 }
 
-                if (!string.IsNullOrWhiteSpace(outcome.FailureReason))
-                {
-                    diagnostics.Add($"{match.DisplayName} (PID {match.ProcessId}): {outcome.FailureReason}");
-                }
+                return;
+            }
+
+            failedCount++;
+            if (seenFailed.Add(displayName))
+            {
+                failedNames.Add(displayName);
+            }
+
+            if (!string.IsNullOrWhiteSpace(outcome.FailureReason))
+            {
+                diagnostics.Add($"{diagnosticLabel}: {outcome.FailureReason}");
             }
         }
 
         // 有可读的家族名时优先展示家族名，与 LinuxProcessScanner.SelectRunning 口径一致；
         // 失败进程名始终完整保留，不隐瞒任何未能终止的辅助进程。
-        var displayTerminated = terminatedFamilyNames.Count > 0 ? terminatedFamilyNames : terminatedStrongNames;
-        return BuildTerminationResult(terminatedCount, failedCount, displayTerminated, failedNames, diagnostics);
+        public GameProcessTerminationResult Build() =>
+            BuildTerminationResult(
+                terminatedCount,
+                failedCount,
+                terminatedFamilyNames.Count > 0 ? terminatedFamilyNames : terminatedStrongNames,
+                failedNames,
+                diagnostics);
     }
 
     internal static ProcessKillOutcome KillProcess(Process process)

@@ -54,15 +54,9 @@ public static class LinuxProcessSnapshot
     public static IReadOnlyList<UnixProcessRecord> ReadProcesses(CancellationToken cancellationToken)
     {
         var records = new List<UnixProcessRecord>();
-        foreach (var directory in Directory.EnumerateDirectories("/proc"))
+        foreach (var (processId, directory) in LinuxProcessScanner.EnumerateProcessDirectories("/proc", cancellationToken))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!int.TryParse(Path.GetFileName(directory), out var processId))
-            {
-                continue;
-            }
-
-            var arguments = UnixProcessRecordParser.ParseArguments(ReadBytes(Path.Combine(directory, "cmdline")));
+            var arguments = UnixProcessRecordParser.ParseArguments(LinuxProcessScanner.ReadBytes(Path.Combine(directory, "cmdline")));
             if (arguments.Count == 0)
             {
                 continue;
@@ -71,10 +65,10 @@ public static class LinuxProcessSnapshot
             records.Add(new UnixProcessRecord(
                 ProcessId: processId,
                 ParentProcessId: ReadParentProcessId(Path.Combine(directory, "stat")),
-                Comm: UnixProcessRecordParser.ParseComm(ReadBytes(Path.Combine(directory, "comm"))),
+                Comm: UnixProcessRecordParser.ParseComm(LinuxProcessScanner.ReadBytes(Path.Combine(directory, "comm"))),
                 Arguments: arguments,
                 MappedFiles: [],
-                Environment: UnixProcessRecordParser.ParseEnvironment(ReadBytes(Path.Combine(directory, "environ"))),
+                Environment: UnixProcessRecordParser.ParseEnvironment(LinuxProcessScanner.ReadBytes(Path.Combine(directory, "environ"))),
                 ExecutablePath: ReadLinkTarget(Path.Combine(directory, "exe"))));
         }
 
@@ -177,18 +171,6 @@ public static class LinuxProcessSnapshot
     {
         var cut = path.LastIndexOfAny(PathSeparators);
         return cut >= 0 ? path[(cut + 1)..] : path;
-    }
-
-    private static byte[] ReadBytes(string path)
-    {
-        try
-        {
-            return File.ReadAllBytes(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
     }
 
     private static string? ReadLinkTarget(string path)

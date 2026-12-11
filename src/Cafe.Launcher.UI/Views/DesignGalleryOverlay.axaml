@@ -25,9 +25,6 @@
             CloseCommand="{Binding Dialogs.Gallery.CloseCommand}"
             CloseAutomationName="{Binding Shell.I18n[close]}"
             CloseToolTip="{Binding Shell.I18n[close]}">
-            <controls:DialogSurface.RenderTransform>
-                <TranslateTransform/>
-            </controls:DialogSurface.RenderTransform>
             <controls:DialogSurface.Content>
             <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
                         <TextBlock Text="{Binding Shell.I18n[designGalleryHint]}" Classes="caption"/>

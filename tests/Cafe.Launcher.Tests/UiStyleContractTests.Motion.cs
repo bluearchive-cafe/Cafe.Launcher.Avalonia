@@ -264,9 +264,18 @@ public sealed partial class UiStyleContractTests
             Assert.Null(element.Attribute("Classes.motion-enter"));
             var surface = element.Elements().First();
             Assert.True(HasClass(surface, "motion-surface"));
-            AssertHasLocalTranslateTransform(surface);
-
+            if (surface.Name.LocalName != "DialogSurface")
+            {
+                AssertHasLocalTranslateTransform(surface);
+            }
         });
+
+        // DialogSurface 在构造器中为每个实例自带独立 TranslateTransform，避免各叠层 XAML 重复声明。
+        var firstSurface = new Cafe.Launcher.UI.Controls.DialogSurface();
+        var secondSurface = new Cafe.Launcher.UI.Controls.DialogSurface();
+        Assert.IsType<Avalonia.Media.TranslateTransform>(firstSurface.RenderTransform);
+        Assert.IsType<Avalonia.Media.TranslateTransform>(secondSurface.RenderTransform);
+        Assert.NotSame(firstSurface.RenderTransform, secondSurface.RenderTransform);
 
         var settings = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowSettingsOverlay.axaml"));
         var settingsControlsNamespace = settings.Root?.GetNamespaceOfPrefix("controls");

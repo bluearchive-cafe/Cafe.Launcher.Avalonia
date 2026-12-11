@@ -246,25 +246,22 @@ sealed class Program
     /// The degraded root lives under the temp directory, where the store's own
     /// fallback directory already points.
     /// </summary>
+    private static CrashReportStore CreateCrashReportStore(LauncherDataRoot root) =>
+        new(root, CrashReportStore.DefaultFallbackDirectory, BuildInfo.Identity);
+
     internal static (LauncherDataRoot Root, CrashReportStore Store) ResolveDataRootAndReportStore(
         Func<LauncherDataRoot> resolveRoot)
     {
         try
         {
             var root = resolveRoot();
-            return (root, new CrashReportStore(
-                root,
-                CrashReportStore.DefaultFallbackDirectory,
-                BuildInfo.Identity));
+            return (root, CreateCrashReportStore(root));
         }
         catch (Exception exception)
         {
             Debug.WriteLine($"Falling back to the temp data root: {exception}");
             var fallback = CreateFallbackDataRoot();
-            return (fallback, new CrashReportStore(
-                fallback,
-                CrashReportStore.DefaultFallbackDirectory,
-                BuildInfo.Identity));
+            return (fallback, CreateCrashReportStore(fallback));
         }
     }
 
@@ -369,7 +366,7 @@ sealed class Program
         {
             if (handleCrash is null)
             {
-                LogCrash(logger, "Main", ex);
+                TryLogSync(logger, LogEntrySeverity.Fatal, "Main", ex);
             }
             else
             {
@@ -404,21 +401,7 @@ sealed class Program
 
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
-            try
-            {
-                logger.LogAsync(
-                        LogEntrySeverity.Warn,
-                        "TaskScheduler.UnobservedTaskException",
-                        exception: e.Exception,
-                        cancellationToken: CancellationToken.None)
-                    .GetAwaiter()
-                    .GetResult();
-            }
-            catch
-            {
-                // Unobserved task diagnostics are best-effort and are not fatal.
-            }
-
+            TryLogSync(logger, LogEntrySeverity.Warn, "TaskScheduler.UnobservedTaskException", e.Exception);
             e.SetObserved();
         };
 
@@ -430,7 +413,12 @@ sealed class Program
                 // watcher (Avalonia's async void DBusTrayIconImpl.WatchAsync) rethrows its
                 // OperationCanceledException onto the dispatcher when the icon is disposed at
                 // exit. Log it and let shutdown finish instead of reporting a crash.
-                LogNonFatalDispatcherCancellation(logger, e.Exception);
+                TryLogSync(
+                    logger,
+                    LogEntrySeverity.Warn,
+                    "Dispatcher.OperationCanceled",
+                    e.Exception,
+                    "Cancellation surfaced on the UI dispatcher; treated as shutdown teardown.");
                 e.Handled = true;
                 return;
             }
@@ -440,37 +428,22 @@ sealed class Program
         };
     }
 
-    private static void LogNonFatalDispatcherCancellation(UnifiedLogger logger, Exception exception)
+    private static void TryLogSync(
+        UnifiedLogger logger,
+        LogEntrySeverity severity,
+        string source,
+        Exception? exception,
+        string? message = null)
     {
         try
         {
-            logger.LogAsync(
-                    LogEntrySeverity.Warn,
-                    "Dispatcher.OperationCanceled",
-                    message: "Cancellation surfaced on the UI dispatcher; treated as shutdown teardown.",
-                    exception: exception,
-                    cancellationToken: CancellationToken.None)
+            logger.LogAsync(severity, source, message: message, exception: exception, cancellationToken: CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
         }
         catch
         {
-            // Best-effort diagnostics; the process is already shutting down.
-        }
-    }
-
-    private static void LogCrash(UnifiedLogger logger, string source, Exception? exception)
-    {
-        try
-        {
-            logger.LogAsync(LogEntrySeverity.Fatal, source,
-                exception: exception,
-                cancellationToken: CancellationToken.None)
-                .GetAwaiter().GetResult();
-        }
-        catch
-        {
-            // Last resort — the process is already failing and no additional sink exists.
+            // Best-effort diagnostics during teardown or fatal failure.
         }
     }
 

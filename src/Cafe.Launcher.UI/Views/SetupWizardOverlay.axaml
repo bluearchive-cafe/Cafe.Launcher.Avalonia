@@ -26,9 +26,6 @@
                 Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
                 MaxWidth="{StaticResource Launcher.Layout.SetupWizard.Width}"
                 MaxHeight="{StaticResource Launcher.Layout.SetupWizard.Height}">
-            <controls:DialogSurface.RenderTransform>
-                <TranslateTransform/>
-            </controls:DialogSurface.RenderTransform>
             <controls:DialogSurface.Content>
                 <!-- 外壳模式自管留白：头部与动作带贴表面边缘，正文舞台自管内边距。 -->
                 <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">

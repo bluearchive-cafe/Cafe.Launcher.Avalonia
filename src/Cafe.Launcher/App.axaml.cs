@@ -23,8 +23,8 @@ public partial class App : Application
 {
     private readonly CancellationTokenSource shutdownCts = new();
     private ServiceProvider? serviceProvider;
-    private ShowWindowSignalListener? showWindowListener;
-    private LaunchGameSignalListener? launchGameListener;
+    private CrossProcessSignalListener? showWindowListener;
+    private CrossProcessSignalListener? launchGameListener;
 
     public override void Initialize()
     {
@@ -182,14 +182,15 @@ public partial class App : Application
                 }
             };
 
-            // Listen for show-window signal from second instances (cross-platform:
-            // a plain second start or a forwarded launch brings this window up).
-            showWindowListener = new ShowWindowSignalListener(presentationSession, Program.ShowWindowSignal!);
-
-            // Listen for --launch-game forwards from second instances (cross-platform:
-            // the Linux .desktop shortcut relies on it; on Unix the transport is a
-            // local socket, since .NET has no named events outside Windows).
-            launchGameListener = new LaunchGameSignalListener(presentationSession, Program.LaunchGameSignal!);
+            // Listen for show-window and --launch-game signals from second instances.
+            showWindowListener = new CrossProcessSignalListener(
+                Program.ShowWindowSignal!,
+                "Window restore",
+                presentationSession.ShowWindow);
+            launchGameListener = new CrossProcessSignalListener(
+                Program.LaunchGameSignal!,
+                "Launch-game signal",
+                () => _ = presentationSession.LaunchGameAsync());
 
             // 启动行为由表现层挂载：首启走向导，否则完整初始化（两者都只跑一次）。
             presentationSession.AttachStartupBehavior(
@@ -204,20 +205,24 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Base for cross-process signal listeners: owns the polling loop
-    /// (<see cref="CrossProcessPollingListener"/>) and marshals every consumed
-    /// signal onto the UI thread, dropping signals that arrive after disposal
-    /// so a late dispatch never acts on a stopped listener.
+    /// Cross-process signal listener: owns the polling loop (<see cref="CrossProcessPollingListener"/>)
+    /// and marshals every consumed signal onto the UI thread, dropping signals that arrive after
+    /// disposal so a late dispatch never acts on a stopped listener.
     /// </summary>
-    private abstract class CrossProcessSignalListener : IDisposable
+    private sealed class CrossProcessSignalListener : IDisposable
     {
         private readonly CrossProcessPollingListener pollingListener;
+        private readonly string failureLogPrefix;
         private readonly Action onSignalRaised;
 
-        protected CrossProcessSignalListener(Func<TimeSpan, bool> waitForSignal, Action onSignalRaised)
+        public CrossProcessSignalListener(
+            CrossProcessLaunchSignal signal,
+            string failureLogPrefix,
+            Action onSignalRaised)
         {
+            this.failureLogPrefix = failureLogPrefix;
             this.onSignalRaised = onSignalRaised;
-            pollingListener = new CrossProcessPollingListener(waitForSignal, OnSignalConsumed);
+            pollingListener = new CrossProcessPollingListener(signal.WaitOne, OnSignalConsumed);
         }
 
         /// <summary>
@@ -226,7 +231,7 @@ public partial class App : Application
         /// </summary>
         public void StopListening() => pollingListener.StopListening();
 
-        public virtual void Dispose() => pollingListener.Dispose();
+        public void Dispose() => pollingListener.Dispose();
 
         private void OnSignalConsumed()
         {
@@ -237,63 +242,15 @@ public partial class App : Application
                     return;
                 }
 
-                onSignalRaised();
-            });
-        }
-    }
-
-    /// <summary>
-    /// Receives the show-window signal from second instances so a forwarded launch
-    /// (or a plain second start) brings the running launcher up: restored from the
-    /// system tray when present, otherwise shown via the main window. On Windows
-    /// the transport is a named EventWaitHandle; on Unix it is a local socket
-    /// (CrossProcessLaunchSignal), because .NET has no named events there.
-    /// The polling loop and UI marshaling are delegated to
-    /// <see cref="CrossProcessSignalListener"/>.
-    /// </summary>
-    private sealed class ShowWindowSignalListener : CrossProcessSignalListener
-    {
-        public ShowWindowSignalListener(LauncherPresentationSession presentationSession, CrossProcessLaunchSignal signal)
-            : base(signal.WaitOne, () =>
-        {
-            try
-            {
-                presentationSession.ShowWindow();
-            }
-            catch (Exception ex)
-            {
-                // Restore is best-effort.
-                LauncherLog.LogSync(LogEntrySeverity.Warn, "App", $"Window restore dispatch failed: {ex.Message}");
-            }
-        })
-        {
-        }
-    }
-
-    /// <summary>
-    /// Receives the --launch-game forward from a second process and starts the game
-    /// through the regular UI command, so busy-state, validation, and toasts all apply.
-    /// On Windows the transport is a named EventWaitHandle; on Unix it is a local
-    /// socket (CrossProcessLaunchSignal), because .NET has no named events there.
-    /// The polling loop and UI marshaling are delegated to
-    /// <see cref="CrossProcessSignalListener"/>.
-    /// </summary>
-    private sealed class LaunchGameSignalListener : CrossProcessSignalListener
-    {
-        public LaunchGameSignalListener(LauncherPresentationSession presentationSession, CrossProcessLaunchSignal signal)
-            : base(signal.WaitOne, () =>
-            {
                 try
                 {
-                _ = presentationSession.LaunchGameAsync();
+                    onSignalRaised();
                 }
                 catch (Exception ex)
                 {
-                    // The launch journey reports its own failures; this only guards dispatch.
-                    LauncherLog.LogSync(LogEntrySeverity.Warn, "App", $"Launch-game signal dispatch failed: {ex.Message}");
+                    LauncherLog.LogSync(LogEntrySeverity.Warn, "App", $"{failureLogPrefix} dispatch failed: {ex.Message}");
                 }
-            })
-        {
+            });
         }
     }
 }

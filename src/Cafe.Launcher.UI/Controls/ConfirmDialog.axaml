@@ -20,9 +20,6 @@
             MinWidth="{StaticResource Launcher.Component.Dialog.Confirm.MinWidth}"
             MaxHeight="{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"
             Title="{Binding Title, ElementName=Root}">
-            <controls:DialogSurface.RenderTransform>
-                <TranslateTransform/>
-            </controls:DialogSurface.RenderTransform>
             <controls:DialogSurface.Content>
                 <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
                     <TextBlock Text="{Binding Message, ElementName=Root}"

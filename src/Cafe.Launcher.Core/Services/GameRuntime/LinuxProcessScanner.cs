@@ -140,13 +140,8 @@ public static class LinuxProcessScanner
 
         try
         {
-            foreach (var directory in Directory.EnumerateDirectories("/proc"))
+            foreach (var (_, directory) in EnumerateProcessDirectories("/proc"))
             {
-                if (!int.TryParse(Path.GetFileName(directory), out _))
-                {
-                    continue;
-                }
-
                 var arguments = UnixProcessRecordParser.ParseArguments(ReadBytes(Path.Combine(directory, "cmdline")));
                 if (!arguments.Any(GameProcessNames.LooksLikeExecutable))
                 {
@@ -198,14 +193,8 @@ public static class LinuxProcessScanner
         var installDirectory = query.InstallDirectory;
         var readMaps = !string.IsNullOrWhiteSpace(installDirectory);
         var knownNames = query.KnownExeNames ?? [];
-        foreach (var directory in Directory.EnumerateDirectories(procRoot))
+        foreach (var (processId, directory) in EnumerateProcessDirectories(procRoot, cancellationToken))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!int.TryParse(Path.GetFileName(directory), out var processId))
-            {
-                continue;
-            }
-
             var comm = UnixProcessRecordParser.ParseComm(ReadBytes(Path.Combine(directory, "comm")));
             var arguments = UnixProcessRecordParser.ParseArguments(ReadBytes(Path.Combine(directory, "cmdline")));
             if (comm.Length == 0 && arguments.Count == 0)
@@ -271,16 +260,7 @@ public static class LinuxProcessScanner
 
                     if (commBelongsToFamily)
                     {
-                        var candidate = rawPath.ToString();
-                        if (GameProcessNames.BelongsToFamily(candidate, knownNames))
-                        {
-                            seenConflicting ??= new HashSet<string>(StringComparer.Ordinal);
-                            if (seenConflicting.Add(candidate))
-                            {
-                                conflictingFiles ??= [];
-                                conflictingFiles.Add(candidate);
-                            }
-                        }
+                        RecordConflicting(rawPath.ToString());
                     }
 
                     continue;
@@ -292,14 +272,9 @@ public static class LinuxProcessScanner
                     return [unescaped];
                 }
 
-                if (commBelongsToFamily && GameProcessNames.BelongsToFamily(unescaped, knownNames))
+                if (commBelongsToFamily)
                 {
-                    seenConflicting ??= new HashSet<string>(StringComparer.Ordinal);
-                    if (seenConflicting.Add(unescaped))
-                    {
-                        conflictingFiles ??= [];
-                        conflictingFiles.Add(unescaped);
-                    }
+                    RecordConflicting(unescaped);
                 }
             }
         }
@@ -309,6 +284,19 @@ public static class LinuxProcessScanner
         }
 
         return conflictingFiles ?? (IReadOnlyList<string>)[];
+
+        void RecordConflicting(string candidate)
+        {
+            if (GameProcessNames.BelongsToFamily(candidate, knownNames))
+            {
+                seenConflicting ??= new HashSet<string>(StringComparer.Ordinal);
+                if (seenConflicting.Add(candidate))
+                {
+                    conflictingFiles ??= [];
+                    conflictingFiles.Add(candidate);
+                }
+            }
+        }
     }
 
     private static ReadOnlySpan<char> ExtractMappedPathSpan(ReadOnlySpan<char> line)
@@ -365,7 +353,21 @@ public static class LinuxProcessScanner
         return builder.ToString();
     }
 
-    private static byte[] ReadBytes(string path)
+    internal static IEnumerable<(int ProcessId, string Directory)> EnumerateProcessDirectories(
+        string procRoot,
+        CancellationToken cancellationToken = default)
+    {
+        foreach (var directory in Directory.EnumerateDirectories(procRoot))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (int.TryParse(Path.GetFileName(directory), out var processId))
+            {
+                yield return (processId, directory);
+            }
+        }
+    }
+
+    internal static byte[] ReadBytes(string path)
     {
         try
         {

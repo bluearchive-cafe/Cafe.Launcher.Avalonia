@@ -94,20 +94,11 @@ public static class LauncherCoreServiceCollectionExtensions
                 sp.GetRequiredService<IRemoteHttpClientLeaseSource>(),
                 sp.GetRequiredService<IRemoteHttpUrlValidator>(),
                 () => SavedSettingsSnapshot(sp).ProxyMode));
-        services.TryAddSingleton<LauncherApiClient>(sp => new LauncherApiClient(
-            sp.GetRequiredService<YostarGameProfile>(),
-            sp.GetRequiredService<IRemoteHttpTransport>(),
-            sp.GetRequiredService<AuthorizationHeaderFactory>(),
-            sp.GetRequiredService<PatchUrlGroupService>(),
-            sp.GetRequiredService<ILauncherDiagnostics>()));
-        services.TryAddSingleton<ILauncherApiClient>(sp => sp.GetRequiredService<LauncherApiClient>());
+        TryAddSingletonWithInterface<ILauncherApiClient, LauncherApiClient>(services);
 
-        services.TryAddSingleton<Crc64Service>();
-        services.TryAddSingleton<ICrc64Service>(sp => sp.GetRequiredService<Crc64Service>());
-        services.TryAddSingleton<DiskSpaceService>();
-        services.TryAddSingleton<IDiskSpaceService>(sp => sp.GetRequiredService<DiskSpaceService>());
-        services.TryAddSingleton<LocalInstallationStateStore>();
-        services.TryAddSingleton<ILocalInstallationStateStore>(sp => sp.GetRequiredService<LocalInstallationStateStore>());
+        TryAddSingletonWithInterface<ICrc64Service, Crc64Service>(services);
+        TryAddSingletonWithInterface<IDiskSpaceService, DiskSpaceService>(services);
+        TryAddSingletonWithInterface<ILocalInstallationStateStore, LocalInstallationStateStore>(services);
         services.TryAddSingleton<AuthorizationHeaderFactory>();
         services.TryAddSingleton<IBestHttpCookieLibraryReader, BestHttpCookieLibraryService>();
         services.TryAddSingleton<PatchUrlGroupService>();
@@ -134,43 +125,28 @@ public static class LauncherCoreServiceCollectionExtensions
         services.TryAddSingleton<IGraphicsInfoProbe, GraphicsInfoProbe>();
         services.TryAddSingleton<IProtonBuildDiscovery, ProtonBuildDiscovery>();
         services.TryAddSingleton<ILauncherStatusSnapshotService, LauncherStatusSnapshotService>();
-        services.TryAddSingleton(sp => new RemoteImageStore(
-            sp.GetRequiredService<IRemoteHttpTransport>(),
-            sp.GetRequiredService<Crc64Service>(),
-            sp.GetRequiredService<LauncherDataRoot>(),
-            sp.GetRequiredService<ILauncherDiagnostics>(),
-            sp.GetRequiredService<LauncherBuildIdentity>()));
-        services.TryAddSingleton<IRemoteImageStore>(sp => sp.GetRequiredService<RemoteImageStore>());
+        TryAddSingletonWithInterface<IRemoteImageStore, RemoteImageStore>(services);
 
         // 自更新：检查、宿主信息、下载器、应用器与自更新服务。应用器先于自更新服务注册：
         // 可用性判定（本机是否带 helper）由应用器回答。
-        services.TryAddSingleton<LauncherUpdateService>();
-        services.TryAddSingleton<ILauncherUpdateService>(sp => sp.GetRequiredService<LauncherUpdateService>());
+        TryAddSingletonWithInterface<ILauncherUpdateService, LauncherUpdateService>(services);
         services.TryAddSingleton<ILauncherUpdateHostInfoProvider, LauncherUpdateHostInfoProvider>();
         services.TryAddSingleton<ILauncherUpdateDownloader, LauncherUpdateDownloader>();
         services.TryAddSingleton<ILauncherUpdateApplier, LauncherUpdateApplier>();
-        services.TryAddSingleton(sp => new LauncherSelfUpdateService(
-            sp.GetRequiredService<ILauncherUpdateDownloader>(),
-            sp.GetRequiredService<ILauncherUpdateHostInfoProvider>(),
-            sp.GetRequiredService<ILauncherUpdateApplier>(),
-            sp.GetRequiredService<LauncherDataRoot>(),
-            sp.GetRequiredService<ILauncherDiagnostics>()));
-        services.TryAddSingleton<ILauncherSelfUpdateService>(sp => sp.GetRequiredService<LauncherSelfUpdateService>());
+        TryAddSingletonWithInterface<ILauncherSelfUpdateService, LauncherSelfUpdateService>(services);
         services.TryAddSingleton<IFileDownloadService, FileDownloadService>();
         services.TryAddSingleton<IDownloadTransportSource>(sp => new LeaseBackedDownloadTransportSource(
             sp.GetRequiredService<IRemoteHttpClientLeaseSource>(),
             sp.GetRequiredService<IRemoteHttpUrlValidator>(),
             LeaseBackedDownloadTransportSource.DefaultHeaderTimeout));
         // 游戏运行时：进程启动、跟踪、兼容预检、前缀元数据与会话运行器定义。
-        services.TryAddSingleton<GameInstallationPath>();
-        services.TryAddSingleton<IGameInstallationPath>(sp => sp.GetRequiredService<GameInstallationPath>());
+        TryAddSingletonWithInterface<IGameInstallationPath, GameInstallationPath>(services);
         services.TryAddSingleton<IProcessLauncher, DefaultProcessLauncher>();
         services.TryAddSingleton<RunnerOutputCapture>();
         services.TryAddSingleton<CompatibilityEnvironmentPrecheck>();
         services.TryAddSingleton<PrefixMetadataStore>();
         services.TryAddSingleton<IGameProcessTracker, GameProcessTracker>();
-        services.TryAddSingleton(sp => new GameCompatibilityPaths(
-            sp.GetRequiredService<LauncherDataRoot>()));
+        services.TryAddSingleton<GameCompatibilityPaths>();
         services.TryAddSingleton<IGameRuntime>(sp => new GameRuntime(
             [GameRunnerDefinition.Native, GameRunnerDefinition.Umu, GameRunnerDefinition.Wine],
             sp.GetRequiredService<IProcessLauncher>(),
@@ -180,6 +156,14 @@ public static class LauncherCoreServiceCollectionExtensions
             sp.GetRequiredService<CompatibilityEnvironmentPrecheck>(),
             sp.GetRequiredService<PrefixMetadataStore>()));
         return services;
+    }
+
+    private static void TryAddSingletonWithInterface<TService, TImplementation>(IServiceCollection services)
+        where TService : class
+        where TImplementation : class, TService
+    {
+        services.TryAddSingleton<TImplementation>();
+        services.TryAddSingleton<TService>(sp => sp.GetRequiredService<TImplementation>());
     }
 
     /// <summary>

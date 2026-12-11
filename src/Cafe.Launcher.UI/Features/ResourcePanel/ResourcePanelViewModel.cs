@@ -77,7 +77,6 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
             item.PropertyChanged += OnResourcePanelItemPropertyChanged;
         }
 
-        PopulateUidSourceOptions();
         UpdateUidPresent();
     }
 
@@ -133,8 +132,6 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
     public bool IsResourcePanelUidSourceCustom =>
         SelectedResourcePanelUidSource == ResourcePanelUidSources.Custom;
 
-    public ObservableCollection<SettingOption> ResourcePanelUidSourceOptions { get; } = [];
-
     public ObservableCollection<ResourcePanelItem> ResourcePanelItems { get; } =
     [
         new ResourcePanelItem(ResourcePanelResourceCodes.Text),
@@ -174,24 +171,6 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
         if (ResourcePanelItems.All(item => string.IsNullOrWhiteSpace(item.StatusText)))
         {
             MarkItemsLoading(preserveVersions: true);
-        }
-
-        PopulateUidSourceOptions();
-    }
-
-    private void PopulateUidSourceOptions()
-    {
-        var autoDisplay = localizer.T(LocalizationKeys.ResourcePanelUidSourceAuto);
-        var customDisplay = localizer.T(LocalizationKeys.ResourcePanelUidSourceCustom);
-        if (ResourcePanelUidSourceOptions.Count == 0)
-        {
-            ResourcePanelUidSourceOptions.Add(new SettingOption { Code = ResourcePanelUidSources.Auto, DisplayName = autoDisplay });
-            ResourcePanelUidSourceOptions.Add(new SettingOption { Code = ResourcePanelUidSources.Custom, DisplayName = customDisplay });
-        }
-        else
-        {
-            ResourcePanelUidSourceOptions[0].DisplayName = autoDisplay;
-            ResourcePanelUidSourceOptions[1].DisplayName = customDisplay;
         }
     }
 

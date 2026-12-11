@@ -112,7 +112,6 @@
                                 CloseAutomationName="{Binding Shell.I18n[close]}"
                                 CloseToolTip="{Binding Operations.Uninstall.CloseToolTip}"
                                 AutomationProperties.Name="{Binding Operations.Uninstall.Title}">
-            <controls:DialogSurface.RenderTransform><TranslateTransform/></controls:DialogSurface.RenderTransform>
             <controls:DialogSurface.Content>
                 <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
                     <Border Classes="uninstall-directory" IsVisible="{Binding !Operations.Uninstall.IsResult}">

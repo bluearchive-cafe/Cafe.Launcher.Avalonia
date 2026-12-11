@@ -27,9 +27,6 @@
             CloseCommand="{Binding LogViewer.CloseCommand}"
             CloseAutomationName="{Binding Shell.I18n[close]}"
             CloseToolTip="{Binding Shell.I18n[close]}">
-            <controls:DialogSurface.RenderTransform>
-                <TranslateTransform/>
-            </controls:DialogSurface.RenderTransform>
             <controls:DialogSurface.Toolbar>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}" Classes="log-filter-bar">
                     <Button Classes="filter-tab log-filter" Classes.active="{Binding LogViewer.IsFilterAllActive}"

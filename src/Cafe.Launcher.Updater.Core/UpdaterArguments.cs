@@ -141,20 +141,14 @@ public sealed record UpdaterArguments(
             return false;
         }
 
-        UpdateApplyMode mode;
-        if (string.Equals(modeText, InstallerMode, StringComparison.Ordinal))
+        UpdateApplyMode? parsedMode = modeText switch
         {
-            mode = UpdateApplyMode.Installer;
-        }
-        else if (string.Equals(modeText, PortableMode, StringComparison.Ordinal))
-        {
-            mode = UpdateApplyMode.Portable;
-        }
-        else if (string.Equals(modeText, AppImageMode, StringComparison.Ordinal))
-        {
-            mode = UpdateApplyMode.AppImage;
-        }
-        else
+            InstallerMode => UpdateApplyMode.Installer,
+            PortableMode => UpdateApplyMode.Portable,
+            AppImageMode => UpdateApplyMode.AppImage,
+            _ => null
+        };
+        if (parsedMode is not { } mode)
         {
             error = $"Unknown mode '{modeText}'.";
             return false;

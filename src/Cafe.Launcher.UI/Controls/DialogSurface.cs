@@ -21,6 +21,12 @@ namespace Cafe.Launcher.UI.Controls;
 [PseudoClasses(":panel")]
 internal class DialogSurface : TemplatedControl
 {
+    public DialogSurface()
+    {
+        // 每张对话框表面自带独立 TranslateTransform，供 motion-surface 入退场关键帧动画写入位移。
+        RenderTransform = new TranslateTransform();
+    }
+
     private Button? closeButton;
     private Border? headerBorder;
     private Border? basicHeadBorder;

@@ -138,10 +138,10 @@ internal static class SystemProxySettingsProvider
         }
 
         // 快照只承载一个代理 URL（消费方对全部 scheme 共用）：
-        // https 优先、退 http（GNOME 客户端对 https 也回落 http 代理）、再退 socks。
-        var proxyUrl = ReadManualSchemeProxy("https", readGSettings)
-            ?? ReadManualSchemeProxy("http", readGSettings)
-            ?? ReadSocksProxy(readGSettings);
+        // https 优先、退 http（GNOME 客户端对 https 也回落 http 代理）、再退 socks（SocketsHttpHandler 要求带版本 socks5）。
+        var proxyUrl = ReadManualProxy("https", "http", readGSettings)
+            ?? ReadManualProxy("http", "http", readGSettings)
+            ?? ReadManualProxy("socks", "socks5", readGSettings);
         if (proxyUrl is null)
         {
             return null;
@@ -154,29 +154,19 @@ internal static class SystemProxySettingsProvider
             null);
     }
 
-    private static string? ReadManualSchemeProxy(string scheme, Func<string, string, string?> readGSettings)
+    private static string? ReadManualProxy(
+        string gsettingsScheme,
+        string uriScheme,
+        Func<string, string, string?> readGSettings)
     {
         var host = ParseGSettingsString(
-            readGSettings($"org.gnome.system.proxy.{scheme}", "host") ?? string.Empty);
+            readGSettings($"org.gnome.system.proxy.{gsettingsScheme}", "host") ?? string.Empty);
         if (string.IsNullOrWhiteSpace(host))
         {
             return null;
         }
 
-        return $"http://{host}{FormatPortSuffix(scheme, readGSettings)}";
-    }
-
-    private static string? ReadSocksProxy(Func<string, string, string?> readGSettings)
-    {
-        var host = ParseGSettingsString(
-            readGSettings("org.gnome.system.proxy.socks", "host") ?? string.Empty);
-        if (string.IsNullOrWhiteSpace(host))
-        {
-            return null;
-        }
-
-        // SocketsHttpHandler 只接受带版本的 socks 方案，直接交付规范化形态。
-        return $"socks5://{host}{FormatPortSuffix("socks", readGSettings)}";
+        return $"{uriScheme}://{host}{FormatPortSuffix(gsettingsScheme, readGSettings)}";
     }
 
     private static string FormatPortSuffix(string scheme, Func<string, string, string?> readGSettings)

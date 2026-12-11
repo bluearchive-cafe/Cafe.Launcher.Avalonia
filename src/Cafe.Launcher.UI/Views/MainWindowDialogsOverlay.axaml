@@ -33,9 +33,6 @@
                     MaxWidth="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
                     MaxHeight="{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"
                     Title="{Binding Shell.I18n[notice]}">
-                    <controls:DialogSurface.RenderTransform>
-                        <TranslateTransform/>
-                    </controls:DialogSurface.RenderTransform>
                     <controls:DialogSurface.Content>
                         <Border Classes="dialog-alert">
                             <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
@@ -112,9 +109,6 @@
                 CloseCommand="{Binding Dialogs.LauncherUpdate.CancelCommand}"
                 CloseAutomationName="{Binding Shell.I18n[close]}"
                 CloseToolTip="{Binding Shell.I18n[close]}">
-                <controls:DialogSurface.RenderTransform>
-                    <TranslateTransform/>
-                </controls:DialogSurface.RenderTransform>
                 <controls:DialogSurface.Content>
                     <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
                         <TextBlock Text="{Binding Dialogs.LauncherUpdate.SummaryText}"
@@ -289,9 +283,6 @@
                 CloseCommand="{Binding Dialogs.ContinueAfterErrorCommand}"
                 CloseAutomationName="{Binding Shell.I18n[close]}"
                 CloseToolTip="{Binding Shell.I18n[close]}">
-                <controls:DialogSurface.RenderTransform>
-                    <TranslateTransform/>
-                </controls:DialogSurface.RenderTransform>
                 <controls:DialogSurface.Content>
                         <Border Classes="dialog-alert danger">
                             <TextBlock Text="{Binding Dialogs.ErrorDialogMessage}" Classes="dialog-alert-content"/>

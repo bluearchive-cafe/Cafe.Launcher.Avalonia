@@ -139,51 +139,35 @@ internal sealed class LauncherUpdateService : ILauncherUpdateService
         {
             throw;
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (TryDescribeUpdateCheckError(ex) is { } reason)
         {
+            // 传输层契约把 URL 校验拒绝（scheme、端口、私网地址等）映射为 InvalidOperationException；
+            // 被拒绝的 URL 是一次失败的检查而非崩溃（CR-20260921-070313-7BDC）。
             if (diagnostics is not null)
+            {
                 await diagnostics.ErrorAsync(
                     "LauncherUpdate",
-                    "Launcher update check failed — HTTP request error",
+                    $"Launcher update check failed — {reason}",
                     ex,
                     CancellationToken.None).ConfigureAwait(false);
-            return LauncherUpdateCheckResult.Failed(exception: ex);
-        }
-        catch (JsonException ex)
-        {
-            if (diagnostics is not null)
-                await diagnostics.ErrorAsync(
-                    "LauncherUpdate",
-                    "Launcher update check failed — JSON deserialization error",
-                    ex,
-                    CancellationToken.None).ConfigureAwait(false);
-            return LauncherUpdateCheckResult.Failed(exception: ex);
-        }
-        catch (TaskCanceledException ex)
-        {
-            if (diagnostics is not null)
-                await diagnostics.ErrorAsync(
-                    "LauncherUpdate",
-                    "Launcher update check failed — request timeout",
-                    ex,
-                    CancellationToken.None).ConfigureAwait(false);
-            return LauncherUpdateCheckResult.Failed(exception: ex);
-        }
-        catch (InvalidOperationException ex)
-        {
-            // 传输层契约把 URL 校验拒绝（scheme、端口、私网地址等）映射为
-            // InvalidOperationException；本方法 try 范围内没有其它该类型的来源，
-            // 此捕获是精确的。被拒绝的 URL 是一次失败的检查而非崩溃：让调用方
-            // 以失败 toast 呈现（CR-20260921-070313-7BDC）。
-            if (diagnostics is not null)
-                await diagnostics.ErrorAsync(
-                    "LauncherUpdate",
-                    "Launcher update check failed — request URL was rejected",
-                    ex,
-                    CancellationToken.None).ConfigureAwait(false);
+            }
+
             return LauncherUpdateCheckResult.Failed(exception: ex);
         }
     }
+
+    private static string? TryDescribeUpdateCheckError(Exception exception) => exception switch
+    {
+        HttpRequestException => "HTTP request error",
+        JsonException => "JSON deserialization error",
+        TaskCanceledException => "request timeout",
+        InvalidOperationException => "request URL was rejected",
+        _ => null
+    };
+
+    private static bool IsProxyFallbackException(Exception exception, CancellationToken cancellationToken) =>
+        exception is HttpRequestException or JsonException or InvalidOperationException
+        || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 
     private async Task<List<LauncherReleaseResponse>?> FetchReleasesAsync(
         CancellationToken cancellationToken)
@@ -192,10 +176,7 @@ internal sealed class LauncherUpdateService : ILauncherUpdateService
         {
             return await FetchProxyReleasesAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is HttpRequestException
-            || exception is JsonException
-            || exception is InvalidOperationException
-            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (Exception exception) when (IsProxyFallbackException(exception, cancellationToken))
         {
             // A slow proxy endpoint surfaces as TaskCanceledException (HttpClient timeout)
             // rather than HttpRequestException; that is precisely when the GitHub fallback
@@ -287,10 +268,7 @@ internal sealed class LauncherUpdateService : ILauncherUpdateService
         {
             throw;
         }
-        catch (Exception exception) when (exception is HttpRequestException
-            or JsonException
-            or InvalidOperationException
-            or TaskCanceledException)
+        catch (Exception exception) when (IsProxyFallbackException(exception, cancellationToken))
         {
             // 旧服务端无该端点（404）或代理故障时才回退 GitHub 直连；代理应答的空说明是权威结果。
             return await LoadGitHubReleaseNotesAsync(version, cancellationToken).ConfigureAwait(false);

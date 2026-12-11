@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Avalonia.Media;
+using Cafe.Launcher.UI.Constants;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cafe.Launcher.UI.Models;
@@ -11,27 +12,15 @@ namespace Cafe.Launcher.UI.Models;
 /// </summary>
 public abstract class SelectableOption : ObservableObject
 {
-    private string code = "";
-    private string displayName = "";
-    private string description = "";
+    public string Code { get; set => SetProperty(ref field, value); } = "";
 
-    public string Code
-    {
-        get => code;
-        set => SetProperty(ref code, value);
-    }
+    public string DisplayName { get; set => SetProperty(ref field, value); } = "";
 
-    public string DisplayName
-    {
-        get => displayName;
-        set => SetProperty(ref displayName, value);
-    }
+    public string Description { get; set => SetProperty(ref field, value); } = "";
 
-    public string Description
-    {
-        get => description;
-        set => SetProperty(ref description, value);
-    }
+    internal LocalizationKeys? DisplayNameKey { get; init; }
+
+    internal LocalizationKeys? DescriptionKey { get; init; }
 }
 
 internal sealed class SettingOption : SelectableOption
@@ -45,20 +34,10 @@ public sealed class LanguageOption : SelectableOption
 {
 }
 
-internal sealed class ThemeOption : SelectableOption
-{
-}
-
 /// <summary>Theme-color source option whose dot mirrors the color that source currently resolves to.</summary>
 internal sealed class ThemeColorOption : SelectableOption
 {
-    private IBrush previewBrush = Brushes.Transparent;
-
-    public IBrush PreviewBrush
-    {
-        get => previewBrush;
-        set => SetProperty(ref previewBrush, value);
-    }
+    public IBrush PreviewBrush { get; set => SetProperty(ref field, value); } = Brushes.Transparent;
 }
 
 internal sealed class GameOperationProgress
@@ -142,38 +121,14 @@ internal sealed class GameOperationResult
 
 internal sealed class RemoteContentItem : ObservableObject
 {
-    private string title = "";
-    private string subtitle = "";
-    private string url = "";
-    private string imageUrl = "";
-    private string socialIconKind = "Link";
-    private global::Avalonia.Media.Imaging.Bitmap? bannerBitmap;
-    private bool isImageLoading = true;
-    private bool isImageLoadFailed;
-
-    public string Title { get => title; set => SetProperty(ref title, value); }
-    public string Subtitle { get => subtitle; set => SetProperty(ref subtitle, value); }
-    public string Url { get => url; set => SetProperty(ref url, value); }
-    public string ImageUrl { get => imageUrl; set => SetProperty(ref imageUrl, value); }
-    public string SocialIconKind { get => socialIconKind; set => SetProperty(ref socialIconKind, value); }
-
-    public global::Avalonia.Media.Imaging.Bitmap? BannerBitmap
-    {
-        get => bannerBitmap;
-        set => SetProperty(ref bannerBitmap, value);
-    }
-
-    public bool IsImageLoading
-    {
-        get => isImageLoading;
-        private set => SetProperty(ref isImageLoading, value);
-    }
-
-    public bool IsImageLoadFailed
-    {
-        get => isImageLoadFailed;
-        private set => SetProperty(ref isImageLoadFailed, value);
-    }
+    public string Title { get; set => SetProperty(ref field, value); } = "";
+    public string Subtitle { get; set => SetProperty(ref field, value); } = "";
+    public string Url { get; set => SetProperty(ref field, value); } = "";
+    public string ImageUrl { get; set => SetProperty(ref field, value); } = "";
+    public string SocialIconKind { get; set => SetProperty(ref field, value); } = "Link";
+    public global::Avalonia.Media.Imaging.Bitmap? BannerBitmap { get; set => SetProperty(ref field, value); }
+    public bool IsImageLoading { get; private set => SetProperty(ref field, value); } = true;
+    public bool IsImageLoadFailed { get; private set => SetProperty(ref field, value); }
 
     public void MarkImageLoading()
     {
@@ -196,14 +151,7 @@ internal sealed class RemoteContentItem : ObservableObject
 
 internal sealed class NewsCategory : ObservableObject
 {
-    private string label = "";
-    private readonly ObservableCollection<RemoteContentItem> items = [];
+    public string Label { get; set => SetProperty(ref field, value); } = "";
 
-    public string Label
-    {
-        get => label;
-        set => SetProperty(ref label, value);
-    }
-
-    public ObservableCollection<RemoteContentItem> Items { get => items; }
+    public ObservableCollection<RemoteContentItem> Items { get; } = [];
 }

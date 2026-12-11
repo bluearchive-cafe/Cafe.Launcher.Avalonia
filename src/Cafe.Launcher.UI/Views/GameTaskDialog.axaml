@@ -17,7 +17,6 @@
                                 CloseCommand="{Binding Operations.CloseTaskCommand}"
                                 CloseAutomationName="{Binding Operations.TaskCloseText}"
                                 CloseToolTip="{Binding Operations.TaskCloseText}">
-            <controls:DialogSurface.RenderTransform><TranslateTransform/></controls:DialogSurface.RenderTransform>
             <controls:DialogSurface.Content>
                 <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
                     <StackPanel IsVisible="{Binding Operations.IsInstallPreparing}" Spacing="{StaticResource Launcher.Spacing.Md}">

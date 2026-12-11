@@ -25,9 +25,6 @@
             Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
             MaxWidth="{StaticResource Launcher.Layout.Settings.MaxWidth}"
             MaxHeight="{StaticResource Launcher.Layout.Settings.MaxHeight}">
-            <controls:DialogSurface.RenderTransform>
-                <TranslateTransform/>
-            </controls:DialogSurface.RenderTransform>
             <controls:DialogSurface.Content>
                 <Grid Classes="settings-workspace" ColumnDefinitions="Auto,*">
                     <Grid Classes="settings-navigation-pane"
