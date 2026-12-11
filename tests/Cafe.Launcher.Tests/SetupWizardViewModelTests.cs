@@ -1,51 +1,54 @@
 using System.ComponentModel;
 using Cafe.Launcher.UI.Features.SetupWizard;
-using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
-using Cafe.Launcher.Core.Constants;
+using Cafe.Launcher.Core.Services.Diagnostics;
 
 namespace Cafe.Launcher.Tests;
 
 [Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed class SetupWizardViewModelTests
 {
-    /// <summary>向导路径校验（防抖 + 后台写探测）的就绪预算。</summary>
     private static readonly TimeSpan GateSettleBudget = TimeSpan.FromSeconds(5);
 
     private static SetupWizardViewModel CreateViewModel(
-        Func<AgreementDocuments.Content>? agreementLoader = null)
+        Func<AgreementDocuments.Content>? agreementLoader = null,
+        LocalizationService? localizer = null,
+        GameInstallationPath? installationPath = null,
+        ILocalInstallationStateStore? store = null)
     {
-        var localizer = new LocalizationService();
-        localizer.SetLanguage(LauncherLanguages.English);
+        if (localizer is null)
+        {
+            localizer = new LocalizationService();
+            localizer.SetLanguage(LauncherLanguages.English);
+        }
         return new(
             localizer,
-            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
+            installationPath ?? new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
+            store ?? new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
             new LocalDiagnostics(),
             new StubFilePickerService(),
             agreementLoader: agreementLoader);
     }
 
-    /// <summary>接受协议并推进到游戏路径步骤（步骤 3）。</summary>
-    private static void AdvanceToGamePath(SetupWizardViewModel viewModel)
+    private static string TempNewPath() => Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+
+    private static void AdvanceToGamePath(SetupWizardViewModel vm)
     {
-        viewModel.MarkAgreementRead();
-        viewModel.IsAgreementAccepted = true;
-        viewModel.NextCommand.Execute(null);
-        viewModel.NextCommand.Execute(null);
-        viewModel.NextCommand.Execute(null);
+        vm.MarkAgreementRead();
+        vm.IsAgreementAccepted = true;
+        for (var i = 0; i < 3; i++) vm.NextCommand.Execute(null);
     }
 
-    /// <summary>推进到协议步骤（步骤 2），不预先接受协议。</summary>
-    private static void AdvanceToAgreement(SetupWizardViewModel viewModel)
+    private static void AdvanceToAgreement(SetupWizardViewModel vm)
     {
-        viewModel.NextCommand.Execute(null);
-        viewModel.NextCommand.Execute(null);
+        vm.NextCommand.Execute(null);
+        vm.NextCommand.Execute(null);
     }
 
     [Fact]
-    public void InitialState_IsStep0_CanGoNext_CannotGoPrevious()
+    public void InitialState_AndBasicStepNavigation()
     {
         var vm = CreateViewModel();
         Assert.Equal(0, vm.Step);
@@ -54,76 +57,52 @@ public sealed class SetupWizardViewModelTests
         Assert.False(vm.IsLastStep);
         Assert.False(vm.CanGoPrevious);
         Assert.True(vm.CanGoNext);
-    }
 
-    [Fact]
-    public void NextCommand_MovesFromWelcomeToLanguageStep()
-    {
-        var vm = CreateViewModel();
+        vm.PreviousCommand.Execute(null);
+        Assert.Equal(0, vm.Step);
+
         vm.NextCommand.Execute(null);
         Assert.Equal(1, vm.Step);
         Assert.False(vm.IsAgreementStep);
         Assert.True(vm.CanGoPrevious);
         Assert.False(vm.IsFirstStep);
         Assert.True(vm.CanGoNext);
+
+        vm.PreviousCommand.Execute(null);
+        Assert.Equal(0, vm.Step);
+        Assert.True(vm.IsFirstStep);
+        Assert.False(vm.CanGoPrevious);
+
+        vm.GoToStepCommand.Execute(2);
+        Assert.Equal(0, vm.Step);
     }
 
     [Fact]
-    public void NextCommand_AgreementStepWithoutAcceptance_DoesNotAdvance()
+    public void AgreementStep_GatesNavigationAndHandlesDocumentLoadStatus()
     {
-        var vm = CreateViewModel();
+        var vm = CreateViewModel(() => new AgreementDocuments.Content("terms", LoadError: null));
         AdvanceToAgreement(vm);
         vm.NextCommand.Execute(null);
         Assert.Equal(2, vm.Step);
         Assert.False(vm.CanGoNext);
-    }
-
-    [Fact]
-    public void MarkAgreementRead_EnablesCheckboxWithoutAccepting()
-    {
-        var vm = CreateViewModel(
-            () => new AgreementDocuments.Content("terms", LoadError: null));
-        AdvanceToAgreement(vm);
 
         vm.MarkAgreementRead();
-
         Assert.True(vm.HasReadAgreement);
         Assert.True(vm.IsAgreementAvailable);
         Assert.False(vm.IsAgreementAccepted);
         Assert.False(vm.CanGoNext);
-    }
 
-    [Fact]
-    public void MarkAgreementRead_WhenDocumentsFailedToLoad_KeepsTheGateLocked()
-    {
-        // 守卫（AUD-UI-005）：加载失败时回退正文只有「标题 + 错误串」，内容不足一屏会
-        // 立刻满足滚动阅读判定；同意门禁必须保持锁定，并把错误留在正文里便于诊断。
-        var vm = CreateViewModel(
-            () => new AgreementDocuments.Content(string.Empty, "missing terms asset"));
-        AdvanceToAgreement(vm);
-
-        vm.MarkAgreementRead();
-
-        Assert.False(vm.HasReadAgreement);
-        Assert.False(vm.IsAgreementAvailable);
-        Assert.False(vm.CanGoNext);
-        Assert.Contains("missing terms asset", vm.AgreementMarkdown, StringComparison.Ordinal);
-        Assert.Equal(2, vm.Step);
-    }
-
-    [Fact]
-    public void MarkAgreementRead_WhenDocumentsRecoverOnNextLaunch_UnlocksNormally()
-    {
-        // 失败后下一次启动正常加载时，阅读门禁语义不变：读完即可勾选并前进。
-        var vm = CreateViewModel(
-            () => new AgreementDocuments.Content("terms", LoadError: null));
-        AdvanceToAgreement(vm);
-
-        vm.MarkAgreementRead();
         vm.IsAgreementAccepted = true;
-
-        Assert.True(vm.HasReadAgreement);
         Assert.True(vm.CanGoNext);
+
+        var broken = CreateViewModel(() => new AgreementDocuments.Content(string.Empty, "missing terms asset"));
+        AdvanceToAgreement(broken);
+        broken.MarkAgreementRead();
+        Assert.False(broken.HasReadAgreement);
+        Assert.False(broken.IsAgreementAvailable);
+        Assert.False(broken.CanGoNext);
+        Assert.Contains("missing terms asset", broken.AgreementMarkdown, StringComparison.Ordinal);
+        Assert.Equal(2, broken.Step);
     }
 
     [Fact]
@@ -132,9 +111,7 @@ public sealed class SetupWizardViewModelTests
         var vm = CreateViewModel();
         var applied = false;
         vm.SettingsApplied += _ => { applied = true; return Task.CompletedTask; };
-
         await vm.CompleteCommand.ExecuteAsync(null);
-
         Assert.False(applied);
     }
 
@@ -142,14 +119,8 @@ public sealed class SetupWizardViewModelTests
     public void NextCommand_FirstEntryToGamePathStepWithEmptyGamePath_FillsDefaultGamePath()
     {
         var installationPath = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan);
-        var vm = new SetupWizardViewModel(
-            new LocalizationService(),
-            installationPath,
-            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-            new LocalDiagnostics(), new StubFilePickerService());
-
+        var vm = CreateViewModel(installationPath: installationPath);
         AdvanceToGamePath(vm);
-
         Assert.Equal(3, vm.Step);
         Assert.Equal(installationPath.GetDefaultGamePath(), vm.GamePath);
     }
@@ -160,7 +131,6 @@ public sealed class SetupWizardViewModelTests
         var vm = CreateViewModel();
         using var existingPath = TestDirectory.Create();
         vm.GamePath = existingPath;
-
         AdvanceToGamePath(vm);
 
         Assert.Equal(existingPath, vm.GamePath);
@@ -172,41 +142,7 @@ public sealed class SetupWizardViewModelTests
     }
 
     [Fact]
-    public void PreviousCommand_MovesBack()
-    {
-        var vm = CreateViewModel();
-        vm.NextCommand.Execute(null);
-        vm.PreviousCommand.Execute(null);
-        Assert.Equal(0, vm.Step);
-        Assert.True(vm.IsFirstStep);
-        Assert.False(vm.CanGoPrevious);
-    }
-
-    [Fact]
-    public void PreviousCommand_AtStep0_DoesNothing()
-    {
-        var vm = CreateViewModel();
-        vm.PreviousCommand.Execute(null);
-        Assert.Equal(0, vm.Step);
-    }
-
-    [Fact]
-    public async Task NextCommand_AtReviewStep_DoesNotMove()
-    {
-        var vm = CreateViewModel();
-        vm.GamePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        AdvanceToGamePath(vm);
-        await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.AvailableForInstallation);
-        for (var i = 0; i < 3; i++)
-            vm.NextCommand.Execute(null);
-        Assert.Equal(6, vm.Step);
-        Assert.True(vm.IsLastStep);
-        vm.NextCommand.Execute(null);
-        Assert.Equal(6, vm.Step);
-    }
-
-    [Fact]
-    public async Task StepSequence_AdvancesThroughAllSteps()
+    public async Task StepSequence_AdvancesThroughAllStepsAndStopsAtReview()
     {
         var vm = CreateViewModel();
         Assert.Equal(0, vm.Step);
@@ -227,31 +163,24 @@ public sealed class SetupWizardViewModelTests
         vm.NextCommand.Execute(null);
         Assert.Equal(3, vm.Step);
 
-        vm.GamePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        vm.GamePath = TempNewPath();
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.AvailableForInstallation);
-        vm.NextCommand.Execute(null);
-        Assert.Equal(4, vm.Step);
-
-        vm.NextCommand.Execute(null);
-        Assert.Equal(5, vm.Step);
-
+        for (var expected = 4; expected <= 6; expected++)
+        {
+            vm.NextCommand.Execute(null);
+            Assert.Equal(expected, vm.Step);
+        }
+        Assert.True(vm.IsLastStep);
         vm.NextCommand.Execute(null);
         Assert.Equal(6, vm.Step);
-        Assert.True(vm.IsLastStep);
+
+        vm.GoToStepCommand.Execute(0);
+        Assert.Equal(0, vm.Step);
+        Assert.True(vm.IsFirstStep);
     }
 
     [Fact]
-    public async Task CanGoNext_GamePathStepWithEmptyPath_ReturnsFalse()
-    {
-        var vm = CreateViewModel();
-        AdvanceToGamePath(vm);
-        vm.GamePath = "";
-        await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.NotSelected);
-        Assert.False(vm.CanGoNext);
-    }
-
-    [Fact]
-    public async Task NextCommand_GamePathStepWithEmptyPath_DoesNotAdvance()
+    public async Task GamePathStep_WithEmptyPath_BlocksNext()
     {
         var vm = CreateViewModel();
         AdvanceToGamePath(vm);
@@ -268,14 +197,11 @@ public sealed class SetupWizardViewModelTests
     public async Task CanGoNext_GamePathStepWithNotInstalledPath_ReturnsTrue()
     {
         using var path = TestDirectory.Create();
-        var vm = new SetupWizardViewModel(
-            new LocalizationService(),
-            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-            new LocalDiagnostics(), new StubFilePickerService());
+        var vm = CreateViewModel();
         vm.GamePath = path;
         AdvanceToGamePath(vm);
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.AvailableForInstallation);
+        Assert.True(vm.IsGamePathReady);
         Assert.True(vm.CanGoNext);
     }
 
@@ -285,11 +211,7 @@ public sealed class SetupWizardViewModelTests
         using var root = TestDirectory.Create();
         var blocker = Path.Combine(root, "blocker");
         File.WriteAllText(blocker, "not a directory");
-        var vm = new SetupWizardViewModel(
-            new LocalizationService(),
-            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-            new LocalDiagnostics(), new StubFilePickerService());
+        var vm = CreateViewModel();
         vm.GamePath = Path.Combine(blocker, LauncherProfiles.BlueArchiveJapan.RootFolderName, LauncherProfiles.BlueArchiveJapan.GameFolderName);
         AdvanceToGamePath(vm);
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.NotWritable);
@@ -308,55 +230,29 @@ public sealed class SetupWizardViewModelTests
         vm.GamePath = @"D:\Test\Path";
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.AvailableForInstallation);
         await AdvanceToLastStep(vm);
+
         Assert.NotNull(vm.LanguageDisplayName);
         Assert.NotNull(vm.DownloadSourceDisplayName);
         Assert.NotNull(vm.ProxyDisplayName);
-
         var items = vm.SummaryItems;
         Assert.Equal(4, items.Count);
-        Assert.Equal(new[] { 1, 4, 3, 5 }, items.Select(item => item.EditStep).ToArray());
-        Assert.Equal(
-            new[] { "Translate", "CloudDownload", "FolderSearch", "SwapHorizontal" },
-            items.Select(item => item.Icon.ToString()).ToArray());
-        Assert.Equal(
-            new[] { false, true, true, true },
-            items.Select(item => item.HasDivider).ToArray());
-        Assert.All(items, item =>
-        {
-            Assert.False(string.IsNullOrWhiteSpace(item.Label));
-            Assert.False(string.IsNullOrWhiteSpace(item.EditLabel));
-            Assert.Same(vm.GoToStepCommand, item.EditCommand);
-        });
-        Assert.Equal(vm.LanguageDisplayName, items[0].Value);
-        Assert.Equal(vm.DownloadSourceDisplayName, items[1].Value);
-        Assert.Equal(vm.GamePathDisplay, items[2].Value);
-        Assert.Equal(vm.ProxyDisplayName, items[3].Value);
+        Assert.Equal([1, 4, 3, 5], items.Select(i => i.EditStep).ToArray());
+        Assert.Equal(["Translate", "CloudDownload", "FolderSearch", "SwapHorizontal"], items.Select(i => i.Icon.ToString()).ToArray());
+        Assert.Equal([false, true, true, true], items.Select(i => i.HasDivider).ToArray());
+        Assert.All(items, i => { Assert.False(string.IsNullOrWhiteSpace(i.Label)); Assert.False(string.IsNullOrWhiteSpace(i.EditLabel)); Assert.Same(vm.GoToStepCommand, i.EditCommand); });
+        Assert.Equal([vm.LanguageDisplayName, vm.DownloadSourceDisplayName, vm.GamePathDisplay, vm.ProxyDisplayName], items.Select(i => i.Value).ToArray());
     }
 
     [Fact]
-    public void GamePathDisplay_PathWithinBudget_EqualsRawPath()
+    public void GamePathDisplay_HandlesShortAndLongPathsWithNotification()
     {
         var vm = CreateViewModel();
         vm.GamePath = @"D:\Test\Path";
-
         Assert.Equal(@"D:\Test\Path", vm.GamePathDisplay);
-    }
 
-    [Fact]
-    public void GamePathChange_RaisesGamePathDisplayNotification()
-    {
-        var vm = CreateViewModel();
         var changes = 0;
-        vm.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(vm.GamePathDisplay))
-            {
-                changes++;
-            }
-        };
-
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.GamePathDisplay)) changes++; };
         vm.GamePath = @"E:\" + new string('a', 80) + @"\YostarGames\BlueArchive_JP";
-
         Assert.Equal(1, changes);
         Assert.Contains(PathMiddleEllipsis.Ellipsis, vm.GamePathDisplay);
     }
@@ -374,7 +270,9 @@ public sealed class SetupWizardViewModelTests
         vm.PatchUrlGroup = PatchUrlGroups.Cafe;
         vm.ProxyMode = ProxyModes.System;
         vm.GamePath = @"D:\Games\Path";
+
         await vm.CompleteCommand.ExecuteAsync(null);
+
         Assert.NotNull(captured);
         Assert.Equal(LauncherLanguages.Japanese, captured!.Language);
         Assert.Equal(PatchUrlGroups.Cafe, captured.PatchUrlGroup);
@@ -387,11 +285,18 @@ public sealed class SetupWizardViewModelTests
     }
 
     [Fact]
-    public async Task SkipCommand_AfterAcceptingAgreement_RaisesSettingsAppliedWithDefaults()
+    public async Task SkipCommand_RespectsAgreementAcceptance()
     {
         var vm = CreateViewModel();
         LauncherSettings? captured = null;
+        var exitRequested = false;
         vm.SettingsApplied += s => { captured = s; return Task.CompletedTask; };
+        vm.AgreementExitRequested += () => exitRequested = true;
+
+        await vm.SkipCommand.ExecuteAsync(null);
+        Assert.True(exitRequested);
+        Assert.Null(captured);
+
         vm.MarkAgreementRead();
         vm.IsAgreementAccepted = true;
         vm.Language = LauncherLanguages.Japanese;
@@ -402,22 +307,7 @@ public sealed class SetupWizardViewModelTests
     }
 
     [Fact]
-    public async Task SkipCommand_WithoutAcceptingAgreement_RequestsExitWithoutApplying()
-    {
-        var vm = CreateViewModel();
-        var applied = false;
-        var exitRequested = false;
-        vm.SettingsApplied += _ => { applied = true; return Task.CompletedTask; };
-        vm.AgreementExitRequested += () => exitRequested = true;
-
-        await vm.SkipCommand.ExecuteAsync(null);
-
-        Assert.True(exitRequested);
-        Assert.False(applied);
-    }
-
-    [Fact]
-    public async Task CompleteCommand_InConsentUpdateMode_KeepsBaselineSettingsAndRecordsVersion()
+    public async Task ConsentUpdateMode_PreservesBaselineOnCompleteAndExitsOnSkip()
     {
         var vm = CreateViewModel();
         var baseline = LauncherSettings.CreateDefaults();
@@ -427,10 +317,11 @@ public sealed class SetupWizardViewModelTests
         baseline.ProxyMode = ProxyModes.System;
         baseline.AcceptedAgreementVersion = "2020-01-01";
         LauncherSettings? captured = null;
+        var exitRequested = false;
         vm.SettingsApplied += s => { captured = s; return Task.CompletedTask; };
+        vm.AgreementExitRequested += () => exitRequested = true;
 
         vm.PrepareForAgreementUpdate(baseline);
-
         Assert.True(vm.IsConsentUpdateMode);
         Assert.True(vm.IsLastStep);
         Assert.Equal(2, vm.Step);
@@ -441,163 +332,68 @@ public sealed class SetupWizardViewModelTests
         vm.MarkAgreementRead();
         vm.IsAgreementAccepted = true;
         await vm.CompleteCommand.ExecuteAsync(null);
-
         Assert.NotNull(captured);
-        Assert.Equal(LauncherLanguages.Japanese, captured!.Language);
-        Assert.Equal(@"D:\Saved\BlueArchive_JP", captured.GamePath);
-        Assert.Equal(PatchUrlGroups.Cafe, captured.PatchUrlGroup);
-        Assert.Equal(ProxyModes.System, captured.ProxyMode);
-        Assert.Equal(LauncherAgreement.CurrentVersion, captured.AcceptedAgreementVersion);
-    }
-
-    [Fact]
-    public async Task SkipCommand_InConsentUpdateMode_RequestsExitEvenAfterAcceptance()
-    {
-        var vm = CreateViewModel();
-        var exitRequested = false;
-        vm.AgreementExitRequested += () => exitRequested = true;
-        vm.PrepareForAgreementUpdate(LauncherSettings.CreateDefaults());
-        vm.MarkAgreementRead();
-        vm.IsAgreementAccepted = true;
+        Assert.Equal((LauncherLanguages.Japanese, @"D:\Saved\BlueArchive_JP", PatchUrlGroups.Cafe, ProxyModes.System, LauncherAgreement.CurrentVersion),
+            (captured!.Language, captured.GamePath, captured.PatchUrlGroup, captured.ProxyMode, captured.AcceptedAgreementVersion));
 
         await vm.SkipCommand.ExecuteAsync(null);
-
         Assert.True(exitRequested);
     }
 
     [Fact]
-    public void LauncherAgreement_IsCurrent_OnlyWhenStoredVersionMatches()
+    public void Defaults_AgreementVersion_BrowseAndRecommendations()
     {
         Assert.False(LauncherAgreement.IsCurrent(null));
         Assert.False(LauncherAgreement.IsCurrent("2020-01-01"));
         Assert.True(LauncherAgreement.IsCurrent(LauncherAgreement.CurrentVersion));
-    }
 
-    [Fact]
-    public void BrowseGamePathCommand_WhenPickerNull_DoesNothing()
-    {
         var vm = CreateViewModel();
+        var defaults = LauncherSettings.CreateDefaults();
+        Assert.Equal((defaults.Language, defaults.PatchUrlGroup, defaults.ProxyMode), (vm.Language, vm.PatchUrlGroup, vm.ProxyMode));
+
         var original = vm.GamePath;
         vm.BrowseGamePathCommand.Execute(null);
         Assert.Equal(original, vm.GamePath);
-    }
 
-    [Fact]
-    public void LanguageDefaults_MatchLauncherSettingsCreateDefaults()
-    {
-        var vm = CreateViewModel();
-        var defaults = LauncherSettings.CreateDefaults();
-        Assert.Equal(defaults.Language, vm.Language);
-        Assert.Equal(defaults.PatchUrlGroup, vm.PatchUrlGroup);
-        Assert.Equal(defaults.ProxyMode, vm.ProxyMode);
-    }
-
-    [Fact]
-    public void DownloadSources_WhenSimplifiedChineseSelected_RecommendCafeWithReason()
-    {
-        var vm = CreateViewModel();
         vm.Language = LauncherLanguages.SimplifiedChinese;
-
-        var cafe = Assert.Single(vm.DownloadSources, item => item.Code == PatchUrlGroups.Cafe);
-
+        var cafe = Assert.Single(vm.DownloadSources, i => i.Code == PatchUrlGroups.Cafe);
         Assert.True(cafe.IsRecommended);
         Assert.NotEmpty(cafe.RecommendationReason);
-    }
-
-    [Fact]
-    public async Task GoToStepCommand_ToCompletedStep_NavigatesBack()
-    {
-        var vm = CreateViewModel();
-        vm.GamePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        AdvanceToGamePath(vm);
-        await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.AvailableForInstallation);
-        vm.NextCommand.Execute(null);
-        Assert.Equal(4, vm.Step);
-
-        vm.GoToStepCommand.Execute(0);
-
-        Assert.Equal(0, vm.Step);
-        Assert.True(vm.IsFirstStep);
-    }
-
-    [Fact]
-    public void GoToStepCommand_ToUnvisitedStep_DoesNotNavigate()
-    {
-        var vm = CreateViewModel();
-
-        vm.GoToStepCommand.Execute(2);
-
-        Assert.Equal(0, vm.Step);
-    }
-
-    [Fact]
-    public async Task GamePathStatus_WhenStateFilesDoNotExist_IsAvailableForInstallationAndCanGoNext()
-    {
-        var vm = CreateViewModel();
-        vm.GamePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        AdvanceToGamePath(vm);
-
-        await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.AvailableForInstallation);
-
-        Assert.True(vm.IsGamePathReady);
-        Assert.True(vm.CanGoNext);
     }
 
     [Fact]
     public async Task GamePathStatus_WhenStateFilesAreValid_IsValidInstallationAndCanGoNext()
     {
         using var gamePath = TestDirectory.Create();
-        var normalizedGamePath = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(gamePath);
+        var normalized = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(gamePath);
         var store = new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan);
-        Directory.CreateDirectory(normalizedGamePath);
-        await store.CommitAsync(normalizedGamePath, CreateCommit());
-        var vm = new SetupWizardViewModel(new LocalizationService(), new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), store, new LocalDiagnostics(), new StubFilePickerService())
-        {
-            GamePath = gamePath
-        };
+        Directory.CreateDirectory(normalized);
+        await store.CommitAsync(normalized, CreateCommit());
+        var vm = CreateViewModel(store: store);
+        vm.GamePath = gamePath;
 
         AdvanceToGamePath(vm);
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.ValidInstallation);
-
         Assert.True(vm.IsGamePathReady);
         Assert.True(vm.CanGoNext);
     }
 
     [Fact]
-    public async Task GamePathStatus_WhenOnlyManifestExists_IsCorruptedInstallationAndCannotGoNext()
+    public async Task GamePathStatus_WhenOnlyManifestExists_IsCorruptedWithLocalizedPresentation()
     {
         using var gamePath = TestDirectory.Create();
-        var normalizedGamePath = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(gamePath);
-        Directory.CreateDirectory(normalizedGamePath);
-        await File.WriteAllTextAsync(Path.Combine(normalizedGamePath, "manifest.json"), "{}");
-        var vm = CreateViewModel();
+        var normalized = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(gamePath);
+        Directory.CreateDirectory(normalized);
+        await File.WriteAllTextAsync(Path.Combine(normalized, "manifest.json"), "{}");
+        var localizer = new LocalizationService();
+        var vm = CreateViewModel(localizer: localizer);
         vm.GamePath = gamePath;
-        AdvanceToGamePath(vm);
 
+        AdvanceToGamePath(vm);
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.CorruptedInstallation);
 
         Assert.False(vm.IsGamePathReady);
         Assert.False(vm.CanGoNext);
-    }
-
-    [Fact]
-    public async Task GamePathPresentation_WhenInstallationIsCorrupted_HasTitleAndDescription()
-    {
-        using var gamePath = TestDirectory.Create();
-        var normalizedGamePath = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(gamePath);
-        Directory.CreateDirectory(normalizedGamePath);
-        await File.WriteAllTextAsync(Path.Combine(normalizedGamePath, "manifest.json"), "{}");
-        var localizer = new LocalizationService();
-        var vm = new SetupWizardViewModel(
-            localizer,
-            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-            new LocalDiagnostics(), new StubFilePickerService());
-        vm.GamePath = gamePath;
-        AdvanceToGamePath(vm);
-
-        await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.CorruptedInstallation);
-
         Assert.Equal(localizer.T(LocalizationKeys.SetupWizardGamePathStatusTitle), vm.GamePathPresentation.Title);
         Assert.Equal(localizer.T(LocalizationKeys.SetupWizardGamePathCorrupted), vm.GamePathPresentation.Description);
     }
@@ -606,20 +402,16 @@ public sealed class SetupWizardViewModelTests
     public async Task GamePathStatus_WhenStateFileIsLocked_IsInaccessibleAndCannotGoNext()
     {
         using var gamePath = TestDirectory.Create();
-        var normalizedGamePath = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(gamePath);
+        var normalized = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(gamePath);
         var store = new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan);
-        Directory.CreateDirectory(normalizedGamePath);
-        await store.CommitAsync(normalizedGamePath, CreateCommit());
-        await using var locked = new FileStream(
-            Path.Combine(normalizedGamePath, "manifest.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var vm = new SetupWizardViewModel(new LocalizationService(), new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), store, new LocalDiagnostics(), new StubFilePickerService())
-        {
-            GamePath = gamePath
-        };
+        Directory.CreateDirectory(normalized);
+        await store.CommitAsync(normalized, CreateCommit());
+        await using var locked = new FileStream(Path.Combine(normalized, "manifest.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var vm = CreateViewModel(store: store);
+        vm.GamePath = gamePath;
+
         AdvanceToGamePath(vm);
-
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.Inaccessible);
-
         Assert.False(vm.IsGamePathReady);
         Assert.False(vm.CanGoNext);
     }
@@ -630,9 +422,7 @@ public sealed class SetupWizardViewModelTests
         var vm = CreateViewModel();
         vm.GamePath = "\0";
         AdvanceToGamePath(vm);
-
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.Inaccessible);
-
         Assert.False(vm.IsGamePathReady);
         Assert.False(vm.CanGoNext);
     }
@@ -641,21 +431,15 @@ public sealed class SetupWizardViewModelTests
     public async Task GamePathStatus_WhenChecking_CannotGoNextAndUpdatesWhenReadCompletes()
     {
         using var gamePath = TestDirectory.Create();
-        var normalizedGamePath = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(gamePath);
-        Directory.CreateDirectory(normalizedGamePath);
+        var normalized = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(gamePath);
+        Directory.CreateDirectory(normalized);
         var tempFilesWritten = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseCommit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var store = new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan, async (_, cancellationToken) =>
-        {
-            tempFilesWritten.TrySetResult();
-            await releaseCommit.Task.WaitAsync(cancellationToken);
-        });
-        var commitTask = store.CommitAsync(normalizedGamePath, CreateCommit());
+        var store = new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan, async (_, ct) => { tempFilesWritten.TrySetResult(); await releaseCommit.Task.WaitAsync(ct); });
+        var commitTask = store.CommitAsync(normalized, CreateCommit());
         await tempFilesWritten.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        var vm = new SetupWizardViewModel(new LocalizationService(), new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), store, new LocalDiagnostics(), new StubFilePickerService())
-        {
-            GamePath = gamePath
-        };
+        var vm = CreateViewModel(store: store);
+        vm.GamePath = gamePath;
 
         AdvanceToGamePath(vm);
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.Checking);
@@ -671,22 +455,16 @@ public sealed class SetupWizardViewModelTests
     public async Task GamePathStatus_WhenOldReadIsCancelled_DoesNotOverwriteNewPathStatus()
     {
         using var oldGamePath = TestDirectory.Create();
-        var normalizedOldGamePath = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(oldGamePath);
         using var newGamePath = TestDirectory.Create();
-        Directory.CreateDirectory(normalizedOldGamePath);
+        var normalizedOld = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(oldGamePath);
+        Directory.CreateDirectory(normalizedOld);
         var tempFilesWritten = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseCommit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var store = new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan, async (_, cancellationToken) =>
-        {
-            tempFilesWritten.TrySetResult();
-            await releaseCommit.Task.WaitAsync(cancellationToken);
-        });
-        var commitTask = store.CommitAsync(normalizedOldGamePath, CreateCommit());
+        var store = new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan, async (_, ct) => { tempFilesWritten.TrySetResult(); await releaseCommit.Task.WaitAsync(ct); });
+        var commitTask = store.CommitAsync(normalizedOld, CreateCommit());
         await tempFilesWritten.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        var vm = new SetupWizardViewModel(new LocalizationService(), new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), store, new LocalDiagnostics(), new StubFilePickerService())
-        {
-            GamePath = oldGamePath
-        };
+        var vm = CreateViewModel(store: store);
+        vm.GamePath = oldGamePath;
         AdvanceToGamePath(vm);
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.Checking);
 
@@ -694,7 +472,6 @@ public sealed class SetupWizardViewModelTests
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.AvailableForInstallation);
         releaseCommit.TrySetResult();
         await commitTask.WaitAsync(TimeSpan.FromSeconds(5));
-
         Assert.Equal(SetupWizardGamePathStatus.AvailableForInstallation, vm.GamePathStatus);
     }
 
@@ -702,31 +479,15 @@ public sealed class SetupWizardViewModelTests
     public async Task RefreshLocalizedText_RaisesPropertyChangedAndIsNoLongerSelfSubscribed()
     {
         var localizer = new LocalizationService();
-        var vm = new SetupWizardViewModel(
-            localizer,
-            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-            new LocalDiagnostics(), new StubFilePickerService())
-        {
-            GamePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))
-        };
+        var vm = CreateViewModel(localizer: localizer);
+        vm.GamePath = TempNewPath();
         AdvanceToGamePath(vm);
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.AvailableForInstallation);
         var changed = new List<string>();
-        vm.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(SetupWizardViewModel.GamePathStatusText))
-            {
-                changed.Add(args.PropertyName!);
-            }
-        };
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SetupWizardViewModel.GamePathStatusText)) changed.Add(e.PropertyName!); };
 
-        // D10：向导不再自订阅 localizer.LanguageChanged——语言变化改由 Shell 遍历
-        // 呈现族分发（生产路径经它的宿主 DialogsViewModel）。本地化服务换语言本身
-        // 不得再触发向导刷新。
         localizer.SetLanguage(LauncherLanguages.Japanese);
         Assert.Empty(changed);
-
         vm.RefreshLocalizedText();
         Assert.NotEmpty(changed);
     }
@@ -735,104 +496,46 @@ public sealed class SetupWizardViewModelTests
     public async Task Dispose_WhileGamePathProbeInFlight_CancelsTheProbeToken()
     {
         var store = new BlockingInstallationStateStore();
-        var vm = new SetupWizardViewModel(
-            new LocalizationService(),
-            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            store,
-            new LocalDiagnostics(), new StubFilePickerService())
-        {
-            GamePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))
-        };
+        var vm = CreateViewModel(store: store);
+        vm.GamePath = TempNewPath();
         AdvanceToGamePath(vm);
         await store.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
 
         vm.Dispose();
-
-        // 统一为「取消 → 退订 → 释放」：先取消在飞探测再回收源；若只 Dispose
-        // 源而不取消，读任务将永远悬着（旧实现的行为）。
         Assert.True(store.ProbeToken.IsCancellationRequested);
     }
 
-    private static async Task WaitForGamePathStatusAsync(
-        SetupWizardViewModel viewModel,
-        SetupWizardGamePathStatus expectedStatus)
+    private static async Task WaitForGamePathStatusAsync(SetupWizardViewModel vm, SetupWizardGamePathStatus expected)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        PropertyChangedEventHandler? handler = null;
-        handler = (_, args) =>
-        {
-            if (args.PropertyName == nameof(SetupWizardViewModel.GamePathStatus)
-                && viewModel.GamePathStatus == expectedStatus)
-            {
-                completion.TrySetResult();
-            }
-        };
-        viewModel.PropertyChanged += handler;
-        try
-        {
-            if (viewModel.GamePathStatus == expectedStatus)
-            {
-                return;
-            }
-
-            await completion.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        }
-        finally
-        {
-            viewModel.PropertyChanged -= handler;
-        }
+        PropertyChangedEventHandler handler = (_, e) => { if (e.PropertyName == nameof(SetupWizardViewModel.GamePathStatus) && vm.GamePathStatus == expected) completion.TrySetResult(); };
+        vm.PropertyChanged += handler;
+        try { if (vm.GamePathStatus != expected) await completion.Task.WaitAsync(TimeSpan.FromSeconds(2)); }
+        finally { vm.PropertyChanged -= handler; }
     }
 
-    private static async Task AdvanceToLastStep(SetupWizardViewModel viewModel)
+    private static async Task AdvanceToLastStep(SetupWizardViewModel vm)
     {
-        // 协议步骤是硬门禁：先按“读完 + 勾选”通过，再让路径校验决定后续步进。
-        viewModel.MarkAgreementRead();
-        viewModel.IsAgreementAccepted = true;
-
-        // 路径校验为异步（防抖 + 后台写探测），推进循环在门控未就绪时
-        // 有界等待而非热自旋：5 秒预算内未就绪即快速失败（参见 P0 整改
-        // 中 Headless 同类修复）。
-        await TestWait.UntilAsync(
-            () => viewModel.IsLastStep || viewModel.CanGoNext,
-            GateSettleBudget,
-            "向导门控未在 5 秒预算内就绪。");
-
-        for (var guard = 0; !viewModel.IsLastStep && guard < 100; guard++)
+        vm.MarkAgreementRead();
+        vm.IsAgreementAccepted = true;
+        await TestWait.UntilAsync(() => vm.IsLastStep || vm.CanGoNext, GateSettleBudget, "向导门控未在 5 秒预算内就绪。");
+        for (var guard = 0; !vm.IsLastStep && guard < 100; guard++)
         {
-            if (viewModel.CanGoNext)
-            {
-                viewModel.NextCommand.Execute(null);
-            }
-            else
-            {
-                await TestWait.UntilAsync(
-                    () => viewModel.IsLastStep || viewModel.CanGoNext,
-                    GateSettleBudget,
-                    "向导门控未在 5 秒预算内就绪。");
-            }
+            if (vm.CanGoNext) vm.NextCommand.Execute(null);
+            else await TestWait.UntilAsync(() => vm.IsLastStep || vm.CanGoNext, GateSettleBudget, "向导门控未在 5 秒预算内就绪。");
         }
-
-        Assert.True(viewModel.IsLastStep, "向导未在上限步数内推进到末步。");
+        Assert.True(vm.IsLastStep, "向导未在上限步数内推进到末步。");
     }
 
     private static LocalInstallationStateCommit CreateCommit() => new(
-        "1.2.3",
-        "manifest.json",
-        "BlueArchive",
-        ["--test"],
-        [new LocalInstallationFile("BlueArchive.exe", 4, "1234")]);
+        "1.2.3", "manifest.json", "BlueArchive", ["--test"], [new LocalInstallationFile("BlueArchive.exe", 4, "1234")]);
 
-    /// <summary>读取被门控挂起的状态仓库替身：用于观察释放时探测令牌是否被取消。</summary>
     private sealed class BlockingInstallationStateStore : ILocalInstallationStateStore
     {
-        public TaskCompletionSource ReadStarted { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
+        public TaskCompletionSource ReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public CancellationToken ProbeToken { get; private set; }
 
-        public async Task<LocalInstallationState> ReadAsync(
-            string gamePath,
-            CancellationToken cancellationToken = default)
+        public async Task<LocalInstallationState> ReadAsync(string gamePath, CancellationToken cancellationToken = default)
         {
             ProbeToken = cancellationToken;
             ReadStarted.TrySetResult();
@@ -840,15 +543,7 @@ public sealed class SetupWizardViewModelTests
             throw new InvalidOperationException("Probe cancellation was not observed.");
         }
 
-        public Task<LocalInstallationState> CommitAsync(
-            string gamePath,
-            LocalInstallationStateCommit commit,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<LocalInstallationState> DeleteAsync(
-            string gamePath,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+        public Task<LocalInstallationState> CommitAsync(string gamePath, LocalInstallationStateCommit commit, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<LocalInstallationState> DeleteAsync(string gamePath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

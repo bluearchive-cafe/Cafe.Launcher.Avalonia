@@ -1,32 +1,24 @@
 using System.Diagnostics;
-using Cafe.Launcher.Core.Services.GameRuntime;
-using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Constants;
+using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.Tests;
 
 public sealed class GameRuntimeTests
 {
     private static GameLaunchRequest CreateRequest() => new(
-        GameId: LauncherProfiles.BlueArchiveJapan.RuntimeId,
-        ExecutablePath: @"C:\Games\BlueArchive_JP\BlueArchive.exe",
-        WorkingDirectory: @"C:\Games\BlueArchive_JP",
-        Arguments: []);
+        LauncherProfiles.BlueArchiveJapan.RuntimeId,
+        @"C:\Games\BlueArchive_JP\BlueArchive.exe",
+        @"C:\Games\BlueArchive_JP", []);
 
-    private static GameRunnerDefinition Definition(
-        string id,
-        bool supported = true,
-        string? executableName = "umu-run",
-        GameRuntimeEnvironmentStyle style = GameRuntimeEnvironmentStyle.Umu,
-        string displayName = "UMU") =>
-        new(
-            id,
-            supported,
-            "Linux",
-            displayName,
-            executableName,
-            "--version",
-            style);
+    private static GameRunnerDefinition Def(string id, bool supported = true, string? exe = "umu-run",
+        GameRuntimeEnvironmentStyle style = GameRuntimeEnvironmentStyle.Umu, string display = "UMU") =>
+        new(id, supported, "Linux", display, exe, "--version", style);
+
+    private static GameRunnerDefinition Umu() => Def("umu");
+    private static GameRunnerDefinition Wine() => Def("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine");
+    private static GameRunnerDefinition Native(bool supported = true) => Def("native", supported, null, GameRuntimeEnvironmentStyle.Native, "Native execution");
 
     private static GameRuntime CreateRuntime(
         IReadOnlyList<GameRunnerDefinition> definitions,
@@ -38,66 +30,36 @@ public sealed class GameRuntimeTests
         RunnerOutputCapture? capture = null,
         CompatibilityEnvironmentPrecheck? precheck = null,
         PrefixMetadataStore? metadata = null,
-        GameCompatibilityPaths? compatibilityPaths = null)
-    {
-        return new GameRuntime(
-            definitions,
-            launcher,
-            tracker ?? new RecordingProcessTracker(),
+        GameCompatibilityPaths? compatibilityPaths = null) =>
+        new(definitions, launcher, tracker ?? new RecordingProcessTracker(),
             compatibilityPaths ?? new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess()),
-            locate ?? ((name, explicitPath) =>
-            {
-                locateCalls?.Add((name, explicitPath));
-                return explicitPath ?? $"/usr/bin/{name}";
-            }),
-            probe ?? ((_, _, _, _) =>
-                Task.FromResult(RuntimeProbeResult.Success("9.0", 0, "", ""))),
-            capture,
-            precheck,
-            metadata);
-    }
+            locate ?? ((name, explicitPath) => { locateCalls?.Add((name, explicitPath)); return explicitPath ?? $"/usr/bin/{name}"; }),
+            probe ?? ((_, _, _, _) => Task.FromResult(RuntimeProbeResult.Success("9.0", 0, "", ""))),
+            capture, precheck, metadata);
 
     [Fact]
-    public void FromSettings_WhenAutoRunnerSelected_MapsAllFieldsAndLeavesRunnerUnpinned()
+    public void FromSettings_MapsAllFieldsAndRunnerPinning()
     {
         var settings = new GameRuntimeSettings
         {
-            Runner = GameRuntimeRunners.Auto,
-            RunnerPath = "/opt/umu/bin/umu-run",
-            PrefixPath = "/home/user/prefix",
-            ProtonPath = "/home/user/proton",
-            EnableMangoHud = true
+            Runner = GameRuntimeRunners.Auto, RunnerPath = "/opt/umu/bin/umu-run",
+            PrefixPath = "/home/user/prefix", ProtonPath = "/home/user/proton", EnableMangoHud = true
         };
+        var auto = GameRuntimeConfiguration.FromSettings(settings);
+        Assert.Null(auto.PreferredRunnerId);
+        Assert.Equal(settings.RunnerPath, auto.RunnerPath);
+        Assert.Equal(settings.PrefixPath, auto.PrefixPath);
+        Assert.Equal(settings.ProtonPath, auto.ProtonPath);
+        Assert.True(auto.EnableMangoHud);
 
-        var configuration = GameRuntimeConfiguration.FromSettings(settings);
-
-        Assert.Null(configuration.PreferredRunnerId);
-        Assert.Equal(settings.RunnerPath, configuration.RunnerPath);
-        Assert.Equal(settings.PrefixPath, configuration.PrefixPath);
-        Assert.Equal(settings.ProtonPath, configuration.ProtonPath);
-        Assert.True(configuration.EnableMangoHud);
-    }
-
-    [Fact]
-    public void FromSettings_WhenRunnerIsPinned_PreservesItsIdentifier()
-    {
-        var configuration = GameRuntimeConfiguration.FromSettings(new GameRuntimeSettings
-        {
-            Runner = GameRuntimeRunners.Wine
-        });
-
-        Assert.Equal(GameRuntimeRunners.Wine, configuration.PreferredRunnerId);
+        var pinned = GameRuntimeConfiguration.FromSettings(new GameRuntimeSettings { Runner = GameRuntimeRunners.Wine });
+        Assert.Equal(GameRuntimeRunners.Wine, pinned.PreferredRunnerId);
     }
 
     [Fact]
     public async Task LaunchAsync_WhenAvailabilityCheckThrows_ReturnsFailedResultWithException()
     {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime(
-            [Definition("umu")],
-            launcher,
-            probe: (_, _, _, _) => throw new InvalidOperationException("probe boom"));
-
+        var runtime = CreateRuntime([Umu()], new RecordingProcessLauncher(), probe: (_, _, _, _) => throw new InvalidOperationException("probe boom"));
         var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
 
         Assert.False(result.Success);
@@ -111,15 +73,7 @@ public sealed class GameRuntimeTests
     public async Task LaunchAsync_AutoMode_StartsFirstAvailableSupportedRunner()
     {
         var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime(
-            [
-                Definition("native", false, null, GameRuntimeEnvironmentStyle.Native, "Native execution"),
-                Definition("umu"),
-                Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")
-            ],
-            launcher);
-
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
+        var result = await CreateRuntime([Native(supported: false), Umu(), Wine()], launcher).LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
 
         Assert.True(result.Success);
         Assert.Equal("umu", result.RunnerId);
@@ -129,60 +83,32 @@ public sealed class GameRuntimeTests
     }
 
     [Fact]
-    public async Task LaunchAsync_RedirectsRunnerOutputOnlyForCompatibilityRunners()
+    public async Task LaunchAsync_RedirectsRunnerOutputOnlyForCompatibilityRunnersWithCapture()
     {
         using var tempDir = TestDirectory.Create();
-        // RecordingProcessLauncher 返回未启动的假 Process，读取其 StandardOutput 会抛
-        // InvalidOperationException；此处只验证 BuildStartInfo 对 Native 与兼容运行器的重定向策略。
         var launcher = new RecordingProcessLauncher { FailStart = true };
-        var runtime = CreateRuntime(
-            [
-                Definition("native", true, null, GameRuntimeEnvironmentStyle.Native, "Native execution"),
-                Definition("umu")
-            ],
-            launcher,
-            capture: new RunnerOutputCapture(tempDir.DataRoot));
-
-        _ = await runtime.LaunchAsync(
-            CreateRequest(),
-            new GameRuntimeConfiguration { PreferredRunnerId = "native" });
-        _ = await runtime.LaunchAsync(
-            CreateRequest(),
-            new GameRuntimeConfiguration { PreferredRunnerId = "umu" });
+        var runtime = CreateRuntime([Native(), Umu()], launcher, capture: new RunnerOutputCapture(tempDir.DataRoot));
+        _ = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration { PreferredRunnerId = "native" });
+        _ = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration { PreferredRunnerId = "umu" });
 
         Assert.Equal(2, launcher.StartInfos.Count);
-        Assert.False(launcher.StartInfos[0].RedirectStandardOutput);
-        Assert.False(launcher.StartInfos[0].RedirectStandardError);
-        Assert.True(launcher.StartInfos[1].RedirectStandardOutput);
-        Assert.True(launcher.StartInfos[1].RedirectStandardError);
-    }
+        Assert.False(launcher.StartInfos[0].RedirectStandardOutput || launcher.StartInfos[0].RedirectStandardError);
+        Assert.True(launcher.StartInfos[1].RedirectStandardOutput && launcher.StartInfos[1].RedirectStandardError);
 
-    [Fact]
-    public async Task LaunchAsync_WithoutRunnerOutputCapture_DoesNotRedirectCompatibilityRunnerOutput()
-    {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime([Definition("umu")], launcher, capture: null);
-
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
-
-        Assert.True(result.Success);
-        var startInfo = Assert.Single(launcher.StartInfos);
-        Assert.False(startInfo.RedirectStandardOutput);
-        Assert.False(startInfo.RedirectStandardError);
+        var noCaptureLauncher = new RecordingProcessLauncher();
+        var noCapture = await CreateRuntime([Umu()], noCaptureLauncher, capture: null).LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
+        Assert.True(noCapture.Success);
+        var si = Assert.Single(noCaptureLauncher.StartInfos);
+        Assert.False(si.RedirectStandardOutput || si.RedirectStandardError);
     }
 
     [Fact]
     public async Task LaunchAsync_WritesTheOwnershipMarkerIntoTheRunnerEnvironment()
     {
         var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime([Definition("umu")], launcher);
-
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
-
+        var result = await CreateRuntime([Umu()], launcher).LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
         Assert.True(result.Success);
-        Assert.Equal(
-            LauncherProfiles.BlueArchiveJapan.RuntimeId,
-            launcher.StartInfos[0].Environment[UnixGameProcessMatcher.OwnershipMarkerKey]);
+        Assert.Equal(LauncherProfiles.BlueArchiveJapan.RuntimeId, launcher.StartInfos[0].Environment[UnixGameProcessMatcher.OwnershipMarkerKey]);
     }
 
     [Fact]
@@ -191,34 +117,22 @@ public sealed class GameRuntimeTests
         Assert.SkipUnless(OperatingSystem.IsLinux(), "The output-producing runner stub uses /bin/sh.");
         using var tempDir = TestDirectory.Create();
         var capture = new RunnerOutputCapture(tempDir.DataRoot);
-        var runtime = CreateRuntime([Definition("umu")], new ShellOutputLauncher(), capture: capture);
-
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
+        var result = await CreateRuntime([Umu()], new ShellOutputLauncher(), capture: capture).LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
 
         Assert.True(result.Success);
-        await TestWait.UntilAsync(
-            () => ReadIfAvailable(capture.FilePath).Contains("runner-stdout", StringComparison.Ordinal),
-            TimeSpan.FromSeconds(5),
-            "The runner output capture never recorded the stub output.");
+        await TestWait.UntilAsync(() => ReadIfAvailable(capture.FilePath).Contains("runner-stdout", StringComparison.Ordinal),
+            TimeSpan.FromSeconds(5), "The runner output capture never recorded the stub output.");
         Assert.Contains("runner-stderr", ReadIfAvailable(capture.FilePath), StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task LaunchAsync_WithAnEnvironmentPrecheck_WritesTheReportBeforeStarting()
     {
-        Assert.SkipUnless(
-            OperatingSystem.IsLinux(),
-            "The stub runner definition is Linux-only, so the launch succeeds only there.");
-
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "The stub runner definition is Linux-only, so the launch succeeds only there.");
         using var tempDir = TestDirectory.Create();
         var precheck = new CompatibilityEnvironmentPrecheck(tempDir.DataRoot);
-        var runtime = CreateRuntime(
-            [Definition("umu")],
-            new RecordingProcessLauncher(),
-            precheck: precheck);
-        var configuration = new GameRuntimeConfiguration { PrefixPath = Path.Combine(tempDir, "prefix") };
-
-        var result = await runtime.LaunchAsync(CreateRequest(), configuration);
+        var result = await CreateRuntime([Umu()], new RecordingProcessLauncher(), precheck: precheck)
+            .LaunchAsync(CreateRequest(), new GameRuntimeConfiguration { PrefixPath = Path.Combine(tempDir, "prefix") });
 
         Assert.True(result.Success);
         Assert.True(File.Exists(precheck.ReportPath));
@@ -230,19 +144,13 @@ public sealed class GameRuntimeTests
         using var tempDir = TestDirectory.Create();
         var blocker = Path.Combine(tempDir, "blocker");
         File.WriteAllText(blocker, "");
-        var precheck = new CompatibilityEnvironmentPrecheck(tempDir.DataRoot);
         var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime([Definition("umu")], launcher, precheck: precheck);
-        var configuration = new GameRuntimeConfiguration { PrefixPath = Path.Combine(blocker, "prefix") };
-
-        var result = await runtime.LaunchAsync(CreateRequest(), configuration);
+        var result = await CreateRuntime([Umu()], launcher, precheck: new CompatibilityEnvironmentPrecheck(tempDir.DataRoot))
+            .LaunchAsync(CreateRequest(), new GameRuntimeConfiguration { PrefixPath = Path.Combine(blocker, "prefix") });
 
         Assert.False(result.Success);
         Assert.Equal(GameRuntimeLaunchFailure.EnvironmentPrecheckFailed, result.Failure);
-        Assert.NotNull(result.EnvironmentFailures);
-        Assert.Contains(
-            result.EnvironmentFailures,
-            failure => failure.Code == CompatibilityFindingCode.PrefixNotWritable);
+        Assert.Contains(result.EnvironmentFailures!, f => f.Code == CompatibilityFindingCode.PrefixNotWritable);
         Assert.Empty(launcher.StartInfos);
     }
 
@@ -251,14 +159,8 @@ public sealed class GameRuntimeTests
     {
         using var tempDir = TestDirectory.Create();
         var metadata = new PrefixMetadataStore(tempDir.DataRoot);
-        var runtime = CreateRuntime(
-            [Definition("umu")],
-            new RecordingProcessLauncher(),
-            metadata: metadata);
-        var configuration = new GameRuntimeConfiguration { PrefixPath = Path.Combine(tempDir, "prefix") };
-
-        var result = await runtime.LaunchAsync(CreateRequest(), configuration);
-
+        var result = await CreateRuntime([Umu()], new RecordingProcessLauncher(), metadata: metadata)
+            .LaunchAsync(CreateRequest(), new GameRuntimeConfiguration { PrefixPath = Path.Combine(tempDir, "prefix") });
         Assert.True(result.Success);
         Assert.True(File.Exists(metadata.FilePath));
     }
@@ -267,15 +169,12 @@ public sealed class GameRuntimeTests
     public async Task LaunchAsync_AutoMode_DoesNotProbeFallbackAfterFirstAvailableRunner()
     {
         var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime(
-            [Definition("umu"), Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")],
-            launcher,
-            probe: (executablePath, _, _, _) => executablePath.EndsWith("wine", StringComparison.Ordinal)
+        var runtime = CreateRuntime([Umu(), Wine()], launcher, probe: (exe, _, _, _) =>
+            exe.EndsWith("wine", StringComparison.Ordinal)
                 ? throw new InvalidOperationException("Wine probe should not run after UMU is selected.")
                 : Task.FromResult(RuntimeProbeResult.Success("9.0", 0, "", "")));
 
         var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
-
         Assert.True(result.Success);
         Assert.Equal("umu", result.RunnerId);
         Assert.Single(launcher.StartInfos);
@@ -284,224 +183,106 @@ public sealed class GameRuntimeTests
     [Fact]
     public async Task LaunchAsync_AutoMode_NoAvailableRunner_ReturnsNoRunnerSelectedWithCandidates()
     {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime(
-            [Definition("umu"), Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")],
-            launcher,
-            probe: (_, _, _, _) => Task.FromResult(new RuntimeProbeResult(
-                RuntimeProbeFailureKind.NonZeroExit,
-                ExitCode: 1)));
+        var runtime = CreateRuntime([Umu(), Wine()], new RecordingProcessLauncher(),
+            probe: (_, _, _, _) => Task.FromResult(new RuntimeProbeResult(RuntimeProbeFailureKind.NonZeroExit, ExitCode: 1)));
 
         var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
-
         Assert.False(result.Success);
         Assert.Equal(GameRuntimeLaunchFailure.NoRunnerSelected, result.Failure);
         Assert.Null(result.Process);
         Assert.Equal(2, result.Candidates.Count);
-        Assert.All(result.Candidates, candidate => Assert.Equal(GameRunnerAvailabilityStatus.Broken, candidate.Availability.Status));
+        Assert.All(result.Candidates, c => Assert.Equal(GameRunnerAvailabilityStatus.Broken, c.Availability.Status));
     }
 
     [Fact]
-    public async Task LaunchAsync_WithPreferredRunner_StartsOnlyThatRunner()
+    public async Task LaunchAsync_PreferredRunner_StartsPinnedHandlesUnavailableAndUnknown()
     {
         var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime(
-            [Definition("umu"), Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")],
-            launcher);
-
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration(PreferredRunnerId: "wine"));
-
-        Assert.True(result.Success);
-        Assert.Equal("wine", result.RunnerId);
+        var ok = await CreateRuntime([Umu(), Wine()], launcher).LaunchAsync(CreateRequest(), new GameRuntimeConfiguration(PreferredRunnerId: "wine"));
+        Assert.True(ok.Success);
+        Assert.Equal("wine", ok.RunnerId);
         Assert.Equal("/usr/bin/wine", Assert.Single(launcher.StartInfos).FileName);
+
+        var unavailableLauncher = new RecordingProcessLauncher();
+        var unavailable = await CreateRuntime([Wine()], unavailableLauncher,
+            probe: (_, _, _, _) => Task.FromResult(new RuntimeProbeResult(RuntimeProbeFailureKind.TimedOut)))
+            .LaunchAsync(CreateRequest(), new GameRuntimeConfiguration(PreferredRunnerId: "wine"));
+        Assert.False(unavailable.Success);
+        Assert.Equal(GameRuntimeLaunchFailure.NoRunnerSelected, unavailable.Failure);
+        Assert.Equal(GameRunnerAvailabilityStatus.Broken, Assert.Single(unavailable.Candidates).Availability.Status);
+        Assert.Empty(unavailableLauncher.StartInfos);
+
+        var unknownLauncher = new RecordingProcessLauncher();
+        var unknown = await CreateRuntime([Umu()], unknownLauncher).LaunchAsync(CreateRequest(), new GameRuntimeConfiguration(PreferredRunnerId: "crossover"));
+        Assert.False(unknown.Success);
+        Assert.Equal(GameRuntimeLaunchFailure.NoRunnerSelected, unknown.Failure);
+        Assert.Empty(unknown.Candidates);
+        Assert.Empty(unknownLauncher.StartInfos);
     }
 
     [Fact]
-    public async Task LaunchAsync_WithUnavailablePreferredRunner_ReturnsNoRunnerSelected()
+    public async Task LaunchAsync_CustomRunnerPath_IgnoredInAutoModeAndScopedWhenPinned()
     {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime(
-            [Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")],
-            launcher,
-            probe: (_, _, _, _) => Task.FromResult(new RuntimeProbeResult(RuntimeProbeFailureKind.TimedOut)));
+        var autoCalls = new List<(string, string?)>();
+        await CreateRuntime([Umu(), Wine()], new RecordingProcessLauncher(), locateCalls: autoCalls)
+            .LaunchAsync(CreateRequest(), new GameRuntimeConfiguration(RunnerPath: "/opt/wine/bin/wine"));
+        Assert.Equal(2, autoCalls.Count);
+        Assert.All(autoCalls, c => Assert.Null(c.Item2));
 
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration(PreferredRunnerId: "wine"));
-
-        Assert.False(result.Success);
-        Assert.Equal(GameRuntimeLaunchFailure.NoRunnerSelected, result.Failure);
-        Assert.Single(result.Candidates);
-        Assert.Equal(GameRunnerAvailabilityStatus.Broken, result.Candidates[0].Availability.Status);
-        Assert.Empty(launcher.StartInfos);
+        var pinnedLauncher = new RecordingProcessLauncher();
+        var pinnedCalls = new List<(string, string?)>();
+        await CreateRuntime([Umu(), Wine()], pinnedLauncher, locateCalls: pinnedCalls)
+            .LaunchAsync(CreateRequest(), new GameRuntimeConfiguration(PreferredRunnerId: "umu", RunnerPath: "/opt/umu/bin/umu-run"));
+        Assert.Equal("/opt/umu/bin/umu-run", Assert.Single(pinnedLauncher.StartInfos).FileName);
+        Assert.Equal(2, pinnedCalls.Count);
+        Assert.All(pinnedCalls, c => { Assert.Equal("umu-run", c.Item1); Assert.Equal("/opt/umu/bin/umu-run", c.Item2); });
     }
 
     [Fact]
-    public async Task LaunchAsync_WithUnknownPreferredRunner_ReturnsEmptyCandidates()
+    public async Task GetStatusesAsync_ReturnsOrderScopesCustomPathAndReportsMissingExecutable()
     {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime([Definition("umu")], launcher);
+        var entries = await CreateRuntime([Umu(), Wine()], new RecordingProcessLauncher()).GetStatusesAsync(new GameRuntimeConfiguration());
+        Assert.Equal(["umu", "wine"], entries.Select(e => e.RunnerId));
+        Assert.All(entries, e => Assert.True(e.Availability.Available));
 
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration(PreferredRunnerId: "crossover"));
-
-        Assert.False(result.Success);
-        Assert.Equal(GameRuntimeLaunchFailure.NoRunnerSelected, result.Failure);
-        Assert.Empty(result.Candidates);
-        Assert.Empty(launcher.StartInfos);
-    }
-
-    [Fact]
-    public async Task LaunchAsync_AutoMode_IgnoresSharedCustomRunnerPathForEveryRunner()
-    {
-        var launcher = new RecordingProcessLauncher();
         var locateCalls = new List<(string, string?)>();
-        var runtime = CreateRuntime(
-            [Definition("umu"), Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")],
-            launcher,
-            locateCalls: locateCalls);
-        var configuration = new GameRuntimeConfiguration(RunnerPath: "/opt/wine/bin/wine");
+        var scoped = await CreateRuntime([Umu(), Wine()], new RecordingProcessLauncher(), locateCalls: locateCalls)
+            .GetStatusesAsync(new GameRuntimeConfiguration(PreferredRunnerId: "wine", RunnerPath: "/opt/wine/bin/wine"));
+        Assert.Equal(["umu", "wine"], scoped.Select(e => e.RunnerId));
+        Assert.Equal([("umu-run", (string?)null), ("wine", "/opt/wine/bin/wine")], locateCalls);
 
-        await runtime.LaunchAsync(CreateRequest(), configuration);
-
-        // Auto mode clears the shared custom path for the selected runner's
-        // availability check and start; fallback runners are not probed after
-        // the first usable runner is selected.
-        Assert.Equal(2, locateCalls.Count);
-        Assert.All(locateCalls, call => Assert.Null(call.Item2));
+        var missing = Assert.Single(await CreateRuntime([Wine()], new RecordingProcessLauncher(), locate: (_, _) => null)
+            .GetStatusesAsync(new GameRuntimeConfiguration()));
+        Assert.Equal(GameRunnerAvailabilityStatus.NotFound, missing.Availability.Status);
+        Assert.Contains("wine was not found on PATH.", missing.Availability.Message);
     }
 
     [Fact]
-    public async Task LaunchAsync_WithPreferredRunner_AppliesCustomPathOnlyToThatRunner()
+    public async Task LaunchAsync_EnvironmentStyles_ConfigurePrefixProtonAndNativeExecution()
     {
-        var launcher = new RecordingProcessLauncher();
-        var locateCalls = new List<(string, string?)>();
-        var runtime = CreateRuntime(
-            [Definition("umu"), Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")],
-            launcher,
-            locateCalls: locateCalls);
-        var configuration = new GameRuntimeConfiguration(
-            PreferredRunnerId: "umu",
-            RunnerPath: "/opt/umu/bin/umu-run");
-
-        await runtime.LaunchAsync(CreateRequest(), configuration);
-
-        Assert.True(launcher.StartInfos.Count == 1);
-        Assert.Equal("/opt/umu/bin/umu-run", Assert.Single(launcher.StartInfos).FileName);
-        // Availability check and start both use the pinned runner's custom path.
-        Assert.Equal(2, locateCalls.Count);
-        Assert.All(locateCalls, call =>
-        {
-            Assert.Equal("umu-run", call.Item1);
-            Assert.Equal("/opt/umu/bin/umu-run", call.Item2);
-        });
-    }
-
-    [Fact]
-    public async Task GetStatusesAsync_ReturnsEntriesInRegistrationOrder()
-    {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime(
-            [Definition("umu"), Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")],
-            launcher);
-
-        var entries = await runtime.GetStatusesAsync(new GameRuntimeConfiguration());
-
-        Assert.Collection(
-            entries,
-            entry => Assert.Equal("umu", entry.RunnerId),
-            entry => Assert.Equal("wine", entry.RunnerId));
-        Assert.All(entries, entry => Assert.True(entry.Availability.Available));
-    }
-
-    [Fact]
-    public async Task GetStatusesAsync_WithPreferredRunner_ChecksEveryRunnerAndScopesCustomPath()
-    {
-        var launcher = new RecordingProcessLauncher();
-        var locateCalls = new List<(string, string?)>();
-        var runtime = CreateRuntime(
-            [Definition("umu"), Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")],
-            launcher,
-            locateCalls: locateCalls);
-
-        var entries = await runtime.GetStatusesAsync(new GameRuntimeConfiguration(
-            PreferredRunnerId: "wine",
-            RunnerPath: "/opt/wine/bin/wine"));
-
-        Assert.Collection(
-            entries,
-            entry => Assert.Equal("umu", entry.RunnerId),
-            entry => Assert.Equal("wine", entry.RunnerId));
-        Assert.Collection(
-            locateCalls,
-            call =>
-            {
-                Assert.Equal("umu-run", call.Item1);
-                Assert.Null(call.Item2);
-            },
-            call =>
-            {
-                Assert.Equal("wine", call.Item1);
-                Assert.Equal("/opt/wine/bin/wine", call.Item2);
-            });
-    }
-
-    [Fact]
-    public async Task GetStatusesAsync_WhenExecutableMissing_ReportsNotFoundWithConfiguredPath()
-    {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime(
-            [Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")],
-            launcher,
-            locate: (_, _) => null);
-
-        var entries = await runtime.GetStatusesAsync(new GameRuntimeConfiguration());
-
-        var entry = Assert.Single(entries);
-        Assert.Equal(GameRunnerAvailabilityStatus.NotFound, entry.Availability.Status);
-        Assert.Contains("wine was not found on PATH.", entry.Availability.Message);
-    }
-
-    [Fact]
-    public async Task LaunchAsync_WineStyle_AppliesEffectivePrefix()
-    {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime([Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")], launcher);
         var request = CreateRequest();
+        var wineLauncher = new RecordingProcessLauncher();
+        await CreateRuntime([Wine()], wineLauncher).LaunchAsync(request, new GameRuntimeConfiguration());
+        Assert.Equal(new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess()).GetDefaultPrefixPath(request.GameId, "wine"),
+            Assert.Single(wineLauncher.StartInfos).Environment["WINEPREFIX"]);
 
-        await runtime.LaunchAsync(request, new GameRuntimeConfiguration());
+        var customPrefixLauncher = new RecordingProcessLauncher();
+        await CreateRuntime([Wine()], customPrefixLauncher).LaunchAsync(request, new GameRuntimeConfiguration(PrefixPath: "/home/user/prefix"));
+        Assert.Equal("/home/user/prefix", Assert.Single(customPrefixLauncher.StartInfos).Environment["WINEPREFIX"]);
 
-        var startInfo = Assert.Single(launcher.StartInfos);
-        Assert.Equal(
-            new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess()).GetDefaultPrefixPath(request.GameId, "wine"),
-            startInfo.Environment["WINEPREFIX"]);
-    }
+        var umuLauncher = new RecordingProcessLauncher();
+        await CreateRuntime([Umu()], umuLauncher).LaunchAsync(request, new GameRuntimeConfiguration(ProtonPath: "/usr/lib/proton"));
+        var umuStart = Assert.Single(umuLauncher.StartInfos);
+        Assert.Equal("blue-archive-jp", umuStart.Environment["GAMEID"]);
+        Assert.Equal("/usr/lib/proton", umuStart.Environment["PROTONPATH"]);
 
-    [Fact]
-    public async Task LaunchAsync_WineStyle_ConfiguredPrefixWins()
-    {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime([Definition("wine", true, "wine", GameRuntimeEnvironmentStyle.Wine, "Wine")], launcher);
-
-        await runtime.LaunchAsync(
-            CreateRequest(),
-            new GameRuntimeConfiguration(PrefixPath: "/home/user/prefix"));
-
-        Assert.Equal(
-            "/home/user/prefix",
-            Assert.Single(launcher.StartInfos).Environment["WINEPREFIX"]);
-    }
-
-    [Fact]
-    public async Task LaunchAsync_UmuStyle_SetsGameIdAndOptionalProtonPath()
-    {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime([Definition("umu")], launcher);
-
-        await runtime.LaunchAsync(
-            CreateRequest(),
-            new GameRuntimeConfiguration(ProtonPath: "/usr/lib/proton"));
-
-        var startInfo = Assert.Single(launcher.StartInfos);
-        Assert.Equal("blue-archive-jp", startInfo.Environment["GAMEID"]);
-        Assert.Equal("/usr/lib/proton", startInfo.Environment["PROTONPATH"]);
+        var nativeLauncher = new RecordingProcessLauncher();
+        var nativeResult = await CreateRuntime([Native()], nativeLauncher).LaunchAsync(request, new GameRuntimeConfiguration());
+        var nativeStart = Assert.Single(nativeLauncher.StartInfos);
+        Assert.Equal(@"C:\Games\BlueArchive_JP\BlueArchive.exe", nativeStart.FileName);
+        Assert.False(nativeStart.Environment.ContainsKey("WINEPREFIX"));
+        Assert.Empty(nativeStart.ArgumentList);
+        Assert.Null(nativeResult.Diagnostic.PrefixPath);
     }
 
     [Theory]
@@ -510,76 +291,41 @@ public sealed class GameRuntimeTests
     [InlineData(GameRuntimeEnvironmentStyle.Umu, false)]
     [InlineData(GameRuntimeEnvironmentStyle.Wine, false)]
     [InlineData(GameRuntimeEnvironmentStyle.Native, true)]
-    public async Task LaunchAsync_MangoHud_OnlyEnablesForLinuxCompatibilityLaunches(
-        GameRuntimeEnvironmentStyle style,
-        bool enabled)
+    public async Task LaunchAsync_MangoHud_OnlyEnablesForLinuxCompatibilityLaunches(GameRuntimeEnvironmentStyle style, bool enabled)
     {
-        var inheritedValue = Environment.GetEnvironmentVariable("MANGOHUD");
+        var inherited = Environment.GetEnvironmentVariable("MANGOHUD");
         var launcher = new RecordingProcessLauncher();
-        var executableName = style == GameRuntimeEnvironmentStyle.Native ? null : "runner";
-        var runtime = CreateRuntime([Definition("test", executableName: executableName, style: style)], launcher);
-
-        var result = await runtime.LaunchAsync(
-            CreateRequest(), new GameRuntimeConfiguration(EnableMangoHud: enabled));
+        var exe = style == GameRuntimeEnvironmentStyle.Native ? null : "runner";
+        var result = await CreateRuntime([Def("test", exe: exe, style: style)], launcher)
+            .LaunchAsync(CreateRequest(), new GameRuntimeConfiguration(EnableMangoHud: enabled));
 
         Assert.True(result.Success);
         var startInfo = Assert.Single(launcher.StartInfos);
         startInfo.Environment.TryGetValue("MANGOHUD", out var actual);
-        var expected = OperatingSystem.IsLinux() && style != GameRuntimeEnvironmentStyle.Native && enabled
-            ? "1"
-            : inheritedValue;
-        Assert.Equal(expected, actual);
-        Assert.Equal(inheritedValue, Environment.GetEnvironmentVariable("MANGOHUD"));
-        Assert.Equal(executableName is null ? CreateRequest().ExecutablePath : "/usr/bin/runner", startInfo.FileName);
+        Assert.Equal(OperatingSystem.IsLinux() && style != GameRuntimeEnvironmentStyle.Native && enabled ? "1" : inherited, actual);
+        Assert.Equal(inherited, Environment.GetEnvironmentVariable("MANGOHUD"));
+        Assert.Equal(exe is null ? CreateRequest().ExecutablePath : "/usr/bin/runner", startInfo.FileName);
     }
 
     [Fact]
-    public async Task LaunchAsync_Native_StartsGameExecutableDirectly()
+    public async Task LaunchAsync_WhenStartFailsOrSucceeds_ReturnsDiagnosticAndTracksProcess()
     {
-        var launcher = new RecordingProcessLauncher();
-        var runtime = CreateRuntime(
-            [Definition("native", supported: true, executableName: null, GameRuntimeEnvironmentStyle.Native, "Native execution")],
-            launcher);
+        var failed = await CreateRuntime([Umu()], new RecordingProcessLauncher { FailStart = true })
+            .LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
+        Assert.False(failed.Success);
+        Assert.Equal(GameRuntimeLaunchFailure.StartFailed, failed.Failure);
+        Assert.NotNull(failed.FailureException);
+        Assert.Equal("umu", failed.Diagnostic.RunnerId);
+        Assert.Equal("auto", failed.Diagnostic.ProtonPath);
+        Assert.Equal(new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess()).GetDefaultPrefixPath(LauncherProfiles.BlueArchiveJapan.RuntimeId, "umu"),
+            failed.Diagnostic.PrefixPath);
 
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
-
-        var startInfo = Assert.Single(launcher.StartInfos);
-        Assert.Equal(@"C:\Games\BlueArchive_JP\BlueArchive.exe", startInfo.FileName);
-        Assert.False(startInfo.Environment.ContainsKey("WINEPREFIX"));
-        Assert.Empty(startInfo.ArgumentList);
-        Assert.Null(result.Diagnostic.PrefixPath);
-    }
-
-    [Fact]
-    public async Task LaunchAsync_WhenStartFails_ReturnsStartFailedWithDiagnostic()
-    {
-        var launcher = new RecordingProcessLauncher { FailStart = true };
-        var runtime = CreateRuntime([Definition("umu")], launcher);
-
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
-
-        Assert.False(result.Success);
-        Assert.Equal(GameRuntimeLaunchFailure.StartFailed, result.Failure);
-        Assert.NotNull(result.FailureException);
-        Assert.Equal("umu", result.Diagnostic.RunnerId);
-        Assert.Equal("auto", result.Diagnostic.ProtonPath);
-        Assert.Equal(
-            new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess()).GetDefaultPrefixPath(LauncherProfiles.BlueArchiveJapan.RuntimeId, "umu"),
-            result.Diagnostic.PrefixPath);
-    }
-
-    [Fact]
-    public async Task LaunchAsync_AfterSuccessfulStart_RegistersProcessWithTracker()
-    {
-        var launcher = new RecordingProcessLauncher();
         var tracker = new RecordingProcessTracker();
-        var runtime = CreateRuntime([Definition("umu")], launcher, tracker: tracker);
-
-        var result = await runtime.LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
-
-        Assert.True(result.Success);
+        var ok = await CreateRuntime([Umu()], new RecordingProcessLauncher(), tracker: tracker)
+            .LaunchAsync(CreateRequest(), new GameRuntimeConfiguration());
+        Assert.True(ok.Success);
         Assert.Equal(1, tracker.RegisterCount);
-        Assert.Equal("umu", result.Process!.RunnerId);
+        Assert.Equal("umu", ok.Process!.RunnerId);
         Assert.Equal("umu", tracker.LastRegisteredRunnerId);
     }
 
@@ -587,31 +333,18 @@ public sealed class GameRuntimeTests
     {
         try
         {
-            using var stream = new FileStream(
-                path,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
             return reader.ReadToEnd();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return "";
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ""; }
     }
 
-    /// <summary>Starts a real shell that writes to both streams, to drive the capture end-to-end.</summary>
     private sealed class ShellOutputLauncher : IProcessLauncher
     {
         public Process? Start(ProcessStartInfo startInfo)
         {
-            var shell = new ProcessStartInfo("/bin/sh")
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
+            var shell = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
             shell.ArgumentList.Add("-c");
             shell.ArgumentList.Add("echo runner-stdout; echo runner-stderr >&2");
             return Process.Start(shell);
@@ -622,39 +355,21 @@ public sealed class GameRuntimeTests
     {
         public List<ProcessStartInfo> StartInfos { get; } = [];
         public bool FailStart { get; set; }
-
-        public Process? Start(ProcessStartInfo startInfo)
-        {
-            StartInfos.Add(startInfo);
-            return FailStart ? null : new Process { StartInfo = startInfo };
-        }
+        public Process? Start(ProcessStartInfo startInfo) { StartInfos.Add(startInfo); return FailStart ? null : new Process { StartInfo = startInfo }; }
     }
 
     private sealed class RecordingProcessTracker : IGameProcessTracker
     {
         public int RegisterCount { get; private set; }
         public string? LastRegisteredRunnerId { get; private set; }
-
-        public void Register(GameProcess process)
-        {
-            RegisterCount++;
-            LastRegisteredRunnerId = process.RunnerId;
-        }
-
+        public void Register(GameProcess process) { RegisterCount++; LastRegisteredRunnerId = process.RunnerId; }
         public bool HasLiveTrackedProcess => false;
         public GameLaunchExitInfo? LastExit => null;
         public event Action? TrackedProcessExited;
-
         public void RaiseExited() => TrackedProcessExited?.Invoke();
-
-        public Task<IReadOnlyList<string>> FindRunningGameProcessesAsync(
-            RunningGameQuery query,
-            CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<string>> FindRunningGameProcessesAsync(RunningGameQuery query, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<string>>([]);
-
-        public Task<GameProcessTerminationResult> TerminateGameProcessesAsync(
-            RunningGameQuery query,
-            CancellationToken cancellationToken = default) =>
+        public Task<GameProcessTerminationResult> TerminateGameProcessesAsync(RunningGameQuery query, CancellationToken cancellationToken = default) =>
             Task.FromResult(new GameProcessTerminationResult(GameProcessTerminationStatus.NotRunning, [], []));
     }
 }

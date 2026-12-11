@@ -14,50 +14,40 @@ public sealed partial class MainWindowHeadlessTests
     public void Visual_SettingsHeader_TitlesAndCloseButtonShareVerticalCenter(string language)
     {
         using var context = CreateContext();
-        var window = context.Window;
-        window.Width = 1024;
-        window.Height = 640;
+        context.SetSize(1024, 640);
         context.ViewModel.Shell.ApplyLanguage(language, hasSnapshot: false);
         OpenSettings(context);
-        Assert.Equal(new Size(1024, 640), window.ClientSize);
-        var overlay = window.GetVisualDescendants().OfType<MainWindowSettingsOverlay>().Single();
+        Assert.Equal(new Size(1024, 640), context.Window.ClientSize);
+
+        var overlay = context.Single<MainWindowSettingsOverlay>();
         var navigation = overlay.FindControl<ListBox>("SettingsNavigation")!;
-        var navigationHeader = overlay.GetVisualDescendants().OfType<Border>()
-            .Single(control => control.Classes.Contains("settings-navigation-header"));
-        var settingsTitle = navigationHeader.GetVisualDescendants().OfType<TextBlock>()
-            .Single(control => control.Classes.Contains("dialog-title"));
-        var categoryTitle = overlay.GetVisualDescendants().OfType<TextBlock>()
-            .Single(control => control.Classes.Contains("category-title"));
-        var close = overlay.GetVisualDescendants().OfType<Button>()
-            .Single(control => control.Classes.Contains("content-header-action"));
-        var settingsTitleSize = settingsTitle.FontSize;
-        var categoryTitleSize = categoryTitle.FontSize;
+        var settingsTitle = context.ByClass<Border>("settings-navigation-header").GetVisualDescendants().OfType<TextBlock>()
+            .Single(c => c.Classes.Contains("dialog-title"));
+        var categoryTitle = context.ByClass<TextBlock>("category-title");
+        var close = context.ByClass<Button>("content-header-action");
+        var (settingsTitleSize, categoryTitleSize) = (settingsTitle.FontSize, categoryTitle.FontSize);
         var settings = context.ViewModel.Settings;
 
-        // Visit every category at 100% first so its templates exist before scaling the window.
         foreach (var scale in new[] { 1d, 1.5d, 2d })
         {
-            using var typography = scale == 1d ? null : new TypographyScaleSnapshot(window, scale);
+            using var typography = scale == 1d ? null : new TypographyScaleSnapshot(context.Window, scale);
             foreach (var (category, _) in SettingsSections)
             {
                 settings.SelectedCategory = category;
-                if (category == SettingsCategoryCodes.Appearance)
-                {
-                    settings.Appearance.IsAdvancedColorExpanded = true;
-                }
-                Dispatcher.UIThread.RunJobs();
-                var selectedCategory = Assert.IsType<SettingOption>(navigation.SelectedItem);
-                Assert.Equal(category, selectedCategory.Code);
-                Assert.Equal(selectedCategory.DisplayName, categoryTitle.Text);
+                if (category == SettingsCategoryCodes.Appearance) settings.Appearance.IsAdvancedColorExpanded = true;
+                context.Flush();
+                var selected = Assert.IsType<SettingOption>(navigation.SelectedItem);
+                Assert.Equal(category, selected.Code);
+                Assert.Equal(selected.DisplayName, categoryTitle.Text);
                 Assert.Equal(settingsTitleSize * scale, settingsTitle.FontSize);
                 Assert.Equal(categoryTitleSize * scale, categoryTitle.FontSize);
 
-                var settingsCenter = settingsTitle.TranslatePoint(default, window)!.Value.Y + settingsTitle.Bounds.Height / 2;
-                var categoryCenter = categoryTitle.TranslatePoint(default, window)!.Value.Y + categoryTitle.Bounds.Height / 2;
-                var closeCenter = close.TranslatePoint(default, window)!.Value.Y + close.Bounds.Height / 2;
-                var geometry = $"{language}, {scale}, {category}: settings={settingsCenter}, category={categoryCenter}, close={closeCenter}";
-                Assert.True(Math.Abs(settingsCenter - categoryCenter) <= 1, geometry);
-                Assert.True(Math.Abs(categoryCenter - closeCenter) <= 1, geometry);
+                var sY = CenterY(settingsTitle, context.Window);
+                var cY = CenterY(categoryTitle, context.Window);
+                var xY = CenterY(close, context.Window);
+                var geometry = $"{language}, {scale}, {category}: settings={sY}, category={cY}, close={xY}";
+                Assert.True(Math.Abs(sY - cY) <= 1, geometry);
+                Assert.True(Math.Abs(cY - xY) <= 1, geometry);
             }
         }
     }
@@ -71,31 +61,24 @@ public sealed partial class MainWindowHeadlessTests
         context.ViewModel.Shell.ApplyLanguage(LauncherLanguages.SimplifiedChinese, hasSnapshot: false);
         OpenSettings(context);
         using var typography = new TypographyScaleSnapshot(context.Window, scale);
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
-        var rows = context.Window.GetVisualDescendants().OfType<SettingRow>()
-            .Where(row => row.IsEffectivelyVisible && string.IsNullOrEmpty(row.Description)
-                && row.FindControl<TextBlock>("RowHint") is not { IsVisible: true })
+        var rows = context.All<SettingRow>()
+            .Where(r => r.IsEffectivelyVisible && string.IsNullOrEmpty(r.Description) && r.FindControl<TextBlock>("RowHint") is not { IsVisible: true })
             .ToArray();
         Assert.Equal(4, rows.Length);
         foreach (var row in rows)
         {
-            var title = row.FindControl<TextBlock>("RowTitle");
-            var layout = row.FindControl<Grid>("RowLayout");
+            var title = row.FindControl<TextBlock>("RowTitle")!;
+            var layout = row.FindControl<Grid>("RowLayout")!;
             var action = Assert.IsAssignableFrom<Control>(row.Action);
-            Assert.NotNull(title);
-            Assert.NotNull(layout);
-            var titlePosition = title.TranslatePoint(default, row);
-            var actionPosition = action.TranslatePoint(default, row);
-            Assert.NotNull(titlePosition);
-            Assert.NotNull(actionPosition);
+            var titlePos = title.TranslatePoint(default, row)!.Value;
+            var actionPos = action.TranslatePoint(default, row)!.Value;
             var center = row.Bounds.Height / 2;
-            var geometry = $"{row.Title}: row={row.Bounds.Height}, firstRow={layout.RowDefinitions[0].ActualHeight}, "
-                + $"titleY={titlePosition.Value.Y}, titleHeight={title.Bounds.Height}, "
-                + $"actionY={actionPosition.Value.Y}, actionHeight={action.Bounds.Height}";
-            Assert.True(Math.Abs(titlePosition.Value.Y + title.Bounds.Height / 2 - center) <= 1, geometry);
-            Assert.True(Math.Abs(actionPosition.Value.Y + action.Bounds.Height / 2 - center) <= 1, geometry);
-            Assert.True(actionPosition.Value.Y >= 6 && row.Bounds.Height - actionPosition.Value.Y - action.Bounds.Height >= 6, geometry);
+            var geometry = $"{row.Title}: row={row.Bounds.Height}, firstRow={layout.RowDefinitions[0].ActualHeight}, titleY={titlePos.Y}, titleHeight={title.Bounds.Height}, actionY={actionPos.Y}, actionHeight={action.Bounds.Height}";
+            Assert.True(Math.Abs(titlePos.Y + title.Bounds.Height / 2 - center) <= 1, geometry);
+            Assert.True(Math.Abs(actionPos.Y + action.Bounds.Height / 2 - center) <= 1, geometry);
+            Assert.True(actionPos.Y >= 6 && row.Bounds.Height - actionPos.Y - action.Bounds.Height >= 6, geometry);
         }
     }
 
@@ -107,108 +90,71 @@ public sealed partial class MainWindowHeadlessTests
         var window = context.Window;
         window.Width = 1301;
         double[] scales = [1, 1.25, 1.5, 1.75, 2];
+        var topEdge = new Thickness(0, 1, 0, 0);
 
         OpenSettings(context);
-        var topEdge = new Thickness(0, 1, 0, 0);
         foreach (var (category, _) in SettingsSections)
         {
             context.ViewModel.Settings.SelectedCategory = category;
-            AssertAtEachScale(scale => AssertBorders(scale, "settings-row-divider", topEdge));
+            AssertAtEachScale(s => AssertBorders(s, "settings-row-divider", topEdge));
         }
 
         context.ViewModel.Settings.SelectedCategory = SettingsCategoryCodes.About;
-        AssertAtEachScale(scale =>
-        {
-            AssertBorders(scale, "about-identity-card", new Thickness(1));
-            AssertBorders(scale, "about-credit-divider", topEdge);
-        });
-        window.GetVisualDescendants().OfType<Expander>()
-            .Single(expander => expander.Name == "AboutBuildExpander").IsExpanded = true;
-        AssertAtEachScale(scale =>
-        {
-            AssertBorders(scale, "about-kv-list", new Thickness(1));
-            AssertBorders(scale, "settings-row-divider", topEdge);
-        });
+        AssertAtEachScale(s => { AssertBorders(s, "about-identity-card", new Thickness(1)); AssertBorders(s, "about-credit-divider", topEdge); });
+        context.ByName<Expander>("AboutBuildExpander").IsExpanded = true;
+        AssertAtEachScale(s => { AssertBorders(s, "about-kv-list", new Thickness(1)); AssertBorders(s, "settings-row-divider", topEdge); });
         context.ViewModel.WindowChrome.ToggleSettingsCommand.Execute(null);
 
         context.ViewModel.ResourcePanel.IsResourcePanelVisible = true;
-        AssertAtEachScale(scale =>
+        AssertAtEachScale(s =>
         {
-            AssertBorders(scale, "dialog-card", new Thickness(1));
-            AssertBorders(scale, "uid-section-divider", topEdge);
-            AssertBorders(scale, "resource-row-divider", topEdge);
-            AssertBorders(scale, "PART_FooterBand", topEdge);
+            AssertBorders(s, "dialog-card", new Thickness(1));
+            AssertBorders(s, "uid-section-divider", topEdge);
+            AssertBorders(s, "resource-row-divider", topEdge);
+            AssertBorders(s, "PART_FooterBand", topEdge);
         });
         context.ViewModel.ResourcePanel.IsResourcePanelVisible = false;
 
         context.ViewModel.Operations.Uninstall.Open(UninstallSnapshot());
-        AssertAtEachScale(scale =>
-        {
-            AssertBorders(scale, "uninstall-divider");
-            AssertBorders(scale, "PART_FooterBand", topEdge);
-        });
+        AssertAtEachScale(s => { AssertBorders(s, "uninstall-divider"); AssertBorders(s, "PART_FooterBand", topEdge); });
         context.ViewModel.Operations.Uninstall.CloseCommand.Execute(null);
 
         context.ViewModel.Dialogs.ShowSetupWizard();
         var wizard = context.ViewModel.Dialogs.SetupWizard;
-        AssertAtEachScale(scale => Assert.Equal(6, AssertBorders(scale, "wizard-divider")));
+        AssertAtEachScale(s => Assert.Equal(6, AssertBorders(s, "wizard-divider")));
         wizard.NextCommand.Execute(null);
         wizard.NextCommand.Execute(null);
-        AssertAtEachScale(scale => Assert.Equal(3, AssertBorders(scale, "wizard-divider")));
+        AssertAtEachScale(s => Assert.Equal(3, AssertBorders(s, "wizard-divider")));
         AcceptAgreement(wizard);
         wizard.NextCommand.Execute(null);
-        wizard.GamePath = System.IO.Path.Combine(context.Directory.Path, "available-installation");
+        wizard.GamePath = Path.Combine(context.Directory.Path, "available-installation");
         await WaitForGamePathStatusAsync(wizard, SetupWizardGamePathStatus.AvailableForInstallation);
-        wizard.NextCommand.Execute(null);
-        wizard.NextCommand.Execute(null);
-        wizard.NextCommand.Execute(null);
+        for (var i = 0; i < 3; i++) wizard.NextCommand.Execute(null);
         Assert.True(wizard.IsLastStep);
         var summaryDividerCount = 2 + wizard.SummaryItems.Count(item => item.HasDivider);
-        AssertAtEachScale(scale => Assert.Equal(summaryDividerCount, AssertBorders(scale, "wizard-divider")));
+        AssertAtEachScale(s => Assert.Equal(summaryDividerCount, AssertBorders(s, "wizard-divider")));
 
         void AssertAtEachScale(Action<double> assertLayout)
         {
             foreach (var scale in scales)
             {
-                if (window.RenderScaling != scale)
-                {
-                    // A shown headless window drains layout and renders Skia frames
-                    // on every scaling change (~200 ms per switch here). Hiding
-                    // skips the renders; Show still runs the scaling-changed
-                    // layout pass, like a freshly shown surface.
-                    window.Hide();
-                    window.SetRenderScaling(scale);
-                    window.Show();
-                }
-                else
-                {
-                    Dispatcher.UIThread.RunJobs();
-                }
+                if (window.RenderScaling != scale) { window.Hide(); window.SetRenderScaling(scale); window.Show(); }
+                else context.Flush();
                 Assert.Equal(scale, window.RenderScaling);
                 assertLayout(scale);
             }
-
-            // Continue from the current DPI when the next surface becomes visible.
             Array.Reverse(scales);
         }
 
         int AssertBorders(double scale, string name, Thickness? thickness = null)
         {
-            var borders = window.GetVisualDescendants().OfType<Border>()
-                .Where(border => border.IsEffectivelyVisible && (border.Name == name || border.Classes.Contains(name)))
-                .ToArray();
+            var borders = context.All<Border>().Where(b => b.IsEffectivelyVisible && (b.Name == name || b.Classes.Contains(name))).ToArray();
             Assert.NotEmpty(borders);
             foreach (var border in borders)
             {
                 Assert.True(border.UseLayoutRounding, name);
-                if (thickness is { } expected)
-                {
-                    Assert.Equal(expected, border.BorderThickness);
-                }
-                else
-                {
-                    Assert.Equal(1d, border.Height);
-                }
+                if (thickness is { } expected) Assert.Equal(expected, border.BorderThickness);
+                else Assert.Equal(1d, border.Height);
 
                 var origin = border.TranslatePoint(default, window)!.Value;
                 foreach (var edge in new[] { origin.X, origin.Y, origin.X + border.Bounds.Width, origin.Y + border.Bounds.Height })
@@ -217,7 +163,6 @@ public sealed partial class MainWindowHeadlessTests
                     Assert.True(Math.Abs(pixel - Math.Round(pixel)) < 1e-6, $"{name}: edge {pixel} px at {scale:P0}");
                 }
             }
-
             return borders.Length;
         }
     }
@@ -228,17 +173,15 @@ public sealed partial class MainWindowHeadlessTests
         using var context = CreateContext();
         var row = new SettingRow { Title = "Language" };
         context.Window.Content = row;
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
+        context.ShowAndFlush();
 
-        var description = row.FindControl<TextBlock>("RowDescription");
-        Assert.NotNull(description);
+        var description = row.FindControl<TextBlock>("RowDescription")!;
         Assert.False(description.IsVisible);
         row.Description = "Explains a choice";
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         Assert.True(description.IsVisible);
         row.Description = string.Empty;
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         Assert.False(description.IsVisible);
     }
 
@@ -248,19 +191,16 @@ public sealed partial class MainWindowHeadlessTests
         using var context = CreateContext();
         var row = new SettingRow { Title = "Neutral strategy", Hint = "Seed follows the selected strategy." };
         context.Window.Content = row;
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
+        context.ShowAndFlush();
 
-        var hint = row.FindControl<TextBlock>("RowHint");
-        Assert.NotNull(hint);
-        // 默认开启：设置 Hint 不再需要显式设 IsHintVisible。
-        Assert.True(hint!.IsVisible);
+        var hint = row.FindControl<TextBlock>("RowHint")!;
+        Assert.True(hint.IsVisible);
         row.IsHintVisible = false;
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         Assert.False(hint.IsVisible);
         row.IsHintVisible = true;
         row.Hint = string.Empty;
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         Assert.False(hint.IsVisible);
     }
 
@@ -268,27 +208,19 @@ public sealed partial class MainWindowHeadlessTests
     public void Visual_SettingRow_NarrowThenWide_ReflowsWithoutChangingSelection()
     {
         using var context = CreateContext();
-        var select = new ComboBox
-        {
-            ItemsSource = new[] { "System", "Light", "Dark" },
-            SelectedIndex = 2,
-            Classes = { "setting-control" }
-        };
-        var row = new SettingRow { Title = "Theme", Description = "A longer description that must remain readable", Action = select };
+        var select = new ComboBox { ItemsSource = new[] { "System", "Light", "Dark" }, SelectedIndex = 2, Classes = { "setting-control" } };
+        var row = new SettingRow { Title = "Theme", Description = "A longer description that must remain readable", Action = select, Width = 360 };
         context.Window.Content = row;
-        context.Window.Show();
-        row.Width = 360;
-        Dispatcher.UIThread.RunJobs();
-        var action = row.FindControl<ContentPresenter>("ActionPresenter");
-        var title = row.FindControl<TextBlock>("RowTitle");
-        Assert.NotNull(action);
-        Assert.NotNull(title);
+        context.ShowAndFlush();
+
+        var action = row.FindControl<ContentPresenter>("ActionPresenter")!;
+        var title = row.FindControl<TextBlock>("RowTitle")!;
         Assert.Equal(1, Grid.GetRow(action));
         Assert.True(action.Bounds.Y >= title.Bounds.Bottom);
         Assert.True(action.Bounds.Right <= row.Bounds.Width);
 
         row.Width = 700;
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         Assert.Equal(0, Grid.GetRow(action));
         Assert.Equal(1, Grid.GetColumn(action));
         Assert.Equal(2, select.SelectedIndex);
@@ -300,14 +232,11 @@ public sealed partial class MainWindowHeadlessTests
         {
             var cases = new TheoryData<string, double, bool>();
             foreach (var copyState in new[] { "title", "description", "hint" })
-            {
                 foreach (var scale in new[] { 1d, 1.5d })
                 {
                     cases.Add(copyState, scale, false);
                     cases.Add(copyState, scale, true);
                 }
-            }
-
             return cases;
         }
     }
@@ -317,53 +246,39 @@ public sealed partial class MainWindowHeadlessTests
     public void Visual_SettingRow_StackedActionKeepsBottomInsetAcrossReflow(string copyState, double scale, bool groupedAction)
     {
         using var context = CreateContext();
-        var select = new ComboBox
-        {
-            ItemsSource = new[] { "System", "Light", "Dark" },
-            SelectedIndex = 2,
-            Classes = { "setting-control" }
-        };
+        var select = new ComboBox { ItemsSource = new[] { "System", "Light", "Dark" }, SelectedIndex = 2, Classes = { "setting-control" } };
         var button = new Button { Content = "Choose Image", Classes = { "flat-action" } };
         Control action = groupedAction
-            ? new WrapPanel
-            {
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                Children = { button, new Button { Content = "Choose Folder", Classes = { "flat-action" } } }
-            }
+            ? new WrapPanel { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Children = { button, new Button { Content = "Choose Folder", Classes = { "flat-action" } } } }
             : select;
         var row = new SettingRow
         {
-            Width = 700,
-            Title = "Theme",
+            Width = 700, Title = "Theme",
             Description = copyState == "title" ? null : "Choose how the launcher looks. This explanation must remain readable when the row becomes narrow.",
             Hint = "This additional hint appears for the selected option and must also wrap without clipping.",
-            IsHintVisible = copyState == "hint",
-            Action = action
+            IsHintVisible = copyState == "hint", Action = action
         };
         var nextRow = new SettingRow { Title = "Next setting" };
         context.Window.Content = new StackPanel { Children = { row, nextRow } };
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
+        context.ShowAndFlush();
         using var typography = new TypographyScaleSnapshot(context.Window, scale);
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
+
         var presenter = row.FindControl<ContentPresenter>("ActionPresenter")!;
         var copy = row.FindControl<TextBlock>("RowTitle")!.GetVisualAncestors().OfType<StackPanel>().First();
         var divider = nextRow.FindControl<Border>("TopDivider")!;
         Control focusTarget = groupedAction ? button : select;
         Assert.True(focusTarget.Focus(NavigationMethod.Tab));
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         var horizontalHeight = row.Bounds.Height;
 
         foreach (var width in new[] { 360, 700, 360 })
         {
             row.Width = width;
-            Dispatcher.UIThread.RunJobs();
+            context.Flush();
             Assert.Same(action, presenter.Content);
             Assert.True(focusTarget.IsFocused);
-            if (!groupedAction)
-            {
-                Assert.Equal(2, select.SelectedIndex);
-            }
+            if (!groupedAction) Assert.Equal(2, select.SelectedIndex);
             var actionPosition = action.TranslatePoint(default, row)!.Value;
             if (width == 700)
             {
@@ -375,13 +290,12 @@ public sealed partial class MainWindowHeadlessTests
 
             Assert.Equal(1, Grid.GetRow(presenter));
             var actionBottom = action.GetVisualDescendants().Prepend(action).OfType<Control>()
-                .Where(control => control.IsEffectivelyVisible && control is Button or ComboBox)
-                .Max(control => control.TranslatePoint(default, row)!.Value.Y + control.Bounds.Height);
-            var dividerTop = divider.TranslatePoint(default, row)!.Value.Y;
+                .Where(c => c.IsEffectivelyVisible && c is Button or ComboBox)
+                .Max(c => c.TranslatePoint(default, row)!.Value.Y + c.Bounds.Height);
             var expectedInset = copy.Margin.Bottom;
             Assert.True(expectedInset > 0);
             Assert.InRange(row.Bounds.Height - actionBottom, expectedInset - 1, expectedInset + 1);
-            Assert.InRange(dividerTop - actionBottom, expectedInset - 1, expectedInset + 1);
+            Assert.InRange(divider.TranslatePoint(default, row)!.Value.Y - actionBottom, expectedInset - 1, expectedInset + 1);
         }
     }
 
@@ -390,12 +304,11 @@ public sealed partial class MainWindowHeadlessTests
         get
         {
             var cases = new TheoryData<string, bool>();
-            foreach (var language in new[] { LauncherLanguages.English, LauncherLanguages.SimplifiedChinese, LauncherLanguages.TraditionalChinese, LauncherLanguages.Japanese })
+            foreach (var lang in new[] { LauncherLanguages.English, LauncherLanguages.SimplifiedChinese, LauncherLanguages.TraditionalChinese, LauncherLanguages.Japanese })
             {
-                cases.Add(language, false);
-                cases.Add(language, true);
+                cases.Add(lang, false);
+                cases.Add(lang, true);
             }
-
             return cases;
         }
     }
@@ -407,37 +320,30 @@ public sealed partial class MainWindowHeadlessTests
         var theme = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
         using var variant = ThemeVariantSnapshot.Capture(theme);
         using var context = CreateContext();
-        var window = context.Window;
         var sizes = new[] { (Width: 1300, Height: 754), (Width: 1024, Height: 640) };
-        window.Width = sizes[0].Width;
-        window.Height = sizes[0].Height;
+        context.SetSize(sizes[0].Width, sizes[0].Height);
         context.ViewModel.Shell.ApplyLanguage(language, hasSnapshot: false);
         context.Provider.GetRequiredService<ThemeApplier>().ApplyScheme(Color.Parse("#2E7DF6"), isDark: isDark);
         OpenSettings(context);
-        Assert.Equal(theme, window.ActualThemeVariant);
-        var overlay = window.GetVisualDescendants().OfType<MainWindowSettingsOverlay>().Single();
+        Assert.Equal(theme, context.Window.ActualThemeVariant);
+
+        var overlay = context.Single<MainWindowSettingsOverlay>();
         foreach (var (category, sectionType) in SettingsSections)
         {
             context.ViewModel.Settings.SelectedCategory = category;
-            Dispatcher.UIThread.RunJobs();
-            var section = Assert.Single(overlay.GetVisualDescendants().OfType<UserControl>(),
-                control => control.GetType() == sectionType && control.IsEffectivelyVisible);
+            context.Flush();
+            var section = Assert.Single(overlay.GetVisualDescendants().OfType<UserControl>(), c => c.GetType() == sectionType && c.IsEffectivelyVisible);
 
-            // Keep the section realized while exercising every font size and window size.
             foreach (var scale in new[] { 1d, 1.25, 1.5 })
             {
-                using var typography = new TypographyScaleSnapshot(window, scale);
+                using var typography = new TypographyScaleSnapshot(context.Window, scale);
                 foreach (var (width, height) in sizes)
                 {
-                    window.Width = width;
-                    window.Height = height;
-                    Dispatcher.UIThread.RunJobs();
-                    Assert.Equal(new Size(width, height), window.ClientSize);
-                    AssertSettingsLayout(overlay, section, scale,
-                        $"{category}, {width}×{height}, scale {scale}");
+                    context.SetSize(width, height);
+                    context.Flush();
+                    Assert.Equal(new Size(width, height), context.Window.ClientSize);
+                    AssertSettingsLayout(overlay, section, scale, $"{category}, {width}×{height}, scale {scale}");
                 }
-
-                // Start the next scale at the current size so applying it needs no extra resize.
                 Array.Reverse(sizes);
             }
         }
@@ -446,11 +352,10 @@ public sealed partial class MainWindowHeadlessTests
     private static void AssertSettingsLayout(MainWindowSettingsOverlay overlay, UserControl section, double scale, string scenario)
     {
         var footerActions = overlay.GetVisualDescendants().OfType<Button>()
-            .Where(button => button.IsEffectivelyVisible && button.Classes.Contains("dialog-action"))
-            .ToArray();
+            .Where(b => b.IsEffectivelyVisible && b.Classes.Contains("dialog-action")).ToArray();
         Assert.Equal(2, footerActions.Length);
         Assert.Equal(footerActions[0].Bounds.Height, footerActions[1].Bounds.Height);
-        foreach (var row in section.GetVisualDescendants().OfType<SettingRow>().Where(row => row.IsEffectivelyVisible))
+        foreach (var row in section.GetVisualDescendants().OfType<SettingRow>().Where(r => r.IsEffectivelyVisible))
         {
             var title = row.FindControl<TextBlock>("RowTitle")!;
             var action = row.FindControl<ContentPresenter>("ActionPresenter")!;
@@ -458,21 +363,14 @@ public sealed partial class MainWindowHeadlessTests
             var copy = title.GetVisualAncestors().OfType<StackPanel>().First();
             Assert.True(copy.Bounds.Width > 0, $"{scenario}: {row.Title}");
             Assert.True(action.Bounds.Right <= row.Bounds.Width + 1, $"{scenario}: {row.Title} action overflows");
-            foreach (var control in action.GetVisualDescendants().OfType<Control>().Where(control =>
-                         control.IsEffectivelyVisible && control is Button or ComboBox or TextBox or ToggleSwitch))
+            foreach (var control in action.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c is Button or ComboBox or TextBox or ToggleSwitch))
             {
-                var point = control.TranslatePoint(default, row);
-                Assert.NotNull(point);
-                Assert.True(point.Value.X >= -1 && point.Value.X + control.Bounds.Width <= row.Bounds.Width + 1,
-                    $"{scenario}: {row.Title} {control.GetType().Name} overflows");
+                var pt = control.TranslatePoint(default, row)!.Value;
+                Assert.True(pt.X >= -1 && pt.X + control.Bounds.Width <= row.Bounds.Width + 1, $"{scenario}: {row.Title} {control.GetType().Name} overflows");
             }
-            Assert.True(
-                Grid.GetRow(action) == 1 ? action.Bounds.Top >= copy.Bounds.Bottom : action.Bounds.Left >= copy.Bounds.Right,
-                $"{scenario}: {row.Title} overlaps");
-            foreach (var text in copy.Children.OfType<TextBlock>().Where(text => text.IsVisible))
-            {
+            Assert.True(Grid.GetRow(action) == 1 ? action.Bounds.Top >= copy.Bounds.Bottom : action.Bounds.Left >= copy.Bounds.Right, $"{scenario}: {row.Title} overlaps");
+            foreach (var text in copy.Children.OfType<TextBlock>().Where(t => t.IsVisible))
                 Assert.True(text.TextLayout.Height <= text.Bounds.Height + 1, $"{scenario}: {text.Text} is clipped");
-            }
         }
     }
 
@@ -482,13 +380,12 @@ public sealed partial class MainWindowHeadlessTests
         using var variant = ThemeVariantSnapshot.Capture(ThemeVariant.Dark);
         using var context = CreateContext();
         PrepareGoldenWindow(context, ThemeVariant.Dark);
-        context.Window.Width = 1024;
-        context.Window.Height = 640;
+        context.SetSize(1024, 640);
         context.ViewModel.Shell.ApplyLanguage(LauncherLanguages.SimplifiedChinese, hasSnapshot: false);
         context.Provider.GetRequiredService<ThemeApplier>().ApplyScheme(Color.Parse("#2E7DF6"), isDark: true);
         OpenSettings(context);
         using var typography = new TypographyScaleSnapshot(context.Window, 1.5);
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         GoldenScreenshot.Compare(context.Window, "settings-dark-zh-scaled");
     }
 
@@ -498,22 +395,19 @@ public sealed partial class MainWindowHeadlessTests
         using var variant = ThemeVariantSnapshot.Capture(ThemeVariant.Dark);
         using var context = CreateContext();
         PrepareGoldenWindow(context, ThemeVariant.Dark);
-        context.Window.Width = 1024;
-        context.Window.Height = 640;
-        OpenSettings(context);
-        context.ViewModel.Settings.SelectedCategory = SettingsCategoryCodes.Appearance;
-        context.ViewModel.Settings.Editor.Current.ThemeMode = ThemeModes.Dark;
-        context.ViewModel.Settings.Appearance.SelectedCustomThemeColor = Color.Parse("#00FF00");
-        context.ViewModel.Settings.Editor.Current.ThemeColorMode = ThemeColorModes.Custom;
-        context.ViewModel.Settings.Editor.Current.ThemeColorVariant = ThemeColorVariants.Fidelity;
-        context.ViewModel.Settings.Editor.Current.NeutralColorStrategy = NeutralColorStrategies.SeedFollowing;
-        context.Provider.GetRequiredService<ThemeApplier>().ApplyScheme(Color.Parse("#00FF00"), ThemeColorVariants.Fidelity,
-            isDark: true, neutralStrategy: NeutralColorStrategies.SeedFollowing);
-        Dispatcher.UIThread.RunJobs();
+        context.SetSize(1024, 640);
+        OpenSettings(context, SettingsCategoryCodes.Appearance);
+        var settings = context.ViewModel.Settings;
+        settings.Editor.Current.ThemeMode = ThemeModes.Dark;
+        settings.Appearance.SelectedCustomThemeColor = Color.Parse("#00FF00");
+        settings.Editor.Current.ThemeColorMode = ThemeColorModes.Custom;
+        settings.Editor.Current.ThemeColorVariant = ThemeColorVariants.Fidelity;
+        settings.Editor.Current.NeutralColorStrategy = NeutralColorStrategies.SeedFollowing;
+        context.Provider.GetRequiredService<ThemeApplier>().ApplyScheme(Color.Parse("#00FF00"), ThemeColorVariants.Fidelity, isDark: true, neutralStrategy: NeutralColorStrategies.SeedFollowing);
+        context.Flush();
         using var typography = new TypographyScaleSnapshot(context.Window, 1.5);
-        Dispatcher.UIThread.RunJobs();
-        Assert.All(context.Window.GetVisualDescendants().OfType<SettingRow>().Where(row => row.IsEffectivelyVisible),
-            row => Assert.Equal(21, row.FindControl<TextBlock>("RowTitle")!.FontSize));
+        context.Flush();
+        Assert.All(context.All<SettingRow>().Where(r => r.IsEffectivelyVisible), row => Assert.Equal(21, row.FindControl<TextBlock>("RowTitle")!.FontSize));
         GoldenScreenshot.Compare(context.Window, "settings-appearance-dynamic-dark-scaled");
     }
 
@@ -522,9 +416,8 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = CreateContext();
         PrepareUninstallGolden(context);
-        Dispatcher.UIThread.RunJobs();
-        var detail = context.Window.GetVisualDescendants().OfType<TextBlock>()
-            .Single(text => text.Text == context.ViewModel.Operations.Uninstall.ScopeDetailText);
+        context.Flush();
+        var detail = context.Single<TextBlock>(t => t.Text == context.ViewModel.Operations.Uninstall.ScopeDetailText);
         Assert.Equal(TextWrapping.Wrap, detail.TextWrapping);
         Assert.True(detail.TextLayout.TextLines.Count > 1);
         Assert.True(detail.TextLayout.Width <= detail.Bounds.Width + 1);
@@ -541,41 +434,38 @@ public sealed partial class MainWindowHeadlessTests
     public void Visual_LoadedOperationMetadata_StaysInsideWindow(string mode, double scale)
     {
         using var context = CreateContext();
-        context.Window.Width = scale > 1 ? 1024 : 1300;
-        context.Window.Height = scale > 1 ? 640 : 754;
+        context.SetSize(scale > 1 ? 1024 : 1300, scale > 1 ? 640 : 754);
         context.ViewModel.IsMotionReduced = true;
-        context.ViewModel.Operations.PanelMode = mode switch
+        var ops = context.ViewModel.Operations;
+        var shell = context.ViewModel.Shell;
+        ops.PanelMode = mode switch
         {
             "install" => GameOperationPanelMode.Install,
             "control" => GameOperationPanelMode.Control,
             "progress" => GameOperationPanelMode.Progress,
             _ => throw new ArgumentOutOfRangeException(nameof(mode))
         };
-        context.ViewModel.Shell.DiskSpaceText = "Required 38.5 GB / Available 128.6 GB";
-        context.ViewModel.Shell.NetworkText = "Network: connected (automatic system proxy)";
-        context.ViewModel.Shell.DownloadSourceText = "Download source: Official";
-        context.ViewModel.Shell.VersionText = "Version: 1.92.382472";
-        context.ViewModel.Shell.LaunchCheckText = "Launch verification: local manifest";
-        context.ViewModel.Shell.PathText = @"D:\Games\BlueArchive_JP";
-        context.ViewModel.Operations.ProgressTitle = "Downloading";
-        context.ViewModel.Operations.ProgressDetail = "Processed files: 19000 / 38472";
-        context.ViewModel.Operations.ProgressSpeed = "Download speed: 24.8 MB/s";
-        context.ViewModel.Operations.ProgressSize = "Downloaded: 18.5 GB / 38.5 GB";
-        context.ViewModel.Operations.ProgressEstimated = "Time remaining: 2 hours 15 minutes";
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
+        shell.DiskSpaceText = "Required 38.5 GB / Available 128.6 GB";
+        shell.NetworkText = "Network: connected (automatic system proxy)";
+        shell.DownloadSourceText = "Download source: Official";
+        shell.VersionText = "Version: 1.92.382472";
+        shell.LaunchCheckText = "Launch verification: local manifest";
+        shell.PathText = @"D:\Games\BlueArchive_JP";
+        ops.ProgressTitle = "Downloading";
+        ops.ProgressDetail = "Processed files: 19000 / 38472";
+        ops.ProgressSpeed = "Download speed: 24.8 MB/s";
+        ops.ProgressSize = "Downloaded: 18.5 GB / 38.5 GB";
+        ops.ProgressEstimated = "Time remaining: 2 hours 15 minutes";
+        context.ShowAndFlush();
         using var typography = new TypographyScaleSnapshot(context.Window, scale);
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
+
         var samples = new[]
         {
-            context.ViewModel.Shell.DiskSpaceText, context.ViewModel.Shell.NetworkText,
-            context.ViewModel.Shell.DownloadSourceText, context.ViewModel.Shell.VersionText,
-            context.ViewModel.Shell.LaunchCheckText, context.ViewModel.Operations.ProgressDetail,
-            context.ViewModel.Operations.ProgressSpeed, context.ViewModel.Operations.ProgressSize,
-            context.ViewModel.Operations.ProgressEstimated
+            shell.DiskSpaceText, shell.NetworkText, shell.DownloadSourceText, shell.VersionText, shell.LaunchCheckText,
+            ops.ProgressDetail, ops.ProgressSpeed, ops.ProgressSize, ops.ProgressEstimated
         };
-        var metadata = context.Window.GetVisualDescendants().OfType<TextBlock>()
-            .Where(text => text.IsEffectivelyVisible && samples.Contains(text.Text)).ToArray();
+        var metadata = context.All<TextBlock>().Where(t => t.IsEffectivelyVisible && samples.Contains(t.Text)).ToArray();
         Assert.NotEmpty(metadata);
         foreach (var text in metadata)
         {
@@ -583,4 +473,7 @@ public sealed partial class MainWindowHeadlessTests
             Assert.True(text.TextLayout.Width <= text.Bounds.Width + 1, $"{mode}: {text.Text} is clipped");
         }
     }
+
+    private static double CenterY(Control control, Visual relativeTo) =>
+        control.TranslatePoint(default, relativeTo)!.Value.Y + control.Bounds.Height / 2;
 }
