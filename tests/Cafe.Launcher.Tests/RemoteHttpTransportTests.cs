@@ -10,136 +10,84 @@ namespace Cafe.Launcher.Tests;
 
 public sealed partial class RemoteHttpTransportTests
 {
-    // ---- Redirect / send semantics (migrated from RemoteHttpUrlValidatorTests) ----
+    private static readonly Uri StartUri = new("https://example.test/start");
+    private static readonly Uri DataUri = new("https://example.test/data");
+    private static readonly Uri ImageUri = new("https://example.test/image.png");
+    private static readonly Uri ManifestUri = new("https://example.test/manifest");
+
+    // ---- Redirect / proxy / Fake-IP semantics ----
 
     [Fact]
     public async Task GetStreamAsync_WhenRedirectTargetsLocalhost_BlocksBeforeSecondRequest()
     {
         var handler = ScriptedHandler.RedirectTo(new Uri("http://localhost/private"));
-        var transport = CreateTransport(handler);
-
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => transport.GetStreamAsync(new Uri("http://example.test/start")));
-
+            () => CreateTransport(handler).GetStreamAsync(new Uri("http://example.test/start")));
         Assert.Equal(1, handler.RequestCount);
     }
 
     [Fact]
     public async Task GetStreamAsync_WhenConnectionRoutesThroughProxy_SkipsLocalDnsResolution()
     {
-        var validator = new RemoteHttpUrlValidator(
-            static (_, _) => throw new InvalidOperationException("DNS must not be resolved."));
-        var transport = CreateTransport(
-            ScriptedHandler.AlwaysOk(),
-            validator: validator,
-            connectionProxy: StubProxy.Routing);
-
-        using var body = (await transport.GetStreamAsync(new Uri("https://example.test/start"))).Content;
-
+        var validator = new RemoteHttpUrlValidator(static (_, _) => throw new InvalidOperationException("DNS must not be resolved."));
+        var transport = CreateTransport(ScriptedHandler.AlwaysOk(), validator: validator, connectionProxy: StubProxy.Routing);
+        using var body = (await transport.GetStreamAsync(StartUri)).Content;
         Assert.True(body.CanRead);
     }
 
     [Fact]
     public async Task GetStreamAsync_WhenConnectionProxyBypassesUri_RunsLocalDnsValidation()
     {
-        // 守卫（AUD-NET-002）：代理模式在目标被旁路（或 GetProxy 返回原 URI）时
-        // 实际是本机直连，必须保留 URL 校验器的本地 DNS 私网解析，而不是按
-        // 设置枚举一刀切跳过。
         var resolvedHosts = new List<string>();
         var validator = new RemoteHttpUrlValidator((host, _) =>
         {
             resolvedHosts.Add(host);
             return Task.FromResult(new[] { IPAddress.Parse("93.184.216.34") });
         });
-        var transport = CreateTransport(
-            ScriptedHandler.AlwaysOk(),
-            validator: validator,
-            connectionProxy: StubProxy.Bypassing);
-
-        using var body = (await transport.GetStreamAsync(new Uri("https://example.test/start"))).Content;
-
+        var transport = CreateTransport(ScriptedHandler.AlwaysOk(), validator: validator, connectionProxy: StubProxy.Bypassing);
+        using var body = (await transport.GetStreamAsync(StartUri)).Content;
         Assert.Equal(["example.test"], resolvedHosts);
     }
 
-    [Fact]
-    public async Task GetStreamAsync_WhenDirectConnectionFailsOverFakeIpDns_AnnotatesException()
+    [Theory]
+    [InlineData("198.18.0.7", null, "connection refused", true)]
+    [InlineData("fc00::1", "bypass", "host unreachable", true)]
+    [InlineData("198.18.0.7", "routing", "proxy unreachable", false)]
+    public async Task GetStreamAsync_WhenFailingOverFakeIpDns_AnnotatesOnlyDirectFailures(
+        string resolvedIp, string? proxyKind, string errorMessage, bool expectedMarker)
     {
-        // 适配 Clash Fake-IP（含 mihomo fake-ip-range6 的 ULA 段）：直连路径把 fake-ip
-        // 应答拿去直拨，失败时在异常上钉 Fake-IP DNS 标记——类型与消息保持不变，由
-        // 表示层换成针对性指引。TUN 接管的 fake-ip 能直拨成功，所以只在真失败时标注。
-        var validator = new RemoteHttpUrlValidator(
-            static (_, _) => Task.FromResult(new[] { IPAddress.Parse("198.18.0.7") }));
+        IWebProxy? proxy = proxyKind switch
+        {
+            "bypass" => StubProxy.Bypassing,
+            "routing" => StubProxy.Routing,
+            _ => null
+        };
         var transport = CreateTransport(
-            new ScriptedHandler(ScriptedHandler.Fail(new HttpRequestException("connection refused"))),
-            validator: validator);
+            new ScriptedHandler(ScriptedHandler.Fail(new HttpRequestException(errorMessage))),
+            validator: ValidatorFor(resolvedIp),
+            connectionProxy: proxy);
 
-        var exception = await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetStreamAsync(new Uri("https://example.test/start")));
-
-        Assert.True(RemoteHttpRequestService.HasFakeIpDnsMarker(exception));
-    }
-
-    [Fact]
-    public async Task GetStreamAsync_WhenProxyLeaseDegradesToDirectAndFailsOverFakeIpDns_AnnotatesException()
-    {
-        // 系统代理 bypass 命中目标时租约退化为本机直连——标注照样生效。
-        var validator = new RemoteHttpUrlValidator(
-            static (_, _) => Task.FromResult(new[] { IPAddress.Parse("fc00::1") }));
-        var transport = CreateTransport(
-            new ScriptedHandler(ScriptedHandler.Fail(new HttpRequestException("host unreachable"))),
-            validator: validator,
-            connectionProxy: StubProxy.Bypassing);
-
-        var exception = await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetStreamAsync(new Uri("https://example.test/start")));
-
-        Assert.True(RemoteHttpRequestService.HasFakeIpDnsMarker(exception));
-    }
-
-    [Fact]
-    public async Task GetStreamAsync_WhenConnectionEgressesThroughProxyAndFails_DoesNotAnnotate()
-    {
-        // 代理出口的 DNS 由代理端完成，本机解析未发生——失败与 Fake-IP 无关，不得标注。
-        var validator = new RemoteHttpUrlValidator(
-            static (_, _) => Task.FromResult(new[] { IPAddress.Parse("198.18.0.7") }));
-        var transport = CreateTransport(
-            new ScriptedHandler(ScriptedHandler.Fail(new HttpRequestException("proxy unreachable"))),
-            validator: validator,
-            connectionProxy: StubProxy.Routing);
-
-        var exception = await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetStreamAsync(new Uri("https://example.test/start")));
-
-        Assert.False(RemoteHttpRequestService.HasFakeIpDnsMarker(exception));
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => transport.GetStreamAsync(StartUri));
+        Assert.Equal(expectedMarker, RemoteHttpRequestService.HasFakeIpDnsMarker(exception));
     }
 
     [Fact]
     public async Task GetStreamAsync_WhenDirectConnectionSucceedsOverFakeIpDns_DoesNotThrow()
     {
-        var validator = new RemoteHttpUrlValidator(
-            static (_, _) => Task.FromResult(new[] { IPAddress.Parse("198.18.0.7") }));
-        var transport = CreateTransport(ScriptedHandler.AlwaysOk(), validator: validator);
-
-        using var body = (await transport.GetStreamAsync(new Uri("https://example.test/start"))).Content;
-
+        var transport = CreateTransport(ScriptedHandler.AlwaysOk(), validator: ValidatorFor("198.18.0.7"));
+        using var body = (await transport.GetStreamAsync(StartUri)).Content;
         Assert.True(body.CanRead);
     }
 
     [Fact]
     public async Task GetStreamAsync_WhenCallerCancelsOverFakeIpDns_DoesNotAnnotate()
     {
-        // 调用方主动取消不是网络失败，不属于 Fake-IP 指引的适用范围。
-        var validator = new RemoteHttpUrlValidator(
-            static (_, _) => Task.FromResult(new[] { IPAddress.Parse("198.18.0.7") }));
-        var transport = CreateTransport(
-            new ScriptedHandler(ScriptedHandler.Cancel()),
-            validator: validator);
+        var transport = CreateTransport(new ScriptedHandler(ScriptedHandler.Cancel()), validator: ValidatorFor("198.18.0.7"));
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
         var exception = await Assert.ThrowsAsync<OperationCanceledException>(
-            () => transport.GetStreamAsync(new Uri("https://example.test/start"), cancellationToken: cts.Token));
-
+            () => transport.GetStreamAsync(StartUri, cancellationToken: cts.Token));
         Assert.False(RemoteHttpRequestService.HasFakeIpDnsMarker(exception));
     }
 
@@ -147,14 +95,8 @@ public sealed partial class RemoteHttpTransportTests
     public async Task GetStreamAsync_WhenResponseIsNotRedirect_ReturnsFirstResponse()
     {
         var handler = ScriptedHandler.AlwaysOk();
-        var transport = CreateTransport(handler);
-
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/start"));
-        using var body = remote.Content;
-        var buffer = new Memory<byte>(new byte[16]);
-        var read = await body.ReadAsync(buffer);
-
-        Assert.Equal(0, read);
+        using var body = (await CreateTransport(handler).GetStreamAsync(StartUri)).Content;
+        Assert.Equal(0, await body.ReadAsync(new Memory<byte>(new byte[16])));
         Assert.Equal(1, handler.RequestCount);
     }
 
@@ -162,218 +104,104 @@ public sealed partial class RemoteHttpTransportTests
     public async Task GetStreamAsync_WhenClientPrefersHttp2_AppliesPreferenceToManualRequest()
     {
         var handler = ScriptedHandler.AlwaysOk();
-        var transport = CreateTransport(
-            handler,
-            configureClient: client =>
-            {
-                client.DefaultRequestVersion = HttpVersion.Version20;
-                client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
-            });
+        var transport = CreateTransport(handler, configureClient: client =>
+        {
+            client.DefaultRequestVersion = HttpVersion.Version20;
+            client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
+        });
 
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/start"));
-        using var body = remote.Content;
-
+        using var body = (await transport.GetStreamAsync(StartUri)).Content;
         Assert.Equal(HttpVersion.Version20, handler.RequestVersion);
         Assert.Equal(HttpVersionPolicy.RequestVersionOrLower, handler.RequestVersionPolicy);
     }
 
-    [Fact]
-    public async Task GetStreamAsync_WhenRedirectIsRelative_FollowsRedirect()
+    [Theory]
+    [InlineData(HttpStatusCode.Redirect)]
+    [InlineData(HttpStatusCode.Moved)]
+    [InlineData(HttpStatusCode.RedirectMethod)]
+    [InlineData(HttpStatusCode.TemporaryRedirect)]
+    [InlineData(HttpStatusCode.PermanentRedirect)]
+    public async Task GetStreamAsync_WhenRedirectUsesSupportedStatusCode_FollowsRelativeRedirect(HttpStatusCode statusCode)
     {
-        var handler = ScriptedHandler.RedirectTo(new Uri("/final", UriKind.Relative), thenOk: true);
-        var transport = CreateTransport(handler);
-
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/start"));
-        using var body = remote.Content;
-
-        Assert.Equal(
-            ["https://example.test/start", "https://example.test/final"],
-            handler.RequestUris);
+        var handler = ScriptedHandler.RedirectTo(new Uri("/final", UriKind.Relative), statusCode, thenOk: true);
+        using var body = (await CreateTransport(handler).GetStreamAsync(StartUri)).Content;
+        Assert.Equal(["https://example.test/start", "https://example.test/final"], handler.RequestUris);
     }
 
-    [Fact]
-    public async Task GetStreamAsync_WhenRedirectHasNoLocation_Throws()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetStreamAsync_WhenRedirectHasNoLocationOrDowngradesScheme_Throws(bool downgradeScheme)
     {
-        var transport = CreateTransport(new ScriptedHandler(ScriptedHandler.Status(HttpStatusCode.Redirect)));
+        var handler = downgradeScheme
+            ? ScriptedHandler.RedirectTo(new Uri("http://example.test/final"))
+            : new ScriptedHandler(ScriptedHandler.Status(HttpStatusCode.Redirect));
 
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetStreamAsync(new Uri("https://example.test/start")));
-    }
-
-    [Fact]
-    public async Task GetStreamAsync_WhenRedirectDowngradesHttpsToHttp_Throws()
-    {
-        var transport = CreateTransport(ScriptedHandler.RedirectTo(new Uri("http://example.test/final")));
-
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetStreamAsync(new Uri("https://example.test/start")));
+        await Assert.ThrowsAsync<HttpRequestException>(() => CreateTransport(handler).GetStreamAsync(StartUri));
     }
 
     [Fact]
     public async Task GetStreamAsync_WhenRedirectLimitIsExceeded_ThrowsAfterSixRequests()
     {
         var handler = ScriptedHandler.EndlessRedirect();
-        var transport = CreateTransport(handler);
-
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetStreamAsync(new Uri("https://example.test/start")));
-
+        await Assert.ThrowsAsync<HttpRequestException>(() => CreateTransport(handler).GetStreamAsync(StartUri));
         Assert.Equal(6, handler.RequestCount);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Moved)]
-    [InlineData(HttpStatusCode.RedirectMethod)]
-    [InlineData(HttpStatusCode.TemporaryRedirect)]
-    [InlineData(HttpStatusCode.PermanentRedirect)]
-    public async Task GetStreamAsync_WhenRedirectUsesSupportedStatusCode_FollowsRedirect(HttpStatusCode statusCode)
+    [InlineData(null, false, false)]
+    [InlineData("https://example.test/start", true, false)]
+    [InlineData("https://example.test/start", false, false)]
+    [InlineData("http://proxy.example.invalid:8080", false, true)]
+    public void EgressesThroughProxy_ClassifiesProxyRouting(string? viaUri, bool bypassed, bool expected)
     {
-        var handler = ScriptedHandler.RedirectTo(new Uri("/final", UriKind.Relative), statusCode, thenOk: true);
-        var transport = CreateTransport(handler);
+        IWebProxy? proxy = viaUri is null ? null : new StubProxy(bypassed, new Uri(viaUri));
+        Assert.Equal(expected, RemoteHttpRequestService.EgressesThroughProxy(proxy, StartUri));
+    }
 
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/start"));
-        using var body = remote.Content;
+    // ---- JSON & header / proxy-mode contract ----
 
-        Assert.Equal(
-            ["https://example.test/start", "https://example.test/final"],
-            handler.RequestUris);
+    [Theory]
+    [InlineData("""{"Name":"hello"}""", "hello")]
+    [InlineData("null", null)]
+    public async Task GetJsonAsync_WhenBodyIsValidOrJsonNull_ReturnsExpectedPayload(string body, string? expectedName)
+    {
+        var payload = await GetJsonAsync(CreateTransport(new ScriptedHandler(ScriptedHandler.Ok(body))));
+        Assert.Equal(expectedName, payload?.Name);
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void EgressesThroughProxy_WhenProxyBypassesOrRoutesToSameUri_UsesDirectConnection(
-        bool bypassed)
+    [InlineData("")]
+    [InlineData("<html>not json</html>")]
+    public async Task GetJsonAsync_WhenBodyIsEmptyOrMalformed_ThrowsJsonException(string body)
     {
-        var proxy = new StubProxy(
-            IsBypassed: bypassed,
-            Via: new Uri("https://example.test/start"));
-
-        var egressesThroughProxy = RemoteHttpRequestService.EgressesThroughProxy(
-            proxy,
-            new Uri("https://example.test/start"));
-
-        Assert.False(egressesThroughProxy);
+        var transport = CreateTransport(new ScriptedHandler(ScriptedHandler.Ok(body)));
+        await Assert.ThrowsAsync<JsonException>(() => GetJsonAsync(transport));
     }
 
-    [Fact]
-    public void EgressesThroughProxy_WhenProxyRoutesViaDifferentUri_EgressesThroughProxy()
-    {
-        var proxy = new StubProxy(
-            IsBypassed: false,
-            Via: new Uri("http://proxy.example.invalid:8080"));
-
-        var egressesThroughProxy = RemoteHttpRequestService.EgressesThroughProxy(
-            proxy,
-            new Uri("https://example.test/start"));
-
-        Assert.True(egressesThroughProxy);
-    }
-
-    [Fact]
-    public void EgressesThroughProxy_WhenProxyIsNull_UsesDirectConnection()
-    {
-        Assert.False(RemoteHttpRequestService.EgressesThroughProxy(
-            null,
-            new Uri("https://example.test/start")));
-    }
-
-    // ---- JSON contract ----
-
-    [Fact]
-    public async Task GetJsonAsync_WhenBodyIsValid_ReturnsDeserialized()
-    {
-        var transport = CreateTransport(
-            new ScriptedHandler(ScriptedHandler.Ok("""{"Name":"hello"}""")));
-
-        var payload = await transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload);
-
-        Assert.Equal("hello", payload?.Name);
-    }
-
-    [Fact]
-    public async Task GetJsonAsync_WhenBodyIsJsonNull_ReturnsNull()
-    {
-        // T? 的 null 语义仅覆盖 JSON 字面量 null；空体会按无效 JSON 抛出。
-        var transport = CreateTransport(
-            new ScriptedHandler(ScriptedHandler.Ok("null")));
-
-        var payload = await transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload);
-
-        Assert.Null(payload);
-    }
-
-    [Fact]
-    public async Task GetJsonAsync_WhenBodyIsEmpty_ThrowsJsonException()
-    {
-        var transport = CreateTransport(
-            new ScriptedHandler(ScriptedHandler.Ok("")));
-
-        await Assert.ThrowsAsync<JsonException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload));
-    }
-
-    [Fact]
-    public async Task GetJsonAsync_WhenBodyIsMalformed_ThrowsJsonException()
-    {
-        var transport = CreateTransport(
-            new ScriptedHandler(ScriptedHandler.Ok("<html>not json</html>")));
-
-        await Assert.ThrowsAsync<JsonException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload));
-    }
-
-    [Fact]
-    public async Task GetJsonAsync_WhenOptionsProvideProxyMode_OverridesResolvedMode()
+    [Theory]
+    [InlineData(ProxyModes.Direct, ProxyModes.Direct)]
+    [InlineData(null, ProxyModes.Auto)]
+    public async Task GetStreamAsync_UsesProxyModeOverrideWhenProvided(string? overrideMode, string expectedMode)
     {
         var leaseSource = new StubLeaseSource(ScriptedHandler.AlwaysOk());
         var transport = new RemoteHttpTransport(
             leaseSource.CreateLeaseFactory(),
             RemoteHttpUrlValidator.CreateForTesting(),
             ProxyModes.Auto);
+        var options = overrideMode is null ? null : new RemoteRequestOptions { ProxyMode = overrideMode };
 
-        var remote = await transport.GetStreamAsync(
-            new Uri("https://example.test/start"),
-            new RemoteRequestOptions { ProxyMode = ProxyModes.Direct });
-        using var body = remote.Content;
-
-        Assert.Equal([ProxyModes.Direct], leaseSource.RequestedProxyModes);
+        using var body = (await transport.GetStreamAsync(StartUri, options)).Content;
+        Assert.Equal([expectedMode], leaseSource.RequestedProxyModes);
     }
 
-    [Fact]
-    public async Task GetJsonAsync_WhenNoOverrideIsGiven_UsesResolvedMode()
-    {
-        var leaseSource = new StubLeaseSource(ScriptedHandler.AlwaysOk());
-        var transport = new RemoteHttpTransport(
-            leaseSource.CreateLeaseFactory(),
-            RemoteHttpUrlValidator.CreateForTesting(),
-            ProxyModes.Auto);
-
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/start"));
-        using var body = remote.Content;
-
-        Assert.Equal([ProxyModes.Auto], leaseSource.RequestedProxyModes);
-    }
-
-    /// <summary>
-    /// 代理租约真的把请求发到系统代理：这一条只有真开 socket 才能证明——上面的替身租约
-    /// 工厂只证明「传输层要了哪个代理模式」。回环监听器按明文 HTTP 代理应答绝对形式请求，
-    /// 于是整条路径（系统代理租约 → 出口经代理故跳过本地 DNS → 明文应答）在一个成功结果上
-    /// 收口，不靠失败重试来结束。系统代理下的资源面板请求此前由
-    /// <c>ResourcePanelApplySettings_WhenSystemProxyAndCafeSource_OpensPanelWithoutSourceConfirm</c>
-    /// 的同名用例顺带覆盖，那是它一次要等约 10 秒重试退避的原因。
-    /// </summary>
     [Fact]
     public async Task GetJsonAsync_WhenSystemProxyConfigured_DialsTheProxyAndReadsItsAnswer()
     {
         using var proxy = new LoopbackHttpProxy("""{"Name":"through-proxy"}""");
-        var proxySettings = new ProxySettingsService(
-            () => new SystemProxySettings($"http://127.0.0.1:{proxy.Port}", []));
+        var proxySettings = new ProxySettingsService(() => new SystemProxySettings($"http://127.0.0.1:{proxy.Port}", []));
         using var clientFactory = new HttpClientFactory(proxySettings);
-        var transport = new RemoteHttpTransport(
-            clientFactory,
-            new RemoteHttpUrlValidator(),
-            () => ProxyModes.System);
+        var transport = new RemoteHttpTransport(clientFactory, new RemoteHttpUrlValidator(), () => ProxyModes.System);
 
         var payload = await transport
             .GetJsonAsync(
@@ -383,129 +211,73 @@ public sealed partial class RemoteHttpTransportTests
             .WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Equal("through-proxy", payload?.Name);
-        // 绝对形式请求行：明文代理收到的是它，而不是 CONNECT 隧道。
-        Assert.StartsWith(
-            "GET http://api.bluearchive.cafe/status/list HTTP/1.1",
-            Assert.Single(proxy.RequestLines));
+        Assert.StartsWith("GET http://api.bluearchive.cafe/status/list HTTP/1.1", Assert.Single(proxy.RequestLines));
     }
 
     [Fact]
     public async Task GetJsonAsync_WhenConfigureRequestIsSet_AppliesHeadersOnEveryAttempt()
     {
-        // ConfigureRequest 必须每次尝试重新执行：API 授权头内嵌当前 Unix 时间，
-        // 重放旧请求等于发送过期签名。
         var attempt = 0;
         var handler = new ScriptedHandler(
             ScriptedHandler.Fail(new HttpRequestException("connection lost")),
             ScriptedHandler.Ok("""{"Name":"hello"}"""));
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 2,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Network,
-            ConfigureRequest = request => request.Headers.TryAddWithoutValidation(
+        var options = RetryOptions(
+            RemoteRetryScope.Network,
+            configureRequest: req => req.Headers.TryAddWithoutValidation(
                 "X-Test-Header",
-                Interlocked.Increment(ref attempt).ToString(System.Globalization.CultureInfo.InvariantCulture))
-        };
+                Interlocked.Increment(ref attempt).ToString(CultureInfo.InvariantCulture)));
 
-        var payload = await transport.GetJsonAsync(
-            new Uri("https://example.test/data"),
-            SampleJsonContext.Default.SamplePayload, options);
-
+        var payload = await GetJsonAsync(CreateTransport(handler), options: options);
         Assert.Equal("hello", payload?.Name);
         Assert.Equal(["1", "2"], handler.TestHeaderValues);
     }
 
-    [Fact]
-    public async Task GetStreamAsync_WhenRedirectLeavesInitialHost_StripsAuthorizationHeader()
+    [Theory]
+    [InlineData("https://other.example/final", false, "https://other.example/final", null)]
+    [InlineData("/final", true, "https://example.test/final", "AW test-signature")]
+    public async Task GetStreamAsync_WhenRedirecting_StripsAuthorizationOnlyAcrossHosts(
+        string location, bool isRelative, string expectedSecondUri, string? expectedSecondAuth)
     {
-        // AUD-SEC-003：.NET 的 HttpClient 在跨主机重定向时剥离 Authorization；
-        // 手写重定向循环必须保持同一约定——经 ConfigureRequest 逐跳重建的签名头
-        // 只允许交给初始授权方，不得跟随跨主机跳外泄。
-        var handler = ScriptedHandler.RedirectTo(new Uri("https://other.example/final"), thenOk: true);
-        var transport = CreateTransport(handler);
+        var handler = ScriptedHandler.RedirectTo(
+            new Uri(location, isRelative ? UriKind.Relative : UriKind.Absolute),
+            thenOk: true);
         var options = new RemoteRequestOptions
         {
-            ConfigureRequest = request => request.Headers.TryAddWithoutValidation(
-                "Authorization",
-                "AW test-signature")
+            ConfigureRequest = req => req.Headers.TryAddWithoutValidation("Authorization", "AW test-signature")
         };
 
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/start"), options);
-        using var body = remote.Content;
-
-        Assert.Equal(
-            ["https://example.test/start", "https://other.example/final"],
-            handler.RequestUris);
-        Assert.Equal(["AW test-signature", null], handler.AuthorizationHeaderValues);
-    }
-
-    [Fact]
-    public async Task GetStreamAsync_WhenRedirectStaysOnInitialHost_KeepsAuthorizationHeader()
-    {
-        var handler = ScriptedHandler.RedirectTo(new Uri("/final", UriKind.Relative), thenOk: true);
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            ConfigureRequest = request => request.Headers.TryAddWithoutValidation(
-                "Authorization",
-                "AW test-signature")
-        };
-
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/start"), options);
-        using var body = remote.Content;
-
-        Assert.Equal(2, handler.RequestUris.Count);
-        Assert.All(
-            handler.RequestUris,
-            uri => Assert.StartsWith("https://example.test/", uri, StringComparison.Ordinal));
-        Assert.Equal(
-            ["AW test-signature", "AW test-signature"],
-            handler.AuthorizationHeaderValues);
+        using var body = (await CreateTransport(handler).GetStreamAsync(StartUri, options)).Content;
+        Assert.Equal(["https://example.test/start", expectedSecondUri], handler.RequestUris);
+        Assert.Equal(["AW test-signature", expectedSecondAuth], handler.AuthorizationHeaderValues);
     }
 
     // ---- Retry policy ----
 
-    [Fact]
-    public async Task GetJsonAsync_WhenMaxAttemptsExceedsOneWithoutBackoff_Throws()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetJsonAsync_WhenRetryOptionsAreInconsistent_ThrowsArgumentException(bool scopeNoneWithBackoff)
     {
-        var transport = CreateTransport(ScriptedHandler.AlwaysOk());
-        var options = new RemoteRequestOptions { MaxAttempts = 2 };
+        var options = scopeNoneWithBackoff
+            ? RetryOptions(RemoteRetryScope.None)
+            : new RemoteRequestOptions { MaxAttempts = 2 };
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload, options));
-    }
-
-    [Fact]
-    public async Task GetJsonAsync_WhenScopeIsNoneWithMultipleAttempts_Throws()
-    {
-        var transport = CreateTransport(ScriptedHandler.AlwaysOk());
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 2,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.None
-        };
-
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload, options));
+            () => GetJsonAsync(CreateTransport(ScriptedHandler.AlwaysOk()), options: options));
     }
 
     [Fact]
     public async Task GetJsonAsync_WhenMaxAttemptsIsZero_Throws()
     {
         var transport = CreateTransport(ScriptedHandler.AlwaysOk());
-        var options = new RemoteRequestOptions { MaxAttempts = 0 };
-
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload, options));
+            () => GetJsonAsync(transport, options: new RemoteRequestOptions { MaxAttempts = 0 }));
     }
 
     [Fact]
     public async Task GetJsonAsync_WhenNetworkErrorThenSuccess_RetriesAndReleasesPerAttempt()
     {
-        var recordedDelays = new List<TimeSpan>();
+        var delays = new List<TimeSpan>();
         var leaseSource = new StubLeaseSource(new ScriptedHandler(
             ScriptedHandler.Fail(new HttpRequestException("connection lost")),
             ScriptedHandler.Ok("""{"Name":"hello"}""")));
@@ -513,118 +285,46 @@ public sealed partial class RemoteHttpTransportTests
             leaseSource.CreateLeaseFactory(),
             RemoteHttpUrlValidator.CreateForTesting(),
             ProxyModes.Direct,
-            delayAsync: (delay, _) =>
-            {
-                recordedDelays.Add(delay);
-                return Task.CompletedTask;
-            });
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 2,
-            Backoff = i => TimeSpan.FromMilliseconds(50 * (i + 1)),
-            RetryScope = RemoteRetryScope.Network
-        };
+            delayAsync: RecordDelays(delays));
+        var options = RetryOptions(RemoteRetryScope.Network, backoff: i => TimeSpan.FromMilliseconds(50 * (i + 1)));
 
-        var payload = await transport.GetJsonAsync(
-            new Uri("https://example.test/data"),
-            SampleJsonContext.Default.SamplePayload, options);
-
+        var payload = await GetJsonAsync(transport, options: options);
         Assert.Equal("hello", payload?.Name);
-        Assert.Equal([TimeSpan.FromMilliseconds(50)], recordedDelays);
-        // 每次尝试重新租约：重试绝不复用失败的连接。
+        Assert.Equal([TimeSpan.FromMilliseconds(50)], delays);
         Assert.Equal(2, leaseSource.LeaseCount);
     }
 
-    [Fact]
-    public async Task GetJsonAsync_WhenScopeIsNetworkAndServerFails_DoesNotRetry()
+    [Theory]
+    [InlineData(RemoteRetryScope.Network, HttpStatusCode.InternalServerError, 2)]
+    [InlineData(RemoteRetryScope.Network, HttpStatusCode.BadRequest, 3)]
+    [InlineData(RemoteRetryScope.Network, HttpStatusCode.NotFound, 3)]
+    [InlineData(RemoteRetryScope.Transient, HttpStatusCode.BadRequest, 3)]
+    [InlineData(RemoteRetryScope.Transient, HttpStatusCode.NotFound, 3)]
+    public async Task GetJsonAsync_WhenStatusIsNonRetryableForScope_DoesNotRetry(
+        RemoteRetryScope scope, HttpStatusCode statusCode, int maxAttempts)
     {
-        var handler = new ScriptedHandler(ScriptedHandler.Status(HttpStatusCode.InternalServerError));
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 2,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Network
-        };
+        var handler = new ScriptedHandler(ScriptedHandler.Status(statusCode));
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(
+            () => GetJsonAsync(CreateTransport(handler), options: RetryOptions(scope, maxAttempts)));
 
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload, options));
-
+        Assert.Equal(statusCode, exception.StatusCode);
         Assert.Equal(1, handler.RequestCount);
     }
 
     [Fact]
     public async Task GetJsonAsync_WhenScopeIsTransientAndServerRecovers_RetriesUntilSuccess()
     {
-        var recordedDelays = new List<TimeSpan>();
+        var delays = new List<TimeSpan>();
         var handler = new ScriptedHandler(
             ScriptedHandler.Status(HttpStatusCode.InternalServerError),
             ScriptedHandler.Status(HttpStatusCode.ServiceUnavailable),
             ScriptedHandler.Ok("""{"Name":"hello"}"""));
-        var transport = CreateTransport(
-            handler,
-            delayAsync: (delay, _) =>
-            {
-                recordedDelays.Add(delay);
-                return Task.CompletedTask;
-            });
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 3,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Transient
-        };
+        var transport = CreateTransport(handler, delayAsync: RecordDelays(delays));
 
-        var payload = await transport.GetJsonAsync(
-            new Uri("https://example.test/data"),
-            SampleJsonContext.Default.SamplePayload, options);
-
+        var payload = await GetJsonAsync(transport, options: RetryOptions(RemoteRetryScope.Transient, maxAttempts: 3));
         Assert.Equal("hello", payload?.Name);
         Assert.Equal(3, handler.RequestCount);
-        Assert.Equal(2, recordedDelays.Count);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.NotFound)]
-    public async Task GetJsonAsync_WhenScopeIsNetworkAndStatusIsClientError_DoesNotRetry(HttpStatusCode statusCode)
-    {
-        // AUD-NET-001：4xx 是目标给出的确定性答复（异常携带 StatusCode），不能按
-        // 「无响应即瞬时失败」重试；按既有错误映射原样上抛。
-        var handler = new ScriptedHandler(ScriptedHandler.Status(statusCode));
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 3,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Network
-        };
-
-        var exception = await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload, options));
-
-        Assert.Equal(statusCode, exception.StatusCode);
-        Assert.Equal(1, handler.RequestCount);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.NotFound)]
-    public async Task GetJsonAsync_WhenScopeIsTransientAndStatusIsAuthoritative_DoesNotRetry(HttpStatusCode statusCode)
-    {
-        var handler = new ScriptedHandler(ScriptedHandler.Status(statusCode));
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 3,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Transient
-        };
-
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload, options));
-
-        Assert.Equal(1, handler.RequestCount);
+        Assert.Equal(2, delays.Count);
     }
 
     [Theory]
@@ -632,84 +332,40 @@ public sealed partial class RemoteHttpTransportTests
     [InlineData(HttpStatusCode.TooManyRequests)]
     public async Task GetJsonAsync_WhenScopeIsTransientAndStatusIsTransient_RetriesUntilSuccess(HttpStatusCode statusCode)
     {
-        // 现有划分保持：408/429（以及 5xx）在 Transient 域内重试。
-        var handler = new ScriptedHandler(
-            ScriptedHandler.Status(statusCode),
-            ScriptedHandler.Ok("""{"Name":"hello"}"""));
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 2,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Transient
-        };
-
-        var payload = await transport.GetJsonAsync(
-            new Uri("https://example.test/data"),
-            SampleJsonContext.Default.SamplePayload, options);
-
+        var handler = new ScriptedHandler(ScriptedHandler.Status(statusCode), ScriptedHandler.Ok("""{"Name":"hello"}"""));
+        var payload = await GetJsonAsync(CreateTransport(handler), options: RetryOptions(RemoteRetryScope.Transient));
         Assert.Equal("hello", payload?.Name);
         Assert.Equal(2, handler.RequestCount);
     }
 
-    [Fact]
-    public async Task GetJsonAsync_WhenScopeIsNetworkAndBodyIsMalformed_DoesNotRetry()
-    {
-        var handler = new ScriptedHandler(ScriptedHandler.Ok("not json"));
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 2,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Network
-        };
-
-        await Assert.ThrowsAsync<JsonException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/data"), SampleJsonContext.Default.SamplePayload, options));
-
-        Assert.Equal(1, handler.RequestCount);
-    }
-
-    [Fact]
-    public async Task GetJsonAsync_WhenScopeIsTransientAndBodyIsMalformed_RetriesUntilValid()
+    [Theory]
+    [InlineData(RemoteRetryScope.Network, false)]
+    [InlineData(RemoteRetryScope.Transient, true)]
+    public async Task GetJsonAsync_WhenBodyIsMalformed_RetriesOnlyUnderTransientScope(RemoteRetryScope scope, bool expectRecovery)
     {
         var handler = new ScriptedHandler(
             ScriptedHandler.Ok("<html>cdn error page</html>"),
             ScriptedHandler.Ok("""{"Name":"hello"}"""));
         var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
+
+        if (expectRecovery)
         {
-            MaxAttempts = 2,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Transient
-        };
-
-        var payload = await transport.GetJsonAsync(
-            new Uri("https://example.test/data"),
-            SampleJsonContext.Default.SamplePayload, options);
-
-        Assert.Equal("hello", payload?.Name);
-        Assert.Equal(2, handler.RequestCount);
+            var payload = await GetJsonAsync(transport, options: RetryOptions(scope));
+            Assert.Equal("hello", payload?.Name);
+            Assert.Equal(2, handler.RequestCount);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<JsonException>(() => GetJsonAsync(transport, options: RetryOptions(scope)));
+            Assert.Equal(1, handler.RequestCount);
+        }
     }
 
     [Fact]
     public async Task GetJsonAsync_WhenHttpClientTimesOut_RetriesUnderNetworkScope()
     {
-        var handler = new ScriptedHandler(
-            ScriptedHandler.Cancel(),
-            ScriptedHandler.Ok("""{"Name":"hello"}"""));
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 2,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Network
-        };
-
-        var payload = await transport.GetJsonAsync(
-            new Uri("https://example.test/data"),
-            SampleJsonContext.Default.SamplePayload, options);
-
+        var handler = new ScriptedHandler(ScriptedHandler.Cancel(), ScriptedHandler.Ok("""{"Name":"hello"}"""));
+        var payload = await GetJsonAsync(CreateTransport(handler), options: RetryOptions(RemoteRetryScope.Network));
         Assert.Equal("hello", payload?.Name);
         Assert.Equal(2, handler.RequestCount);
     }
@@ -725,18 +381,9 @@ public sealed partial class RemoteHttpTransportTests
                 ? Task.FromException<IPAddress[]>(new SocketException((int)SocketError.NoData))
                 : Task.FromResult(new[] { IPAddress.Parse("93.184.216.34") }));
         var handler = new ScriptedHandler(ScriptedHandler.Ok("""{"Name":"hello"}"""));
-        var transport = CreateTransport(handler, validator: validator);
+        var options = RetryOptions(scope, backoff: _ => TimeSpan.Zero);
 
-        var payload = await transport.GetJsonAsync(
-            new Uri("https://example.test/data"),
-            SampleJsonContext.Default.SamplePayload,
-            new RemoteRequestOptions
-            {
-                MaxAttempts = 2,
-                Backoff = _ => TimeSpan.Zero,
-                RetryScope = scope
-            });
-
+        var payload = await GetJsonAsync(CreateTransport(handler, validator: validator), options: options);
         Assert.Equal("hello", payload?.Name);
         Assert.Equal(2, resolveCount);
         Assert.Equal(1, handler.RequestCount);
@@ -746,92 +393,46 @@ public sealed partial class RemoteHttpTransportTests
     public async Task GetJsonAsync_WhenCallerIsAlreadyCancelled_DoesNotRetry()
     {
         var handler = new ScriptedHandler(ScriptedHandler.Ok("""{"Name":"hello"}"""));
-        var transport = CreateTransport(handler);
-        using var cancellationTokenSource = new CancellationTokenSource();
-        await cancellationTokenSource.CancelAsync();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => transport.GetJsonAsync(
-                new Uri("https://example.test/data"),
-                SampleJsonContext.Default.SamplePayload,
-                cancellationToken: cancellationTokenSource.Token));
-
+            () => GetJsonAsync(CreateTransport(handler), cancellationToken: cts.Token));
         Assert.Equal(0, handler.RequestCount);
     }
 
-    [Fact]
-    public async Task GetStreamAsync_WhenFirstAttemptFails_RetriesUntilHeaders()
+    [Theory]
+    [InlineData(RemoteRetryScope.Network, false)]
+    [InlineData(RemoteRetryScope.Transient, true)]
+    public async Task GetStreamAsync_WhenRetryableFailurePrecedesSuccess_RetriesUntilHeaders(RemoteRetryScope scope, bool serverError)
     {
-        var handler = new ScriptedHandler(
-            ScriptedHandler.Fail(new HttpRequestException("connection lost")),
-            ScriptedHandler.Ok(""));
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 2,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Network
-        };
+        var first = serverError
+            ? ScriptedHandler.Status(HttpStatusCode.InternalServerError)
+            : ScriptedHandler.Fail(new HttpRequestException("connection lost"));
+        var handler = new ScriptedHandler(first, ScriptedHandler.Ok(""));
 
-        var remote = await transport.GetStreamAsync(
-            new Uri("https://example.test/start"), options);
-        using var body = remote.Content;
-
+        using var body = (await CreateTransport(handler).GetStreamAsync(StartUri, RetryOptions(scope))).Content;
         Assert.Equal(2, handler.RequestCount);
     }
 
-    [Fact]
-    public async Task GetStreamAsync_WhenRedirectLimitIsExceededWithRetriesConfigured_DoesNotRetry()
+    [Theory]
+    [InlineData(true, RemoteRetryScope.Network, 6)]
+    [InlineData(false, RemoteRetryScope.Transient, 1)]
+    public async Task WhenDeterministicRedirectFailureOccursWithRetries_DoesNotRetry(
+        bool endlessRedirect, RemoteRetryScope scope, int expectedRequests)
     {
-        // AUD-NET-001：重定向超限是无状态码的确定性失败——原实现把它当成「连接级
-        // 无响应」重试，整轮重定向（6 次请求）会被重复整个尝试预算。
-        var handler = ScriptedHandler.EndlessRedirect();
+        var handler = endlessRedirect
+            ? ScriptedHandler.EndlessRedirect()
+            : ScriptedHandler.RedirectTo(new Uri("http://example.test/final"));
         var backoffs = new List<TimeSpan>();
-        var transport = CreateTransport(
-            handler,
-            delayAsync: (delay, _) =>
-            {
-                backoffs.Add(delay);
-                return Task.CompletedTask;
-            });
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 3,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Network
-        };
+        var transport = CreateTransport(handler, delayAsync: RecordDelays(backoffs));
+        var options = RetryOptions(scope, maxAttempts: 3);
 
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetStreamAsync(new Uri("https://example.test/start"), options));
+        await Assert.ThrowsAsync<HttpRequestException>(() => endlessRedirect
+            ? (Task)transport.GetStreamAsync(StartUri, options)
+            : GetJsonAsync(transport, StartUri, options));
 
-        Assert.Equal(6, handler.RequestCount);
-        Assert.Empty(backoffs);
-    }
-
-    [Fact]
-    public async Task GetJsonAsync_WhenRedirectDowngradesHttpsToHttpWithRetriesConfigured_DoesNotRetry()
-    {
-        // 同类确定性失败：协议降级不随重试改变，只允许一次发送。
-        var handler = ScriptedHandler.RedirectTo(new Uri("http://example.test/final"));
-        var backoffs = new List<TimeSpan>();
-        var transport = CreateTransport(
-            handler,
-            delayAsync: (delay, _) =>
-            {
-                backoffs.Add(delay);
-                return Task.CompletedTask;
-            });
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 3,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Transient
-        };
-
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/start"), SampleJsonContext.Default.SamplePayload, options));
-
-        Assert.Equal(1, handler.RequestCount);
+        Assert.Equal(expectedRequests, handler.RequestCount);
         Assert.Empty(backoffs);
     }
 
@@ -840,9 +441,7 @@ public sealed partial class RemoteHttpTransportTests
     [Fact]
     public async Task GetStreamAsync_WhenContentLengthIsDeclared_ExposesDeclaredContentLength()
     {
-        var transport = CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("hello")));
-
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/image.png"));
+        var remote = await CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("hello"))).GetStreamAsync(ImageUri);
         using var body = remote.Content;
         var buffer = new Memory<byte>(new byte[16]);
         var read = await body.ReadAsync(buffer);
@@ -854,31 +453,23 @@ public sealed partial class RemoteHttpTransportTests
     [Fact]
     public async Task GetStreamAsync_WhenBodyStalls_ThrowsInsteadOfHanging()
     {
-        // 守卫（停顿预算）：头部到达后正文再无字节，读取必须转为
-        // HttpRequestException 而不是永久挂起。
         var transport = CreateTransport(
             ScriptedHandler.WithStream(ScriptedReadStream.Stalled),
             idleReadTimeout: TimeSpan.FromMilliseconds(50));
+        using var body = (await transport.GetStreamAsync(ImageUri)).Content;
 
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/image.png"));
-        using var body = remote.Content;
-
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => body.ReadAsync(new Memory<byte>(new byte[16])).AsTask());
+        await Assert.ThrowsAsync<HttpRequestException>(() => body.ReadAsync(new Memory<byte>(new byte[16])).AsTask());
     }
 
     [Fact]
     public async Task GetJsonAsync_WhenBodyDripsPastTheTotalBudget_ThrowsInsteadOfReadingForever()
     {
-        // 守卫（AUD-NET-002）：头部之后正文每 5ms 只到一个字节，逐次空闲预算被
-        // 每次成功读取不断重置；总时长预算必须在这个「伪活跃」连接上兜底。
         var transport = CreateTransport(
             ScriptedHandler.WithStream(() => new DripStream(TimeSpan.FromMilliseconds(5))),
             totalBodyTimeout: TimeSpan.FromMilliseconds(120));
 
         var started = Stopwatch.StartNew();
-        var exception = await Assert.ThrowsAsync<HttpRequestException>(
-            () => transport.GetJsonAsync(new Uri("https://example.test/manifest"), SampleJsonContext.Default.SamplePayload));
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => GetJsonAsync(transport, ManifestUri));
 
         Assert.Contains("total read budget", exception.Message, StringComparison.Ordinal);
         Assert.True(started.Elapsed < TimeSpan.FromSeconds(30), $"Elapsed {started.Elapsed}.");
@@ -887,31 +478,18 @@ public sealed partial class RemoteHttpTransportTests
     [Fact]
     public async Task GetJsonAsync_WhenLargeResponseCompletes_IsNotCutByTheTotalBudget()
     {
-        // 同一预算不得误伤正常的大响应：1 MiB 正文在 5s 预算内读完。
         var json = "{\"Name\":\"" + new string('a', 1024 * 1024) + "\"}";
-        var transport = CreateTransport(
-            new ScriptedHandler(ScriptedHandler.Ok(json)),
-            totalBodyTimeout: TimeSpan.FromSeconds(5));
-
-        var payload = await transport.GetJsonAsync(
-            new Uri("https://example.test/manifest"),
-            SampleJsonContext.Default.SamplePayload);
-
+        var transport = CreateTransport(new ScriptedHandler(ScriptedHandler.Ok(json)), totalBodyTimeout: TimeSpan.FromSeconds(5));
+        var payload = await GetJsonAsync(transport, ManifestUri);
         Assert.Equal(1024 * 1024, payload!.Name.Length);
     }
 
     [Fact]
     public async Task GetStreamAsync_WhenBodyDripsPastThePerCallTotalBudget_ThrowsInsteadOfReadingForever()
     {
-        // GetStreamAsync 的正文归调用方读取，总预算只能由每次调用的选项显式开启
-        // （下载通道不设上限）。开启后与 JSON 一样在总时限处终止。
         var transport = CreateTransport(ScriptedHandler.WithStream(() => new DripStream(TimeSpan.FromMilliseconds(5))));
         var options = new RemoteRequestOptions { TotalBodyTimeout = TimeSpan.FromMilliseconds(120) };
-
-        var remote = await transport.GetStreamAsync(
-            new Uri("https://example.test/image.png"),
-            options);
-        using var body = remote.Content;
+        using var body = (await transport.GetStreamAsync(ImageUri, options)).Content;
 
         var exception = await Assert.ThrowsAsync<HttpRequestException>(async () =>
         {
@@ -920,65 +498,24 @@ public sealed partial class RemoteHttpTransportTests
             {
             }
         });
-
         Assert.Contains("total read budget", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task GetStreamAsync_WhenSyncReadIsRequested_Throws()
-    {
-        var transport = CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("hello")));
-
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/image.png"));
-        using var body = remote.Content;
-
-        Assert.Throws<NotSupportedException>(
-            () => body.Read(new byte[16], 0, 16));
-    }
-
-    [Fact]
-    public async Task GetStreamAsync_WhenServerErrorThenSuccess_DisposesFailedAttemptAndRetries()
-    {
-        var handler = new ScriptedHandler(
-            ScriptedHandler.Status(HttpStatusCode.InternalServerError),
-            ScriptedHandler.Ok(""));
-        var transport = CreateTransport(handler);
-        var options = new RemoteRequestOptions
-        {
-            MaxAttempts = 2,
-            Backoff = _ => TimeSpan.FromMilliseconds(1),
-            RetryScope = RemoteRetryScope.Transient
-        };
-
-        var remote = await transport.GetStreamAsync(
-            new Uri("https://example.test/start"), options);
-        using var body = remote.Content;
-
-        Assert.Equal(2, handler.RequestCount);
     }
 
     [Fact]
     public async Task GetStreamAsync_WhenDisposedAsync_SubsequentReadThrows()
     {
-        var transport = CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("hello")));
-
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/image.png"));
-        var body = remote.Content;
+        var body = (await CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("hello"))).GetStreamAsync(ImageUri)).Content;
         await body.DisposeAsync();
-
-        await Assert.ThrowsAnyAsync<ObjectDisposedException>(
-            () => body.ReadAsync(new Memory<byte>(new byte[16])).AsTask());
+        await Assert.ThrowsAnyAsync<ObjectDisposedException>(() => body.ReadAsync(new Memory<byte>(new byte[16])).AsTask());
     }
 
     [Fact]
     public async Task GetStreamAsync_WhenUnsupportedStreamMembersAreUsed_Throws()
     {
-        var transport = CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("hello")));
-
-        var remote = await transport.GetStreamAsync(new Uri("https://example.test/image.png"));
-        using var body = remote.Content;
+        using var body = (await CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("hello"))).GetStreamAsync(ImageUri)).Content;
 
         Assert.False(body.CanSeek);
+        Assert.Throws<NotSupportedException>(() => body.Read(new byte[16], 0, 16));
         Assert.Throws<NotSupportedException>(() => body.Length);
         Assert.Throws<NotSupportedException>(() => body.Position);
         Assert.Throws<NotSupportedException>(() => body.Position = 0);
@@ -987,80 +524,32 @@ public sealed partial class RemoteHttpTransportTests
         Assert.Throws<NotSupportedException>(() => body.Write(new byte[1], 0, 1));
     }
 
-    // ---- Fakes and stubs ----
+    // ---- Helpers, fakes and stubs ----
 
-    /// <summary>
-    /// 回环明文 HTTP 代理：接受一个连接，读掉请求行与头部，回答一个确定的 200 JSON 正文。
-    /// 只服务一个请求——用例要验证的是「请求到了代理并读回了它的应答」，不是连接复用。
-    /// </summary>
-    private sealed class LoopbackHttpProxy : IDisposable
-    {
-        /// <summary>请求头上限：畸形请求不得让替身无限读下去。</summary>
-        private const int MaxRequestHeadBytes = 64 * 1024;
+    private static Task<SamplePayload?> GetJsonAsync(
+        RemoteHttpTransport transport,
+        Uri? uri = null,
+        RemoteRequestOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        transport.GetJsonAsync(uri ?? DataUri, SampleJsonContext.Default.SamplePayload, options, cancellationToken);
 
-        private readonly TcpListener listener;
-        private readonly string body;
+    private static RemoteHttpUrlValidator ValidatorFor(params string[] ips) =>
+        new((_, _) => Task.FromResult(ips.Select(IPAddress.Parse).ToArray()));
 
-        public LoopbackHttpProxy(string body)
+    private static RemoteRequestOptions RetryOptions(
+        RemoteRetryScope scope,
+        int maxAttempts = 2,
+        Func<int, TimeSpan>? backoff = null,
+        Action<HttpRequestMessage>? configureRequest = null) => new()
         {
-            this.body = body;
-            listener = new TcpListener(IPAddress.Loopback, 0);
-            listener.Start();
-            Port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            _ = ServeOnceAsync();
-        }
+            MaxAttempts = maxAttempts,
+            Backoff = backoff ?? (_ => TimeSpan.FromMilliseconds(1)),
+            RetryScope = scope,
+            ConfigureRequest = configureRequest
+        };
 
-        public int Port { get; }
-
-        public List<string> RequestLines { get; } = [];
-
-        private async Task ServeOnceAsync()
-        {
-            using var client = await listener.AcceptTcpClientAsync();
-            await using var stream = client.GetStream();
-            // 必须把头部一起读干净再回应并关闭：留着未读的入站数据就关连接，
-            // Windows 发 RST 而不是 FIN，客户端会在读到应答前就断。
-            var head = await ReadRequestHeadAsync(stream);
-            RequestLines.Add(head.Split("\r\n")[0]);
-            await WriteResponseAsync(stream);
-        }
-
-        private static async Task<string> ReadRequestHeadAsync(Stream stream)
-        {
-            var buffer = new byte[1];
-            var head = new StringBuilder();
-            while (head.Length <= MaxRequestHeadBytes)
-            {
-                if (await stream.ReadAsync(buffer) == 0)
-                {
-                    break;
-                }
-
-                head.Append((char)buffer[0]);
-                if (head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
-                {
-                    break;
-                }
-            }
-
-            return head.ToString();
-        }
-
-        private async Task WriteResponseAsync(Stream stream)
-        {
-            var payload = Encoding.UTF8.GetBytes(body);
-            var head = Encoding.ASCII.GetBytes(
-                "HTTP/1.1 200 OK\r\n"
-                + "Content-Type: application/json\r\n"
-                + $"Content-Length: {payload.Length}\r\n"
-                + "Connection: close\r\n\r\n");
-            await stream.WriteAsync(head);
-            await stream.WriteAsync(payload);
-            await stream.FlushAsync();
-        }
-
-        public void Dispose() => listener.Stop();
-    }
+    private static Func<TimeSpan, CancellationToken, Task> RecordDelays(List<TimeSpan> recorded) =>
+        (delay, _) => { recorded.Add(delay); return Task.CompletedTask; };
 
     private static RemoteHttpTransport CreateTransport(
         HttpMessageHandler handler,
@@ -1083,55 +572,85 @@ public sealed partial class RemoteHttpTransportTests
     [JsonSerializable(typeof(SamplePayload))]
     private sealed partial class SampleJsonContext : JsonSerializerContext;
 
-    /// <summary>按调用方请求模式记账的租约工厂：连接代理可选，客户端可再配置。</summary>
+    private sealed class LoopbackHttpProxy : IDisposable
+    {
+        private const int MaxRequestHeadBytes = 64 * 1024;
+        private readonly TcpListener listener = new(IPAddress.Loopback, 0);
+        private readonly string body;
+
+        public LoopbackHttpProxy(string body)
+        {
+            this.body = body;
+            listener.Start();
+            Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            _ = ServeOnceAsync();
+        }
+
+        public int Port { get; }
+        public List<string> RequestLines { get; } = [];
+
+        private async Task ServeOnceAsync()
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            await using var stream = client.GetStream();
+            var head = await ReadRequestHeadAsync(stream);
+            RequestLines.Add(head.Split("\r\n")[0]);
+            var payload = Encoding.UTF8.GetBytes(body);
+            var headers = Encoding.ASCII.GetBytes(
+                $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {payload.Length}\r\nConnection: close\r\n\r\n");
+            await stream.WriteAsync(headers);
+            await stream.WriteAsync(payload);
+            await stream.FlushAsync();
+        }
+
+        private static async Task<string> ReadRequestHeadAsync(Stream stream)
+        {
+            var buffer = new byte[1];
+            var head = new StringBuilder();
+            while (head.Length <= MaxRequestHeadBytes && await stream.ReadAsync(buffer) > 0)
+            {
+                head.Append((char)buffer[0]);
+                if (head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
+                {
+                    break;
+                }
+            }
+            return head.ToString();
+        }
+
+        public void Dispose() => listener.Stop();
+    }
+
     private sealed class StubLeaseSource(
         HttpMessageHandler handler,
         IWebProxy? connectionProxy = null,
         Action<HttpClient>? configureClient = null)
     {
         private readonly HttpClient client = CreateClient(handler, configureClient);
-        private readonly IWebProxy? connectionProxy = connectionProxy;
 
         public List<string> RequestedProxyModes { get; } = [];
-
         public int LeaseCount { get; private set; }
 
-        public Func<string, TimeSpan?, CancellationToken, Task<HttpClientLease>> CreateLeaseFactory()
-        {
-            var source = this;
-            return (proxyMode, _, _) =>
+        public Func<string, TimeSpan?, CancellationToken, Task<HttpClientLease>> CreateLeaseFactory() =>
+            (proxyMode, _, _) =>
             {
-                source.RequestedProxyModes.Add(proxyMode);
-                source.LeaseCount++;
-                return Task.FromResult(new HttpClientLease(source.client)
-                {
-                    ConnectionProxy = source.connectionProxy
-                });
+                RequestedProxyModes.Add(proxyMode);
+                LeaseCount++;
+                return Task.FromResult(new HttpClientLease(client) { ConnectionProxy = connectionProxy });
             };
-        }
 
         private static HttpClient CreateClient(HttpMessageHandler handler, Action<HttpClient>? configureClient)
         {
-            var client = new HttpClient(handler, disposeHandler: false)
-            {
-                Timeout = TimeSpan.FromSeconds(30)
-            };
+            var client = new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
             configureClient?.Invoke(client);
             return client;
         }
     }
 
-    /// <summary>按脚本逐次应答并记录请求元数据的通用测试处理器。</summary>
-    private sealed class ScriptedHandler : HttpMessageHandler
+    private sealed class ScriptedHandler(Func<int, HttpResponseMessage> respond) : HttpMessageHandler
     {
-        private readonly Func<int, HttpResponseMessage> respond;
-
         public ScriptedHandler(params Func<HttpResponseMessage>[] steps)
-            : this(call => steps[Math.Min(call - 1, steps.Length - 1)]())
-        {
-        }
-
-        private ScriptedHandler(Func<int, HttpResponseMessage> respond) => this.respond = respond;
+            : this(call => steps[Math.Min(call - 1, steps.Length - 1)]()) { }
 
         public int RequestCount { get; private set; }
         public Version? RequestVersion { get; private set; }
@@ -1142,38 +661,25 @@ public sealed partial class RemoteHttpTransportTests
 
         public static ScriptedHandler AlwaysOk() => new(Status(HttpStatusCode.OK));
 
-        public static ScriptedHandler RedirectTo(
-            Uri location,
-            HttpStatusCode status = HttpStatusCode.Redirect,
-            bool thenOk = false) =>
+        public static ScriptedHandler RedirectTo(Uri location, HttpStatusCode status = HttpStatusCode.Redirect, bool thenOk = false) =>
             new(call => thenOk && call > 1
                 ? new HttpResponseMessage(HttpStatusCode.OK)
                 : new HttpResponseMessage(status) { Headers = { Location = location } });
 
         public static ScriptedHandler EndlessRedirect() =>
-            new(call => new HttpResponseMessage(HttpStatusCode.Redirect)
-            {
-                Headers = { Location = new Uri($"/redirect-{call}", UriKind.Relative) }
-            });
+            new(call => new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri($"/redirect-{call}", UriKind.Relative) } });
 
         public static ScriptedHandler WithStream(Func<Stream> createStream) =>
             new(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(createStream()) });
 
-        public static Func<HttpResponseMessage> Ok(string json) => () => new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent(json, Encoding.UTF8, "application/json")
-        };
+        public static Func<HttpResponseMessage> Ok(string json) =>
+            () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
-        public static Func<HttpResponseMessage> Status(HttpStatusCode statusCode) =>
-            () => new HttpResponseMessage(statusCode);
-
+        public static Func<HttpResponseMessage> Status(HttpStatusCode statusCode) => () => new HttpResponseMessage(statusCode);
         public static Func<HttpResponseMessage> Fail(HttpRequestException reason) => () => throw reason;
-
         public static Func<HttpResponseMessage> Cancel() => () => throw new TaskCanceledException();
 
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             RequestCount++;
             RequestVersion = request.Version;
@@ -1194,11 +700,7 @@ public sealed partial class RemoteHttpTransportTests
         public override bool CanSeek => false;
         public override bool CanWrite => false;
         public override long Length => throw new NotSupportedException();
-        public override long Position
-        {
-            get => throw new NotSupportedException();
-            set => throw new NotSupportedException();
-        }
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
@@ -1207,13 +709,11 @@ public sealed partial class RemoteHttpTransportTests
             {
                 return 0;
             }
-
             buffer.Span[0] = (byte)'a';
             return 1;
         }
 
-        public override int Read(byte[] buffer, int offset, int count) =>
-            throw new NotSupportedException("This double supports asynchronous reads only.");
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException("Async only.");
         public override void Flush() { }
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();

@@ -9,16 +9,8 @@ public sealed class EasterEggTests
     [Theory]
     [InlineData(0, "Midori Launcher")]
     [InlineData(1, "Momoi Launcher")]
-    public void ResolveProductName_OnDecemberEighth_ReturnsSpecifiedName(
-        int randomIndex,
-        string expected)
-    {
-        var actual = ShellViewModel.ResolveProductName(LauncherProfiles.Cafe.ProductName,
-            new DateTime(2026, 12, 8),
-            randomIndex);
-
-        Assert.Equal(expected, actual);
-    }
+    public void ResolveProductName_OnDecemberEighth_ReturnsSpecifiedName(int randomIndex, string expected) =>
+        Assert.Equal(expected, ShellViewModel.ResolveProductName(LauncherProfiles.Cafe.ProductName, new DateTime(2026, 12, 8), randomIndex));
 
     [Theory]
     [InlineData(2026, 12, 7, false)]
@@ -29,80 +21,47 @@ public sealed class EasterEggTests
     [InlineData(2027, 12, 7, false)]
     [InlineData(2027, 12, 8, true)]
     [InlineData(2027, 12, 9, false)]
-    public void IsDecemberEighth_Applies2026LaunchWindowAndStrictDecemberEighthOtherwise(
-        int year,
-        int month,
-        int day,
-        bool expected)
-    {
+    public void IsDecemberEighth_Applies2026LaunchWindowAndStrictDecemberEighthOtherwise(int year, int month, int day, bool expected) =>
         Assert.Equal(expected, ShellViewModel.IsDecemberEighth(new DateTime(year, month, day)));
-    }
 
     [Theory]
     [InlineData(2026, 12, 11)]
     [InlineData(2027, 12, 9)]
-    public void ResolveProductName_OutsideDecemberEighth_ReturnsDefaultName(int year, int month, int day)
-    {
-        var actual = ShellViewModel.ResolveProductName(LauncherProfiles.Cafe.ProductName,
-            new DateTime(year, month, day),
-            0);
-
-        Assert.Equal(LauncherProfiles.Cafe.ProductName, actual);
-    }
+    public void ResolveProductName_OutsideDecemberEighth_ReturnsDefaultName(int year, int month, int day) =>
+        Assert.Equal(LauncherProfiles.Cafe.ProductName, ShellViewModel.ResolveProductName(LauncherProfiles.Cafe.ProductName, new DateTime(year, month, day), 0));
 
     [Theory]
     [InlineData(true, "launcher-background-1208.png")]
     [InlineData(false, "launcher-background.png")]
-    public void ResolveBundledBackgroundAsset_FollowsDecemberEighthFlag(
-        bool isDecemberEighth,
-        string expected)
-    {
+    public void ResolveBundledBackgroundAsset_FollowsDecemberEighthFlag(bool isDecemberEighth, string expected) =>
         Assert.Equal(expected, BackgroundViewModel.ResolveBundledBackgroundAsset(isDecemberEighth));
-    }
 
     [Fact]
     public void CalculateDelayUntilNextLocalMidnight_ReturnsExpectedRemainingDurationAndClampsNearZero()
     {
-        Assert.Equal(
-            TimeSpan.FromMinutes(1),
-            ShellViewModel.CalculateDelayUntilNextLocalMidnight(new DateTime(2026, 12, 7, 23, 59, 0)));
-        Assert.Equal(
-            TimeSpan.FromHours(24),
-            ShellViewModel.CalculateDelayUntilNextLocalMidnight(new DateTime(2026, 12, 8, 0, 0, 0)));
-        Assert.Equal(
-            ShellViewModel.MinimumDateWatchDelay,
-            ShellViewModel.CalculateDelayUntilNextLocalMidnight(new DateTime(2026, 12, 7, 23, 59, 59, 980)));
+        Assert.Equal(TimeSpan.FromMinutes(1), ShellViewModel.CalculateDelayUntilNextLocalMidnight(new DateTime(2026, 12, 7, 23, 59, 0)));
+        Assert.Equal(TimeSpan.FromHours(24), ShellViewModel.CalculateDelayUntilNextLocalMidnight(new DateTime(2026, 12, 8, 0, 0, 0)));
+        Assert.Equal(ShellViewModel.MinimumDateWatchDelay, ShellViewModel.CalculateDelayUntilNextLocalMidnight(new DateTime(2026, 12, 7, 23, 59, 59, 980)));
     }
 
     [Fact]
     public void ShowDecemberEighthEasterEgg_RequiresFiveConsecutiveTapsWithinWindow_AndTriggersOnlyOnce()
     {
         var now = new DateTime(2026, 12, 8, 10, 0, 0);
-        var toasts = new List<ToastNotification>();
-        var toastService = new ToastService();
-        toastService.ToastRaised += toasts.Add;
-        var localizer = new LocalizationService();
-        localizer.SetLanguage(LauncherLanguages.SimplifiedChinese);
-        using var shell = new ShellViewModel(
-            LauncherProfiles.Cafe,
-            localizer,
-            toastService,
-            new PresentationEnvironment { GetLocalNow = () => now });
+        var (shell, toasts, localizer) = CreateShell(() => now, LauncherLanguages.SimplifiedChinese);
+        using var _ = shell;
 
         var initialProductName = shell.ProductName;
         Assert.True(shell.IsDecemberEighthEasterEggActive);
         Assert.True(shell.CanTriggerDecemberEighthEasterEgg);
 
-        for (var i = 0; i < ShellViewModel.DecemberEighthEasterEggRequiredTaps - 1; i++)
+        Tap(shell, ref now, TimeSpan.FromMilliseconds(500), ShellViewModel.DecemberEighthEasterEggRequiredTaps - 1, () =>
         {
-            now = now.AddMilliseconds(500);
-            shell.ShowDecemberEighthEasterEggCommand.Execute(null);
             Assert.Empty(toasts);
             Assert.True(shell.CanTriggerDecemberEighthEasterEgg);
-        }
+        });
 
-        now = now.AddMilliseconds(500);
-        shell.ShowDecemberEighthEasterEggCommand.Execute(null);
+        Tap(shell, ref now, TimeSpan.FromMilliseconds(500));
 
         var toast = Assert.Single(toasts);
         Assert.Equal(localizer.T(LocalizationKeys.AboutDecemberEighthEasterEgg), toast.Message);
@@ -110,13 +69,7 @@ public sealed class EasterEggTests
         Assert.True(shell.IsDecemberEighthEasterEggActive);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
 
-        // 触发一次后继续连点不再弹出新 Toast。
-        for (var i = 0; i < ShellViewModel.DecemberEighthEasterEggRequiredTaps; i++)
-        {
-            now = now.AddMilliseconds(200);
-            shell.ShowDecemberEighthEasterEggCommand.Execute(null);
-        }
-
+        Tap(shell, ref now, TimeSpan.FromMilliseconds(200), ShellViewModel.DecemberEighthEasterEggRequiredTaps);
         Assert.Single(toasts);
     }
 
@@ -124,36 +77,15 @@ public sealed class EasterEggTests
     public void ShowDecemberEighthEasterEgg_ResetsCountWhenGapExceedsTwoSeconds()
     {
         var now = new DateTime(2026, 12, 8, 10, 0, 0);
-        var toasts = new List<ToastNotification>();
-        var toastService = new ToastService();
-        toastService.ToastRaised += toasts.Add;
-        var localizer = new LocalizationService();
-        using var shell = new ShellViewModel(
-            LauncherProfiles.Cafe,
-            localizer,
-            toastService,
-            new PresentationEnvironment { GetLocalNow = () => now });
+        var (shell, toasts, _) = CreateShell(() => now);
+        using var _ = shell;
 
-        for (var i = 0; i < 3; i++)
-        {
-            now = now.AddSeconds(1);
-            shell.ShowDecemberEighthEasterEggCommand.Execute(null);
-        }
-
-        // 超过 2 秒窗口后重新从第 1 次起算。
-        now = now.AddSeconds(2.1);
-        shell.ShowDecemberEighthEasterEggCommand.Execute(null);
+        Tap(shell, ref now, TimeSpan.FromSeconds(1), 3);
+        Tap(shell, ref now, TimeSpan.FromSeconds(2.1));
         Assert.Empty(toasts);
 
-        for (var i = 0; i < 3; i++)
-        {
-            now = now.AddSeconds(1);
-            shell.ShowDecemberEighthEasterEggCommand.Execute(null);
-            Assert.Empty(toasts);
-        }
-
-        now = now.AddSeconds(1);
-        shell.ShowDecemberEighthEasterEggCommand.Execute(null);
+        Tap(shell, ref now, TimeSpan.FromSeconds(1), 3, () => Assert.Empty(toasts));
+        Tap(shell, ref now, TimeSpan.FromSeconds(1));
         Assert.Single(toasts);
     }
 
@@ -161,21 +93,13 @@ public sealed class EasterEggTests
     public void RefreshDecemberEighthEasterEggDate_TransitionsIdempotentlyAndResetsOnExit()
     {
         var now = new DateTime(2026, 12, 7, 23, 59, 0);
-        var toasts = new List<ToastNotification>();
-        var toastService = new ToastService();
-        toastService.ToastRaised += toasts.Add;
-        var localizer = new LocalizationService();
-        using var shell = new ShellViewModel(
-            LauncherProfiles.Cafe,
-            localizer,
-            toastService,
-            new PresentationEnvironment { GetLocalNow = () => now });
+        var (shell, toasts, _) = CreateShell(() => now);
+        using var _ = shell;
 
         Assert.False(shell.IsDecemberEighthEasterEggActive);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
         Assert.Equal(LauncherProfiles.Cafe.ProductName, shell.ProductName);
 
-        // 跨入 12/8。
         now = new DateTime(2026, 12, 8, 0, 0, 1);
         shell.RefreshDecemberEighthEasterEggDate();
         Assert.True(shell.IsDecemberEighthEasterEggActive);
@@ -183,30 +107,22 @@ public sealed class EasterEggTests
         var eggProductName = shell.ProductName;
         Assert.Contains(eggProductName, new[] { "Midori Launcher", "Momoi Launcher" });
 
-        // 触发一次彩蛋，再做同日复核：保持幂等，不改产品名、不重新开放触发。
-        for (var i = 0; i < ShellViewModel.DecemberEighthEasterEggRequiredTaps; i++)
-        {
-            now = now.AddMilliseconds(300);
-            shell.ShowDecemberEighthEasterEggCommand.Execute(null);
-        }
+        Tap(shell, ref now, TimeSpan.FromMilliseconds(300), ShellViewModel.DecemberEighthEasterEggRequiredTaps);
         Assert.Single(toasts);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
 
-        // 2026 宽限期内跨日到 12/9 复核：保持幂等，不改产品名、不重新开放触发。
         now = new DateTime(2026, 12, 9, 12, 0, 0);
         shell.RefreshDecemberEighthEasterEggDate();
         Assert.True(shell.IsDecemberEighthEasterEggActive);
         Assert.Equal(eggProductName, shell.ProductName);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
 
-        // 跨出 2026 宽限期到 12/11：恢复标准产品名并复位触发状态。
         now = new DateTime(2026, 12, 11, 0, 0, 1);
         shell.RefreshDecemberEighthEasterEggDate();
         Assert.False(shell.IsDecemberEighthEasterEggActive);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
         Assert.Equal(LauncherProfiles.Cafe.ProductName, shell.ProductName);
 
-        // 次年再次进入 12/8：重新允许触发一次；12/9 立即退出。
         now = new DateTime(2027, 12, 8, 0, 0, 1);
         shell.RefreshDecemberEighthEasterEggDate();
         Assert.True(shell.IsDecemberEighthEasterEggActive);
@@ -223,59 +139,36 @@ public sealed class EasterEggTests
     {
         var now = new DateTime(2026, 12, 7, 23, 59, 0);
         var observedDelays = new List<TimeSpan>();
-        var firstWait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var secondWait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thirdWaitStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource firstWait = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            secondWait = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            thirdWaitStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var waitCall = 0;
 
-        var environment = new PresentationEnvironment
+        var (shell, _, _) = CreateShell(() => now, inlineUi: true, delayAsync: (delay, ct) =>
         {
-            GetLocalNow = () => now,
-            InvokeOnUiAsync = action =>
+            observedDelays.Add(delay);
+            return (++waitCall) switch
             {
-                action();
-                return Task.CompletedTask;
-            },
-            DelayUntilDateCheckAsync = (delay, cancellationToken) =>
-            {
-                observedDelays.Add(delay);
-                waitCall++;
-                return waitCall switch
-                {
-                    1 => firstWait.Task.WaitAsync(cancellationToken),
-                    2 => secondWait.Task.WaitAsync(cancellationToken),
-                    _ => WaitUntilCancelledAsync(thirdWaitStarted, cancellationToken),
-                };
-            }
-        };
-
-        using var shell = new ShellViewModel(
-            LauncherProfiles.Cafe,
-            new LocalizationService(),
-            new ToastService(),
-            environment);
+                1 => firstWait.Task.WaitAsync(ct),
+                2 => secondWait.Task.WaitAsync(ct),
+                _ => WaitUntilCancelledAsync(thirdWaitStarted, ct),
+            };
+        });
+        using var _ = shell;
         using var cts = new CancellationTokenSource();
 
         shell.StartDecemberEighthDateWatch(cts.Token);
         Assert.Equal(TimeSpan.FromMinutes(1), Assert.Single(observedDelays));
         Assert.False(shell.IsDecemberEighthEasterEggActive);
 
-        // 跨到 12/8 零点。
         now = new DateTime(2026, 12, 8, 0, 0, 0);
         firstWait.SetResult();
-        await TestWait.UntilAsync(
-            () => shell.IsDecemberEighthEasterEggActive,
-            TimeSpan.FromSeconds(5),
-            "December 8 Easter egg activation");
+        await TestWait.UntilAsync(() => shell.IsDecemberEighthEasterEggActive, TimeSpan.FromSeconds(5), "December 8 Easter egg activation");
         Assert.Contains(shell.ProductName, new[] { "Midori Launcher", "Momoi Launcher" });
 
-        // 跨出 2026 宽限期到 12/11 零点。
         now = new DateTime(2026, 12, 11, 0, 0, 0);
         secondWait.SetResult();
-        await TestWait.UntilAsync(
-            () => !shell.IsDecemberEighthEasterEggActive,
-            TimeSpan.FromSeconds(5),
-            "December 8 Easter egg deactivation");
+        await TestWait.UntilAsync(() => !shell.IsDecemberEighthEasterEggActive, TimeSpan.FromSeconds(5), "December 8 Easter egg deactivation");
         Assert.Equal(LauncherProfiles.Cafe.ProductName, shell.ProductName);
 
         await thirdWaitStarted.Task;
@@ -286,26 +179,15 @@ public sealed class EasterEggTests
     public void RefreshDecemberEighthEasterEggDate_ExitingAfterTrigger_DoesNotTransientlyReenableTrigger()
     {
         var now = new DateTime(2026, 12, 8, 12, 0, 0);
-        var observedCanTriggerValues = new List<bool>();
-        using var shell = new ShellViewModel(
-            LauncherProfiles.Cafe,
-            new LocalizationService(),
-            new ToastService(),
-            new PresentationEnvironment { GetLocalNow = () => now });
+        var observed = new List<bool>();
+        var (shell, _, _) = CreateShell(() => now);
+        using var _ = shell;
 
-        for (var i = 0; i < ShellViewModel.DecemberEighthEasterEggRequiredTaps; i++)
-        {
-            now = now.AddMilliseconds(300);
-            shell.ShowDecemberEighthEasterEggCommand.Execute(null);
-        }
-
+        Tap(shell, ref now, TimeSpan.FromMilliseconds(300), ShellViewModel.DecemberEighthEasterEggRequiredTaps);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
         shell.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ShellViewModel.CanTriggerDecemberEighthEasterEgg))
-            {
-                observedCanTriggerValues.Add(shell.CanTriggerDecemberEighthEasterEgg);
-            }
+            if (e.PropertyName == nameof(ShellViewModel.CanTriggerDecemberEighthEasterEgg)) { observed.Add(shell.CanTriggerDecemberEighthEasterEgg); }
         };
 
         now = new DateTime(2026, 12, 11, 0, 0, 1);
@@ -313,7 +195,7 @@ public sealed class EasterEggTests
 
         Assert.False(shell.IsDecemberEighthEasterEggActive);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
-        Assert.DoesNotContain(true, observedCanTriggerValues);
+        Assert.DoesNotContain(true, observed);
     }
 
     [Fact]
@@ -321,20 +203,12 @@ public sealed class EasterEggTests
     {
         var expected = new InvalidOperationException("simulated timer failure");
         var reportedError = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var shell = new ShellViewModel(
-            LauncherProfiles.Cafe,
-            new LocalizationService(),
-            new ToastService(),
-            new PresentationEnvironment
-            {
-                GetLocalNow = static () => new DateTime(2026, 12, 7, 23, 59, 0),
-                DelayUntilDateCheckAsync = (_, _) => Task.FromException(expected)
-            });
+        var (shell, _, _) = CreateShell(static () => new DateTime(2026, 12, 7, 23, 59, 0), delayAsync: (_, _) => Task.FromException(expected));
+        using var _ = shell;
 
         shell.StartDecemberEighthDateWatch(CancellationToken.None, ex => reportedError.TrySetResult(ex));
 
-        var actual = await reportedError.Task;
-        Assert.Same(expected, actual);
+        Assert.Same(expected, await reportedError.Task);
     }
 
     [Theory]
@@ -346,10 +220,37 @@ public sealed class EasterEggTests
     {
         var localizer = new LocalizationService();
         localizer.SetLanguage(language);
-
         var message = localizer.T(LocalizationKeys.AboutDecemberEighthEasterEgg);
+
         Assert.False(string.IsNullOrWhiteSpace(message));
         Assert.NotEqual(nameof(LocalizationKeys.AboutDecemberEighthEasterEgg), message);
+    }
+
+    private static (ShellViewModel Shell, List<ToastNotification> Toasts, LocalizationService Localizer) CreateShell(
+        Func<DateTime> getNow,
+        string? language = null,
+        bool inlineUi = false,
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
+    {
+        var toasts = new List<ToastNotification>();
+        var toastService = new ToastService();
+        toastService.ToastRaised += toasts.Add;
+        var localizer = new LocalizationService();
+        if (language is not null) { localizer.SetLanguage(language); }
+        var env = new PresentationEnvironment { GetLocalNow = getNow };
+        if (inlineUi) { env = env with { InvokeOnUiAsync = static action => { action(); return Task.CompletedTask; } }; }
+        if (delayAsync is not null) { env = env with { DelayUntilDateCheckAsync = delayAsync }; }
+        return (new ShellViewModel(LauncherProfiles.Cafe, localizer, toastService, env), toasts, localizer);
+    }
+
+    private static void Tap(ShellViewModel shell, ref DateTime now, TimeSpan step, int count = 1, Action? afterEach = null)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            now += step;
+            shell.ShowDecemberEighthEasterEggCommand.Execute(null);
+            afterEach?.Invoke();
+        }
     }
 
     private static Task WaitUntilCancelledAsync(TaskCompletionSource started, CancellationToken cancellationToken)

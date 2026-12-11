@@ -13,79 +13,54 @@ public partial class MainWindowViewModelTests
     [Fact]
     public async Task AppearancePreview_WhenSettingChangesAgain_CancelsPreviousPreview()
     {
-        var coreService = new CountingCoreService(CreateSnapshot());
-        using var viewModel = await CreateViewModelAsync(coreService);
-        var firstPreviewStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var firstPreviewCanceled = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        using var vm = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()));
+        var (firstStarted, firstCanceled) = (AppearanceTcs(), AppearanceTcs());
         string? appliedPath = null;
-        viewModel.Settings.PreviewAppearanceAsync = async (settings, propertyName, cancellationToken) =>
+        vm.Settings.PreviewAppearanceAsync = async (settings, propertyName, ct) =>
         {
-            if (propertyName != nameof(LauncherSettings.CustomBackgroundPath))
-            {
-                return;
-            }
-
+            if (propertyName != nameof(LauncherSettings.CustomBackgroundPath)) { return; }
             if (settings.CustomBackgroundPath == "first")
             {
-                firstPreviewStarted.TrySetResult();
-                try
-                {
-                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    firstPreviewCanceled.TrySetResult();
-                    throw;
-                }
+                firstStarted.TrySetResult();
+                try { await Task.Delay(Timeout.InfiniteTimeSpan, ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { firstCanceled.TrySetResult(); throw; }
             }
 
             appliedPath = settings.CustomBackgroundPath;
         };
 
-        viewModel.Settings.Editor.Current.CustomBackgroundPath = "first";
-        await firstPreviewStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        viewModel.Settings.Editor.Current.CustomBackgroundPath = "second";
-        await viewModel.Settings.PendingAppearancePreview.WaitAsync(TimeSpan.FromSeconds(5));
+        vm.Settings.Editor.Current.CustomBackgroundPath = "first";
+        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        vm.Settings.Editor.Current.CustomBackgroundPath = "second";
+        await vm.Settings.PendingAppearancePreview.WaitAsync(TimeSpan.FromSeconds(5));
 
-        await firstPreviewCanceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await firstCanceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
         Assert.Equal("second", appliedPath);
     }
 
     [Fact]
     public async Task SaveSettingsAsync_WhenAppearancePreviewIsRunning_WaitsForCurrentPreview()
     {
-        var coreService = new CountingCoreService(CreateSnapshot());
-        using var viewModel = await CreateViewModelAsync(coreService);
-        await viewModel.InitializeAsync();
-        var previewStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePreview = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        viewModel.Settings.PreviewAppearanceAsync = async (_, _, cancellationToken) =>
+        using var vm = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()));
+        await vm.InitializeAsync();
+        var (previewStarted, releasePreview) = (AppearanceTcs(), AppearanceTcs());
+        vm.Settings.PreviewAppearanceAsync = async (_, _, ct) =>
         {
             previewStarted.TrySetResult();
-            await releasePreview.Task.WaitAsync(cancellationToken);
+            await releasePreview.Task.WaitAsync(ct);
         };
 
-        viewModel.Settings.Editor.Current.CustomBackgroundPath = "pending-wallpaper";
+        vm.Settings.Editor.Current.CustomBackgroundPath = "pending-wallpaper";
         await previewStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
 
-        var saveTask = viewModel.Settings.SaveSettingsCommand.ExecuteAsync(null);
+        var saveTask = vm.Settings.SaveSettingsCommand.ExecuteAsync(null);
         try
         {
-            // 预览被 releasePreview 门控、尚未释放，期间保存不可能完成；
-            // 持续观察一小段时间，让（若实现有缺陷的）提前完成有机会暴露并即时失败。
-            await TestWait.HoldsForAsync(
-                TimeSpan.FromMilliseconds(100),
-                () => !saveTask.IsCompleted,
+            await TestWait.HoldsForAsync(TimeSpan.FromMilliseconds(100), () => !saveTask.IsCompleted,
                 "Save stayed pending while appearance preview was running");
-
             Assert.False(saveTask.IsCompleted);
         }
-        finally
-        {
-            releasePreview.TrySetResult();
-        }
+        finally { releasePreview.TrySetResult(); }
 
         await saveTask.WaitAsync(TimeSpan.FromSeconds(5));
     }
@@ -93,24 +68,17 @@ public partial class MainWindowViewModelTests
     [Fact]
     public async Task SaveSettingsAsync_WhenPreviewNeverSettles_CompletesAfterSettleTimeout()
     {
-        var coreService = new CountingCoreService(CreateSnapshot());
-        using var viewModel = await CreateViewModelAsync(coreService);
-        await viewModel.InitializeAsync();
+        using var vm = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()));
+        await vm.InitializeAsync();
         var originalTimeout = SettingsViewModel.AppearancePreviewSettleTimeout;
         SettingsViewModel.AppearancePreviewSettleTimeout = TimeSpan.FromMilliseconds(50);
-        var releasePreview = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        viewModel.Settings.PreviewAppearanceAsync = async (_, _, cancellationToken) =>
-        {
-            await releasePreview.Task.WaitAsync(cancellationToken);
-        };
+        var releasePreview = AppearanceTcs();
+        vm.Settings.PreviewAppearanceAsync = (_, _, ct) => releasePreview.Task.WaitAsync(ct);
 
         try
         {
-            viewModel.Settings.Editor.Current.CustomBackgroundPath = "stuck-preview";
-            var saveTask = viewModel.Settings.SaveSettingsCommand.ExecuteAsync(null);
-
-            // 预览永不完成：保存必须在预算超时后自行完成，而不是被无限挂起。
-            await saveTask.WaitAsync(TimeSpan.FromSeconds(5));
+            vm.Settings.Editor.Current.CustomBackgroundPath = "stuck-preview";
+            await vm.Settings.SaveSettingsCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
         }
         finally
         {
@@ -122,35 +90,27 @@ public partial class MainWindowViewModelTests
     [Fact]
     public async Task BackgroundPresentationSettings_ArePreviewedBeforeSave()
     {
-        var coreService = new CountingCoreService(CreateSnapshot());
-        using var viewModel = await CreateViewModelAsync(coreService);
-        viewModel.Settings.Editor.ApplySnapshot(new LauncherSettings());
+        using var vm = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()));
+        vm.Settings.Editor.ApplySnapshot(new LauncherSettings());
 
-        viewModel.Settings.Editor.Current.BackgroundFit = BackgroundFits.Uniform;
-        viewModel.Settings.Appearance.SelectedBackgroundFillColor =
-            Color.FromArgb(0xFF, 0x12, 0x34, 0x56);
-        await viewModel.Settings.PendingAppearancePreview.WaitAsync(TimeSpan.FromSeconds(5));
+        vm.Settings.Editor.Current.BackgroundFit = BackgroundFits.Uniform;
+        vm.Settings.Appearance.SelectedBackgroundFillColor = Color.FromArgb(0xFF, 0x12, 0x34, 0x56);
+        await vm.Settings.PendingAppearancePreview.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.Equal(Stretch.Uniform, viewModel.Background.BackgroundStretch);
-        var fill = Assert.IsType<SolidColorBrush>(viewModel.Background.BackgroundFillBrush);
+        Assert.Equal(Stretch.Uniform, vm.Background.BackgroundStretch);
+        var fill = Assert.IsType<SolidColorBrush>(vm.Background.BackgroundFillBrush);
         Assert.Equal(Color.FromArgb(0xFF, 0x12, 0x34, 0x56), fill.Color);
-        Assert.True(viewModel.Settings.IsSettingsDirty);
+        Assert.True(vm.Settings.IsSettingsDirty);
     }
 
     [Fact]
     public void ExtractPaletteFromBgraBuffer_WhenBackgroundHasMultipleColors_ReturnsAtMostFiveColors()
     {
-        var buffer = CreateStripedBgraBuffer(
-            12,
-            6,
-            [
-                Color.FromRgb(0xD8, 0x20, 0x38),
-                Color.FromRgb(0x20, 0x90, 0x40),
-                Color.FromRgb(0x30, 0x50, 0xD8),
-                Color.FromRgb(0xE0, 0xA0, 0x20),
-                Color.FromRgb(0x90, 0x30, 0xB8),
-                Color.FromRgb(0x20, 0xB8, 0xD8)
-            ]);
+        var buffer = CreateStripedBgraBuffer(12, 6,
+        [
+            Color.FromRgb(0xD8, 0x20, 0x38), Color.FromRgb(0x20, 0x90, 0x40), Color.FromRgb(0x30, 0x50, 0xD8),
+            Color.FromRgb(0xE0, 0xA0, 0x20), Color.FromRgb(0x90, 0x30, 0xB8), Color.FromRgb(0x20, 0xB8, 0xD8)
+        ]);
 
         var palette = ThemeColorExtractionService.ExtractPaletteFromBgraBuffer(buffer, 12, 6, 12 * 4);
 
@@ -160,13 +120,7 @@ public partial class MainWindowViewModelTests
     [Fact]
     public void ExtractPaletteFromBgraBuffer_WhenSaturatedAndGrayExist_PrioritizesSaturatedColor()
     {
-        var buffer = CreateStripedBgraBuffer(
-            8,
-            4,
-            [
-                Color.FromRgb(0x80, 0x80, 0x80),
-                Color.FromRgb(0xD8, 0x20, 0x38)
-            ]);
+        var buffer = CreateStripedBgraBuffer(8, 4, [Color.FromRgb(0x80, 0x80, 0x80), Color.FromRgb(0xD8, 0x20, 0x38)]);
 
         var palette = ThemeColorExtractionService.ExtractPaletteFromBgraBuffer(buffer, 8, 4, 8 * 4);
 
@@ -175,31 +129,20 @@ public partial class MainWindowViewModelTests
         Assert.True(palette[0].R > palette[0].B);
     }
 
-    [Fact]
-    public void ExtractPaletteFromBgraBuffer_WhenBackgroundHasNoUsableColor_ReturnsEmpty()
+    [Theory]
+    [InlineData((byte)0x80, (byte)0x80, (byte)0x80, (byte)0xFF)]
+    [InlineData((byte)0xD8, (byte)0x20, (byte)0x38, (byte)0x00)]
+    public void ExtractPaletteFromBgraBuffer_WhenNoUsableOrTransparentColor_ReturnsEmpty(byte r, byte g, byte b, byte alpha)
     {
-        var buffer = CreateSolidBgraBuffer(0x80, 0x80, 0x80, 8, 8, 0xFF);
+        var buffer = CreateStripedBgraBuffer(8, 8, [Color.FromArgb(alpha, r, g, b)]);
 
-        var palette = ThemeColorExtractionService.ExtractPaletteFromBgraBuffer(buffer, 8, 8, 8 * 4);
-
-        Assert.Empty(palette);
-    }
-
-    [Fact]
-    public void ExtractPaletteFromBgraBuffer_WhenBackgroundIsTransparent_ReturnsEmpty()
-    {
-        var buffer = CreateSolidBgraBuffer(0xD8, 0x20, 0x38, 8, 8, 0x00);
-
-        var palette = ThemeColorExtractionService.ExtractPaletteFromBgraBuffer(buffer, 8, 8, 8 * 4);
-
-        Assert.Empty(palette);
+        Assert.Empty(ThemeColorExtractionService.ExtractPaletteFromBgraBuffer(buffer, 8, 8, 8 * 4));
     }
 
     [Fact]
     public void NormalizeAccentColorForUi_WhenColorIsPaleAndLowSaturation_IncreasesContrast()
     {
         var source = Color.FromRgb(0xC9, 0xCD, 0xD8);
-
         var normalized = ColorUtils.NormalizeAccentColorForUi(source);
 
         Assert.NotEqual(source, normalized);
@@ -211,92 +154,52 @@ public partial class MainWindowViewModelTests
     public void NormalizeAccentColorForUi_WhenColorAlreadyHasStrongContrast_KeepsOriginalColor()
     {
         var source = Color.FromRgb(0x20, 0x50, 0xD8);
-
-        var normalized = ColorUtils.NormalizeAccentColorForUi(source);
-
-        Assert.Equal(source, normalized);
+        Assert.Equal(source, ColorUtils.NormalizeAccentColorForUi(source));
     }
 
     [Fact]
     public async Task SelectedThemeColorPaletteIndex_WhenSettingsVisible_MarksSettingsDirtyAndUpdatesSelection()
     {
-        var coreService = new CountingCoreService(CreateSnapshot());
-        using var viewModel = await CreateViewModelAsync(coreService);
-        viewModel.Settings.Appearance.ThemeColorPaletteItems.Add(new ThemeColorPaletteItem
-        {
-            Index = 0,
-            ColorHex = "#FFD82038",
-            Brush = new SolidColorBrush(Color.FromRgb(0xD8, 0x20, 0x38))
-        });
-        viewModel.Settings.Appearance.ThemeColorPaletteItems.Add(new ThemeColorPaletteItem
-        {
-            Index = 1,
-            ColorHex = "#FF2050D8",
-            Brush = new SolidColorBrush(Color.FromRgb(0x20, 0x50, 0xD8))
-        });
-        viewModel.Settings.Editor.Current.ThemeColorMode = ThemeColorModes.Wallpaper;
-        viewModel.WindowChrome.IsSettingsVisible = true;
-        viewModel.Settings.Editor.ApplySnapshot(viewModel.Settings.Editor.Current);
+        using var vm = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()));
+        vm.Settings.Appearance.ThemeColorPaletteItems.Add(new() { Index = 0, ColorHex = "#FFD82038", Brush = new SolidColorBrush(Color.FromRgb(0xD8, 0x20, 0x38)) });
+        vm.Settings.Appearance.ThemeColorPaletteItems.Add(new() { Index = 1, ColorHex = "#FF2050D8", Brush = new SolidColorBrush(Color.FromRgb(0x20, 0x50, 0xD8)) });
+        vm.Settings.Editor.Current.ThemeColorMode = ThemeColorModes.Wallpaper;
+        vm.WindowChrome.IsSettingsVisible = true;
+        vm.Settings.Editor.ApplySnapshot(vm.Settings.Editor.Current);
 
-        viewModel.Settings.Appearance.SelectedThemeColorPaletteIndex = 1;
+        vm.Settings.Appearance.SelectedThemeColorPaletteIndex = 1;
 
-        Assert.True(viewModel.Settings.IsSettingsDirty);
-        Assert.False(viewModel.Settings.Appearance.ThemeColorPaletteItems[0].IsSelected);
-        Assert.True(viewModel.Settings.Appearance.ThemeColorPaletteItems[1].IsSelected);
-        var preview = Assert.IsType<SolidColorBrush>(
-            viewModel.Settings.Appearance.ThemeColorPreviewBrush);
-        var expectedPrimary = MaterialColorMapper.ToAvaloniaColor(
-            MaterialSchemeGenerator.CreateScheme(
-                Color.FromRgb(0x20, 0x50, 0xD8),
-                ThemeColorVariants.TonalSpot,
-                isDark: false).Primary);
-        Assert.Equal(expectedPrimary, preview.Color);
+        Assert.True(vm.Settings.IsSettingsDirty);
+        Assert.False(vm.Settings.Appearance.ThemeColorPaletteItems[0].IsSelected);
+        Assert.True(vm.Settings.Appearance.ThemeColorPaletteItems[1].IsSelected);
+        var preview = Assert.IsType<SolidColorBrush>(vm.Settings.Appearance.ThemeColorPreviewBrush);
+        Assert.Equal(ExpectedPrimary(Color.FromRgb(0x20, 0x50, 0xD8), ThemeColorVariants.TonalSpot), preview.Color);
     }
 
     [Fact]
     public void Load_WhenWallpaperPaletteHasSeeds_DisplaysGeneratedPrimaryColors()
     {
-        var editor = new SettingsEditor();
-        var settings = new LauncherSettings
+        using var appearance = CreateAppearance(new LauncherSettings
         {
             ThemeColorMode = ThemeColorModes.Wallpaper,
             ThemeMode = ThemeModes.Light,
             ThemeColorVariant = ThemeColorVariants.Expressive,
             ThemeColorPalette = ["#FFC3A58E"],
             SelectedThemeColorPaletteIndex = 0
-        };
-        editor.ApplySnapshot(settings);
-        using var appearance = new SettingsAppearanceViewModel(editor, new ThemeApplier());
+        });
 
-        appearance.Load(settings);
-
-        var displayedBrush = Assert.IsType<SolidColorBrush>(
-            Assert.Single(appearance.ThemeColorPaletteItems).Brush);
-        var expectedPrimary = MaterialColorMapper.ToAvaloniaColor(
-            MaterialSchemeGenerator.CreateScheme(
-                Color.FromRgb(0xC3, 0xA5, 0x8E),
-                ThemeColorVariants.Expressive,
-                isDark: false).Primary);
-        Assert.Equal(expectedPrimary, displayedBrush.Color);
+        var displayedBrush = Assert.IsType<SolidColorBrush>(Assert.Single(appearance.ThemeColorPaletteItems).Brush);
+        Assert.Equal(ExpectedPrimary(Color.FromRgb(0xC3, 0xA5, 0x8E), ThemeColorVariants.Expressive), displayedBrush.Color);
     }
 
     [Fact]
     public void NeutralStrategy_TogglingSeedFollowing_ReflectsHintVisibility() // ADR-010
     {
-        var editor = new SettingsEditor();
-        var settings = new LauncherSettings
-        {
-            NeutralColorStrategy = NeutralColorStrategies.BrandBlue
-        };
-        editor.ApplySnapshot(settings);
-        using var appearance = new SettingsAppearanceViewModel(editor, new ThemeApplier());
+        using var appearance = CreateAppearance(new LauncherSettings { NeutralColorStrategy = NeutralColorStrategies.BrandBlue }, out var editor);
 
-        appearance.Load(settings);
         Assert.False(appearance.IsSeedFollowingNeutralStrategySelected);
-
         editor.Current.NeutralColorStrategy = NeutralColorStrategies.SeedFollowing;
         Assert.True(appearance.IsSeedFollowingNeutralStrategySelected);
-
         editor.Current.NeutralColorStrategy = NeutralColorStrategies.BrandBlue;
         Assert.False(appearance.IsSeedFollowingNeutralStrategySelected);
     }
@@ -304,20 +207,11 @@ public partial class MainWindowViewModelTests
     [Fact]
     public void ThemeColorMode_SwitchingAwayFromWallpaper_HidesExtractionAlgorithmOption()
     {
-        var editor = new SettingsEditor();
-        var settings = new LauncherSettings
-        {
-            ThemeColorMode = ThemeColorModes.Wallpaper
-        };
-        editor.ApplySnapshot(settings);
-        using var appearance = new SettingsAppearanceViewModel(editor, new ThemeApplier());
+        using var appearance = CreateAppearance(new LauncherSettings { ThemeColorMode = ThemeColorModes.Wallpaper }, out var editor);
 
-        appearance.Load(settings);
         Assert.True(appearance.IsThemeColorExtractionAlgorithmVisible);
-
         editor.Current.ThemeColorMode = ThemeColorModes.Default;
         Assert.False(appearance.IsThemeColorExtractionAlgorithmVisible);
-
         editor.Current.ThemeColorMode = ThemeColorModes.Wallpaper;
         Assert.True(appearance.IsThemeColorExtractionAlgorithmVisible);
     }
@@ -325,17 +219,9 @@ public partial class MainWindowViewModelTests
     [Fact]
     public void AppearanceSettings_WhenShowHiddenSettingsEnabled_ShowsConditionalSettings()
     {
-        var editor = new SettingsEditor();
-        var settings = new LauncherSettings
-        {
-            ThemeColorMode = ThemeColorModes.Default,
-            BackgroundFit = BackgroundFits.Fill,
-            BackgroundSource = BackgroundSources.Remote
-        };
-        editor.ApplySnapshot(settings);
-        using var appearance = new SettingsAppearanceViewModel(editor, new ThemeApplier(), showHiddenSettings: true);
-
-        appearance.Load(settings);
+        using var appearance = CreateAppearance(
+            new LauncherSettings { ThemeColorMode = ThemeColorModes.Default, BackgroundFit = BackgroundFits.Fill, BackgroundSource = BackgroundSources.Remote },
+            showHiddenSettings: true);
 
         Assert.True(appearance.IsThemeColorExtractionAlgorithmSettingsVisible);
         Assert.True(appearance.IsThemeColorPaletteVisible);
@@ -344,41 +230,34 @@ public partial class MainWindowViewModelTests
         Assert.True(appearance.IsCustomBackgroundSettingsVisible);
     }
 
-    private static byte[] CreateSolidBgraBuffer(byte r, byte g, byte b, int width, int height, byte alpha)
-    {
-        var rowBytes = width * 4;
-        var buffer = new byte[rowBytes * height];
-        for (var y = 0; y < height; y++)
-        {
-            var rowOffset = y * rowBytes;
-            for (var x = 0; x < width; x++)
-            {
-                var offset = rowOffset + (x * 4);
-                buffer[offset] = b;
-                buffer[offset + 1] = g;
-                buffer[offset + 2] = r;
-                buffer[offset + 3] = alpha;
-            }
-        }
+    private static TaskCompletionSource AppearanceTcs() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        return buffer;
+    private static Color ExpectedPrimary(Color seed, string variant) =>
+        MaterialColorMapper.ToAvaloniaColor(MaterialSchemeGenerator.CreateScheme(seed, variant, isDark: false).Primary);
+
+    private static SettingsAppearanceViewModel CreateAppearance(LauncherSettings settings, bool showHiddenSettings = false) =>
+        CreateAppearance(settings, out _, showHiddenSettings);
+
+    private static SettingsAppearanceViewModel CreateAppearance(
+        LauncherSettings settings, out SettingsEditor editor, bool showHiddenSettings = false)
+    {
+        editor = new SettingsEditor();
+        editor.ApplySnapshot(settings);
+        var appearance = new SettingsAppearanceViewModel(editor, new ThemeApplier(), showHiddenSettings: showHiddenSettings);
+        appearance.Load(settings);
+        return appearance;
     }
 
     private static byte[] CreateStripedBgraBuffer(int width, int height, IReadOnlyList<Color> colors)
     {
-        var rowBytes = width * 4;
-        var buffer = new byte[rowBytes * height];
+        var buffer = new byte[width * 4 * height];
         for (var y = 0; y < height; y++)
         {
-            var rowOffset = y * rowBytes;
             for (var x = 0; x < width; x++)
             {
-                var color = colors[Math.Min(colors.Count - 1, x * colors.Count / width)];
-                var offset = rowOffset + (x * 4);
-                buffer[offset] = color.B;
-                buffer[offset + 1] = color.G;
-                buffer[offset + 2] = color.R;
-                buffer[offset + 3] = color.A;
+                var c = colors[Math.Min(colors.Count - 1, x * colors.Count / width)];
+                var o = (y * width + x) * 4;
+                (buffer[o], buffer[o + 1], buffer[o + 2], buffer[o + 3]) = (c.B, c.G, c.R, c.A);
             }
         }
 
@@ -388,22 +267,12 @@ public partial class MainWindowViewModelTests
     private static double GetPerceivedSaturation(Color color)
     {
         var max = Math.Max(color.R, Math.Max(color.G, color.B));
-        var min = Math.Min(color.R, Math.Min(color.G, color.B));
-        return max == 0 ? 0 : 1d - (min / (double)max);
+        return max == 0 ? 0 : 1d - (Math.Min(color.R, Math.Min(color.G, color.B)) / (double)max);
     }
 
     private static double GetRelativeLuminance(Color color)
     {
-        static double ToLinear(byte channel)
-        {
-            var value = channel / 255d;
-            return value <= 0.04045
-                ? value / 12.92
-                : Math.Pow((value + 0.055) / 1.055, 2.4);
-        }
-
-        return (0.2126 * ToLinear(color.R))
-            + (0.7152 * ToLinear(color.G))
-            + (0.0722 * ToLinear(color.B));
+        static double Lin(byte ch) => (ch / 255d) is var v && v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+        return (0.2126 * Lin(color.R)) + (0.7152 * Lin(color.G)) + (0.0722 * Lin(color.B));
     }
 }

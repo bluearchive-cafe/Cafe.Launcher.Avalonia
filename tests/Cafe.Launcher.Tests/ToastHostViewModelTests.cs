@@ -9,6 +9,7 @@ namespace Cafe.Launcher.Tests;
 [Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed class ToastHostViewModelTests : IDisposable
 {
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
     private readonly object invokeGate = new();
     private readonly TestDirectory tempDir = TestDirectory.Create();
 
@@ -17,7 +18,6 @@ public sealed class ToastHostViewModelTests : IDisposable
     {
         var delayCalls = 0;
         await using var h = CreateHarness((_, _) => { delayCalls++; return Task.CompletedTask; });
-
         var toast = await h.ShowSingleAsync(CreateActionOptions());
 
         Assert.True(toast.HasActions);
@@ -27,24 +27,21 @@ public sealed class ToastHostViewModelTests : IDisposable
     [Fact]
     public async Task ToastRaised_WithFiniteDuration_ExpiresAfterDuration()
     {
-        var delays = new ControlledDelay();
-        await using var h = CreateHarness(delays.WaitAsync);
-
-        await h.ShowSingleAsync(new ToastOptions { Message = "saved", Duration = ToastDuration.Brief });
+        await using var h = CreateControlledHarness(out var delays);
+        await h.ShowSingleAsync(Brief());
         await delays.ReleaseNextAsync();
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 0);
+        await h.WaitEmptyAsync();
     }
 
     [Fact]
     public async Task DismissToast_WhileDurationIsPending_CancelsPendingDelay()
     {
-        var delays = new ControlledDelay();
-        await using var h = CreateHarness(delays.WaitAsync);
+        await using var h = CreateControlledHarness(out var delays);
+        var toast = await h.ShowSingleAsync(Brief());
 
-        var toast = await h.ShowSingleAsync(new ToastOptions { Message = "saved", Duration = ToastDuration.Brief });
-        await h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        await h.DismissAsync(toast.Id);
         await delays.ReleaseNextAsync();
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 0);
+        await h.WaitEmptyAsync();
 
         Assert.Equal(1, delays.RequestCount);
     }
@@ -52,49 +49,42 @@ public sealed class ToastHostViewModelTests : IDisposable
     [Fact]
     public async Task ExecutePrimaryToastAction_WhenSuccessful_ExecutesOnceAndDismisses()
     {
-        var calls = 0;
-        var release = Tcs<ToastActionResult>();
+        var (calls, release) = (0, Tcs<ToastActionResult>());
         await using var h = CreateHarness();
-        var toast = await h.ShowSingleAsync(CreateActionOptions(async _ =>
-        {
-            calls++;
-            return await release.Task;
-        }));
+        var toast = await h.ShowSingleAsync(CreateActionOptions(async _ => { calls++; return await release.Task; }));
 
-        var first = h.ViewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
-        var duplicate = h.ViewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
+        var (first, duplicate) = (h.RunPrimaryAsync(toast.Id), h.RunPrimaryAsync(toast.Id));
         await WaitUntilAsync(() => toast.IsActionExecuting);
         release.SetResult(ToastActionResult.Success());
         await Task.WhenAll(first, duplicate);
 
         Assert.Equal(1, calls);
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        Assert.Empty(h.Vm.ActiveToasts);
     }
 
     [Fact]
     public async Task ExecutePrimaryToastAction_WhenFailure_ReturnsToastToInteractiveErrorState()
     {
         await using var h = CreateHarness();
-        var toast = await h.ShowSingleAsync(CreateActionOptions(_ => Task.FromResult(
-            ToastActionResult.Failure("Still offline", "Retry failed"))));
+        var toast = await h.ShowSingleAsync(CreateActionOptions(
+            _ => Task.FromResult(ToastActionResult.Failure("Still offline", "Retry failed"))));
 
-        await h.ViewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
+        await h.RunPrimaryAsync(toast.Id);
 
         Assert.Equal(ToastSeverity.Error, toast.Severity);
         Assert.Equal("Retry failed", toast.Title);
         Assert.Equal("Still offline", toast.Message);
         Assert.False(toast.IsActionExecuting);
-        Assert.Contains(toast, h.ViewModel.ActiveToasts);
+        Assert.Contains(toast, h.Vm.ActiveToasts);
     }
 
     [Fact]
     public async Task ExecuteSecondaryToastAction_WhenUnexpectedException_UsesLocalizedFallback()
     {
         await using var h = CreateHarness();
-        var toast = await h.ShowSingleAsync(CreateActionOptions(
-            secondary: _ => throw new InvalidOperationException("secret detail")));
+        var toast = await h.ShowSingleAsync(CreateActionOptions(secondary: _ => throw new InvalidOperationException("secret detail")));
 
-        await h.ViewModel.ExecuteSecondaryToastActionCommand.ExecuteAsync(toast.Id);
+        await h.RunSecondaryAsync(toast.Id);
 
         Assert.Equal(h.Localizer.T(LocalizationKeys.ToastActionFailedTitle), toast.Title);
         Assert.Equal(h.Localizer.T(LocalizationKeys.ToastActionFailedMessage), toast.Message);
@@ -107,15 +97,13 @@ public sealed class ToastHostViewModelTests : IDisposable
     {
         var delay = Tcs();
         await using var h = CreateHarness((_, ct) => delay.Task.WaitAsync(ct));
+        var toast = await h.ShowSingleAsync(() => h.ToastService.ShowSuccess("saved"));
 
-        h.ToastService.ShowSuccess("saved");
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 1);
-
-        Assert.Equal(ToastSeverity.Success, h.ViewModel.ActiveToasts[0].Severity);
-        Assert.NotEmpty(h.ViewModel.ActiveToasts[0].SeverityLabel);
+        Assert.Equal(ToastSeverity.Success, toast.Severity);
+        Assert.NotEmpty(toast.SeverityLabel);
 
         delay.TrySetResult();
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 0);
+        await h.WaitEmptyAsync();
     }
 
     [Fact]
@@ -128,7 +116,7 @@ public sealed class ToastHostViewModelTests : IDisposable
         Assert.Equal("shown", toast.Message);
 
         delay.TrySetResult();
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 0);
+        await h.WaitEmptyAsync();
     }
 
     [Fact]
@@ -136,43 +124,31 @@ public sealed class ToastHostViewModelTests : IDisposable
     {
         var (displayDelay, exitDelay) = (Tcs(), Tcs());
         await using var h = CreateHarness(SplitDelay(displayDelay, exitDelay), reduceMotion: false);
-        h.ToastService.ShowWarning("warning");
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 1);
-        var toast = h.ViewModel.ActiveToasts[0];
+        var toast = await h.ShowSingleAsync(() => h.ToastService.ShowWarning("warning"));
 
-        var dismissTask = h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        var dismissTask = h.DismissAsync(toast.Id);
         await WaitUntilAsync(() => toast.IsExiting);
-
         Assert.True(toast.IsExiting);
-        Assert.Contains(toast, h.ViewModel.ActiveToasts);
+        Assert.Contains(toast, h.Vm.ActiveToasts);
 
         exitDelay.TrySetResult();
-        await dismissTask.WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        await dismissTask.WaitAsync(Wait);
+        Assert.Empty(h.Vm.ActiveToasts);
         displayDelay.TrySetResult();
     }
 
     [Fact]
     public async Task DismissToastCommand_WithReducedMotion_RemovesImmediatelyWithoutExitDelay()
     {
-        var displayDelay = Tcs();
-        var exitDelayCalls = 0;
-        await using var h = CreateHarness((delay, ct) =>
-        {
-            if (delay == AnimationTimings.ExitAnimationDuration)
-            {
-                Interlocked.Increment(ref exitDelayCalls);
-                return Task.CompletedTask;
-            }
-
-            return displayDelay.Task.WaitAsync(ct);
-        }, reduceMotion: true);
-
+        var (displayDelay, exitDelayCalls) = (Tcs(), 0);
+        await using var h = CreateHarness(
+            OnExitDelay(displayDelay, _ => { Interlocked.Increment(ref exitDelayCalls); return Task.CompletedTask; }),
+            reduceMotion: true);
         var toast = await h.ShowSingleAsync("reduced");
-        await h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
 
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        await h.DismissAsync(toast.Id);
+
+        Assert.Empty(h.Vm.ActiveToasts);
         Assert.False(toast.IsExiting);
         Assert.Equal(0, exitDelayCalls);
         displayDelay.TrySetResult();
@@ -187,52 +163,32 @@ public sealed class ToastHostViewModelTests : IDisposable
 
         displayDelay.TrySetResult();
         await WaitUntilAsync(() => toast.IsExiting);
-
-        Assert.Contains(toast, h.ViewModel.ActiveToasts);
+        Assert.Contains(toast, h.Vm.ActiveToasts);
 
         exitDelay.TrySetResult();
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 0);
+        await h.WaitEmptyAsync();
     }
 
     [Fact]
     public async Task ToastExit_WhenAutomaticAndManualRequestsOverlap_WaitsAndRemovesOnce()
     {
-        var (displayDelay, exitDelay) = (Tcs(), Tcs());
-        var exitDelayCalls = 0;
-        await using var h = CreateHarness((delay, ct) =>
-        {
-            if (delay != AnimationTimings.ExitAnimationDuration)
-            {
-                return displayDelay.Task.WaitAsync(ct);
-            }
-
-            Interlocked.Increment(ref exitDelayCalls);
-            return exitDelay.Task.WaitAsync(ct);
-        }, reduceMotion: false);
-
-        h.ToastService.Show("overlap", ToastSeverity.Info, ToastDuration.Brief);
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 1);
-        var toast = h.ViewModel.ActiveToasts[0];
-        var removeCount = 0;
-        h.ViewModel.ActiveToasts.CollectionChanged += (_, args) =>
-        {
-            if (args.Action == NotifyCollectionChangedAction.Remove)
-            {
-                Interlocked.Increment(ref removeCount);
-            }
-        };
+        var (displayDelay, exitDelay, exitDelayCalls, removeCount) = (Tcs(), Tcs(), 0, 0);
+        await using var h = CreateHarness(
+            OnExitDelay(displayDelay, ct => { Interlocked.Increment(ref exitDelayCalls); return exitDelay.Task.WaitAsync(ct); }),
+            reduceMotion: false);
+        var toast = await h.ShowSingleAsync(() => h.ToastService.Show("overlap", ToastSeverity.Info, ToastDuration.Brief));
+        h.Vm.ActiveToasts.CollectionChanged += (_, args) => { if (args.Action == NotifyCollectionChangedAction.Remove) Interlocked.Increment(ref removeCount); };
 
         displayDelay.TrySetResult();
-        await WaitUntilAsync(() => toast.IsExiting);
-        var dismissTask = h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
-
+        await WaitUntilAsync(() => Volatile.Read(ref exitDelayCalls) > 0);
+        Assert.True(toast.IsExiting);
+        var dismissTask = h.DismissAsync(toast.Id);
         Assert.Equal(1, exitDelayCalls);
         Assert.False(dismissTask.IsCompleted);
 
         exitDelay.TrySetResult();
-        await dismissTask.WaitAsync(TimeSpan.FromSeconds(5));
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 0);
-
+        await dismissTask.WaitAsync(Wait);
+        await h.WaitEmptyAsync();
         Assert.Equal(1, removeCount);
         Assert.Equal(1, exitDelayCalls);
     }
@@ -244,20 +200,19 @@ public sealed class ToastHostViewModelTests : IDisposable
         await using var h = CreateHarness(SplitDelay(displayDelay, exitDelay), reduceMotion: false);
         h.ToastService.Show("first");
         h.ToastService.Show("second");
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 2);
-        var (firstToast, secondToast) = (h.ViewModel.ActiveToasts[0], h.ViewModel.ActiveToasts[1]);
+        await WaitUntilAsync(() => h.Vm.ActiveToasts.Count == 2);
+        var (firstToast, secondToast) = (h.Vm.ActiveToasts[0], h.Vm.ActiveToasts[1]);
 
-        var firstDismissTask = h.ViewModel.DismissToastCommand.ExecuteAsync(firstToast.Id);
+        var firstDismissTask = h.DismissAsync(firstToast.Id);
         Assert.True(firstToast.IsExiting);
-        Assert.True(h.ViewModel.DismissToastCommand.CanExecute(secondToast.Id));
+        Assert.True(h.Vm.DismissToastCommand.CanExecute(secondToast.Id));
 
-        var secondDismissTask = h.ViewModel.DismissToastCommand.ExecuteAsync(secondToast.Id);
+        var secondDismissTask = h.DismissAsync(secondToast.Id);
         Assert.True(secondToast.IsExiting);
 
         exitDelay.TrySetResult();
         await Task.WhenAll(firstDismissTask, secondDismissTask);
-
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        Assert.Empty(h.Vm.ActiveToasts);
         displayDelay.TrySetResult();
     }
 
@@ -266,40 +221,31 @@ public sealed class ToastHostViewModelTests : IDisposable
     {
         var displayDelay = Tcs();
         await using var h = CreateHarness((_, ct) => displayDelay.Task.WaitAsync(ct));
-
         var firstToast = await h.ShowSingleAsync("first");
-        h.ToastService.Show("second");
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 2);
 
-        Assert.Equal("second", h.ViewModel.ActiveToasts[0].Message);
-        Assert.Same(firstToast, h.ViewModel.ActiveToasts[1]);
+        h.ToastService.Show("second");
+        await WaitUntilAsync(() => h.Vm.ActiveToasts.Count == 2);
+
+        Assert.Equal("second", h.Vm.ActiveToasts[0].Message);
+        Assert.Same(firstToast, h.Vm.ActiveToasts[1]);
     }
 
     [Fact]
     public async Task Dispose_WhileExitDelayIsPending_CancelsObservedCommandTask()
     {
         var (displayDelay, exitDelayStarted) = (Tcs(), Tcs());
-        await using var h = CreateHarness(async (delay, ct) =>
-        {
-            if (delay != AnimationTimings.ExitAnimationDuration)
-            {
-                await displayDelay.Task.WaitAsync(ct);
-                return;
-            }
-
-            exitDelayStarted.TrySetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
-        }, reduceMotion: false);
-
+        await using var h = CreateHarness(
+            OnExitDelay(displayDelay, async ct => { exitDelayStarted.TrySetResult(); await Task.Delay(Timeout.InfiniteTimeSpan, ct); }),
+            reduceMotion: false);
         var toast = await h.ShowSingleAsync("dispose");
-        var dismissTask = h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
-        await exitDelayStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        h.ViewModel.Dispose();
 
-        await dismissTask.WaitAsync(TimeSpan.FromSeconds(5));
+        var dismissTask = h.DismissAsync(toast.Id);
+        await exitDelayStarted.Task.WaitAsync(Wait);
+        h.Vm.Dispose();
+        await dismissTask.WaitAsync(Wait);
 
         Assert.True(dismissTask.IsCompletedSuccessfully);
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        Assert.Empty(h.Vm.ActiveToasts);
     }
 
     [Fact]
@@ -308,19 +254,15 @@ public sealed class ToastHostViewModelTests : IDisposable
         var displayDelay = Tcs();
         using var unrelatedCts = new CancellationTokenSource();
         unrelatedCts.Cancel();
-        await using var h = CreateHarness((delay, ct) =>
-            delay == AnimationTimings.ExitAnimationDuration
-                ? Task.FromCanceled(unrelatedCts.Token)
-                : displayDelay.Task.WaitAsync(ct),
+        await using var h = CreateHarness(
+            OnExitDelay(displayDelay, _ => Task.FromCanceled(unrelatedCts.Token)),
             reduceMotion: false);
-
         var toast = await h.ShowSingleAsync("unrelated-cancellation");
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.DismissAsync(toast.Id));
 
         Assert.True(toast.IsExiting);
-        Assert.Contains(toast, h.ViewModel.ActiveToasts);
+        Assert.Contains(toast, h.Vm.ActiveToasts);
         displayDelay.TrySetResult();
     }
 
@@ -330,135 +272,113 @@ public sealed class ToastHostViewModelTests : IDisposable
     public async Task DismissToastCommand_WhenNonLifetimeCancellationRacesWithDispose_PropagatesCancellation(
         bool useDefaultCancellationToken)
     {
-        var (displayDelay, exitDelayStarted, releaseUnrelatedCancellation) = (Tcs(), Tcs(), Tcs());
+        var (displayDelay, exitDelayStarted, releaseCancel) = (Tcs(), Tcs(), Tcs());
         using var unrelatedCts = new CancellationTokenSource();
         unrelatedCts.Cancel();
-        var unrelatedCancellationToken = useDefaultCancellationToken ? CancellationToken.None : unrelatedCts.Token;
-        await using var h = CreateHarness(async (delay, ct) =>
-        {
-            if (delay != AnimationTimings.ExitAnimationDuration)
+        var unrelatedToken = useDefaultCancellationToken ? CancellationToken.None : unrelatedCts.Token;
+        await using var h = CreateHarness(
+            OnExitDelay(displayDelay, async _ =>
             {
-                await displayDelay.Task.WaitAsync(ct);
-                return;
-            }
-
-            exitDelayStarted.TrySetResult();
-            await releaseUnrelatedCancellation.Task;
-            throw new OperationCanceledException(unrelatedCancellationToken);
-        }, reduceMotion: false);
-
+                exitDelayStarted.TrySetResult();
+                await releaseCancel.Task;
+                throw new OperationCanceledException(unrelatedToken);
+            }),
+            reduceMotion: false);
         var toast = await h.ShowSingleAsync("racing-cancellation");
-        var dismissTask = h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
-        await exitDelayStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        h.ViewModel.Dispose();
-        releaseUnrelatedCancellation.TrySetResult();
+
+        var dismissTask = h.DismissAsync(toast.Id);
+        await exitDelayStarted.Task.WaitAsync(Wait);
+        h.Vm.Dispose();
+        releaseCancel.TrySetResult();
 
         var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dismissTask);
-
-        Assert.Equal(unrelatedCancellationToken, exception.CancellationToken);
+        Assert.Equal(unrelatedToken, exception.CancellationToken);
         Assert.True(toast.IsExiting);
-        Assert.Contains(toast, h.ViewModel.ActiveToasts);
+        Assert.Contains(toast, h.Vm.ActiveToasts);
     }
 
     [Fact]
     public async Task ToastPointerOver_WhileDisplayCountdownIsPending_SuspendsItUntilThePointerLeaves()
     {
-        var delays = new ControlledDelay();
-        await using var h = CreateHarness(delays.WaitAsync);
+        await using var h = CreateControlledHarness(out var delays);
+        var toast = await h.ShowSingleAsync(Brief());
 
-        var toast = await h.ShowSingleAsync(new ToastOptions { Message = "saved", Duration = ToastDuration.Brief });
-        h.ViewModel.SetToastPointerOver(toast.Id, isPointerOver: true);
+        h.Vm.SetToastPointerOver(toast.Id, isPointerOver: true);
         await WaitUntilAsync(() => delays.CancellationCount == 1);
-
-        Assert.True(h.ViewModel.IsCountdownSuspended(toast.Id));
+        Assert.True(h.Vm.IsCountdownSuspended(toast.Id));
         Assert.Equal(1, delays.RequestCount);
-        Assert.Contains(toast, h.ViewModel.ActiveToasts);
+        Assert.Contains(toast, h.Vm.ActiveToasts);
 
-        h.ViewModel.SetToastPointerOver(toast.Id, isPointerOver: false);
+        h.Vm.SetToastPointerOver(toast.Id, isPointerOver: false);
         await WaitUntilAsync(() => delays.RequestCount == 2);
-
-        Assert.False(h.ViewModel.IsCountdownSuspended(toast.Id));
+        Assert.False(h.Vm.IsCountdownSuspended(toast.Id));
         Assert.Equal(ToastDurations.Resolve(ToastDuration.Brief), delays.RequestedDurations[1]);
-        Assert.Contains(toast, h.ViewModel.ActiveToasts);
+        Assert.Contains(toast, h.Vm.ActiveToasts);
 
         delays.ReleaseAll();
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 0);
+        await h.WaitEmptyAsync();
     }
 
     [Fact]
     public async Task ToastPointerOver_AfterEachPointerLeave_RestartsTheFullDisplayDuration()
     {
-        var delays = new ControlledDelay();
-        await using var h = CreateHarness(delays.WaitAsync);
+        await using var h = CreateControlledHarness(out var delays);
+        var toast = await h.ShowSingleAsync(Brief());
 
-        var toast = await h.ShowSingleAsync(new ToastOptions { Message = "saved", Duration = ToastDuration.Brief });
         for (var visit = 0; visit < 2; visit++)
         {
-            h.ViewModel.SetToastPointerOver(toast.Id, isPointerOver: true);
+            h.Vm.SetToastPointerOver(toast.Id, isPointerOver: true);
             await WaitUntilAsync(() => delays.CancellationCount == visit + 1);
-            h.ViewModel.SetToastPointerOver(toast.Id, isPointerOver: false);
+            h.Vm.SetToastPointerOver(toast.Id, isPointerOver: false);
             await WaitUntilAsync(() => delays.RequestCount == visit + 2);
         }
 
         var brief = ToastDurations.Resolve(ToastDuration.Brief);
-        Assert.Equal(new[] { brief, brief, brief }, delays.RequestedDurations);
-
+        Assert.Equal([brief, brief, brief], delays.RequestedDurations);
         delays.ReleaseAll();
-        await WaitUntilAsync(() => h.ViewModel.ActiveToasts.Count == 0);
+        await h.WaitEmptyAsync();
     }
 
     [Fact]
     public async Task DismissToast_WhilePointerRestsOnIt_EndsTheSuspendedCountdown()
     {
-        var delays = new ControlledDelay();
-        await using var h = CreateHarness(delays.WaitAsync);
-
-        var toast = await h.ShowSingleAsync(new ToastOptions { Message = "saved", Duration = ToastDuration.Brief });
-        h.ViewModel.SetToastPointerOver(toast.Id, isPointerOver: true);
+        await using var h = CreateControlledHarness(out var delays);
+        var toast = await h.ShowSingleAsync(Brief());
+        h.Vm.SetToastPointerOver(toast.Id, isPointerOver: true);
         await WaitUntilAsync(() => delays.CancellationCount == 1);
 
-        await h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        await h.DismissAsync(toast.Id);
+        Assert.Empty(h.Vm.ActiveToasts);
+        Assert.False(h.Vm.IsCountdownSuspended(toast.Id));
 
-        Assert.Empty(h.ViewModel.ActiveToasts);
-        Assert.False(h.ViewModel.IsCountdownSuspended(toast.Id));
-
-        h.ViewModel.SetToastPointerOver(toast.Id, isPointerOver: false);
-        await TestWait.HoldsForAsync(
-            TimeSpan.FromMilliseconds(250),
-            () => delays.RequestCount == 1,
+        h.Vm.SetToastPointerOver(toast.Id, isPointerOver: false);
+        await TestWait.HoldsForAsync(TimeSpan.FromMilliseconds(250), () => delays.RequestCount == 1,
             "The disappeared toast's countdown was re-counted");
     }
 
     [Fact]
     public async Task DismissToast_WhileCountdownIsParkedOnThePointer_WakesTheParkedWait()
     {
-        var delays = new ControlledDelay();
-        await using var h = CreateHarness(delays.WaitAsync);
-
-        var toast = await h.ShowSingleAsync(new ToastOptions { Message = "saved", Duration = ToastDuration.Brief });
-        h.ViewModel.SetToastPointerOver(toast.Id, isPointerOver: true);
-        await WaitUntilAsync(() => h.ViewModel.IsCountdownAwaitingResume(toast.Id));
-        var parked = h.ViewModel.PendingCountdownTask(toast.Id);
-
+        await using var h = CreateControlledHarness(out _);
+        var toast = await h.ShowSingleAsync(Brief());
+        h.Vm.SetToastPointerOver(toast.Id, isPointerOver: true);
+        await WaitUntilAsync(() => h.Vm.IsCountdownAwaitingResume(toast.Id));
+        var parked = h.Vm.PendingCountdownTask(toast.Id);
         Assert.NotNull(parked);
 
-        await h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
-
+        await h.DismissAsync(toast.Id);
         await parked!.WaitAsync(TimeSpan.FromSeconds(2));
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        Assert.Empty(h.Vm.ActiveToasts);
     }
 
     [Fact]
     public async Task DismissToast_WhileDisplayDelayIsInFlight_CancelsTheInFlightWait()
     {
-        var delays = new ControlledDelay();
-        await using var h = CreateHarness(delays.WaitAsync);
-
-        var toast = await h.ShowSingleAsync(new ToastOptions { Message = "saved", Duration = ToastDuration.Brief });
+        await using var h = CreateControlledHarness(out var delays);
+        var toast = await h.ShowSingleAsync(Brief());
         await WaitUntilAsync(() => delays.RequestCount == 1);
 
-        await h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
-
+        await h.DismissAsync(toast.Id);
         await WaitUntilAsync(() => delays.CancellationCount == 1);
         Assert.Equal(1, delays.RequestCount);
     }
@@ -468,117 +388,78 @@ public sealed class ToastHostViewModelTests : IDisposable
     {
         var delayCalls = 0;
         await using var h = CreateHarness((_, _) => { delayCalls++; return Task.CompletedTask; });
-
         var toast = await h.ShowSingleAsync(CreateActionOptions());
-        h.ViewModel.SetToastPointerOver(toast.Id, isPointerOver: true);
-        h.ViewModel.SetToastPointerOver("missing-toast", isPointerOver: true);
 
-        Assert.False(h.ViewModel.IsCountdownSuspended(toast.Id));
+        h.Vm.SetToastPointerOver(toast.Id, isPointerOver: true);
+        h.Vm.SetToastPointerOver("missing-toast", isPointerOver: true);
+
+        Assert.False(h.Vm.IsCountdownSuspended(toast.Id));
         Assert.Equal(0, delayCalls);
-        Assert.Contains(toast, h.ViewModel.ActiveToasts);
+        Assert.Contains(toast, h.Vm.ActiveToasts);
     }
 
     [Fact]
     public async Task Dispose_UnsubscribesFromToastService()
     {
-        var delays = new ControlledDelay();
-        await using var h = CreateHarness(delays.WaitAsync);
-        h.ViewModel.Dispose();
+        await using var h = CreateControlledHarness(out var delays);
+        h.Vm.Dispose();
 
         h.ToastService.Show("after-dispose");
-        await TestWait.HoldsForAsync(
-            TimeSpan.FromMilliseconds(250),
-            () => h.ViewModel.ActiveToasts.Count == 0 && delays.RequestCount == 0,
+        await TestWait.HoldsForAsync(TimeSpan.FromMilliseconds(250),
+            () => h.Vm.ActiveToasts.Count == 0 && delays.RequestCount == 0,
             "A disposed toast host still registered the shown toast");
 
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        Assert.Empty(h.Vm.ActiveToasts);
         Assert.Equal(0, delays.RequestCount);
     }
 
     [Fact]
     public async Task DismissToast_WhileActionIsExecuting_CancelsActionAndExitsQuietly()
     {
-        var diagnostics = new RecordingDiagnostics();
-        var actionStarted = Tcs();
-        var tokenCancelled = false;
+        var (diagnostics, actionStarted, tokenCancelled) = (new RecordingDiagnostics(), Tcs(), false);
         await using var h = CreateHarness(diagnostics: diagnostics);
-        var toast = await h.ShowSingleAsync(CreateActionOptions(async ct =>
-        {
-            actionStarted.TrySetResult();
-            try
-            {
-                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
-                return ToastActionResult.Success();
-            }
-            catch (OperationCanceledException)
-            {
-                tokenCancelled = true;
-                throw;
-            }
-        }));
+        var toast = await h.ShowSingleAsync(CreateActionOptions(BlockingAction(actionStarted, () => tokenCancelled = true)));
 
-        var actionTask = h.ViewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
-        await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
-        await actionTask.WaitAsync(TimeSpan.FromSeconds(5));
+        var actionTask = h.RunPrimaryAsync(toast.Id);
+        await actionStarted.Task.WaitAsync(Wait);
+        await h.DismissAsync(toast.Id);
+        await actionTask.WaitAsync(Wait);
 
         Assert.True(tokenCancelled);
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        Assert.Empty(h.Vm.ActiveToasts);
         Assert.Empty(diagnostics.Errors);
     }
 
     [Fact]
     public async Task ExecutePrimaryToastAction_WhenActionTimesOut_CancelsAndExitsQuietly()
     {
-        var diagnostics = new RecordingDiagnostics();
-        var timedOut = false;
+        var (diagnostics, timedOut) = (new RecordingDiagnostics(), false);
         await using var h = CreateHarness(diagnostics: diagnostics);
         var toast = await h.ShowSingleAsync(new ToastOptions
         {
             Title = "Timeout",
             Message = "Slow action",
-            PrimaryAction = new ToastAction(
-                "Run",
-                async ct =>
-                {
-                    try
-                    {
-                        await Task.Delay(Timeout.InfiniteTimeSpan, ct);
-                        return ToastActionResult.Success();
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        timedOut = true;
-                        throw;
-                    }
-                },
-                Timeout: TimeSpan.FromMilliseconds(30))
+            PrimaryAction = new ToastAction("Run", BlockingAction(onCancelled: () => timedOut = true), Timeout: TimeSpan.FromMilliseconds(30))
         });
 
-        await h.ViewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
+        await h.RunPrimaryAsync(toast.Id);
 
         Assert.True(timedOut);
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        Assert.Empty(h.Vm.ActiveToasts);
         Assert.Empty(diagnostics.Errors);
     }
 
     [Fact]
     public async Task ExecutePrimaryToastAction_WhenHostDisposesMidExecution_AbortsWithoutLoggingError()
     {
-        var diagnostics = new RecordingDiagnostics();
-        var actionStarted = Tcs();
+        var (diagnostics, actionStarted) = (new RecordingDiagnostics(), Tcs());
         await using var h = CreateHarness(diagnostics: diagnostics);
-        var toast = await h.ShowSingleAsync(CreateActionOptions(async ct =>
-        {
-            actionStarted.TrySetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
-            return ToastActionResult.Success();
-        }));
+        var toast = await h.ShowSingleAsync(CreateActionOptions(BlockingAction(actionStarted)));
 
-        var actionTask = h.ViewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
-        await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        h.ViewModel.Dispose();
-        await actionTask.WaitAsync(TimeSpan.FromSeconds(5));
+        var actionTask = h.RunPrimaryAsync(toast.Id);
+        await actionStarted.Task.WaitAsync(Wait);
+        h.Vm.Dispose();
+        await actionTask.WaitAsync(Wait);
 
         Assert.Empty(diagnostics.Errors);
     }
@@ -594,19 +475,17 @@ public sealed class ToastHostViewModelTests : IDisposable
             PrimaryAction = new ToastAction("Ok", _ => Task.FromResult(ToastActionResult.Success()))
         });
 
-        Assert.False(h.ViewModel.IsCountdownAwaitingResume("missing"));
-        Assert.Null(h.ViewModel.PendingCountdownTask("missing"));
-
-        await h.ViewModel.ExecuteSecondaryToastActionCommand.ExecuteAsync(toast.Id);
-        await h.ViewModel.ExecutePrimaryToastActionCommand.ExecuteAsync("missing");
-        await h.ViewModel.DismissToastCommand.ExecuteAsync("missing");
-
-        Assert.Contains(toast, h.ViewModel.ActiveToasts);
+        Assert.False(h.Vm.IsCountdownAwaitingResume("missing"));
+        Assert.Null(h.Vm.PendingCountdownTask("missing"));
+        await h.RunSecondaryAsync(toast.Id);
+        await h.RunPrimaryAsync("missing");
+        await h.DismissAsync("missing");
+        Assert.Contains(toast, h.Vm.ActiveToasts);
         Assert.False(toast.IsActionExecuting);
 
-        h.ViewModel.Dispose();
-        await h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
-        await h.ViewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
+        h.Vm.Dispose();
+        await h.DismissAsync(toast.Id);
+        await h.RunPrimaryAsync(toast.Id);
     }
 
     [Fact]
@@ -620,42 +499,34 @@ public sealed class ToastHostViewModelTests : IDisposable
         h.ToastService.Show("broken-delay");
         await WaitUntilAsync(() => diagnostics.Warnings.Count == 1);
 
-        Assert.Contains("timer fault", diagnostics.Warnings.Single(), StringComparison.Ordinal);
+        Assert.Contains("timer fault", Assert.Single(diagnostics.Warnings), StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task ShowToast_WhenMessageIsWhitespaceOrDisposedBeforeInsertion_DoesNotInsertToast()
     {
-        var (uiGate, uiEntered) = (Tcs(), Tcs());
-        var delayCalls = 0;
+        var (uiGate, uiEntered, delayCalls) = (Tcs(), Tcs(), 0);
         await using var h = CreateHarness(
             (_, _) => { Interlocked.Increment(ref delayCalls); return Task.CompletedTask; },
-            invokeUi: async action =>
-            {
-                uiEntered.TrySetResult();
-                await uiGate.Task;
-                await InvokeSerially(action);
-            });
+            invokeUi: async action => { uiEntered.TrySetResult(); await uiGate.Task; await InvokeSerially(action); });
 
         h.ToastService.Show("   ");
         Assert.False(uiEntered.Task.IsCompleted);
 
         h.ToastService.Show("racing-dispose");
-        await uiEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        h.ViewModel.Dispose();
+        await uiEntered.Task.WaitAsync(Wait);
+        h.Vm.Dispose();
         uiGate.TrySetResult();
 
-        await TestWait.HoldsForAsync(
-            TimeSpan.FromMilliseconds(100),
-            () => h.ViewModel.ActiveToasts.Count == 0 && delayCalls == 0,
+        await TestWait.HoldsForAsync(TimeSpan.FromMilliseconds(100),
+            () => h.Vm.ActiveToasts.Count == 0 && delayCalls == 0,
             "Disposed toast host inserted a toast or started a countdown.");
     }
 
     [Fact]
     public async Task ExecutePrimaryToastAction_WhenToastAlreadyDismissedBeforeFailureReturns_DoesNotMutateOrReadd()
     {
-        var actionStarted = Tcs();
-        var releaseFailure = Tcs<ToastActionResult>();
+        var (actionStarted, releaseFailure) = (Tcs(), Tcs<ToastActionResult>());
         await using var h = CreateHarness();
         var toast = await h.ShowSingleAsync(CreateActionOptions(async _ =>
         {
@@ -663,13 +534,13 @@ public sealed class ToastHostViewModelTests : IDisposable
             return await releaseFailure.Task;
         }));
 
-        var actionTask = h.ViewModel.ExecutePrimaryToastActionCommand.ExecuteAsync(toast.Id);
-        await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        var actionTask = h.RunPrimaryAsync(toast.Id);
+        await actionStarted.Task.WaitAsync(Wait);
+        await h.DismissAsync(toast.Id);
         releaseFailure.TrySetResult(ToastActionResult.Failure("late failure", "Late"));
-        await actionTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await actionTask.WaitAsync(Wait);
 
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        Assert.Empty(h.Vm.ActiveToasts);
         Assert.NotEqual("late failure", toast.Message);
     }
 
@@ -677,16 +548,12 @@ public sealed class ToastHostViewModelTests : IDisposable
     public async Task DismissToastCommand_WhenExitDelayThrowsUnexpectedException_PropagatesException()
     {
         var displayDelay = Tcs();
-        await using var h = CreateHarness((delay, ct) =>
-            delay == AnimationTimings.ExitAnimationDuration
-                ? Task.FromException(new InvalidOperationException("exit fault"))
-                : displayDelay.Task.WaitAsync(ct),
+        await using var h = CreateHarness(
+            OnExitDelay(displayDelay, _ => Task.FromException(new InvalidOperationException("exit fault"))),
             reduceMotion: false);
-
         var toast = await h.ShowSingleAsync("exit-error");
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id));
 
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => h.DismissAsync(toast.Id));
         Assert.Equal("exit fault", ex.Message);
         displayDelay.TrySetResult();
     }
@@ -695,31 +562,27 @@ public sealed class ToastHostViewModelTests : IDisposable
     public async Task ToastExit_WhenHostDisposesWhileSecondaryWaiterAwaitsExit_SecondaryCompletesCleanly()
     {
         var (displayDelay, exitStarted, releaseExit) = (Tcs(), Tcs(), Tcs());
-        await using var h = CreateHarness(async (delay, ct) =>
-        {
-            if (delay != AnimationTimings.ExitAnimationDuration)
-            {
-                await displayDelay.Task.WaitAsync(ct);
-                return;
-            }
-
-            exitStarted.TrySetResult();
-            await releaseExit.Task;
-        }, reduceMotion: false);
-
+        await using var h = CreateHarness(
+            OnExitDelay(displayDelay, async _ => { exitStarted.TrySetResult(); await releaseExit.Task; }),
+            reduceMotion: false);
         var toast = await h.ShowSingleAsync("overlap-dispose");
-        var primaryDismiss = h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
-        await exitStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        var secondaryDismiss = h.ViewModel.DismissToastCommand.ExecuteAsync(toast.Id);
+        var primaryDismiss = h.DismissAsync(toast.Id);
+        await exitStarted.Task.WaitAsync(Wait);
+        var secondaryDismiss = h.DismissAsync(toast.Id);
         Assert.False(secondaryDismiss.IsCompleted);
 
-        h.ViewModel.Dispose();
-        await secondaryDismiss.WaitAsync(TimeSpan.FromSeconds(5));
-
+        h.Vm.Dispose();
+        await secondaryDismiss.WaitAsync(Wait);
         releaseExit.TrySetResult();
-        await primaryDismiss.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Empty(h.ViewModel.ActiveToasts);
+        await primaryDismiss.WaitAsync(Wait);
+        Assert.Empty(h.Vm.ActiveToasts);
+    }
+
+    private ToastHarness CreateControlledHarness(out ControlledDelay delays)
+    {
+        delays = new ControlledDelay();
+        return CreateHarness(delays.WaitAsync);
     }
 
     private ToastHarness CreateHarness(
@@ -734,28 +597,45 @@ public sealed class ToastHostViewModelTests : IDisposable
         var provider = services.BuildServiceProvider();
         var toastService = provider.GetRequiredService<ToastService>();
         var localizer = provider.GetRequiredService<LocalizationService>();
-        var viewModel = new ToastHostViewModel(
-            toastService,
-            localizer,
-            diagnostics ?? new LocalDiagnostics(),
-            invokeUi ?? InvokeSerially,
-            delay ?? (static (_, _) => Task.CompletedTask));
+        var vm = new ToastHostViewModel(
+            toastService, localizer, diagnostics ?? new LocalDiagnostics(),
+            invokeUi ?? InvokeSerially, delay ?? (static (_, _) => Task.CompletedTask));
         if (reduceMotion.HasValue)
         {
-            viewModel.ApplyMotionPreference(reduceMotion.Value);
+            vm.ApplyMotionPreference(reduceMotion.Value);
         }
 
-        return new ToastHarness(provider, toastService, localizer, viewModel);
+        return new ToastHarness(provider, toastService, localizer, vm);
     }
 
     private static TaskCompletionSource Tcs() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-
     private static TaskCompletionSource<T> Tcs<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static ToastOptions Brief(string message = "saved") => new() { Message = message, Duration = ToastDuration.Brief };
+
+    private static Func<TimeSpan, CancellationToken, Task> OnExitDelay(
+        TaskCompletionSource displayDelay, Func<CancellationToken, Task> onExit) =>
+        (delay, ct) => delay == AnimationTimings.ExitAnimationDuration ? onExit(ct) : displayDelay.Task.WaitAsync(ct);
 
     private static Func<TimeSpan, CancellationToken, Task> SplitDelay(
-        TaskCompletionSource displayDelay,
-        TaskCompletionSource exitDelay) =>
-        (delay, ct) => (delay == AnimationTimings.ExitAnimationDuration ? exitDelay : displayDelay).Task.WaitAsync(ct);
+        TaskCompletionSource displayDelay, TaskCompletionSource exitDelay) =>
+        OnExitDelay(displayDelay, ct => exitDelay.Task.WaitAsync(ct));
+
+    private static Func<CancellationToken, Task<ToastActionResult>> BlockingAction(
+        TaskCompletionSource? started = null, Action? onCancelled = null) =>
+        async ct =>
+        {
+            started?.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return ToastActionResult.Success();
+            }
+            catch (OperationCanceledException)
+            {
+                onCancelled?.Invoke();
+                throw;
+            }
+        };
 
     private static ToastOptions CreateActionOptions(
         Func<CancellationToken, Task<ToastActionResult>>? primary = null,
@@ -772,11 +652,7 @@ public sealed class ToastHostViewModelTests : IDisposable
 
     private Task InvokeSerially(Action action)
     {
-        lock (invokeGate)
-        {
-            action();
-        }
-
+        lock (invokeGate) { action(); }
         return Task.CompletedTask;
     }
 
@@ -784,34 +660,28 @@ public sealed class ToastHostViewModelTests : IDisposable
         TestWait.UntilAsync(condition, TimeSpan.FromSeconds(2), "Toast state did not settle.");
 
     private sealed class ToastHarness(
-        ServiceProvider provider,
-        ToastService toastService,
-        LocalizationService localizer,
-        ToastHostViewModel viewModel) : IAsyncDisposable
+        ServiceProvider provider, ToastService toastService, LocalizationService localizer, ToastHostViewModel vm)
+        : IAsyncDisposable
     {
         public ToastService ToastService { get; } = toastService;
         public LocalizationService Localizer { get; } = localizer;
-        public ToastHostViewModel ViewModel { get; } = viewModel;
+        public ToastHostViewModel Vm { get; } = vm;
 
-        public async Task<ToastNotification> ShowSingleAsync(string message)
+        public Task DismissAsync(string id) => Vm.DismissToastCommand.ExecuteAsync(id);
+        public Task RunPrimaryAsync(string id) => Vm.ExecutePrimaryToastActionCommand.ExecuteAsync(id);
+        public Task RunSecondaryAsync(string id) => Vm.ExecuteSecondaryToastActionCommand.ExecuteAsync(id);
+        public Task WaitEmptyAsync() => WaitUntilAsync(() => Vm.ActiveToasts.Count == 0);
+        public Task<ToastNotification> ShowSingleAsync(string message) => ShowSingleAsync(() => ToastService.Show(message));
+        public Task<ToastNotification> ShowSingleAsync(ToastOptions options) => ShowSingleAsync(() => ToastService.Show(options));
+
+        public async Task<ToastNotification> ShowSingleAsync(Action show)
         {
-            ToastService.Show(message);
-            await WaitUntilAsync(() => ViewModel.ActiveToasts.Count == 1);
-            return ViewModel.ActiveToasts.Single();
+            show();
+            await WaitUntilAsync(() => Vm.ActiveToasts.Count == 1);
+            return Assert.Single(Vm.ActiveToasts);
         }
 
-        public async Task<ToastNotification> ShowSingleAsync(ToastOptions options)
-        {
-            ToastService.Show(options);
-            await WaitUntilAsync(() => ViewModel.ActiveToasts.Count == 1);
-            return ViewModel.ActiveToasts.Single();
-        }
-
-        public ValueTask DisposeAsync()
-        {
-            ViewModel.Dispose();
-            return provider.DisposeAsync();
-        }
+        public ValueTask DisposeAsync() { Vm.Dispose(); return provider.DisposeAsync(); }
     }
 
     private sealed class ControlledDelay
@@ -833,15 +703,8 @@ public sealed class ToastHostViewModelTests : IDisposable
             requests.Enqueue(request);
             Interlocked.Increment(ref requestCount);
             requestAvailable.Release();
-            try
-            {
-                await request.Task.WaitAsync(cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                Interlocked.Increment(ref cancellationCount);
-                throw;
-            }
+            try { await request.Task.WaitAsync(cancellationToken); }
+            catch (OperationCanceledException) { Interlocked.Increment(ref cancellationCount); throw; }
         }
 
         public async Task ReleaseNextAsync()
@@ -851,16 +714,12 @@ public sealed class ToastHostViewModelTests : IDisposable
             {
                 throw new InvalidOperationException("A recorded delay request could not be dequeued.");
             }
-
             request.TrySetResult();
         }
 
         public void ReleaseAll()
         {
-            while (requests.TryDequeue(out var request))
-            {
-                request.TrySetResult();
-            }
+            while (requests.TryDequeue(out var request)) { request.TrySetResult(); }
         }
     }
 

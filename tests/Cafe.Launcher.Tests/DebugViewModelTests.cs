@@ -15,199 +15,129 @@ public sealed class DebugViewModelTests : IDisposable
 {
     private readonly TestDirectory tempDir = TestDirectory.Create();
 
-    [Fact]
-    public void TogglePauseResume_WhenOperationBecomesPaused_ReportsPaused()
+    [Theory]
+    [InlineData(LauncherLanguages.English, "Download paused.")]
+    [InlineData(LauncherLanguages.Japanese, "ダウンロードを一時停止しました。")]
+    public void TogglePauseResume_WhenOperationBecomesPaused_ReportsLocalizedResult(string language, string expected)
     {
-        using var context = CreateContext();
-        context.Operations.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.Downloading,
-            CanPause = true
-        });
+        using var ctx = CreateContext(language);
+        ctx.ApplyPausableDownload();
 
-        context.ViewModel.TogglePauseResumeCommand.Execute(null);
+        ctx.Vm.TogglePauseResumeCommand.Execute(null);
 
-        Assert.Equal("Download paused.", context.ViewModel.LastActionResult);
-    }
-
-    [Fact]
-    public void TogglePauseResume_WhenLanguageIsJapanese_ReportsLocalizedResult()
-    {
-        using var context = CreateContext(LauncherLanguages.Japanese);
-        context.Operations.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.Downloading,
-            CanPause = true
-        });
-
-        context.ViewModel.TogglePauseResumeCommand.Execute(null);
-
-        Assert.Equal("ダウンロードを一時停止しました。", context.ViewModel.LastActionResult);
+        Assert.Equal(expected, ctx.Vm.LastActionResult);
     }
 
     [Fact]
     public void Dispose_WhenOperationPauseStateChanges_DoesNotUpdateDebugState()
     {
-        using var context = CreateContext();
-        context.Operations.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.Downloading,
-            CanPause = true
-        });
-        context.ViewModel.Dispose();
+        using var ctx = CreateContext();
+        ctx.ApplyPausableDownload();
+        ctx.Vm.Dispose();
 
-        context.Operations.PauseResumeCommand.Execute(null);
+        ctx.Operations.PauseResumeCommand.Execute(null);
 
-        Assert.False(context.ViewModel.IsDownloadPaused);
+        Assert.False(ctx.Vm.IsDownloadPaused);
     }
 
     [Fact]
     public async Task InstallationRunningChanged_WhenJourneyForwardsEvent_UpdatesDebugState()
     {
-        using var context = CreateContext();
-        await context.ViewModel.OpenCommand.ExecuteAsync(null);
+        using var ctx = CreateContext();
+        await ctx.Vm.OpenCommand.ExecuteAsync(null);
+        Assert.True(ctx.Vm.IsDownloadRunning);
 
-        Assert.True(context.ViewModel.IsDownloadRunning);
+        ctx.Backend.IsDownloadRunning = false;
 
-        context.Backend.IsDownloadRunning = false;
-
-        Assert.False(context.ViewModel.IsDownloadRunning);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.DebugIdle), context.ViewModel.DownloadStatusText);
+        Assert.False(ctx.Vm.IsDownloadRunning);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.DebugIdle), ctx.Vm.DownloadStatusText);
     }
 
     [Fact]
     public async Task TestActionToastCommand_RaisesPrimarySuccessAndSecondaryFailureActions()
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
         ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
+        ctx.ToastService.ToastRaised += toast => raised = toast;
 
-        context.ViewModel.TestActionToastCommand.Execute(null);
+        ctx.Vm.TestActionToastCommand.Execute(null);
 
         Assert.NotNull(raised);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.DebugActionToastTitle), raised.Title);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.DebugSimulateSuccess), raised.PrimaryAction!.Label);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.DebugSimulateFailure), raised.SecondaryAction!.Label);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.DebugActionToastTitle), raised.Title);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.DebugSimulateSuccess), raised.PrimaryAction!.Label);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.DebugSimulateFailure), raised.SecondaryAction!.Label);
         Assert.True((await raised.PrimaryAction.ExecuteAsync(CancellationToken.None)).IsSuccess);
         var failure = await raised.SecondaryAction.ExecuteAsync(CancellationToken.None);
         Assert.False(failure.IsSuccess);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.DebugActionFailureTitle), failure.Title);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.DebugActionFailureMessage), failure.Message);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.DebugActionFailureTitle), failure.Title);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.DebugActionFailureMessage), failure.Message);
     }
 
     [Fact]
     public async Task ResetSettingsCommand_RequiresConfirmationBeforeResetting()
     {
-        using var context = CreateContext();
-        var confirmationCount = 0;
-        var resetCount = 0;
-        context.ViewModel.ResetSettingsConfirmationRequested += () => confirmationCount++;
-        context.ViewModel.ResetSettingsRequested += () =>
-        {
-            resetCount++;
-            return Task.CompletedTask;
-        };
+        using var ctx = CreateContext();
+        var (confirmationCount, resetCount) = (0, 0);
+        ctx.Vm.ResetSettingsConfirmationRequested += () => confirmationCount++;
+        ctx.Vm.ResetSettingsRequested += () => { resetCount++; return Task.CompletedTask; };
 
-        context.ViewModel.ResetSettingsCommand.Execute(null);
-
+        ctx.Vm.ResetSettingsCommand.Execute(null);
         Assert.Equal(1, confirmationCount);
         Assert.Equal(0, resetCount);
 
-        await context.ViewModel.ConfirmResetSettingsAsync();
-
+        await ctx.Vm.ConfirmResetSettingsAsync();
         Assert.Equal(1, resetCount);
     }
 
-    [Fact]
-    public async Task RefreshStateCommand_AwaitsSubscribersStrictlyInRegistrationOrder()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AsyncRequestEvent_AwaitsSubscribersStrictlyInRegistrationOrder(bool isReset)
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
         var sequence = new List<string>();
-        var firstSubscriberRelease = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        context.ViewModel.RefreshRequested += async () =>
-        {
-            sequence.Add("first-start");
-            await firstSubscriberRelease.Task;
-            sequence.Add("first-end");
-        };
-        context.ViewModel.RefreshRequested += () =>
-        {
-            sequence.Add("second");
-            return Task.CompletedTask;
-        };
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Func<Task> first = async () => { sequence.Add("first-start"); await release.Task; sequence.Add("first-end"); };
+        Func<Task> second = () => { sequence.Add("second"); return Task.CompletedTask; };
+        if (isReset) { ctx.Vm.ResetSettingsRequested += first; ctx.Vm.ResetSettingsRequested += second; }
+        else { ctx.Vm.RefreshRequested += first; ctx.Vm.RefreshRequested += second; }
 
-        var commandTask = context.ViewModel.RefreshStateCommand.ExecuteAsync(null);
+        var task = isReset ? ctx.Vm.ConfirmResetSettingsAsync() : ctx.Vm.RefreshStateCommand.ExecuteAsync(null);
         await Task.Yield();
-
         Assert.Equal(["first-start"], sequence);
-        firstSubscriberRelease.SetResult();
-        await commandTask.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(["first-start", "first-end", "second"], sequence);
-    }
 
-    [Fact]
-    public async Task ConfirmResetSettingsAsync_AwaitsSubscribersStrictlyInRegistrationOrder()
-    {
-        using var context = CreateContext();
-        var sequence = new List<string>();
-        var firstSubscriberRelease = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        context.ViewModel.ResetSettingsRequested += async () =>
-        {
-            sequence.Add("first-start");
-            await firstSubscriberRelease.Task;
-            sequence.Add("first-end");
-        };
-        context.ViewModel.ResetSettingsRequested += () =>
-        {
-            sequence.Add("second");
-            return Task.CompletedTask;
-        };
-
-        var resetTask = context.ViewModel.ConfirmResetSettingsAsync();
-        await Task.Yield();
-
-        Assert.Equal(["first-start"], sequence);
-        firstSubscriberRelease.SetResult();
-        await resetTask.WaitAsync(TimeSpan.FromSeconds(5));
+        release.SetResult();
+        await task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(["first-start", "first-end", "second"], sequence);
     }
 
     [Fact]
     public void SimulateFatalCrash_WhenInvoked_RoutesThroughFatalCrashBoundary()
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
+        ctx.Vm.SimulateFatalCrashCommand.Execute(null);
 
-        context.ViewModel.SimulateFatalCrashCommand.Execute(null);
-
-        var request = Assert.Single(context.FatalCrash.Requests);
+        var request = Assert.Single(ctx.FatalCrash.Requests);
         Assert.Equal(CrashOrigin.DebugSimulation, request.Origin);
         Assert.IsType<InvalidOperationException>(request.Exception);
-        Assert.Equal("Fatal crash simulated.", context.ViewModel.LastActionResult);
+        Assert.Equal("Fatal crash simulated.", ctx.Vm.LastActionResult);
     }
 
     [Fact]
     public async Task OpenAndCloseCommands_WithBuildIdentity_PopulateSystemInfoAndToggleVisibility()
     {
-        var identity = new LauncherBuildIdentity("2.3.4", "abc1234", "2026-12-01 10:00", "Release");
-        using var context = CreateContext(buildIdentity: identity);
+        using var ctx = CreateContext(buildIdentity: new LauncherBuildIdentity("2.3.4", "abc1234", "2026-12-01 10:00", "Release"));
+        await ctx.Vm.OpenCommand.ExecuteAsync(null);
 
-        await context.ViewModel.OpenCommand.ExecuteAsync(null);
+        Assert.True(ctx.Vm.IsVisible);
+        Assert.Equal(tempDir.DataRoot.Root, ctx.Vm.DataDirectoryPath);
+        Assert.Contains("2.3.4", ctx.Vm.SystemInfoText, StringComparison.Ordinal);
+        Assert.Contains("abc1234", ctx.Vm.SystemInfoText, StringComparison.Ordinal);
+        Assert.Contains("Release", ctx.Vm.SystemInfoText, StringComparison.Ordinal);
+        Assert.NotEmpty(ctx.Vm.SettingsJsonDisplay);
 
-        Assert.True(context.ViewModel.IsVisible);
-        Assert.Equal(tempDir.DataRoot.Root, context.ViewModel.DataDirectoryPath);
-        Assert.Contains("2.3.4", context.ViewModel.SystemInfoText, StringComparison.Ordinal);
-        Assert.Contains("abc1234", context.ViewModel.SystemInfoText, StringComparison.Ordinal);
-        Assert.Contains("Release", context.ViewModel.SystemInfoText, StringComparison.Ordinal);
-        Assert.NotEmpty(context.ViewModel.SettingsJsonDisplay);
-
-        context.ViewModel.CloseCommand.Execute(null);
-
-        Assert.False(context.ViewModel.IsVisible);
+        ctx.Vm.CloseCommand.Execute(null);
+        Assert.False(ctx.Vm.IsVisible);
     }
 
     [Theory]
@@ -217,40 +147,20 @@ public sealed class DebugViewModelTests : IDisposable
     [InlineData(LogEventLevel.Warning, 3)]
     [InlineData(LogEventLevel.Error, 4)]
     [InlineData(LogEventLevel.Fatal, 5)]
-    public void RefreshLocalizedText_ReflectsCurrentMinimumLogLevel(LogEventLevel level, int expectedIndex)
+    public void LogLevel_RoundTripsBetweenLoggerAndSelectedIndex(LogEventLevel level, int index)
     {
-        using var context = CreateContext();
-        context.Logger.SetMinimumLevel(level);
+        using var readCtx = CreateContext();
+        readCtx.Logger.SetMinimumLevel(level);
+        readCtx.Vm.RefreshLocalizedText();
+        Assert.Equal(index, readCtx.Vm.SelectedLogLevelIndex);
+        Assert.Equal(readCtx.Vm.LogLevelOptions[index], readCtx.Vm.LogLevelDisplay);
 
-        context.ViewModel.RefreshLocalizedText();
-
-        Assert.Equal(expectedIndex, context.ViewModel.SelectedLogLevelIndex);
-        Assert.Equal(context.ViewModel.LogLevelOptions[expectedIndex], context.ViewModel.LogLevelDisplay);
-    }
-
-    [Theory]
-    [InlineData(0, LogEventLevel.Verbose)]
-    [InlineData(1, LogEventLevel.Debug)]
-    [InlineData(2, LogEventLevel.Information)]
-    [InlineData(3, LogEventLevel.Warning)]
-    [InlineData(4, LogEventLevel.Error)]
-    [InlineData(5, LogEventLevel.Fatal)]
-    public void SelectedLogLevelIndex_WhenValid_UpdatesLoggerMinimumLevelAndDisplay(
-        int index,
-        LogEventLevel expectedLevel)
-    {
-        using var context = CreateContext();
-        // Default SelectedLogLevelIndex is 0; move away first so selecting index 0 triggers change notification.
-        if (index == 0)
-        {
-            context.ViewModel.SelectedLogLevelIndex = 2;
-        }
-
-        context.ViewModel.SelectedLogLevelIndex = index;
-
-        Assert.Equal(expectedLevel, context.Logger.MinimumLevel);
-        Assert.Equal(context.ViewModel.LogLevelOptions[index], context.ViewModel.LogLevelDisplay);
-        Assert.Contains(context.ViewModel.LogLevelDisplay, context.ViewModel.LastActionResult, StringComparison.Ordinal);
+        using var writeCtx = CreateContext();
+        if (index == 0) { writeCtx.Vm.SelectedLogLevelIndex = 2; }
+        writeCtx.Vm.SelectedLogLevelIndex = index;
+        Assert.Equal(level, writeCtx.Logger.MinimumLevel);
+        Assert.Equal(writeCtx.Vm.LogLevelOptions[index], writeCtx.Vm.LogLevelDisplay);
+        Assert.Contains(writeCtx.Vm.LogLevelDisplay, writeCtx.Vm.LastActionResult, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -258,13 +168,13 @@ public sealed class DebugViewModelTests : IDisposable
     [InlineData(6)]
     public void SelectedLogLevelIndex_WhenOutOfRange_DoesNotChangeMinimumLevel(int outOfRangeIndex)
     {
-        using var context = CreateContext();
-        context.Logger.SetMinimumLevel(LogEventLevel.Warning);
+        using var ctx = CreateContext();
+        ctx.Logger.SetMinimumLevel(LogEventLevel.Warning);
 
-        context.ViewModel.SelectedLogLevelIndex = outOfRangeIndex;
+        ctx.Vm.SelectedLogLevelIndex = outOfRangeIndex;
 
-        Assert.Equal(LogEventLevel.Warning, context.Logger.MinimumLevel);
-        Assert.Equal(string.Empty, context.ViewModel.LastActionResult);
+        Assert.Equal(LogEventLevel.Warning, ctx.Logger.MinimumLevel);
+        Assert.Equal(string.Empty, ctx.Vm.LastActionResult);
     }
 
     [Theory]
@@ -276,15 +186,12 @@ public sealed class DebugViewModelTests : IDisposable
     [InlineData("Fatal", LocalizationKeys.LogLevelFatal)]
     [InlineData("Unknown", LocalizationKeys.LogLevelInformation)]
     public async Task WriteTestLogCommand_WritesEntryAndReportsLocalizedSeverity(
-        string severity,
-        LocalizationKeys expectedDisplayKey)
+        string severity, LocalizationKeys expectedDisplayKey)
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
+        await ctx.Vm.WriteTestLogCommand.ExecuteAsync(severity);
 
-        await context.ViewModel.WriteTestLogCommand.ExecuteAsync(severity);
-
-        var expectedDisplay = context.Localizer.T(expectedDisplayKey);
-        Assert.Contains(expectedDisplay, context.ViewModel.LastActionResult, StringComparison.Ordinal);
+        Assert.Contains(ctx.Localizer.T(expectedDisplayKey), ctx.Vm.LastActionResult, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -293,149 +200,129 @@ public sealed class DebugViewModelTests : IDisposable
     [InlineData("Warning", ToastSeverity.Warning, LocalizationKeys.LogLevelWarning)]
     [InlineData("Error", ToastSeverity.Error, LocalizationKeys.LogLevelError)]
     public void TestToastCommand_ForKnownSeverity_RaisesMatchingToast(
-        string severity,
-        ToastSeverity expectedSeverity,
-        LocalizationKeys expectedDisplayKey)
+        string severity, ToastSeverity expectedSeverity, LocalizationKeys expectedDisplayKey)
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
         ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
+        ctx.ToastService.ToastRaised += toast => raised = toast;
 
-        context.ViewModel.TestToastCommand.Execute(severity);
+        ctx.Vm.TestToastCommand.Execute(severity);
 
         Assert.NotNull(raised);
         Assert.Equal(expectedSeverity, raised.Severity);
-        Assert.Contains(context.Localizer.T(expectedDisplayKey), context.ViewModel.LastActionResult, StringComparison.Ordinal);
+        Assert.Contains(ctx.Localizer.T(expectedDisplayKey), ctx.Vm.LastActionResult, StringComparison.Ordinal);
     }
 
     [Fact]
     public void TestToastCommand_ForUnknownSeverity_DoesNotRaiseToastAndReportsRawSeverity()
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
         ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
+        ctx.ToastService.ToastRaised += toast => raised = toast;
 
-        context.ViewModel.TestToastCommand.Execute("Custom");
+        ctx.Vm.TestToastCommand.Execute("Custom");
 
         Assert.Null(raised);
-        Assert.Contains("Custom", context.ViewModel.LastActionResult, StringComparison.Ordinal);
+        Assert.Contains("Custom", ctx.Vm.LastActionResult, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task TriggerErrorDialogCommand_RoutesThroughCriticalErrorPipeline()
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
         CriticalErrorInfo? raised = null;
-        context.ErrorHandling.CriticalErrorRequested += info => raised = info;
+        ctx.ErrorHandling.CriticalErrorRequested += info => raised = info;
 
-        await context.ViewModel.TriggerErrorDialogCommand.ExecuteAsync(null);
+        await ctx.Vm.TriggerErrorDialogCommand.ExecuteAsync(null);
 
         Assert.NotNull(raised);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.DebugCriticalErrorTriggered), context.ViewModel.LastActionResult);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.DebugCriticalErrorTriggered), ctx.Vm.LastActionResult);
     }
 
     [Fact]
     public async Task SimulateHandledErrorCommand_RoutesThroughHandledErrorPipelineWithToast()
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
         ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
+        ctx.ToastService.ToastRaised += toast => raised = toast;
 
-        await context.ViewModel.SimulateHandledErrorCommand.ExecuteAsync(null);
+        await ctx.Vm.SimulateHandledErrorCommand.ExecuteAsync(null);
 
         Assert.NotNull(raised);
         Assert.Equal(ToastSeverity.Error, raised.Severity);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.DebugHandledErrorSimulated), context.ViewModel.LastActionResult);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.DebugHandledErrorSimulated), ctx.Vm.LastActionResult);
     }
 
     [Fact]
     public void TogglePauseResume_WhenCannotPause_DoesNothingAndWhenResumedReportsResumed()
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
+        ctx.Vm.TogglePauseResumeCommand.Execute(null);
+        Assert.Equal(string.Empty, ctx.Vm.LastActionResult);
 
-        context.ViewModel.TogglePauseResumeCommand.Execute(null);
-        Assert.Equal(string.Empty, context.ViewModel.LastActionResult);
+        ctx.ApplyPausableDownload();
+        ctx.Vm.TogglePauseResumeCommand.Execute(null);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.PauseRequested), ctx.Vm.LastActionResult);
 
-        context.Operations.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.Downloading,
-            CanPause = true
-        });
-        context.ViewModel.TogglePauseResumeCommand.Execute(null);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.PauseRequested), context.ViewModel.LastActionResult);
-
-        context.ViewModel.TogglePauseResumeCommand.Execute(null);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.ResumeRequested), context.ViewModel.LastActionResult);
+        ctx.Vm.TogglePauseResumeCommand.Execute(null);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResumeRequested), ctx.Vm.LastActionResult);
     }
 
     [Fact]
     public void StopDownloadCommand_OnlyRequestsStopWhileDownloadIsRunning()
     {
-        using var context = CreateContext();
-        context.Backend.IsDownloadRunning = false;
+        using var ctx = CreateContext();
+        ctx.Backend.IsDownloadRunning = false;
+        ctx.Vm.StopDownloadCommand.Execute(null);
+        Assert.Equal(string.Empty, ctx.Vm.LastActionResult);
 
-        context.ViewModel.StopDownloadCommand.Execute(null);
-        Assert.Equal(string.Empty, context.ViewModel.LastActionResult);
-
-        context.Backend.IsDownloadRunning = true;
-        context.ViewModel.StopDownloadCommand.Execute(null);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.StopRequested), context.ViewModel.LastActionResult);
+        ctx.Backend.IsDownloadRunning = true;
+        ctx.Vm.StopDownloadCommand.Execute(null);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.StopRequested), ctx.Vm.LastActionResult);
     }
 
     [Fact]
     public void Dispose_WhenCalledRepeatedly_IsIdempotent()
     {
-        using var context = CreateContext();
-
-        context.ViewModel.Dispose();
-        context.ViewModel.Dispose();
+        using var ctx = CreateContext();
+        ctx.Vm.Dispose();
+        ctx.Vm.Dispose();
     }
 
     [Fact]
     public async Task OpenCommand_WhenSettingsReadFails_ShowsFormattedFailureMessage()
     {
-        using var context = CreateContext(settingsService: new ThrowingSettingsService("disk read error"));
+        using var ctx = CreateContext(settingsService: new ThrowingSettingsService("disk read error"));
+        await ctx.Vm.OpenCommand.ExecuteAsync(null);
 
-        await context.ViewModel.OpenCommand.ExecuteAsync(null);
-
-        Assert.Contains("disk read error", context.ViewModel.SettingsJsonDisplay, StringComparison.Ordinal);
+        Assert.Contains("disk read error", ctx.Vm.SettingsJsonDisplay, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task ResetSettingsAndConfirm_WithoutSubscribers_AreSafeNoOps()
     {
-        using var context = CreateContext();
+        using var ctx = CreateContext();
+        ctx.Vm.ResetSettingsCommand.Execute(null);
+        await ctx.Vm.ConfirmResetSettingsAsync();
 
-        context.ViewModel.ResetSettingsCommand.Execute(null);
-        await context.ViewModel.ConfirmResetSettingsAsync();
-
-        Assert.Equal(string.Empty, context.ViewModel.LastActionResult);
+        Assert.Equal(string.Empty, ctx.Vm.LastActionResult);
     }
 
     [Fact]
     public void TestToastCommand_WhenFormatTemplateIsMalformed_FallsBackToRawTemplate()
     {
-        var customLocalizer = new LocalizationService(new LocalizationTestSource(
-            new Dictionary<string, Dictionary<string, string>>
-            {
-                [LauncherLanguages.English] = new(StringComparer.Ordinal)
-                {
-                    ["debugToastShown"] = "{0",
-                    ["debugTestToastMessage"] = "msg {0} {1}"
-                }
-            }));
-        using var context = CreateContext(localizer: customLocalizer);
+        var customLocalizer = new LocalizationService(new LocalizationTestSource(new Dictionary<string, Dictionary<string, string>>
+        {
+            [LauncherLanguages.English] = new(StringComparer.Ordinal) { ["debugToastShown"] = "{0", ["debugTestToastMessage"] = "msg {0} {1}" }
+        }));
+        using var ctx = CreateContext(localizer: customLocalizer);
 
-        context.ViewModel.TestToastCommand.Execute("Custom");
+        ctx.Vm.TestToastCommand.Execute("Custom");
 
-        Assert.Equal("{0", context.ViewModel.LastActionResult);
+        Assert.Equal("{0", ctx.Vm.LastActionResult);
     }
 
-    public void Dispose()
-    {
-        tempDir.Dispose();
-    }
+    public void Dispose() => tempDir.Dispose();
 
     private TestContext CreateContext(
         string language = LauncherLanguages.English,
@@ -445,47 +332,22 @@ public sealed class DebugViewModelTests : IDisposable
     {
         localizer ??= new LocalizationService();
         localizer.SetLanguage(language);
-        var toastService = new ToastService();
-        var shell = new ShellViewModel(
-            LauncherProfiles.Cafe,
-            localizer,
-            toastService,
+        var (toastService, diagnostics, backend, fatalCrash) = (
+            new ToastService(), new LocalDiagnostics(), new StubGameOperationExecutor { IsDownloadRunning = true }, new StubFatalCrashService());
+        var shell = new ShellViewModel(LauncherProfiles.Cafe, localizer, toastService,
             new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow });
-        var diagnostics = new LocalDiagnostics();
-        var dialogs = new DialogsViewModel(LauncherProfiles.Cafe, 
-            localizer,
-            new NoticeStateService( TestDataRoot.ForDirectory(Path.Combine(tempDir, "notices.json")) ),
-            new SetupWizardViewModel(
-                localizer,
-                new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-                new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-                diagnostics, new StubFilePickerService()),
+        var dialogs = new DialogsViewModel(LauncherProfiles.Cafe, localizer,
+            new NoticeStateService(TestDataRoot.ForDirectory(Path.Combine(tempDir, "notices.json"))),
+            new SetupWizardViewModel(localizer, new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
+                new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan), diagnostics, new StubFilePickerService()),
             diagnostics);
-        var backend = new StubGameOperationExecutor { IsDownloadRunning = true };
         var errorHandling = new ErrorHandlingService(localizer, diagnostics, toastService);
-        var operations = new GameOperationsViewModel(
-            backend,
-            new TestGameShortcutService(),
-            new FakeGameSessionMonitor(),
-            localizer,
-            toastService,
-            diagnostics,
-            shell,
-            dialogs,
-            errorHandling,
-            _ => Task.CompletedTask);
+        var operations = new GameOperationsViewModel(backend, new TestGameShortcutService(), new FakeGameSessionMonitor(),
+            localizer, toastService, diagnostics, shell, dialogs, errorHandling, _ => Task.CompletedTask);
         var logger = new UnifiedLogger(Path.Combine(tempDir, "logs"));
-        var fatalCrash = new StubFatalCrashService();
-        var viewModel = new DebugViewModel( tempDir.DataRoot ,
-            toastService,
-            logger,
-            errorHandling,
-            fatalCrash,
-            settingsService ?? new LauncherSettingsService(tempDir.DataRoot),
-            operations,
-            shell,
-            buildIdentity);
-        return new TestContext(viewModel, operations, backend, logger, toastService, localizer, fatalCrash, errorHandling);
+        var vm = new DebugViewModel(tempDir.DataRoot, toastService, logger, errorHandling, fatalCrash,
+            settingsService ?? new LauncherSettingsService(tempDir.DataRoot), operations, shell, buildIdentity);
+        return new TestContext(vm, operations, backend, logger, toastService, localizer, fatalCrash, errorHandling);
     }
 
     private sealed class ThrowingSettingsService(string message) : ILauncherSettingsService
@@ -495,18 +357,15 @@ public sealed class DebugViewModelTests : IDisposable
     }
 
     private sealed record TestContext(
-        DebugViewModel ViewModel,
-        GameOperationsViewModel Operations,
-        StubGameOperationExecutor Backend,
-        UnifiedLogger Logger,
-        ToastService ToastService,
-        LocalizationService Localizer,
-        StubFatalCrashService FatalCrash,
-        ErrorHandlingService ErrorHandling) : IDisposable
+        DebugViewModel Vm, GameOperationsViewModel Operations, StubGameOperationExecutor Backend, UnifiedLogger Logger,
+        ToastService ToastService, LocalizationService Localizer, StubFatalCrashService FatalCrash, ErrorHandlingService ErrorHandling)
+        : IDisposable
     {
-        public void Dispose()
+        public void ApplyPausableDownload() => Operations.ApplyProgress(new GameOperationProgress
         {
-            Logger.Dispose();
-        }
+            OperationKind = GameOperationKind.Download, Stage = GameOperationStage.Downloading, CanPause = true
+        });
+
+        public void Dispose() => Logger.Dispose();
     }
 }

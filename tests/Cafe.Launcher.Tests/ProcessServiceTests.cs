@@ -12,43 +12,60 @@ public sealed class ProcessServiceTests
     public void FindRunningExeNamesBySnapshot_WhenEnumerationFails_PropagatesTheFailure(bool accessDenied)
     {
         Exception failure = accessDenied ? new Win32Exception(5) : new InvalidOperationException("snapshot failed");
-
-        var actual = Assert.ThrowsAny<Exception>(() => ProcessSnapshotTestHelpers.FindNames(
-            ["BlueArchive"], () => throw failure, CancellationToken.None));
-
-        Assert.Same(failure, actual);
+        Assert.Same(failure, Assert.ThrowsAny<Exception>(() => ProcessSnapshotTestHelpers.FindNames(["BlueArchive"], () => throw failure, CancellationToken.None)));
     }
 
     [Fact]
-    public void FindRunningExeNamesBySnapshot_WhenOneProcessIsUnavailable_StillFindsOtherProcesses()
+    public void FindRunningExeNamesBySnapshot_HandlesUnavailableDuplicatesAndCancellation()
     {
         using var current = Process.GetCurrentProcess();
-        var names = ProcessSnapshotTestHelpers.FindNames(
-            [current.ProcessName], () => [new Process(), Process.GetCurrentProcess()], CancellationToken.None);
+        Assert.Equal([current.ProcessName], ProcessSnapshotTestHelpers.FindNames([current.ProcessName], () => [new Process(), Process.GetCurrentProcess()], CancellationToken.None));
+        Assert.Equal([current.ProcessName], ProcessSnapshotTestHelpers.FindNames([current.ProcessName], () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()], CancellationToken.None));
 
-        Assert.Equal([current.ProcessName], names);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        Assert.Throws<OperationCanceledException>(() => ProcessSnapshotTestHelpers.FindNames([current.ProcessName], () => [Process.GetCurrentProcess()], cts.Token));
     }
 
     [Fact]
-    public void MatchesInstallDirectory_DistinguishesOwnedForeignSiblingAndProtectedPaths()
+    public void MatchesInstallDirectory_DistinguishesOwnedForeignSiblingProtectedPrefixesAndInvalidPaths()
     {
         using var root = TestDirectory.Create();
         var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
         var siblingDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP_Global");
-        var steamDir = Path.Combine(root.Path, "Steam", "steamapps", "common", "BlueArchive");
+        var steamExe = Path.Combine(root.Path, "Steam", "steamapps", "common", "BlueArchive", "BlueArchive.exe");
+        Directory.CreateDirectory(installDir);
+        var exePath = Path.Combine(installDir, "BlueArchive.exe");
 
-        Assert.True(ProcessService.MatchesInstallDirectory(Path.Combine(installDir, "BlueArchive.exe"), installDir));
-        Assert.True(ProcessService.MatchesInstallDirectory(Path.Combine(installDir, "Sub", "xldr_BlueArchiveOnline_JP.exe"), installDir));
-        Assert.True(ProcessService.MatchesInstallDirectory(null, installDir));
-        Assert.True(ProcessService.MatchesInstallDirectory("", installDir));
-        Assert.True(ProcessService.MatchesInstallDirectory(Path.Combine(steamDir, "BlueArchive.exe"), null));
+        foreach (var (image, dir, expected) in new (string?, string?, bool)[]
+        {
+            (exePath, installDir, true), (Path.Combine(installDir, "Sub", "xldr_BlueArchiveOnline_JP.exe"), installDir, true),
+            (null, installDir, true), ("", installDir, true), (steamExe, null, true),
+            (steamExe, installDir, false), (Path.Combine(siblingDir, "BlueArchive.exe"), installDir, false),
+            (installDir, installDir, false), (exePath, "\0", true), ("\0", installDir, true)
+        })
+        {
+            Assert.Equal(expected, ProcessService.MatchesInstallDirectory(image, dir));
+        }
 
-        Assert.False(ProcessService.MatchesInstallDirectory(Path.Combine(steamDir, "BlueArchive.exe"), installDir));
-        Assert.False(ProcessService.MatchesInstallDirectory(Path.Combine(siblingDir, "BlueArchive.exe"), installDir));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(ProcessService.MatchesInstallDirectory(@"\\?\" + exePath, installDir));
+            // 仅将 UNC 扩展前缀放在 processImagePath 上，避免 Directory.Exists 触发 SMB 网络探测。
+            Assert.False(ProcessService.MatchesInstallDirectory(@"\\?\UNC\fileserver.invalid\share\BlueArchive_JP\BlueArchive.exe", installDir));
+        }
+        else
+        {
+            Assert.True(ProcessService.MatchesInstallDirectory(exePath, "/"));
+        }
     }
 
-    [Fact]
-    public void FindRunningExeNamesBySnapshot_WhenImagePathIsOutsideInstallDirectory_ExcludesForeignProcess()
+    [Theory]
+    [InlineData("outside", false, false)]
+    [InlineData("unreadable", false, true)]
+    [InlineData("unreadable", true, false)]
+    [InlineData("exited", false, false)]
+    public void FindRunningExeNamesBySnapshot_FiltersByImagePathAndDeadState(string probeKind, bool isDead, bool expectMatch)
     {
         using var root = TestDirectory.Create();
         var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
@@ -56,32 +73,9 @@ public sealed class ProcessServiceTests
         using var current = Process.GetCurrentProcess();
 
         var names = ProcessService.FindRunningExeNamesBySnapshot(
-            [current.ProcessName],
-            installDir,
-            () => [Process.GetCurrentProcess()],
-            _ => ProcessImagePathProbe.Found(steamExe),
-            _ => false,
-            CancellationToken.None);
-
-        Assert.Empty(names);
-    }
-
-    [Fact]
-    public void FindRunningExeNamesBySnapshot_WhenImagePathIsUnreadable_FallsBackToNameFamily()
-    {
-        using var root = TestDirectory.Create();
-        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
-        using var current = Process.GetCurrentProcess();
-
-        var names = ProcessService.FindRunningExeNamesBySnapshot(
-            [current.ProcessName],
-            installDir,
-            () => [Process.GetCurrentProcess()],
-            _ => ProcessImagePathProbe.Unreadable(),
-            _ => false,
-            CancellationToken.None);
-
-        Assert.Equal([current.ProcessName], names);
+            [current.ProcessName], installDir, () => [Process.GetCurrentProcess()],
+            _ => CreateProbe(probeKind, steamExe), _ => isDead, CancellationToken.None);
+        Assert.Equal(expectMatch ? [current.ProcessName] : Array.Empty<string>(), names);
     }
 
     [Fact]
@@ -89,310 +83,107 @@ public sealed class ProcessServiceTests
     {
         using var root = TestDirectory.Create();
         var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
-        var ownedExe = Path.Combine(installDir, "BlueArchive.exe");
-        var steamExe = Path.Combine(root.Path, "Steam", "BlueArchive", "BlueArchive.exe");
-        using var current = Process.GetCurrentProcess();
-        var imagePaths = new Queue<ProcessImagePathProbe>(
-        [
-            ProcessImagePathProbe.Found(steamExe),
-            ProcessImagePathProbe.Found(ownedExe),
+        var probes = new Queue<ProcessImagePathProbe>([
+            ProcessImagePathProbe.Found(Path.Combine(root.Path, "Steam", "BlueArchive", "BlueArchive.exe")),
+            ProcessImagePathProbe.Found(Path.Combine(installDir, "BlueArchive.exe")),
             ProcessImagePathProbe.Unreadable()
         ]);
+        using var current = Process.GetCurrentProcess();
         var killedIndices = new List<int>();
         var callIndex = 0;
 
         var result = ProcessService.TerminateBySnapshot(
-            [current.ProcessName],
-            installDir,
-            () => [Process.GetCurrentProcess(), Process.GetCurrentProcess(), Process.GetCurrentProcess()],
-            _ =>
-            {
-                callIndex++;
-                return imagePaths.Dequeue();
-            },
-            _ => false,
-            _ =>
-            {
-                killedIndices.Add(callIndex);
-                return ProcessKillOutcome.Terminated();
-            },
-            currentProcessId: -1,
-            CancellationToken.None);
+            [current.ProcessName], installDir, () => [Process.GetCurrentProcess(), Process.GetCurrentProcess(), Process.GetCurrentProcess()],
+            _ => { callIndex++; return probes.Dequeue(); }, _ => false,
+            _ => { killedIndices.Add(callIndex); return ProcessKillOutcome.Terminated(); }, -1, CancellationToken.None);
 
-        // 第 1 个进程路径落在 Steam 目录应跳过；第 2 个归属安装目录、第 3 个受保护路径不可读应终止。
         Assert.Equal([2, 3], killedIndices);
-        Assert.Equal(GameProcessTerminationStatus.Terminated, result.Status);
-        Assert.Equal([current.ProcessName], result.TerminatedProcessNames);
-        Assert.Empty(result.FailedProcessNames);
+        AssertTermination(result, GameProcessTerminationStatus.Terminated, [current.ProcessName], []);
     }
 
-    [Fact]
-    public void FindRunningExeNamesBySnapshot_WhenProcessIsDeadZombie_ExcludesIt()
+    [Theory]
+    [InlineData("unreadable", true)]
+    [InlineData("exited", false)]
+    public void TerminateBySnapshot_WhenZombieOrExited_SkipsAndReturnsNotRunning(string probeKind, bool isDead)
     {
         using var root = TestDirectory.Create();
-        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
-        using var current = Process.GetCurrentProcess();
-
-        var names = ProcessService.FindRunningExeNamesBySnapshot(
-            [current.ProcessName],
-            installDir,
-            () => [Process.GetCurrentProcess()],
-            _ => ProcessImagePathProbe.Unreadable(),
-            _ => true,
-            CancellationToken.None);
-
-        Assert.Empty(names);
-    }
-
-    [Fact]
-    public void TerminateBySnapshot_WhenProcessIsDeadZombie_SkipsItAndReturnsNotRunning()
-    {
-        using var root = TestDirectory.Create();
-        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
         using var current = Process.GetCurrentProcess();
         var killCalls = 0;
-
         var result = ProcessService.TerminateBySnapshot(
-            [current.ProcessName],
-            installDir,
-            () => [Process.GetCurrentProcess()],
-            _ => ProcessImagePathProbe.Unreadable(),
-            _ => true,
-            _ =>
-            {
-                killCalls++;
-                return ProcessKillOutcome.Terminated();
-            },
-            currentProcessId: -1,
-            CancellationToken.None);
+            [current.ProcessName], Path.Combine(root.Path, "YostarGames", "BlueArchive_JP"), () => [Process.GetCurrentProcess()],
+            _ => CreateProbe(probeKind, ""), _ => isDead,
+            _ => { killCalls++; return ProcessKillOutcome.Terminated(); }, -1, CancellationToken.None);
 
         Assert.Equal(0, killCalls);
-        Assert.Equal(GameProcessTerminationStatus.NotRunning, result.Status);
-        Assert.Empty(result.TerminatedProcessNames);
+        AssertTermination(result, GameProcessTerminationStatus.NotRunning, [], []);
     }
 
     [Fact]
-    public void FindRunningExeNamesBySnapshot_WhenImagePathProbeReportsProcessExited_ExcludesIt()
-    {
-        using var root = TestDirectory.Create();
-        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
-        using var current = Process.GetCurrentProcess();
-
-        var names = ProcessService.FindRunningExeNamesBySnapshot(
-            [current.ProcessName],
-            installDir,
-            () => [Process.GetCurrentProcess()],
-            _ => ProcessImagePathProbe.ProcessExited(),
-            _ => false,
-            CancellationToken.None);
-
-        Assert.Empty(names);
-    }
-
-    [Fact]
-    public void TerminateBySnapshot_WhenImagePathProbeReportsProcessExited_SkipsItAndReturnsNotRunning()
-    {
-        using var root = TestDirectory.Create();
-        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
-        using var current = Process.GetCurrentProcess();
-        var killCalls = 0;
-
-        var result = ProcessService.TerminateBySnapshot(
-            [current.ProcessName],
-            installDir,
-            () => [Process.GetCurrentProcess()],
-            _ => ProcessImagePathProbe.ProcessExited(),
-            _ => false,
-            _ =>
-            {
-                killCalls++;
-                return ProcessKillOutcome.Terminated();
-            },
-            currentProcessId: -1,
-            CancellationToken.None);
-
-        Assert.Equal(0, killCalls);
-        Assert.Equal(GameProcessTerminationStatus.NotRunning, result.Status);
-        Assert.Empty(result.TerminatedProcessNames);
-    }
-
-    [Fact]
-    public void TerminateBySnapshot_WhenKnownNamesEmpty_ReturnsNotRunningWithoutEnumerating()
+    public void TerminateBySnapshot_HandlesEmptyKnownNamesSelfSkipSuccessPartialAndFailure()
     {
         var enumerated = false;
-        var result = ProcessSnapshotTestHelpers.Terminate(
-            [],
-            () =>
-            {
-                enumerated = true;
-                return [];
-            },
-            _ => ProcessKillOutcome.Terminated(),
-            Environment.ProcessId,
-            CancellationToken.None);
-
+        var empty = ProcessSnapshotTestHelpers.Terminate([], () => { enumerated = true; return []; }, _ => ProcessKillOutcome.Terminated(), Environment.ProcessId, CancellationToken.None);
         Assert.False(enumerated);
-        Assert.Equal(GameProcessTerminationStatus.NotRunning, result.Status);
-        Assert.Empty(result.TerminatedProcessNames);
-        Assert.Empty(result.FailedProcessNames);
-    }
+        AssertTermination(empty, GameProcessTerminationStatus.NotRunning, [], []);
 
-    [Fact]
-    public void TerminateBySnapshot_NeverKillsCurrentProcess()
-    {
         using var current = Process.GetCurrentProcess();
         var killCalls = 0;
+        var selfSkipped = ProcessSnapshotTestHelpers.Terminate([current.ProcessName], () => [Process.GetCurrentProcess()], _ => { killCalls++; return ProcessKillOutcome.Terminated(); }, current.Id, CancellationToken.None);
+        Assert.Equal((0, GameProcessTerminationStatus.NotRunning), (killCalls, selfSkipped.Status));
 
-        var result = ProcessSnapshotTestHelpers.Terminate(
-            [current.ProcessName],
-            () => [Process.GetCurrentProcess()],
-            _ =>
-            {
-                killCalls++;
-                return ProcessKillOutcome.Terminated();
-            },
-            current.Id,
-            CancellationToken.None);
-
-        Assert.Equal(0, killCalls);
-        Assert.Equal(GameProcessTerminationStatus.NotRunning, result.Status);
-    }
-
-    [Fact]
-    public void TerminateBySnapshot_WhenAllMatchesSucceed_ReturnsTerminated()
-    {
-        using var current = Process.GetCurrentProcess();
-        var killCalls = 0;
-
-        var result = ProcessSnapshotTestHelpers.Terminate(
-            [current.ProcessName],
-            () => [new Process(), Process.GetCurrentProcess()],
-            _ =>
-            {
-                killCalls++;
-                return ProcessKillOutcome.Terminated();
-            },
-            currentProcessId: -1,
-            CancellationToken.None);
-
+        var succeeded = ProcessSnapshotTestHelpers.Terminate([current.ProcessName], () => [new Process(), Process.GetCurrentProcess()], _ => { killCalls++; return ProcessKillOutcome.Terminated(); }, -1, CancellationToken.None);
         Assert.Equal(1, killCalls);
-        Assert.Equal(GameProcessTerminationStatus.Terminated, result.Status);
-        Assert.Equal([current.ProcessName], result.TerminatedProcessNames);
-        Assert.Empty(result.FailedProcessNames);
-    }
+        AssertTermination(succeeded, GameProcessTerminationStatus.Terminated, [current.ProcessName], []);
 
-    [Fact]
-    public void TerminateBySnapshot_WhenSomeMatchesFail_ReturnsPartiallyTerminatedWithDetails()
-    {
-        using var current = Process.GetCurrentProcess();
         var call = 0;
+        var partial = ProcessSnapshotTestHelpers.Terminate([current.ProcessName], () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()],
+            _ => ++call == 1 ? ProcessKillOutcome.Terminated() : ProcessKillOutcome.Failed("Access denied"), -1, CancellationToken.None);
+        AssertTermination(partial, GameProcessTerminationStatus.PartiallyTerminated, [current.ProcessName], [current.ProcessName], "Access denied");
 
-        var result = ProcessSnapshotTestHelpers.Terminate(
-            [current.ProcessName],
-            () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()],
-            _ => ++call == 1 ? ProcessKillOutcome.Terminated() : ProcessKillOutcome.Failed("Access denied"),
-            currentProcessId: -1,
-            CancellationToken.None);
-
-        Assert.Equal(GameProcessTerminationStatus.PartiallyTerminated, result.Status);
-        Assert.Equal([current.ProcessName], result.TerminatedProcessNames);
-        Assert.Equal([current.ProcessName], result.FailedProcessNames);
-        Assert.Contains("Access denied", result.DiagnosticDetail, StringComparison.Ordinal);
+        var failed = ProcessSnapshotTestHelpers.Terminate([current.ProcessName], () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()],
+            _ => ProcessKillOutcome.Failed(null), -1, CancellationToken.None);
+        AssertTermination(failed, GameProcessTerminationStatus.Failed, [], [current.ProcessName], expectNullDetail: true);
     }
 
     [Fact]
-    public void TerminateByLinuxScan_ExcludesCurrentProcessAndKillsMatchedPids()
+    public void TerminateByLinuxScan_HandlesCurrentProcessNoMatchesPartialAndStrongOwnership()
     {
         using var proc = TestDirectory.Create();
-        WriteProc(proc, 100, "BlueArchive.exe", "BlueArchive.exe\0", $"{UnixGameProcessMatcher.OwnershipMarkerKey}=blue-archive-jp\0");
-        WriteProc(proc, 200, "xxd-0.xem", "xxd-0.xem\0", $"{UnixGameProcessMatcher.OwnershipMarkerKey}=blue-archive-jp\0");
-        WriteProc(proc, 300, "BlueArchive.exe", "BlueArchive.exe\0", $"{UnixGameProcessMatcher.OwnershipMarkerKey}=blue-archive-jp\0");
+        WriteOwnedProc(proc, 100, "BlueArchive.exe");
+        WriteOwnedProc(proc, 200, "xxd-0.xem");
+        WriteOwnedProc(proc, 300, "BlueArchive.exe");
         WriteProc(proc, 400, "bash", "bash\0", "");
 
         var killedPids = new List<int>();
-        var result = ProcessService.TerminateByLinuxScan(
-            new RunningGameQuery(["BlueArchive"]),
-            proc.Path,
-            pid =>
-            {
-                killedPids.Add(pid);
-                return pid == 200 ? ProcessKillOutcome.Failed("EPERM") : ProcessKillOutcome.Terminated();
-            },
-            currentProcessId: 300,
-            CancellationToken.None);
-
+        var partial = TerminateLinux(proc, pid => { killedPids.Add(pid); return pid == 200 ? ProcessKillOutcome.Failed("EPERM") : ProcessKillOutcome.Terminated(); }, currentPid: 300);
         Assert.Equal([100, 200], killedPids.Order().ToArray());
-        Assert.Equal(GameProcessTerminationStatus.PartiallyTerminated, result.Status);
-        Assert.Equal(["BlueArchive"], result.TerminatedProcessNames);
-        Assert.Equal(["xxd-0.xem"], result.FailedProcessNames);
-        Assert.Contains("EPERM", result.DiagnosticDetail, StringComparison.Ordinal);
+        AssertTermination(partial, GameProcessTerminationStatus.PartiallyTerminated, ["BlueArchive"], ["xxd-0.xem"], "EPERM");
+
+        using var noMatchProc = TestDirectory.Create();
+        WriteProc(noMatchProc, 100, "bash", "bash\0", "");
+        AssertTermination(TerminateLinux(noMatchProc, _ => ProcessKillOutcome.Terminated()), GameProcessTerminationStatus.NotRunning, [], [], expectNullDetail: true);
+
+        using var strongProc = TestDirectory.Create();
+        WriteOwnedProc(strongProc, 101, "wine64-preloader");
+        WriteOwnedProc(strongProc, 102, "wine64-preloader");
+        AssertTermination(TerminateLinux(strongProc, _ => ProcessKillOutcome.Terminated()), GameProcessTerminationStatus.Terminated, ["wine64-preloader"], []);
+        AssertTermination(TerminateLinux(strongProc, _ => ProcessKillOutcome.Failed("   ")), GameProcessTerminationStatus.Failed, [], ["wine64-preloader"], expectNullDetail: true);
     }
 
     [Fact]
-    public void TerminateByLinuxScan_WhenNoProcessesMatch_ReturnsNotRunning()
+    public async Task PublicProcessEntryPoints_ValidateArgumentsCancellationAndAbsentProcess()
     {
-        using var proc = TestDirectory.Create();
-        WriteProc(proc, 100, "bash", "bash\0", "");
-
-        var result = ProcessService.TerminateByLinuxScan(
-            new RunningGameQuery(["BlueArchive"]),
-            proc.Path,
-            _ => ProcessKillOutcome.Terminated(),
-            currentProcessId: 999,
-            CancellationToken.None);
-
-        Assert.Equal(GameProcessTerminationStatus.NotRunning, result.Status);
-        Assert.Empty(result.TerminatedProcessNames);
-        Assert.Empty(result.FailedProcessNames);
-        Assert.Null(result.DiagnosticDetail);
-    }
-
-    [Fact]
-    public void TerminateByLinuxScan_WhenOnlyStrongOwnershipProcessesMatch_ReportsStrongNamesAndHandlesAllFailed()
-    {
-        using var proc = TestDirectory.Create();
-        WriteProc(proc, 101, "wine64-preloader", "wine64-preloader\0", $"{UnixGameProcessMatcher.OwnershipMarkerKey}=blue-archive-jp\0");
-        WriteProc(proc, 102, "wine64-preloader", "wine64-preloader\0", $"{UnixGameProcessMatcher.OwnershipMarkerKey}=blue-archive-jp\0");
-
-        var terminated = ProcessService.TerminateByLinuxScan(
-            new RunningGameQuery(["BlueArchive"]),
-            proc.Path,
-            _ => ProcessKillOutcome.Terminated(),
-            currentProcessId: 999,
-            CancellationToken.None);
-
-        Assert.Equal(GameProcessTerminationStatus.Terminated, terminated.Status);
-        Assert.Equal(["wine64-preloader"], terminated.TerminatedProcessNames);
-        Assert.Empty(terminated.FailedProcessNames);
-
-        var failed = ProcessService.TerminateByLinuxScan(
-            new RunningGameQuery(["BlueArchive"]),
-            proc.Path,
-            _ => ProcessKillOutcome.Failed("   "),
-            currentProcessId: 999,
-            CancellationToken.None);
-
-        Assert.Equal(GameProcessTerminationStatus.Failed, failed.Status);
-        Assert.Empty(failed.TerminatedProcessNames);
-        Assert.Equal(["wine64-preloader"], failed.FailedProcessNames);
-        Assert.Null(failed.DiagnosticDetail);
-    }
-
-    [Fact]
-    public async Task FindRunningGameProcessesAsync_ValidatesArgumentsCancellationAndEmptyNames()
-    {
-        await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            ProcessService.FindRunningGameProcessesAsync(null!));
-
+        await Assert.ThrowsAsync<ArgumentNullException>(() => ProcessService.FindRunningGameProcessesAsync(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => ProcessService.TerminateGameProcessesAsync(null!));
         Assert.Empty(await ProcessService.FindRunningExeNamesAsync([]));
+        Assert.Empty(await ProcessService.FindRunningExeNamesAsync(["DefinitelyNotRunning_CafeTest_9f8e7d6c"]));
+        Assert.Equal(GameProcessTerminationStatus.NotRunning, (await ProcessService.TerminateGameProcessesAsync(new RunningGameQuery([]))).Status);
+        Assert.Equal(GameProcessTerminationStatus.NotRunning, (await ProcessService.TerminateGameProcessesAsync(new RunningGameQuery(["DefinitelyNotRunning_CafeTest_9f8e7d6c"]))).Status);
 
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            ProcessService.FindRunningExeNamesAsync(["BlueArchive"], cts.Token));
-
-        Assert.Empty(await ProcessService.FindRunningExeNamesAsync(
-            ["DefinitelyNotRunning_CafeTest_9f8e7d6c"]));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ProcessService.FindRunningExeNamesAsync(["BlueArchive"], cts.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ProcessService.TerminateGameProcessesAsync(new RunningGameQuery(["BlueArchive"]), cts.Token));
     }
 
     [Fact]
@@ -403,157 +194,85 @@ public sealed class ProcessServiceTests
         using var current = Process.GetCurrentProcess();
         var currentExePath = current.MainModule?.FileName;
         Assert.False(string.IsNullOrWhiteSpace(currentExePath));
-        var currentDir = Path.GetDirectoryName(currentExePath)!;
-
-        var matched = await ProcessService.FindRunningGameProcessesAsync(
-            new RunningGameQuery([current.ProcessName], currentDir));
-        Assert.Contains(current.ProcessName, matched, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains(current.ProcessName,
+            await ProcessService.FindRunningGameProcessesAsync(new RunningGameQuery([current.ProcessName], Path.GetDirectoryName(currentExePath)!)),
+            StringComparer.OrdinalIgnoreCase);
 
         using var otherDir = TestDirectory.Create();
-        var excluded = await ProcessService.FindRunningGameProcessesAsync(
-            new RunningGameQuery([current.ProcessName], otherDir.Path));
-        Assert.Empty(excluded);
+        Assert.Empty(await ProcessService.FindRunningGameProcessesAsync(new RunningGameQuery([current.ProcessName], otherDir.Path)));
     }
 
     [Fact]
-    public async Task TerminateGameProcessesAsync_ValidatesArgumentsCancellationAndReturnsNotRunningForAbsentProcess()
-    {
-        await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            ProcessService.TerminateGameProcessesAsync(null!));
-
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-        await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            ProcessService.TerminateGameProcessesAsync(new RunningGameQuery(["BlueArchive"]), cts.Token));
-
-        var emptyResult = await ProcessService.TerminateGameProcessesAsync(new RunningGameQuery([]));
-        Assert.Equal(GameProcessTerminationStatus.NotRunning, emptyResult.Status);
-
-        var absentResult = await ProcessService.TerminateGameProcessesAsync(
-            new RunningGameQuery(["DefinitelyNotRunning_CafeTest_9f8e7d6c"]));
-        Assert.Equal(GameProcessTerminationStatus.NotRunning, absentResult.Status);
-    }
-
-    [Fact]
-    public void KillProcess_AndKillProcessById_TreatAlreadyExitedOrAbsentProcessAsTerminated()
+    public void KillResultBuildersAndExceptionClassifiers_MatchContract()
     {
         using var unstarted = new Process();
         var fromProcess = ProcessService.KillProcess(unstarted);
-        Assert.True(fromProcess.Succeeded);
-        Assert.Null(fromProcess.FailureReason);
-
         var fromMissingPid = ProcessService.KillProcessById(int.MaxValue);
-        Assert.True(fromMissingPid.Succeeded);
-        Assert.Null(fromMissingPid.FailureReason);
-    }
+        Assert.Equal((true, (string?)null, true, (string?)null),
+            (fromProcess.Succeeded, fromProcess.FailureReason, fromMissingPid.Succeeded, fromMissingPid.FailureReason));
 
-    [Fact]
-    public void BuildTerminationResult_MapsAllStatusCombinationsAndDiagnostics()
-    {
         var notRunning = ProcessService.BuildTerminationResult(0, 0, [], [], []);
-        Assert.Equal(GameProcessTerminationStatus.NotRunning, notRunning.Status);
-        Assert.Null(notRunning.DiagnosticDetail);
-
         var terminated = ProcessService.BuildTerminationResult(2, 0, ["BlueArchive"], [], []);
-        Assert.Equal(GameProcessTerminationStatus.Terminated, terminated.Status);
-        Assert.Null(terminated.DiagnosticDetail);
-
         var failed = ProcessService.BuildTerminationResult(0, 2, [], ["BlueArchive"], ["BlueArchive: Denied"]);
-        Assert.Equal(GameProcessTerminationStatus.Failed, failed.Status);
-        Assert.Equal("BlueArchive: Denied", failed.DiagnosticDetail);
+        var partial = ProcessService.BuildTerminationResult(1, 1, ["BlueArchive"], ["xxd-0.xem"], ["xxd-0.xem: EPERM", "helper: Denied"]);
+        Assert.Equal((GameProcessTerminationStatus.NotRunning, (string?)null), (notRunning.Status, notRunning.DiagnosticDetail));
+        Assert.Equal((GameProcessTerminationStatus.Terminated, (string?)null), (terminated.Status, terminated.DiagnosticDetail));
+        Assert.Equal((GameProcessTerminationStatus.Failed, (string?)"BlueArchive: Denied"), (failed.Status, failed.DiagnosticDetail));
+        Assert.Equal((GameProcessTerminationStatus.PartiallyTerminated, (string?)"xxd-0.xem: EPERM; helper: Denied"), (partial.Status, partial.DiagnosticDetail));
 
-        var partial = ProcessService.BuildTerminationResult(
-            1, 1, ["BlueArchive"], ["xxd-0.xem"], ["xxd-0.xem: EPERM", "helper: Denied"]);
-        Assert.Equal(GameProcessTerminationStatus.PartiallyTerminated, partial.Status);
-        Assert.Equal("xxd-0.xem: EPERM; helper: Denied", partial.DiagnosticDetail);
-    }
-
-    [Fact]
-    public void ExceptionClassifiers_RecognizeUnavailableAndEnumerationFailures()
-    {
-        Assert.True(ProcessService.IsProcessUnavailable(new InvalidOperationException()));
-        Assert.True(ProcessService.IsProcessUnavailable(new Win32Exception(5)));
-        Assert.True(ProcessService.IsProcessUnavailable(new ObjectDisposedException("process")));
-        Assert.False(ProcessService.IsProcessUnavailable(new ArgumentException("bad")));
-        Assert.False(ProcessService.IsProcessUnavailable(new NotSupportedException("unsupported")));
-
-        Assert.True(ProcessService.IsEnumerationFailure(new InvalidOperationException()));
-        Assert.True(ProcessService.IsEnumerationFailure(new Win32Exception(5)));
-        Assert.True(ProcessService.IsEnumerationFailure(new IOException("io")));
-        Assert.True(ProcessService.IsEnumerationFailure(new UnauthorizedAccessException("denied")));
-        Assert.False(ProcessService.IsEnumerationFailure(new OperationCanceledException()));
-        Assert.False(ProcessService.IsEnumerationFailure(new ArgumentException("bad")));
-    }
-
-    [Fact]
-    public void MatchesInstallDirectory_HandlesExistingDirectoryExtendedPrefixesUncAndInvalidPaths()
-    {
-        using var root = TestDirectory.Create();
-        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
-        Directory.CreateDirectory(installDir);
-        var exePath = Path.Combine(installDir, "BlueArchive.exe");
-
-        Assert.True(ProcessService.MatchesInstallDirectory(exePath, installDir));
-        Assert.False(ProcessService.MatchesInstallDirectory(installDir, installDir));
-
-        if (OperatingSystem.IsWindows())
+        foreach (var ex in new Exception[] { new InvalidOperationException(), new Win32Exception(5), new ObjectDisposedException("process") })
         {
-            Assert.True(ProcessService.MatchesInstallDirectory(@"\\?\" + exePath, installDir));
-            // 仅将 UNC 扩展前缀放在 processImagePath 上，避免 Directory.Exists 触发 SMB 网络探测。
-            Assert.False(ProcessService.MatchesInstallDirectory(
-                @"\\?\UNC\fileserver.invalid\share\BlueArchive_JP\BlueArchive.exe",
-                installDir));
-        }
-        else
-        {
-            Assert.True(ProcessService.MatchesInstallDirectory(exePath, "/"));
+            Assert.True(ProcessService.IsProcessUnavailable(ex));
         }
 
-        // 非法路径回退放行，不抛异常。
-        Assert.True(ProcessService.MatchesInstallDirectory(exePath, "\0"));
-        Assert.True(ProcessService.MatchesInstallDirectory("\0", installDir));
+        foreach (var ex in new Exception[] { new ArgumentException("bad"), new NotSupportedException("unsupported") })
+        {
+            Assert.False(ProcessService.IsProcessUnavailable(ex));
+        }
+
+        foreach (var ex in new Exception[] { new InvalidOperationException(), new Win32Exception(5), new IOException("io"), new UnauthorizedAccessException("denied") })
+        {
+            Assert.True(ProcessService.IsEnumerationFailure(ex));
+        }
+
+        foreach (var ex in new Exception[] { new OperationCanceledException(), new ArgumentException("bad") })
+        {
+            Assert.False(ProcessService.IsEnumerationFailure(ex));
+        }
     }
 
-    [Fact]
-    public void FindRunningExeNamesBySnapshot_DeduplicatesMatchesAndHonorsCancellation()
+    private static void AssertTermination(GameProcessTerminationResult r, GameProcessTerminationStatus status, string[] terminated, string[] failed, string? detailContains = null, bool expectNullDetail = false)
     {
-        using var current = Process.GetCurrentProcess();
-        var names = ProcessSnapshotTestHelpers.FindNames(
-            [current.ProcessName],
-            () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()],
-            CancellationToken.None);
+        Assert.Equal(status, r.Status);
+        Assert.Equal(terminated, r.TerminatedProcessNames);
+        Assert.Equal(failed, r.FailedProcessNames);
+        if (detailContains is not null)
+        {
+            Assert.Contains(detailContains, r.DiagnosticDetail, StringComparison.Ordinal);
+        }
 
-        Assert.Equal([current.ProcessName], names);
-
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-        Assert.Throws<OperationCanceledException>(() => ProcessSnapshotTestHelpers.FindNames(
-            [current.ProcessName],
-            () => [Process.GetCurrentProcess()],
-            cts.Token));
+        if (expectNullDetail)
+        {
+            Assert.Null(r.DiagnosticDetail);
+        }
     }
 
-    [Fact]
-    public void TerminateBySnapshot_WhenAllMatchesFailWithoutReason_ReturnsFailedWithNullDetail()
+    private static ProcessImagePathProbe CreateProbe(string kind, string path) => kind switch
     {
-        using var current = Process.GetCurrentProcess();
+        "outside" => ProcessImagePathProbe.Found(path),
+        "exited" => ProcessImagePathProbe.ProcessExited(),
+        _ => ProcessImagePathProbe.Unreadable()
+    };
 
-        var result = ProcessSnapshotTestHelpers.Terminate(
-            [current.ProcessName],
-            () => [Process.GetCurrentProcess(), Process.GetCurrentProcess()],
-            _ => ProcessKillOutcome.Failed(null),
-            currentProcessId: -1,
-            CancellationToken.None);
+    private static GameProcessTerminationResult TerminateLinux(TestDirectory proc, Func<int, ProcessKillOutcome> kill, int currentPid = 999) =>
+        ProcessService.TerminateByLinuxScan(new RunningGameQuery(["BlueArchive"]), proc.Path, kill, currentPid, CancellationToken.None);
 
-        Assert.Equal(GameProcessTerminationStatus.Failed, result.Status);
-        Assert.Empty(result.TerminatedProcessNames);
-        Assert.Equal([current.ProcessName], result.FailedProcessNames);
-        Assert.Null(result.DiagnosticDetail);
-    }
+    private static void WriteOwnedProc(TestDirectory proc, int pid, string name) =>
+        WriteProc(proc, pid, name, $"{name}\0", $"{UnixGameProcessMatcher.OwnershipMarkerKey}=blue-archive-jp\0");
 
     private static void WriteProc(TestDirectory proc, int pid, string comm, string cmdline, string environ)
     {
-        var dir = proc.Sub(pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var dir = proc.Sub(pid.ToString(CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "comm"), comm);
         File.WriteAllText(Path.Combine(dir, "cmdline"), cmdline);

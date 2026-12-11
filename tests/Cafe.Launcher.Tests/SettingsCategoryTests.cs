@@ -11,105 +11,81 @@ namespace Cafe.Launcher.Tests;
 [Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed class SettingsCategoryTests
 {
-    private static readonly string ResourceDirectory = Path.Combine(
-        TestLocalizationHelper.FindProjectRoot(), "Resources");
+    private static readonly string ResourceDirectory = Path.Combine(TestLocalizationHelper.FindProjectRoot(), "Resources");
 
     private static readonly string[] CategoryCodes =
     [
-        SettingsCategoryCodes.General,
-        SettingsCategoryCodes.Game,
-        SettingsCategoryCodes.DownloadNetwork,
-        SettingsCategoryCodes.Appearance,
-        SettingsCategoryCodes.Advanced,
-        SettingsCategoryCodes.About
+        SettingsCategoryCodes.General, SettingsCategoryCodes.Game, SettingsCategoryCodes.DownloadNetwork,
+        SettingsCategoryCodes.Appearance, SettingsCategoryCodes.Advanced, SettingsCategoryCodes.About
     ];
 
-    private static readonly (string Key, Func<LocalizedTextCatalog, string> GetValue)[] CategoryLocalizedValues =
+    private static readonly string[] CategoryNameKeys =
     [
-        ("settingsCategoryGeneral", strings => strings["settingsCategoryGeneral"]),
-        ("settingsCategoryGame", strings => strings["settingsCategoryGame"]),
-        ("settingsCategoryDownloadNetwork", strings => strings["settingsCategoryDownloadNetwork"]),
-        ("settingsCategoryAppearance", strings => strings["settingsCategoryAppearance"]),
-        ("settingsCategoryAdvanced", strings => strings["settingsCategoryAdvanced"]),
-        ("settingsCategoryAbout", strings => strings["settingsCategoryAbout"])
+        "settingsCategoryGeneral", "settingsCategoryGame", "settingsCategoryDownloadNetwork",
+        "settingsCategoryAppearance", "settingsCategoryAdvanced", "settingsCategoryAbout"
     ];
 
     private static readonly string[] CategoryDescriptionKeys =
     [
-        "settingsCategoryGeneralDescription",
-        "settingsCategoryGameDescription",
-        "settingsCategoryDownloadNetworkDescription",
-        "settingsCategoryAppearanceDescription",
-        "settingsCategoryAdvancedDescription",
-        "settingsCategoryAboutDescription"
+        "settingsCategoryGeneralDescription", "settingsCategoryGameDescription", "settingsCategoryDownloadNetworkDescription",
+        "settingsCategoryAppearanceDescription", "settingsCategoryAdvancedDescription", "settingsCategoryAboutDescription"
     ];
 
     private static readonly string[] CategoryPropertyNames =
     [
-        nameof(SettingsViewModel.IsGeneralCategorySelected),
-        nameof(SettingsViewModel.IsGameCategorySelected),
-        nameof(SettingsViewModel.IsDownloadNetworkCategorySelected),
-        nameof(SettingsViewModel.IsAppearanceCategorySelected),
-        nameof(SettingsViewModel.IsAdvancedCategorySelected),
-        nameof(SettingsViewModel.IsAboutCategorySelected)
+        nameof(SettingsViewModel.IsGeneralCategorySelected), nameof(SettingsViewModel.IsGameCategorySelected),
+        nameof(SettingsViewModel.IsDownloadNetworkCategorySelected), nameof(SettingsViewModel.IsAppearanceCategorySelected),
+        nameof(SettingsViewModel.IsAdvancedCategorySelected), nameof(SettingsViewModel.IsAboutCategorySelected)
     ];
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("GENERAL")]
-    [InlineData("unknown")]
-    public void Normalize_InvalidCode_ReturnsGeneral(string? code)
-    {
-        Assert.Equal(SettingsCategoryCodes.General, SettingsCategoryCodes.Normalize(code));
-    }
-
-    [Theory]
-    [InlineData("general")]
-    [InlineData("game")]
-    [InlineData("download-network")]
-    [InlineData("appearance")]
-    [InlineData("advanced")]
-    [InlineData("about")]
-    public void Normalize_ExactCode_ReturnsCode(string code)
-    {
-        Assert.Equal(code, SettingsCategoryCodes.Normalize(code));
-    }
+    [InlineData(null, SettingsCategoryCodes.General)]
+    [InlineData("", SettingsCategoryCodes.General)]
+    [InlineData("GENERAL", SettingsCategoryCodes.General)]
+    [InlineData("unknown", SettingsCategoryCodes.General)]
+    [InlineData("general", "general")]
+    [InlineData("game", "game")]
+    [InlineData("download-network", "download-network")]
+    [InlineData("appearance", "appearance")]
+    [InlineData("advanced", "advanced")]
+    [InlineData("about", "about")]
+    public void Normalize_MapsValidAndInvalidCodes(string? code, string expected) =>
+        Assert.Equal(expected, SettingsCategoryCodes.Normalize(code));
 
     [Fact]
     public void Selection_DefaultsToGeneralAndNormalizesUnknownCode()
     {
-        using var provider = new ServiceCollection().AddLauncherServices().BuildServiceProvider();
-        var viewModel = provider.GetRequiredService<SettingsViewModel>();
+        using var scope = CreateSettingsViewModel();
+        var vm = scope.ViewModel;
 
-        Assert.Equal(SettingsCategoryCodes.General, viewModel.SelectedCategory);
-        Assert.True(viewModel.IsGeneralCategorySelected);
+        Assert.Equal(SettingsCategoryCodes.General, vm.SelectedCategory);
+        Assert.True(vm.IsGeneralCategorySelected);
 
-        viewModel.SelectedCategory = SettingsCategoryCodes.Appearance;
-        Assert.True(viewModel.IsAppearanceCategorySelected);
-        Assert.False(viewModel.IsGeneralCategorySelected);
+        vm.SelectedCategory = SettingsCategoryCodes.Appearance;
+        Assert.True(vm.IsAppearanceCategorySelected);
+        Assert.False(vm.IsGeneralCategorySelected);
 
-        viewModel.SelectedCategory = "ABOUT";
-        Assert.Equal(SettingsCategoryCodes.General, viewModel.SelectedCategory);
+        vm.SelectedCategory = "ABOUT";
+        Assert.Equal(SettingsCategoryCodes.General, vm.SelectedCategory);
     }
 
     [Fact]
     public void Selection_DoesNotChangeDraftAndSurvivesSnapshotLoading()
     {
-        using var provider = new ServiceCollection().AddLauncherServices().BuildServiceProvider();
-        var viewModel = provider.GetRequiredService<SettingsViewModel>();
-        viewModel.LoadFromSnapshot(new LauncherSettings { Language = LauncherLanguages.English });
-        viewModel.Editor.Current.Language = LauncherLanguages.Japanese;
+        using var scope = CreateSettingsViewModel();
+        var vm = scope.ViewModel;
+        vm.LoadFromSnapshot(new LauncherSettings { Language = LauncherLanguages.English });
+        vm.Editor.Current.Language = LauncherLanguages.Japanese;
 
-        viewModel.SelectedCategory = SettingsCategoryCodes.DownloadNetwork;
-        viewModel.LoadFromSnapshot(viewModel.Editor.GetSnapshot());
+        vm.SelectedCategory = SettingsCategoryCodes.DownloadNetwork;
+        vm.LoadFromSnapshot(vm.Editor.GetSnapshot());
 
-        Assert.Equal(SettingsCategoryCodes.DownloadNetwork, viewModel.SelectedCategory);
-        Assert.Equal(LauncherLanguages.Japanese, viewModel.Editor.Current.Language);
+        Assert.Equal(SettingsCategoryCodes.DownloadNetwork, vm.SelectedCategory);
+        Assert.Equal(LauncherLanguages.Japanese, vm.Editor.Current.Language);
     }
 
     [Fact]
-    public void Options_AreRebuiltInFixedOrderWithLocalizedNames()
+    public void Options_AreRebuiltInFixedOrderWithLocalizedNamesAndIcons()
     {
         var localizer = new LocalizationService();
         localizer.SetLanguage(LauncherLanguages.English);
@@ -117,31 +93,15 @@ public sealed class SettingsCategoryTests
 
         options.RefreshDisplayNames();
 
-        Assert.Equal(
-            [SettingsCategoryCodes.General, SettingsCategoryCodes.Game,
-             SettingsCategoryCodes.DownloadNetwork, SettingsCategoryCodes.Appearance,
-             SettingsCategoryCodes.Advanced,
-             SettingsCategoryCodes.About],
-            options.SettingsCategories.Select(option => option.Code));
-        Assert.All(options.SettingsCategories, option => Assert.False(string.IsNullOrWhiteSpace(option.DisplayName)));
-    }
-
-    [Fact]
-    public void CategoryIcons_UseOutlinedAndFilledPairs()
-    {
-        var options = new SettingsOptionsViewModel(new LocalizationService(), new DiskSpaceService());
-        options.RefreshDisplayNames();
-
+        Assert.Equal(CategoryCodes, options.SettingsCategories.Select(o => o.Code));
+        Assert.All(options.SettingsCategories, o => Assert.False(string.IsNullOrWhiteSpace(o.DisplayName)));
         Assert.Equal(
             [
-                ("CogOutline", "Cog"),
-                ("GamepadSquareOutline", "GamepadSquare"),
-                ("DownloadOutline", "Download"),
-                ("PaletteOutline", "Palette"),
-                ("Tune", "Tune"),
-                ("InformationOutline", "Information")
+                ("CogOutline", "Cog"), ("GamepadSquareOutline", "GamepadSquare"),
+                ("DownloadOutline", "Download"), ("PaletteOutline", "Palette"),
+                ("Tune", "Tune"), ("InformationOutline", "Information")
             ],
-            options.SettingsCategories.Select(option => (option.IconKind, option.SelectedIconKind)));
+            options.SettingsCategories.Select(o => (o.IconKind, o.SelectedIconKind)));
     }
 
     [Theory]
@@ -149,14 +109,16 @@ public sealed class SettingsCategoryTests
     [InlineData(LauncherLanguages.SimplifiedChinese)]
     [InlineData(LauncherLanguages.TraditionalChinese)]
     [InlineData(LauncherLanguages.Japanese)]
-    public void CategoryLocalization_HasNamesAndDescriptions(string language)
+    public void CategoryLocalization_ResolvesNamesDescriptionsAndCatalog(string language)
     {
         var localizer = new LocalizationService();
         localizer.SetLanguage(language);
+        using var strings = new LocalizedTextCatalog(localizer);
 
-        foreach (var (key, _) in CategoryLocalizedValues)
+        foreach (var key in CategoryNameKeys)
         {
             Assert.NotEqual(key, localizer.Lookup(key));
+            Assert.Equal(localizer.Lookup(key), strings[key]);
         }
 
         foreach (var key in CategoryDescriptionKeys)
@@ -164,7 +126,6 @@ public sealed class SettingsCategoryTests
             Assert.NotEqual(key, localizer.Lookup(key));
         }
 
-        using var strings = new LocalizedTextCatalog(localizer);
         Assert.Equal(localizer.T(LocalizationKeys.SettingsCategoryGeneral), strings["settingsCategoryGeneral"]);
     }
 
@@ -178,33 +139,10 @@ public sealed class SettingsCategoryTests
         var resources = TestLocalizationHelper.ReadResx(Path.Combine(ResourceDirectory, fileName));
         Assert.NotNull(resources);
 
-        foreach (var (key, _) in CategoryLocalizedValues)
+        foreach (var key in CategoryNameKeys.Concat(CategoryDescriptionKeys))
         {
             Assert.True(resources.TryGetValue(key, out var value));
             Assert.False(string.IsNullOrWhiteSpace(value));
-        }
-
-        foreach (var key in CategoryDescriptionKeys)
-        {
-            Assert.True(resources.TryGetValue(key, out var value));
-            Assert.False(string.IsNullOrWhiteSpace(value));
-        }
-    }
-
-    [Theory]
-    [InlineData(LauncherLanguages.English)]
-    [InlineData(LauncherLanguages.SimplifiedChinese)]
-    [InlineData(LauncherLanguages.TraditionalChinese)]
-    [InlineData(LauncherLanguages.Japanese)]
-    public void LocalizedTextCatalog_MapsAllSixCategoryKeys(string language)
-    {
-        var localizer = new LocalizationService();
-        localizer.SetLanguage(language);
-        using var strings = new LocalizedTextCatalog(localizer);
-
-        foreach (var (key, getValue) in CategoryLocalizedValues)
-        {
-            Assert.Equal(localizer.Lookup(key), getValue(strings));
         }
     }
 
@@ -233,66 +171,36 @@ public sealed class SettingsCategoryTests
     public async Task Selection_ForEveryCategoryHasExactlyOneVisibleCategoryAndRaisesAllNotifications()
     {
         using var scope = CreateSettingsViewModel();
-        var viewModel = scope.ViewModel;
+        var vm = scope.ViewModel;
 
         foreach (var code in CategoryCodes)
         {
-            viewModel.SelectedCategory = code == SettingsCategoryCodes.General
-                ? SettingsCategoryCodes.About
-                : SettingsCategoryCodes.General;
-            var changed = new List<string>();
-            var gameRuntimeChanged = new List<string>();
-            PropertyChangedEventHandler handler = (_, args) =>
-            {
-                if (args.PropertyName is not null)
-                {
-                    changed.Add(args.PropertyName);
-                }
-            };
-            PropertyChangedEventHandler gameRuntimeHandler = (_, args) =>
-            {
-                if (args.PropertyName is not null)
-                {
-                    gameRuntimeChanged.Add(args.PropertyName);
-                }
-            };
-            viewModel.PropertyChanged += handler;
-            viewModel.GameRuntime.PropertyChanged += gameRuntimeHandler;
+            vm.SelectedCategory = code == SettingsCategoryCodes.General ? SettingsCategoryCodes.About : SettingsCategoryCodes.General;
+            var (changed, runtimeChanged) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+            PropertyChangedEventHandler handler = (_, e) => { if (e.PropertyName is not null) changed.Add(e.PropertyName); };
+            PropertyChangedEventHandler runtimeHandler = (_, e) => { if (e.PropertyName is not null) runtimeChanged.Add(e.PropertyName); };
+            vm.PropertyChanged += handler;
+            vm.GameRuntime.PropertyChanged += runtimeHandler;
 
-            viewModel.SelectedCategory = code;
+            vm.SelectedCategory = code;
             if (code == SettingsCategoryCodes.Game)
             {
-                // 选中 Game 会异步刷新状态行；等它完成再收口，避免通知落在下一次迭代里。
-                await viewModel.GameRuntime.PendingStatusRefresh.WaitAsync(TimeSpan.FromSeconds(5));
+                await vm.GameRuntime.PendingStatusRefresh.WaitAsync(TimeSpan.FromSeconds(5));
             }
 
-            viewModel.PropertyChanged -= handler;
-            viewModel.GameRuntime.PropertyChanged -= gameRuntimeHandler;
-            var changedProperties = changed.ToHashSet(StringComparer.Ordinal);
-            // Selecting the Game category refreshes the runtime status row inside the
-            // child VM; the parent raises only the seven selection notifications.
-            Assert.Equal(7, changedProperties.Count);
-            Assert.Contains(nameof(SettingsViewModel.SelectedCategory), changedProperties);
+            vm.PropertyChanged -= handler;
+            vm.GameRuntime.PropertyChanged -= runtimeHandler;
+            Assert.Equal(7, changed.Count);
+            Assert.Contains(nameof(SettingsViewModel.SelectedCategory), changed);
             if (code == SettingsCategoryCodes.Game)
             {
-                var runtimeChanged = gameRuntimeChanged.ToHashSet(StringComparer.Ordinal);
                 Assert.Contains(nameof(SettingsGameRuntimeViewModel.StatusSummary), runtimeChanged);
                 Assert.Contains(nameof(SettingsGameRuntimeViewModel.IsStatusRefreshing), runtimeChanged);
             }
-            foreach (var propertyName in CategoryPropertyNames)
-            {
-                Assert.Contains(propertyName, changedProperties);
-            }
+
+            Assert.All(CategoryPropertyNames, name => Assert.Contains(name, changed));
             Assert.Single(
-                new[]
-                {
-                    viewModel.IsGeneralCategorySelected,
-                    viewModel.IsGameCategorySelected,
-                    viewModel.IsDownloadNetworkCategorySelected,
-                    viewModel.IsAppearanceCategorySelected,
-                    viewModel.IsAdvancedCategorySelected,
-                    viewModel.IsAboutCategorySelected
-                },
+                new[] { vm.IsGeneralCategorySelected, vm.IsGameCategorySelected, vm.IsDownloadNetworkCategorySelected, vm.IsAppearanceCategorySelected, vm.IsAdvancedCategorySelected, vm.IsAboutCategorySelected },
                 isSelected => isSelected);
         }
     }
@@ -300,39 +208,34 @@ public sealed class SettingsCategoryTests
     [Fact]
     public async Task Discard_RestoresDraftWithoutResettingSelection()
     {
-        using var provider = new ServiceCollection().AddLauncherServices().BuildServiceProvider();
-        var viewModel = provider.GetRequiredService<SettingsViewModel>();
-        viewModel.LoadFromSnapshot(new LauncherSettings { Language = LauncherLanguages.English });
-        viewModel.Editor.Current.Language = LauncherLanguages.Japanese;
-        viewModel.SelectedCategory = SettingsCategoryCodes.DownloadNetwork;
+        using var scope = CreateSettingsViewModel();
+        var vm = scope.ViewModel;
+        vm.LoadFromSnapshot(new LauncherSettings { Language = LauncherLanguages.English });
+        vm.Editor.Current.Language = LauncherLanguages.Japanese;
+        vm.SelectedCategory = SettingsCategoryCodes.DownloadNetwork;
 
-        await viewModel.DiscardChangesAsync();
+        await vm.DiscardChangesAsync();
 
-        Assert.Equal(LauncherLanguages.English, viewModel.Editor.Current.Language);
-        Assert.Equal(SettingsCategoryCodes.DownloadNetwork, viewModel.SelectedCategory);
+        Assert.Equal(LauncherLanguages.English, vm.Editor.Current.Language);
+        Assert.Equal(SettingsCategoryCodes.DownloadNetwork, vm.SelectedCategory);
     }
 
     [Fact]
     public void Selection_PreservesCurrentDraftAndDirtyStateExactly()
     {
         using var scope = CreateSettingsViewModel();
-        var viewModel = scope.ViewModel;
-        viewModel.LoadFromSnapshot(new LauncherSettings
-        {
-            Language = LauncherLanguages.English,
-            ProxyMode = ProxyModes.Direct
-        });
-        var current = viewModel.Editor.Current;
-        current.Language = LauncherLanguages.Japanese;
-        current.ProxyMode = ProxyModes.System;
-        var wasDirty = viewModel.Editor.IsDirty;
+        var vm = scope.ViewModel;
+        vm.LoadFromSnapshot(new LauncherSettings { Language = LauncherLanguages.English, ProxyMode = ProxyModes.Direct });
+        var current = vm.Editor.Current;
+        (current.Language, current.ProxyMode) = (LauncherLanguages.Japanese, ProxyModes.System);
+        var wasDirty = vm.Editor.IsDirty;
 
-        viewModel.SelectedCategory = SettingsCategoryCodes.DownloadNetwork;
+        vm.SelectedCategory = SettingsCategoryCodes.DownloadNetwork;
 
-        Assert.Same(current, viewModel.Editor.Current);
-        Assert.Equal(LauncherLanguages.Japanese, viewModel.Editor.Current.Language);
-        Assert.Equal(ProxyModes.System, viewModel.Editor.Current.ProxyMode);
-        Assert.Equal(wasDirty, viewModel.Editor.IsDirty);
+        Assert.Same(current, vm.Editor.Current);
+        Assert.Equal(LauncherLanguages.Japanese, vm.Editor.Current.Language);
+        Assert.Equal(ProxyModes.System, vm.Editor.Current.ProxyMode);
+        Assert.Equal(wasDirty, vm.Editor.IsDirty);
     }
 
     [Fact]
@@ -371,32 +274,19 @@ public sealed class SettingsCategoryTests
     {
         using var scope = CreateSettingsViewModel();
         scope.ViewModel.LoadFromSnapshot(new LauncherSettings { Language = LauncherLanguages.English });
-        var completionStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var completionRelease = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        scope.ViewModel.SavedSettingsFollowThrough = new RecordingFollowThrough
-        {
-            OnComplete = async () =>
-            {
-                completionStarted.SetResult();
-                await completionRelease.Task;
-            }
-        };
+        var (started, release) = BlockFollowThrough(scope.ViewModel);
         scope.ViewModel.Editor.Current.Language = LauncherLanguages.Japanese;
         Assert.True(scope.ViewModel.IsSettingsDirty);
 
         var saveTask = scope.ViewModel.SaveSettingsCommand.ExecuteAsync(null);
-        await completionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        // 落盘已完成、跟随刷新仍在进行：保存态必须以落盘为界结束，
-        // 否则页脚、导航、关闭与编辑会被整段壳刷新继续锁住（AUD-SET-003）。
         Assert.False(scope.ViewModel.IsSaving);
         Assert.False(scope.ViewModel.IsSettingsDirty);
         Assert.False(saveTask.IsCompleted);
         Assert.True(File.Exists(scope.SettingsPath));
 
-        completionRelease.SetResult();
+        release.SetResult();
         await saveTask.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.False(scope.ViewModel.IsSaving);
     }
@@ -416,39 +306,35 @@ public sealed class SettingsCategoryTests
 
         await scope.ViewModel.SaveSettingsCommand.ExecuteAsync(null);
 
-        // 值已落盘：跟随动作失败不能回退成「保存失败」，也不能重新弄脏草稿。
         Assert.False(scope.ViewModel.IsSaving);
         Assert.False(scope.ViewModel.IsSettingsDirty);
         Assert.True(File.Exists(scope.SettingsPath));
-        var notification = Assert.Single(toasts);
-        Assert.NotEqual(ToastSeverity.Error, notification.Severity);
+        Assert.NotEqual(ToastSeverity.Error, Assert.Single(toasts).Severity);
     }
 
     [Fact]
     public async Task SaveSettingsCommand_AwaitsFollowThroughCompletion()
     {
         using var scope = CreateSettingsViewModel();
-        var completionStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var completionRelease = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        scope.ViewModel.SavedSettingsFollowThrough = new RecordingFollowThrough
-        {
-            OnComplete = async () =>
-            {
-                completionStarted.SetResult();
-                await completionRelease.Task;
-            }
-        };
+        var (started, release) = BlockFollowThrough(scope.ViewModel);
 
         var saveTask = scope.ViewModel.SaveSettingsCommand.ExecuteAsync(null);
-        await completionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        // 保存命令要等后续效果收尾（含刷新）完成才结束，否则调用方会在壳状态
-        // 尚未落定时就继续执行。
         Assert.False(saveTask.IsCompleted);
-        completionRelease.SetResult();
+        release.SetResult();
         await saveTask.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    private static (TaskCompletionSource Started, TaskCompletionSource Release) BlockFollowThrough(SettingsViewModel vm)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.SavedSettingsFollowThrough = new RecordingFollowThrough
+        {
+            OnComplete = async () => { started.SetResult(); await release.Task; }
+        };
+        return (started, release);
     }
 
     private static SettingsViewModelScope CreateSettingsViewModel()
@@ -457,21 +343,15 @@ public sealed class SettingsCategoryTests
         var settingsPath = Path.Combine(directory, "settings.json");
         var services = new ServiceCollection();
         services.AddLauncherServices();
-        services.Replace(ServiceDescriptor.Singleton(new LauncherSettingsService( TestDataRoot.ForFile(settingsPath) )));
+        services.Replace(ServiceDescriptor.Singleton(new LauncherSettingsService(TestDataRoot.ForFile(settingsPath))));
         var provider = services.BuildServiceProvider();
-        return new SettingsViewModelScope(
-            provider,
-            provider.GetRequiredService<SettingsViewModel>(),
-            settingsPath,
-            directory);
+        return new SettingsViewModelScope(provider, provider.GetRequiredService<SettingsViewModel>(), settingsPath, directory);
     }
 
     private sealed class RecordingFollowThrough : ISavedSettingsFollowThrough
     {
         public Func<Task>? OnComplete { get; init; }
-
         public int ApplyCount { get; private set; }
-
         public int CompleteCount { get; private set; }
 
         public SavedSettingsHandoff Apply(LauncherSettings savedSettings)
@@ -488,19 +368,11 @@ public sealed class SettingsCategoryTests
     }
 
     private sealed class SettingsViewModelScope(
-        ServiceProvider provider,
-        SettingsViewModel viewModel,
-        string settingsPath,
-        TestDirectory directory) : IDisposable
+        ServiceProvider provider, SettingsViewModel viewModel, string settingsPath, TestDirectory directory) : IDisposable
     {
         public ServiceProvider Provider { get; } = provider;
         public SettingsViewModel ViewModel { get; } = viewModel;
         public string SettingsPath { get; } = settingsPath;
-
-        public void Dispose()
-        {
-            Provider.Dispose();
-            directory.Dispose();
-        }
+        public void Dispose() { Provider.Dispose(); directory.Dispose(); }
     }
 }
