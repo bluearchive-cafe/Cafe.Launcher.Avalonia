@@ -1,7 +1,3 @@
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
-using Cafe.Launcher.Testing;
-
 namespace Cafe.Launcher.Tests;
 
 /// <summary>

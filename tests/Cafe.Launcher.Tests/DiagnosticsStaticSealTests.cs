@@ -1,6 +1,4 @@
-using System.IO;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

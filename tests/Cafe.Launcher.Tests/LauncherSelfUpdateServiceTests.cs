@@ -1,10 +1,6 @@
 using System.Security.Cryptography;
-using System.Text;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Update;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 

@@ -1,15 +1,4 @@
 using System.Collections.Specialized;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Microsoft.Extensions.DependencyInjection;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 

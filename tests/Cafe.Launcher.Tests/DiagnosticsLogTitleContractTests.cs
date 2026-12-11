@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace Cafe.Launcher.Tests;
 
 /// <summary>

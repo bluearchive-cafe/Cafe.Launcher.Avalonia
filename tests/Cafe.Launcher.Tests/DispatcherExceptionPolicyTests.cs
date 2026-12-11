@@ -1,5 +1,3 @@
-using System;
-using System.Threading.Tasks;
 using Cafe.Launcher.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Diagnostics;
 

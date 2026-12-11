@@ -1,8 +1,6 @@
 using Cafe.Launcher.UI.Resources;
-using Cafe.Launcher.UI.Constants;
 using Avalonia;
 using Avalonia.Media;
-using Cafe.Launcher.UI.Helpers;
 
 namespace Cafe.Launcher.Tests;
 

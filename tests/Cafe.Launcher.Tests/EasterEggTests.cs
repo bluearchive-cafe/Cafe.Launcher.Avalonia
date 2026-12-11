@@ -1,10 +1,5 @@
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Testing;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.UI.ViewModels;
 
 namespace Cafe.Launcher.Tests;
 

@@ -1,5 +1,3 @@
-using Cafe.Launcher.UI.Features.GameOperations;
-
 namespace Cafe.Launcher.Tests;
 
 public sealed class PercentProgressGateTests

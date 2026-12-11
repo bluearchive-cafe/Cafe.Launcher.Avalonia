@@ -1,19 +1,4 @@
-using System.Linq;
-using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.Styling;
-using Avalonia.VisualTree;
-using Cafe.Launcher.UI.Services;
-using Microsoft.Extensions.DependencyInjection;
-using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Models;
 
 namespace Cafe.Launcher.HeadlessTests;
 

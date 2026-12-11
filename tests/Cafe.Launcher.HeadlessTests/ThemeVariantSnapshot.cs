@@ -1,7 +1,3 @@
-using System;
-using Avalonia;
-using Avalonia.Styling;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 /// <summary>

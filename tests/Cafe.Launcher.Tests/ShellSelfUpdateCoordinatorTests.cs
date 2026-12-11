@@ -1,7 +1,6 @@
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Update;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.UI.Features.Shell;
 
 namespace Cafe.Launcher.Tests;

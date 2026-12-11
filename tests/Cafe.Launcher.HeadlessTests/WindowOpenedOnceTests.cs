@@ -1,7 +1,3 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Cafe.Launcher.UI.Helpers;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 public sealed class WindowOpenedOnceTests

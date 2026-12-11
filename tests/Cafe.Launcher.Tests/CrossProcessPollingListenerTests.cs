@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Cafe.Launcher.Services;
-using Xunit;
 
 namespace Cafe.Launcher.Tests;
 

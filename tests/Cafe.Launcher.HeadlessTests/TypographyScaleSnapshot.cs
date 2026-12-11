@@ -1,6 +1,4 @@
-using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.VisualTree;
 
 namespace Cafe.Launcher.HeadlessTests;
 

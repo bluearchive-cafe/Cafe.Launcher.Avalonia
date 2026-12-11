@@ -1,12 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using Avalonia;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media.Imaging;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.UI.Controls.VideoBackground;
-using Cafe.Launcher.UI.Services;
 
 namespace Cafe.Launcher.HeadlessTests;
 

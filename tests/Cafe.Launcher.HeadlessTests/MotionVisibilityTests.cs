@@ -1,9 +1,4 @@
 using System.Collections.Concurrent;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
-using Cafe.Launcher.UI.Controls;
-using Cafe.Launcher.UI.Helpers;
 
 namespace Cafe.Launcher.HeadlessTests;
 

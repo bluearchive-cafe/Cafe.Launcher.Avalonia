@@ -1,9 +1,5 @@
-using System.Text;
-using System.Text.RegularExpressions;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.UI.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.Tests;

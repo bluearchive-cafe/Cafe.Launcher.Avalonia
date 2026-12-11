@@ -1,15 +1,5 @@
-using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
-using Avalonia.Styling;
-using Avalonia.Threading;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Update;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.HeadlessTests;
 

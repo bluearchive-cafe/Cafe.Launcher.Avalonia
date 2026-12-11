@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Windows.Input;
 using Cafe.Launcher.UI.Features.Shell;
-using Cafe.Launcher.UI.ViewModels;
 
 namespace Cafe.Launcher.Tests;
 

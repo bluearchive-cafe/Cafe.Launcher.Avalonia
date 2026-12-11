@@ -1,6 +1,4 @@
 using System.Buffers.Binary;
-using System.Text;
-using Cafe.Launcher.UI.Helpers;
 
 namespace Cafe.Launcher.Tests;
 

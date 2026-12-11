@@ -1,13 +1,3 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.Styling;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 /// <summary>跨功能验证实际主题解析、焦点几何和输入控件，避免局部覆盖重新制造视觉分支。</summary>

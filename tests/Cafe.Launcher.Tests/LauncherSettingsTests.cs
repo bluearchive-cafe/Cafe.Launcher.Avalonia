@@ -1,8 +1,6 @@
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Tests;

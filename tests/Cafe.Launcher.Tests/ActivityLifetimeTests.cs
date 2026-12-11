@@ -1,7 +1,3 @@
-using System;
-using System.Threading.Tasks;
-using Cafe.Launcher.UI.Helpers;
-
 namespace Cafe.Launcher.Tests;
 
 /// <summary>

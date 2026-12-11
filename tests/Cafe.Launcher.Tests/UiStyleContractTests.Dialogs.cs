@@ -1,8 +1,4 @@
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
 using Cafe.Launcher.Core.Constants;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

@@ -1,14 +1,6 @@
-using Cafe.Launcher.UI.Constants;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Resources;
-using System.IO;
-using System.Text.RegularExpressions;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

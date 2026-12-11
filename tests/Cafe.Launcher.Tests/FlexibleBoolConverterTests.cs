@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Tests;

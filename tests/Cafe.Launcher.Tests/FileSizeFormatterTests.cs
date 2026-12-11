@@ -1,5 +1,3 @@
-using System.Globalization;
-using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Tests;

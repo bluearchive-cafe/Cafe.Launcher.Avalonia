@@ -1,7 +1,3 @@
-using System.Collections.Generic;
-using Cafe.Launcher.UI.Models;
-using Xunit;
-
 namespace Cafe.Launcher.Tests;
 
 // ADR-041：状态 chip 的类映射布尔——视图层新消费的只读表象接缝。

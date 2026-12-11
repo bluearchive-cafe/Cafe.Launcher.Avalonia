@@ -1,5 +1,3 @@
-using Cafe.Launcher.Testing;
-
 namespace Cafe.Launcher.Tests;
 
 /// <summary>

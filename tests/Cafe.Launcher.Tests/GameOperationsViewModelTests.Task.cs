@@ -1,8 +1,4 @@
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Testing;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Features.GameOperations;
-using Cafe.Launcher.UI.Models;
 
 namespace Cafe.Launcher.Tests;
 

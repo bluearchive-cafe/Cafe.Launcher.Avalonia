@@ -37,6 +37,19 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="Cafe.Launcher.Testing" />
+    <Using Include="Cafe.Launcher.UI.Constants" />
+    <Using Include="Cafe.Launcher.UI.Features.GameOperations" />
+    <Using Include="Cafe.Launcher.UI.Helpers" />
+    <Using Include="Cafe.Launcher.UI.Models" />
+    <Using Include="Cafe.Launcher.UI.Services" />
+    <Using Include="Cafe.Launcher.UI.Services.GameRuntime" />
+    <Using Include="Cafe.Launcher.UI.ViewModels" />
+    <Using Include="System.Globalization" />
+    <Using Include="System.Net" />
+    <Using Include="System.Text" />
+    <Using Include="System.Text.RegularExpressions" />
+    <Using Include="System.Xml.Linq" />
   </ItemGroup>
 
   <ItemGroup>

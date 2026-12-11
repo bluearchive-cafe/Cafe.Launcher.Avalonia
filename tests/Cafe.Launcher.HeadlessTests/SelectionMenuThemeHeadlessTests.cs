@@ -1,17 +1,7 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.Styling;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.UI.Services;
 using Material.Icons;
 using Material.Icons.Avalonia;
 

@@ -1,5 +1,3 @@
-using Cafe.Launcher.Testing;
-using Cafe.Launcher.UI.ViewModels;
 using Cafe.Launcher.Core.Services.Diagnostics;
 
 namespace Cafe.Launcher.Tests;

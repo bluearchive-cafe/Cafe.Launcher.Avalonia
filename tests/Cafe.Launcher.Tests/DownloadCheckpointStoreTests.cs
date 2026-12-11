@@ -1,11 +1,3 @@
-using System;
-using System.IO;
-using System.Threading.Tasks;
-using Cafe.Launcher.UI.Features.GameOperations;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Testing;
-using Xunit;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Tests;

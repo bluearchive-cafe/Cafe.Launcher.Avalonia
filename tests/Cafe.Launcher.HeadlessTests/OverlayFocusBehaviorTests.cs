@@ -1,9 +1,3 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
-using Avalonia.Threading;
-using Cafe.Launcher.UI.Views;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 public sealed class OverlayFocusBehaviorTests

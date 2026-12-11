@@ -1,7 +1,4 @@
-using System.Net;
-using System.Net.Http;
 using System.Net.Sockets;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.Tests;

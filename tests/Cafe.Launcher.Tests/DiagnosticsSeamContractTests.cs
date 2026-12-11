@@ -1,8 +1,4 @@
-using System;
-using System.Linq;
 using System.Reflection;
-using System.Threading;
-using System.Threading.Tasks;
 using Cafe.Launcher.Core.Services.Diagnostics;
 
 namespace Cafe.Launcher.Tests;

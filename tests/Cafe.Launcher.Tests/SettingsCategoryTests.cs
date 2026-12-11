@@ -1,11 +1,6 @@
-using Cafe.Launcher.UI.Constants;
 using System.ComponentModel;
 using Cafe.Launcher.Composition;
 using Cafe.Launcher.UI.Features.Settings;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Testing;
-using Cafe.Launcher.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Cafe.Launcher.Core.Models;

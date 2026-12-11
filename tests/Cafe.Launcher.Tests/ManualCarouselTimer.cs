@@ -1,6 +1,3 @@
-using System;
-using Cafe.Launcher.UI.Helpers;
-
 namespace Cafe.Launcher.Tests;
 
 /// <summary>手动发送轮播 tick，停止时清除回调。</summary>

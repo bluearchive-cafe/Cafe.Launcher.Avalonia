@@ -1,6 +1,3 @@
-using System.Xml.Linq;
-using Cafe.Launcher.Testing;
-
 namespace Cafe.Launcher.Tests;
 
 // Design-token and global style hygiene contracts: exact token values,

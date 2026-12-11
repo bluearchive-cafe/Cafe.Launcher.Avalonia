@@ -1,7 +1,4 @@
-using System.Globalization;
-using System.IO;
 using Cafe.Launcher.Core.Services;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

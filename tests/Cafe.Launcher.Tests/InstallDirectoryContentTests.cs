@@ -1,6 +1,3 @@
-using Cafe.Launcher.UI.Features.GameOperations;
-using Cafe.Launcher.Testing;
-
 namespace Cafe.Launcher.Tests;
 
 /// <summary>

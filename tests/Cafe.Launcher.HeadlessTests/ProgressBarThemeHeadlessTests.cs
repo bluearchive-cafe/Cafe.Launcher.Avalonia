@@ -1,14 +1,3 @@
-using System;
-using System.Linq;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
-using Avalonia.Styling;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Xunit;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 public sealed class ProgressBarThemeHeadlessTests

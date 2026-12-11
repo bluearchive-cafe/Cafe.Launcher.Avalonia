@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.UI.Services;
 
 namespace Cafe.Launcher.Tests;
 

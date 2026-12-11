@@ -1,8 +1,4 @@
-using System.Globalization;
-using System.Xml.Linq;
 using Avalonia.Media;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

@@ -1,6 +1,4 @@
 using System.Security.Cryptography;
-using System.Threading;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Updater.Core;
 
 namespace Cafe.Launcher.Tests;

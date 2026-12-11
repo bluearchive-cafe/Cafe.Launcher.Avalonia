@@ -1,10 +1,7 @@
 using System.Runtime.InteropServices;
-using System.Net;
 using System.Net.Sockets;
-using System.Text;
 using Avalonia;
 using Avalonia.Media;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.UI.Controls.VideoBackground;
 
 namespace Cafe.Launcher.Tests;

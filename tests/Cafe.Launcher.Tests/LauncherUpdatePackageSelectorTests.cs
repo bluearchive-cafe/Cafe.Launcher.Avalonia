@@ -1,4 +1,3 @@
-using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core.Services.Update;
 using Cafe.Launcher.Core.Models;
 

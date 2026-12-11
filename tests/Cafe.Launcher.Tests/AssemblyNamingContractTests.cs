@@ -1,5 +1,3 @@
-using System.Xml.Linq;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Updater.Core;
 
 namespace Cafe.Launcher.Tests;

@@ -1,5 +1,3 @@
-using Cafe.Launcher.UI.Services;
-
 namespace Cafe.Launcher.Tests;
 
 public sealed class WindowFilePickerServiceTests

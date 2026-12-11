@@ -1,6 +1,4 @@
-using System.Text.RegularExpressions;
 using Cafe.Launcher.Core.Services.Update;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

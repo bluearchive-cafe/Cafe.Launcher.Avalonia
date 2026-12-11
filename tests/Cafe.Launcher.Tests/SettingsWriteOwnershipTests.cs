@@ -1,8 +1,3 @@
-using System.Text.RegularExpressions;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Testing;
-
 namespace Cafe.Launcher.Tests;
 
 /// <summary>

@@ -1,14 +1,5 @@
-using Cafe.Launcher.UI.Constants;
-using System.Threading;
-using System.Xml.Linq;
 using System.Text.Json;
-using System.Threading.Tasks;
 using Cafe.Launcher.UI.Features.Settings;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.UI.Services.GameRuntime;
-using Cafe.Launcher.UI.ViewModels;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;

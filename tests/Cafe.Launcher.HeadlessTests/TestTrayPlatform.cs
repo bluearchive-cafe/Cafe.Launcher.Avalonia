@@ -1,5 +1,3 @@
-using Cafe.Launcher.UI.Services;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 /// <summary>

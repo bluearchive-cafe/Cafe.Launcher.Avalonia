@@ -1,15 +1,7 @@
 using System.Text;
-using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.VisualTree;
 using MarkView.Avalonia;
 using MarkView.Avalonia.Rendering;
-using Cafe.Launcher.UI.Controls;
-using Cafe.Launcher.Testing;
-using Xunit;
 
 namespace Cafe.Launcher.HeadlessTests;
 

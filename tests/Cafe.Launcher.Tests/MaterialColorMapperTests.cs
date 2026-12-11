@@ -1,5 +1,4 @@
 using Avalonia.Media;
-using Cafe.Launcher.UI.Helpers;
 using MaterialColorUtilities.Utils;
 
 namespace Cafe.Launcher.Tests;

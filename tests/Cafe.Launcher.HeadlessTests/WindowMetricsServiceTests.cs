@@ -1,11 +1,3 @@
-using System;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.UI.Services;
-using Xunit;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 /// <summary><see cref="WindowMetricsService"/> 的窗口挂接与物理尺寸快照回归。</summary>

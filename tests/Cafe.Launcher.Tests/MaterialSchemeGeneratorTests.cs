@@ -1,11 +1,5 @@
-using System.Collections.Generic;
-using System.IO;
-using System.Xml.Linq;
 using Avalonia.Media;
 using Cafe.Launcher.Core.Constants;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Tests;

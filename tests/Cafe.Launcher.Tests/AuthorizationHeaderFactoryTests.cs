@@ -1,9 +1,5 @@
-using System;
-using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
-using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.Core.Services.Auth;
 using Cafe.Launcher.Core.Constants;
 

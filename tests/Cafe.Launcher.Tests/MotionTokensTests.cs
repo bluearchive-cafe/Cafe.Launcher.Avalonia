@@ -1,5 +1,3 @@
-using Cafe.Launcher.UI.Helpers;
-
 namespace Cafe.Launcher.Tests;
 
 public sealed class MotionTokensTests

@@ -1,7 +1,5 @@
-using System.Globalization;
 using Avalonia.Data;
 using Cafe.Launcher.UI.Converters;
-using Xunit;
 
 namespace Cafe.Launcher.Tests;
 

@@ -1,8 +1,3 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Cafe.Launcher.UI.ViewModels;
-using Cafe.Launcher.UI.Views;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 public sealed class HeadlessSmokeTests

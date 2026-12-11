@@ -1,6 +1,3 @@
-using System.Globalization;
-using Cafe.Launcher.UI.Services;
-
 namespace Cafe.Launcher.Tests;
 
 [Collection(GlobalStateTestIsolation.Name)]

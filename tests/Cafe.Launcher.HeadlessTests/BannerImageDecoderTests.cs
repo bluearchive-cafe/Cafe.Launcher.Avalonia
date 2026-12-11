@@ -1,10 +1,3 @@
-using System;
-using System.IO;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
-using Cafe.Launcher.UI.Helpers;
-using Xunit;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 /// <summary>

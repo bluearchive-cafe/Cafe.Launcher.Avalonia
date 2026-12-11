@@ -1,5 +1,3 @@
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.Tests;

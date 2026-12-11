@@ -1,6 +1,3 @@
-using System.Xml.Linq;
-using Cafe.Launcher.Testing;
-
 namespace Cafe.Launcher.Tests;
 
 // Setup wizard contracts: overlay inclusion, step swap choreography, review

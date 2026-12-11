@@ -1,6 +1,3 @@
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-
 namespace Cafe.Launcher.Tests;
 
 public sealed class ToastServiceTests

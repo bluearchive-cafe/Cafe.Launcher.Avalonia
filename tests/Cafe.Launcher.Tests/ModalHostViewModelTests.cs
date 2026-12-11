@@ -1,5 +1,3 @@
-using Cafe.Launcher.UI.ViewModels;
-
 namespace Cafe.Launcher.Tests;
 
 public sealed class ModalHostViewModelTests

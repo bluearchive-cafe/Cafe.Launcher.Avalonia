@@ -1,27 +1,12 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Avalonia;
-using Avalonia.Styling;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.GameRuntime;
-using Cafe.Launcher.UI.Features.GameOperations;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.ViewModels;
-using Xunit;
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Avalonia.Headless.XUnit;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.UI.Services.Diagnostics;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.UI;
 using Cafe.Launcher.UI.Composition;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Views;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.HeadlessTests;
 

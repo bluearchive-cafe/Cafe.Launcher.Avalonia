@@ -1,26 +1,9 @@
-using Avalonia;
-using Avalonia.Automation;
-using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using System.Runtime.InteropServices;
-using Avalonia.Styling;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Views;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.UI.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.HeadlessTests;
 

@@ -1,9 +1,4 @@
 using System.Reflection;
-using Avalonia.Controls;
-using Avalonia.Media;
-using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.UI.Controls.VideoBackground;
 

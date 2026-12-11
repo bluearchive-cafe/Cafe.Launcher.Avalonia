@@ -1,12 +1,5 @@
 using System.Reflection;
 using Avalonia.Animation;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
-using Avalonia.Threading;
-using Cafe.Launcher.UI.Controls;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.UI.ViewModels;
 
 namespace Cafe.Launcher.HeadlessTests;
 

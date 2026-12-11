@@ -1,7 +1,3 @@
-using System;
-using System.Threading.Tasks;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 

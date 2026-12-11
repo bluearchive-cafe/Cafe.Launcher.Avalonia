@@ -1,16 +1,4 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Media;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Features.Settings;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Testing;
-using Cafe.Launcher.UI.ViewModels;
-using Cafe.Launcher.UI.Views;
-using Microsoft.Extensions.DependencyInjection;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.HeadlessTests;

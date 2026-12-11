@@ -1,10 +1,5 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
 using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Composition;
-using Cafe.Launcher.Testing;
-using Cafe.Launcher.UI.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Auth;

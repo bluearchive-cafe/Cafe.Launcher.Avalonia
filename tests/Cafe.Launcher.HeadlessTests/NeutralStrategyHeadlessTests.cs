@@ -1,14 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using Avalonia;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
-using Avalonia.Styling;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Xunit;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.HeadlessTests;

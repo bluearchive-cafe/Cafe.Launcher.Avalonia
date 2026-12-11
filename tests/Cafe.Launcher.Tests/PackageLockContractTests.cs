@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

@@ -1,4 +1,3 @@
-using System.IO;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Services.GameRuntime;
 

@@ -1,12 +1,7 @@
 using System.IO.Compression;
-using System.Linq;
-using System.Text;
 using Cafe.Launcher.UI.Features.Diagnostics;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.UI.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

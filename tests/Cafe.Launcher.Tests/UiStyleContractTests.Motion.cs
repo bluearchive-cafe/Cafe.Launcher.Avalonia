@@ -1,6 +1,3 @@
-using System.Xml.Linq;
-using Cafe.Launcher.Testing;
-
 namespace Cafe.Launcher.Tests;
 
 // Motion contracts: conditional enter/exit animations, MotionVisibility-driven

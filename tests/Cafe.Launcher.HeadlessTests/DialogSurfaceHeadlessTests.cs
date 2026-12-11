@@ -1,14 +1,6 @@
 using System.Windows.Input;
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.Styling;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Cafe.Launcher.UI.Controls;
 using Material.Icons.Avalonia;
 
 namespace Cafe.Launcher.HeadlessTests;

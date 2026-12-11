@@ -1,6 +1,4 @@
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Constants;
 

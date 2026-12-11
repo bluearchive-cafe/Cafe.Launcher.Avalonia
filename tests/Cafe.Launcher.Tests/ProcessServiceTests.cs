@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Cafe.Launcher.Core.Services.GameRuntime;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

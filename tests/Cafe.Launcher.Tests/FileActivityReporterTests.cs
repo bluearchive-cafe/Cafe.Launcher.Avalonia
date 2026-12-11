@@ -1,6 +1,3 @@
-using Cafe.Launcher.UI.Features.GameOperations;
-using Cafe.Launcher.UI.Models;
-
 namespace Cafe.Launcher.Tests;
 
 public sealed class FileActivityReporterTests

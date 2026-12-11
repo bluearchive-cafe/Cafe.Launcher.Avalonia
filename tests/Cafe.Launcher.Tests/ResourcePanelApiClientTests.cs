@@ -1,7 +1,4 @@
-using System.Net;
 using Cafe.Launcher.UI.Features.ResourcePanel;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Constants;
 
 namespace Cafe.Launcher.Tests;

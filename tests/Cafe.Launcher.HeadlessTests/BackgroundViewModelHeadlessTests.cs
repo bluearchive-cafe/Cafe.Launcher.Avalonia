@@ -1,23 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using Avalonia.Threading;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.UI.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 

@@ -1,7 +1,5 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Cafe.Launcher.Core.Services;
-using Cafe.Launcher.Testing;
-using Cafe.Launcher.UI.Services;
 
 namespace Cafe.Launcher.Tests;
 

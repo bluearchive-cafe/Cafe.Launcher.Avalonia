@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;
 

@@ -1,18 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Update;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.UI.Features.SetupWizard;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.UI.ViewModels;
-using Xunit;
 
 namespace Cafe.Launcher.Tests;
 

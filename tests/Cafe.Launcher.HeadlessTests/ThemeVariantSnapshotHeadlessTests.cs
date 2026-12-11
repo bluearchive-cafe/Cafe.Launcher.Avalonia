@@ -1,9 +1,3 @@
-using System;
-using Avalonia;
-using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
-using Xunit;
-
 namespace Cafe.Launcher.HeadlessTests;
 
 /// <summary>

@@ -1,10 +1,3 @@
-using System;
-using System.Net;
-using System.Linq;
-using System.Collections.Generic;
-using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
 using Cafe.Launcher.Composition;
 using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Constants;
@@ -12,16 +5,12 @@ using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Update;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.UI.Features.Diagnostics;
-using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Features.ResourcePanel;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Features.SetupWizard;
 using Cafe.Launcher.UI.Features.Shell;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.UI.Services.Diagnostics;
-using Cafe.Launcher.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.Tests;

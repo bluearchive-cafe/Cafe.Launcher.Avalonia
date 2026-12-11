@@ -1,15 +1,8 @@
-using System.Net;
 using Avalonia.Media;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Features.SetupWizard;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.UI.Services.GameRuntime;
 using Cafe.Launcher.Core.Services.Update;
-using Cafe.Launcher.Testing;
-using Cafe.Launcher.UI.ViewModels;
-using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.GameRuntime;

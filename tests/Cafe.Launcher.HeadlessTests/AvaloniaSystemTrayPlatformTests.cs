@@ -1,7 +1,3 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Constants;
 
 namespace Cafe.Launcher.HeadlessTests;

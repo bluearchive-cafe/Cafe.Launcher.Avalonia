@@ -1,6 +1,4 @@
 using System.Text.Json.Serialization;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Tests;

@@ -1,9 +1,5 @@
 using System.Globalization;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
 using Cafe.Launcher.UI.Converters;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 
 namespace Cafe.Launcher.HeadlessTests;
 

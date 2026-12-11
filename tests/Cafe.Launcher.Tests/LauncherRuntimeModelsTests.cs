@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using Cafe.Launcher.UI.Models;
-
 namespace Cafe.Launcher.Tests;
 
 // 迁移到 ObservableObject 后的契约守卫：横幅导航点曾因静默丢通知而不更新，

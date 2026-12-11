@@ -1,18 +1,7 @@
-using System;
-using System.IO;
 using System.Text;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Threading;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Cafe.Launcher.Composition;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Testing;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.UI.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.HeadlessTests;
 
