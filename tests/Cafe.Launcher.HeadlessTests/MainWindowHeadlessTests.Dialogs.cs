@@ -17,21 +17,18 @@ public sealed partial class MainWindowHeadlessTests
     public async Task UpdateDialog_WhenNotesLoad_ShowsStatusAndKeepsMinimumSize(bool failed, bool minimumWindow)
     {
         using var context = CreateContext();
-        if (minimumWindow)
-        {
-            context.Window.Width = context.Window.MinWidth;
-            context.Window.Height = context.Window.MinHeight;
-        }
+        if (minimumWindow) context.SetSize(context.Window.MinWidth, context.Window.MinHeight);
         context.Window.Show();
         var dialogs = context.ViewModel.Dialogs;
         dialogs.LauncherUpdate.Show("1.2.0", [], LauncherUpdateInAppAvailability.Available);
         var service = new ControlledReleaseNotesService();
         var loading = dialogs.LauncherUpdate.LoadReleaseNotesAsync(service);
-        Dispatcher.UIThread.RunJobs();
-        var viewer = context.Window.GetVisualDescendants().OfType<RemoteMarkdownView>().Single();
+        context.Flush();
+
+        var viewer = context.Single<RemoteMarkdownView>();
         var surface = viewer.GetVisualAncestors().OfType<DialogSurface>().Single();
         var loadingText = context.ViewModel.Shell.I18n[LocalizationKeys.LauncherUpdateReleaseNotesLoading];
-        Assert.Contains(surface.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == loadingText);
+        Assert.Contains(surface.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == loadingText);
         Assert.False(viewer.IsEffectivelyVisible);
         Assert.True(surface.Bounds.Width >= 480);
         Assert.True(surface.Bounds.Height >= 320);
@@ -40,14 +37,14 @@ public sealed partial class MainWindowHeadlessTests
 
         service.Result.SetResult(failed ? "" : "## Loaded notes");
         await loading;
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
         Assert.Equal(!failed, viewer.IsEffectivelyVisible);
-        Assert.DoesNotContain(surface.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == loadingText);
+        Assert.DoesNotContain(surface.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == loadingText);
         var failureText = context.ViewModel.Shell.I18n[LocalizationKeys.LauncherUpdateReleaseNotesFailed];
-        Assert.Equal(failed, surface.GetVisualDescendants().OfType<TextBlock>().Any(text => text.IsEffectivelyVisible && text.Text == failureText));
-        var primary = surface.GetVisualDescendants().OfType<Button>().Single(button =>
-            button.IsEffectivelyVisible && ReferenceEquals(button.Command, dialogs.LauncherUpdate.ConfirmCommand));
+        Assert.Equal(failed, surface.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == failureText));
+        var primary = surface.GetVisualDescendants().OfType<Button>().Single(b =>
+            b.IsEffectivelyVisible && ReferenceEquals(b.Command, dialogs.LauncherUpdate.ConfirmCommand));
         Assert.True(primary.IsEnabled);
         Assert.True(surface.Bounds.Height >= 320);
         Assert.True(primary.TranslatePoint(default, context.Window)!.Value.Y + primary.Bounds.Height <= context.Window.Bounds.Height);
@@ -56,8 +53,7 @@ public sealed partial class MainWindowHeadlessTests
     private sealed class ControlledReleaseNotesService : ILauncherUpdateService
     {
         public TaskCompletionSource<string> Result { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public Task<LauncherUpdateCheckResult> CheckForUpdateAsync(string updateChannel, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+        public Task<LauncherUpdateCheckResult> CheckForUpdateAsync(string updateChannel, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<string> LoadReleaseNotesAsync(string version, CancellationToken cancellationToken = default) => Result.Task;
     }
 
@@ -72,13 +68,10 @@ public sealed partial class MainWindowHeadlessTests
         bytes = File.ReadAllBytes(bannerPath);
         const string markdown = "![Banner](https://example.com/banner.png)\n\n[Details](https://example.com/release)";
 
-        context.ViewModel.Dialogs.LauncherUpdate.Show(
-            "1.4.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: markdown);
+        context.ViewModel.Dialogs.LauncherUpdate.Show("1.4.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: markdown);
         context.Window.Show();
-        var viewer = Assert.Single(context.Window.GetVisualDescendants().OfType<RemoteMarkdownView>());
-        await HeadlessTestHost.WaitUntilAsync(
-            () => viewer.GetVisualDescendants().OfType<Image>().Any(image => image.Source is not null),
-            TimeSpan.FromSeconds(5));
+        var viewer = Assert.Single(context.All<RemoteMarkdownView>());
+        await HeadlessTestHost.WaitUntilAsync(() => viewer.GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null), TimeSpan.FromSeconds(5));
         Assert.NotNull(viewer.ImageLoader);
         Assert.True(viewer.IsDocumentActive);
         var firstImage = Assert.Single(viewer.GetVisualDescendants().OfType<Image>());
@@ -89,13 +82,9 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Null(viewer.Content);
         Assert.Null(firstImage.Source);
 
-        context.ViewModel.Dialogs.LauncherUpdate.Show(
-            "1.4.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: markdown);
-        await HeadlessTestHost.WaitUntilAsync(
-            () => viewer.GetVisualDescendants().OfType<Image>().Any(image => image.Source is not null),
-            TimeSpan.FromSeconds(5));
-        var reopenedImage = Assert.Single(viewer.GetVisualDescendants().OfType<Image>());
-        var reopenedBitmap = Assert.IsType<Bitmap>(reopenedImage.Source);
+        context.ViewModel.Dialogs.LauncherUpdate.Show("1.4.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: markdown);
+        await HeadlessTestHost.WaitUntilAsync(() => viewer.GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null), TimeSpan.FromSeconds(5));
+        var reopenedBitmap = Assert.IsType<Bitmap>(Assert.Single(viewer.GetVisualDescendants().OfType<Image>()).Source);
         Assert.NotSame(firstBitmap, reopenedBitmap);
         Assert.Equal(new Size(1024, 576), reopenedBitmap.Size);
         Assert.Equal(markdown, viewer.Markdown);
@@ -112,24 +101,18 @@ public sealed partial class MainWindowHeadlessTests
             using var context = CreateContext();
             context.ViewModel.IsMotionReduced = false;
             context.Window.Show();
-            context.ViewModel.Dialogs.LauncherUpdate.Show(
-                "1.2.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: "## 更新内容");
-            Dispatcher.UIThread.RunJobs();
+            context.ViewModel.Dialogs.LauncherUpdate.Show("1.2.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: "## 更新内容");
+            context.Flush();
 
-            var viewer = context.Window.GetVisualDescendants()
-                .OfType<RemoteMarkdownView>()
-                .Single();
-            var overlay = viewer.GetVisualAncestors()
-                .OfType<Grid>()
-                .First(grid => grid.Classes.Contains("motion-overlay"));
+            var viewer = context.Single<RemoteMarkdownView>();
+            var overlay = viewer.GetVisualAncestors().OfType<Grid>().First(g => g.Classes.Contains("motion-overlay"));
             Assert.True(viewer.IsEffectivelyVisible);
             Assert.True(MotionVisibility.GetIsOpen(overlay));
 
             try
             {
                 context.ViewModel.Dialogs.LauncherUpdate.CancelCommand.Execute(null);
-                Dispatcher.UIThread.RunJobs();
-
+                context.Flush();
                 Assert.False(MotionVisibility.GetIsOpen(overlay));
                 Assert.True(overlay.IsVisible);
                 Assert.Contains("motion-exit", overlay.Classes);
@@ -138,14 +121,10 @@ public sealed partial class MainWindowHeadlessTests
             }
             finally
             {
-                context.ViewModel.Dialogs.LauncherUpdate.Show(
-                    "1.2.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: "## 更新内容");
+                context.ViewModel.Dialogs.LauncherUpdate.Show("1.2.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: "## 更新内容");
             }
         }
-        finally
-        {
-            AnimationTimings.ExitAnimationDuration = originalDuration;
-        }
+        finally { AnimationTimings.ExitAnimationDuration = originalDuration; }
     }
 
     [AvaloniaFact]
@@ -153,31 +132,18 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = CreateContext();
         context.Window.Show();
-        // 这份安装缺更新组件：说明行必须归因到安装，而不是笼统地说「设备无法」。
-        context.ViewModel.Dialogs.LauncherUpdate.Show(
-            "1.2.0", [], LauncherUpdateInAppAvailability.HelperMissing);
-        Dispatcher.UIThread.RunJobs();
+        context.ViewModel.Dialogs.LauncherUpdate.Show("1.2.0", [], LauncherUpdateInAppAvailability.HelperMissing);
+        context.Flush();
 
-        // 说明行按资源键定位：抄一遍文案的话，改词或改翻译就会让定位悄悄脱钩。
         var expectedNotice = context.ViewModel.Shell.I18n[LocalizationKeys.LauncherUpdateInAppUnavailableHelper];
-        var notice = context.Window.GetVisualDescendants().OfType<Border>()
-            .Single(border =>
-                border.Classes.Contains("dialog-alert")
-                && border.IsEffectivelyVisible
-                && border.GetVisualDescendants().OfType<TextBlock>()
-                    .Any(text => string.Equals(text.Text, expectedNotice, StringComparison.Ordinal)));
-        var primary = context.Window.GetVisualDescendants().OfType<Button>()
-            .Single(button =>
-                button.IsEffectivelyVisible
-                && ReferenceEquals(button.Command, context.ViewModel.Dialogs.LauncherUpdate.ConfirmCommand));
+        var notice = context.Single<Border>(b => b.Classes.Contains("dialog-alert") && b.IsEffectivelyVisible
+            && b.GetVisualDescendants().OfType<TextBlock>().Any(t => string.Equals(t.Text, expectedNotice, StringComparison.Ordinal)));
+        var primary = context.Single<Button>(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, context.ViewModel.Dialogs.LauncherUpdate.ConfirmCommand));
 
         Assert.True(notice.IsEffectivelyVisible);
-        // 提示依靠图标、文字和背景表达；取消额外左边线后使用完整的共享圆角。
         Assert.Equal(new CornerRadius(8), notice.CornerRadius);
         Assert.Equal(new Thickness(0), notice.BorderThickness);
-        Assert.Equal(
-            context.ViewModel.Shell.I18n[LocalizationKeys.LauncherUpdateOpenReleasePage],
-            AutomationProperties.GetName(primary));
+        Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.LauncherUpdateOpenReleasePage], AutomationProperties.GetName(primary));
     }
 
     [AvaloniaFact]
@@ -186,34 +152,22 @@ public sealed partial class MainWindowHeadlessTests
         using var context = CreateContext();
         context.Window.Show();
         context.ViewModel.Dialogs.LauncherUpdate.Show("1.2.0", [], LauncherUpdateInAppAvailability.Available);
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
         var expectedNotice = context.ViewModel.Shell.I18n[LocalizationKeys.LauncherUpdateInAppUnavailableHelper];
-
-        Assert.DoesNotContain(
-            context.Window.GetVisualDescendants().OfType<TextBlock>(),
-            text => text.IsEffectivelyVisible
-                && string.Equals(text.Text, expectedNotice, StringComparison.Ordinal));
+        Assert.DoesNotContain(context.All<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, expectedNotice, StringComparison.Ordinal));
     }
 
     [AvaloniaFact]
     public void ResourcePanel_HintStrip_IsAPermanentNoteWithoutDismissAffordance()
     {
-        // 2026-09-28 用户裁决：UID 提示条是常驻说明行，没有关闭钮；
-        // 「每会话关闭一次」的行为与其命令一并退场。
         using var context = CreateContext();
         context.Window.Show();
         ShowResourcePanel(context);
-        Dispatcher.UIThread.RunJobs();
         var expectedHint = context.ViewModel.Shell.I18n[LocalizationKeys.ResourcePanelUidGenerationHint];
 
-        var hintStrip = context.Window.GetVisualDescendants().OfType<Border>()
-            .Single(border =>
-                border.Classes.Contains("info-strip")
-                && !border.Classes.Contains("resource-panel-status")
-                && border.GetVisualDescendants().OfType<TextBlock>()
-                    .Any(text => string.Equals(text.Text, expectedHint, StringComparison.Ordinal)));
-
+        var hintStrip = context.Single<Border>(b => b.Classes.Contains("info-strip") && !b.Classes.Contains("resource-panel-status")
+            && b.GetVisualDescendants().OfType<TextBlock>().Any(t => string.Equals(t.Text, expectedHint, StringComparison.Ordinal)));
         Assert.True(hintStrip.IsEffectivelyVisible);
         Assert.Empty(hintStrip.GetVisualDescendants().OfType<Button>());
     }
@@ -221,65 +175,46 @@ public sealed partial class MainWindowHeadlessTests
     [AvaloniaFact]
     public void ResourcePanel_Content_RendersSegmentedSourceSwitchesAndStatusChips()
     {
-        // ADR-041 内容解剖的渲染级守卫：UID 展示态 + 分段来源 + 单卡三行（Switch/chip），
-        // 状态类随 Status 与消息语调联动。VM 状态机不因视图测试被驱动（不触发任何命令）。
         using var context = CreateContext();
         context.Window.Show();
         ShowResourcePanel(context);
-        Dispatcher.UIThread.RunJobs();
         var resourcePanel = context.ViewModel.ResourcePanel;
 
-        // UID 展示态：两个编辑/缺失态输入框隐藏，分段按钮成对渲染且勾选段跟随来源。
-        var uidInputs = context.Window.GetVisualDescendants().OfType<TextBox>()
-            .Where(box => box.Classes.Contains("uid-input"))
-            .ToArray();
+        var uidInputs = context.All<TextBox>().Where(b => b.Classes.Contains("uid-input")).ToArray();
         Assert.Equal(2, uidInputs.Length);
         Assert.All(uidInputs, input => Assert.False(input.IsEffectivelyVisible));
 
-        // 设置页也常驻在窗口里，分段按钮查询必须限定在资源面板子树内。
-        var resourcePanelView = Assert.Single(context.Window.GetVisualDescendants().OfType<ResourcePanelOverlay>());
-        var segments = resourcePanelView.GetVisualDescendants().OfType<RadioButton>()
-            .Where(button => button.Classes.Contains("segment-option"))
-            .ToArray();
+        var segments = Assert.Single(context.All<ResourcePanelOverlay>()).GetVisualDescendants().OfType<RadioButton>()
+            .Where(b => b.Classes.Contains("segment-option")).ToArray();
         Assert.Equal(2, segments.Length);
-        var autoName = context.ViewModel.Shell.I18n[LocalizationKeys.ResourcePanelUidSourceAuto];
-        var autoSegment = Assert.Single(segments, segment =>
-            AutomationProperties.GetName(segment) == autoName);
+        var autoSegment = Assert.Single(segments, s => AutomationProperties.GetName(s) == context.ViewModel.Shell.I18n[LocalizationKeys.ResourcePanelUidSourceAuto]);
         Assert.True(autoSegment.IsChecked == true);
-        Assert.All(segments.Where(segment => segment != autoSegment),
-            segment => Assert.False(segment.IsChecked == true));
+        Assert.All(segments.Where(s => s != autoSegment), s => Assert.False(s.IsChecked == true));
 
-        // Resource preferences are submitted together; each row exposes a checkbox.
-        var switches = context.Window.GetVisualDescendants().OfType<CheckBox>()
-            .Where(box => box.IsEffectivelyVisible && box.DataContext is ResourcePanelItem)
-            .ToArray();
+        var switches = context.All<CheckBox>().Where(b => b.IsEffectivelyVisible && b.DataContext is ResourcePanelItem).ToArray();
+        var chips = context.All<Border>().Where(b => b.Classes.Contains("status-chip")).ToArray();
         Assert.Equal(3, switches.Length);
-        var chips = context.Window.GetVisualDescendants().OfType<Border>()
-            .Where(border => border.Classes.Contains("status-chip"))
-            .ToArray();
         Assert.Equal(3, chips.Length);
         var items = resourcePanel.ResourcePanelItems;
-        for (var index = 0; index < items.Count; index++)
+        for (var i = 0; i < items.Count; i++)
         {
-            Assert.Equal(items[index].IsEnabled, switches[index].IsChecked == true);
-            Assert.Equal(items[index].IsOperable, switches[index].IsEnabled);
-            Assert.Contains("loading", chips[index].Classes);
+            Assert.Equal(items[i].IsEnabled, switches[i].IsChecked == true);
+            Assert.Equal(items[i].IsOperable, switches[i].IsEnabled);
+            Assert.Contains("loading", chips[i].Classes);
         }
 
         items[0].Status = ResourcePanelItemStatus.Ready;
         items[1].IsEnabled = true;
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         Assert.Contains("ready", chips[0].Classes);
         Assert.DoesNotContain("loading", chips[0].Classes);
         Assert.True(switches[1].IsChecked == true);
 
-        // 消息条随内容显隐、随语调换 danger 类（前导图标同时切换，颜色之外的线索）。
-        var statusStrip = context.Window.GetVisualDescendants().OfType<Border>()
-            .Single(border => border.Classes.Contains("resource-panel-status"));
+        var statusStrip = context.ByClass<Border>("resource-panel-status");
         Assert.False(statusStrip.IsEffectivelyVisible);
         resourcePanel.ResourcePanelMessage = "boom";
         resourcePanel.IsResourcePanelMessageError = true;
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         Assert.True(statusStrip.IsEffectivelyVisible);
         Assert.Contains("danger", statusStrip.Classes);
     }
@@ -291,18 +226,9 @@ public sealed partial class MainWindowHeadlessTests
         context.Window.Show();
         ShowLogViewer(context);
 
-        var dialog = context.Window
-            .GetVisualDescendants()
-            .OfType<global::Cafe.Launcher.UI.Controls.DialogSurface>()
-            .Single(surface => ReferenceEquals(
-                surface.CloseCommand,
-                context.ViewModel.LogViewer.CloseCommand));
-        var application = Application.Current
-            ?? throw new InvalidOperationException("Headless application is not initialised.");
-        Assert.True(application.TryGetResource(
-            "Launcher.Layout.LogViewer.Height",
-            application.ActualThemeVariant,
-            out var configuredHeight));
+        var dialog = context.Single<DialogSurface>(s => ReferenceEquals(s.CloseCommand, context.ViewModel.LogViewer.CloseCommand));
+        var app = Application.Current ?? throw new InvalidOperationException("Headless application is not initialised.");
+        Assert.True(app.TryGetResource("Launcher.Layout.LogViewer.Height", app.ActualThemeVariant, out var configuredHeight));
         Assert.Equal(Assert.IsType<double>(configuredHeight), dialog.Bounds.Height);
     }
 
@@ -316,8 +242,7 @@ public sealed partial class MainWindowHeadlessTests
     public void SecondaryOverlay_AtMinimumWindowSize_KeepsCriticalActionsReachable(string overlay)
     {
         using var context = CreateContext();
-        context.Window.Width = 1024;
-        context.Window.Height = 640;
+        context.SetSize(1024, 640);
         context.Window.Show();
 
         Button[] actions = overlay switch
@@ -330,7 +255,7 @@ public sealed partial class MainWindowHeadlessTests
             "update" => ShowUpdateDialog(context),
             _ => throw new ArgumentOutOfRangeException(nameof(overlay))
         };
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
         Assert.NotEmpty(actions);
         Assert.All(actions, action =>
@@ -345,47 +270,31 @@ public sealed partial class MainWindowHeadlessTests
     public void LogExport_WhenOpened_HasTwoAlwaysIncludedContentRows()
     {
         using var context = CreateContext();
-        context.Window.Width = 1024;
-        context.Window.Height = 640;
+        context.SetSize(1024, 640);
         context.Window.Show();
         context.ViewModel.LogExport.OpenCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-
-        var requiredItems = context.Window.GetVisualDescendants().OfType<CheckBox>()
-            .Where(box => box.IsChecked == true && !box.IsEnabled)
-            .ToArray();
-
-        Assert.Equal(2, requiredItems.Length);
+        context.Flush();
+        Assert.Equal(2, context.All<CheckBox>().Count(b => b.IsChecked == true && !b.IsEnabled));
     }
 
     [AvaloniaFact]
     public void LogExport_WhenUserDataWarningIsLong_WrapsInsideWarningCard()
     {
         using var context = CreateContext();
-        context.Window.Width = 1024;
-        context.Window.Height = 640;
+        context.SetSize(1024, 640);
         context.Window.Show();
         ShowLogExport(context);
         context.ViewModel.LogExport.IncludeUserData = true;
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
-        // Anchor on the resource the card actually renders: matching the copy by hand meant a
-        // reworded or retranslated warning silently detached this locator from its element.
         var expectedWarning = context.ViewModel.Shell.I18n[LocalizationKeys.LogExportUserDataWarning];
-        var warning = context.Window.GetVisualDescendants().OfType<Border>()
-            .Single(border =>
-                border.Classes.Contains("log-export-warning")
-                && border.IsEffectivelyVisible
-                && border.GetVisualDescendants().OfType<TextBlock>()
-                    .Any(text => string.Equals(text.Text, expectedWarning, StringComparison.Ordinal)));
+        var warning = context.Single<Border>(b => b.Classes.Contains("log-export-warning") && b.IsEffectivelyVisible
+            && b.GetVisualDescendants().OfType<TextBlock>().Any(t => string.Equals(t.Text, expectedWarning, StringComparison.Ordinal)));
         var warningText = warning.GetVisualDescendants().OfType<TextBlock>().Single();
-        // Whether the shipped translation happens to be long is a copy fact, not a layout one.
-        // Supply the long warning here so this stays a wrapping test: asserting on the shipped
-        // string made it fail whenever the copy was shortened or translated more tersely.
         warningText.Text = string.Concat(Enumerable.Repeat("Wrap this deliberately long warning line. ", 5));
-        Dispatcher.UIThread.RunJobs();
-        var textTopLeft = warningText.TranslatePoint(default, warning);
+        context.Flush();
 
+        var textTopLeft = warningText.TranslatePoint(default, warning);
         Assert.NotNull(textTopLeft);
         Assert.True(warningText.Bounds.Height > warningText.FontSize * 1.5);
         Assert.True(textTopLeft.Value.X + warningText.Bounds.Width <= warning.Bounds.Width);
@@ -399,39 +308,18 @@ public sealed partial class MainWindowHeadlessTests
         context.ViewModel.Shell.IsBusy = false;
         context.Window.Show();
         context.ViewModel.Dialogs.ResourcePanelSourceConfirm.Show("switch source");
-        Dispatcher.UIThread.RunJobs();
-        var settingsButton = context.Window
-            .GetVisualDescendants()
-            .OfType<Button>()
-            .Single(button =>
-                button.Classes.Contains("settings")
-                && ReferenceEquals(
-                    button.Command,
-                    context.ViewModel.WindowChrome.ToggleSettingsCommand));
-        var startButton = context.Window
-            .GetVisualDescendants()
-            .OfType<SplitButton>()
-            .First(button =>
-                button.Classes.Contains("primary-operation")
-                && ReferenceEquals(
-                    button.Command,
-                    context.ViewModel.Operations.PrimaryActionCommand));
-        var cancelButton = context.Window
-            .GetVisualDescendants()
-            .OfType<Button>()
-            .First(button =>
-                button.IsEffectivelyVisible
-                && ReferenceEquals(
-                    button.Command,
-                    context.ViewModel.Dialogs.ResourcePanelSourceConfirm.CancelCommand));
+        context.Flush();
+
+        var settingsButton = context.Single<Button>(b => b.Classes.Contains("settings") && ReferenceEquals(b.Command, context.ViewModel.WindowChrome.ToggleSettingsCommand));
+        var startButton = context.All<SplitButton>().First(b => b.Classes.Contains("primary-operation") && ReferenceEquals(b.Command, context.ViewModel.Operations.PrimaryActionCommand));
+        var cancelButton = context.All<Button>().First(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, context.ViewModel.Dialogs.ResourcePanelSourceConfirm.CancelCommand));
 
         Assert.False(settingsButton.IsEffectivelyEnabled);
         Assert.False(startButton.IsEffectivelyEnabled);
         Assert.True(cancelButton.IsEffectivelyEnabled);
 
         cancelButton.Command!.Execute(cancelButton.CommandParameter);
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.True(settingsButton.IsEffectivelyEnabled);
         Assert.True(startButton.IsEffectivelyEnabled);
     }
@@ -443,21 +331,11 @@ public sealed partial class MainWindowHeadlessTests
         context.Window.Show();
         context.ViewModel.WindowChrome.IsSettingsVisible = true;
         context.ViewModel.Dialogs.RepairConfirm.Show("repair confirmation");
-        Dispatcher.UIThread.RunJobs();
-        var settingsCancelButton = context.Window
-            .GetVisualDescendants()
-            .OfType<Button>()
-            .Single(button =>
-                button.Classes.Contains("dialog-action")
-                && ReferenceEquals(
-                    button.Command,
-                    context.ViewModel.WindowChrome.ToggleSettingsCommand));
-        var confirmDialog = context.Window
-            .GetVisualDescendants()
-            .OfType<global::Cafe.Launcher.UI.Controls.ConfirmDialog>()
-            .Single(control => control.IsOpen);
+        context.Flush();
 
-        Assert.False(settingsCancelButton.IsEffectivelyEnabled);
+        var settingsCancel = context.Single<Button>(b => b.Classes.Contains("dialog-action") && ReferenceEquals(b.Command, context.ViewModel.WindowChrome.ToggleSettingsCommand));
+        var confirmDialog = context.Single<ConfirmDialog>(c => c.IsOpen);
+        Assert.False(settingsCancel.IsEffectivelyEnabled);
         Assert.True(confirmDialog.IsEffectivelyEnabled);
     }
 
@@ -467,15 +345,10 @@ public sealed partial class MainWindowHeadlessTests
         using var context = CreateContext();
         context.Window.Show();
         context.ViewModel.Dialogs.RepairConfirm.Show("repair confirmation");
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
-        Assert.Contains(
-            context.Window.GetVisualDescendants().OfType<Grid>(),
-            grid => grid.Classes.Contains("dialog-overlay")
-                && grid.IsEffectivelyVisible);
-        Assert.Contains(
-            context.Window.GetVisualDescendants().OfType<TextBlock>(),
-            text => text.Text == "repair confirmation");
+        Assert.Contains(context.All<Grid>(), g => g.Classes.Contains("dialog-overlay") && g.IsEffectivelyVisible);
+        Assert.Contains(context.All<TextBlock>(), t => t.Text == "repair confirmation");
     }
 
     [AvaloniaFact]
@@ -485,17 +358,9 @@ public sealed partial class MainWindowHeadlessTests
         context.Window.Show();
         context.ViewModel.Dialogs.RepairConfirm.Show(
             "下载源已切换。Cafe 下载源与官方下载源使用不同的文件清单，因此必须根据当前下载源修复已安装的游戏，才能得到可靠的启动校验结果。现在开始修复吗？");
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
-        var dialog = context.Window
-            .GetVisualDescendants()
-            .OfType<global::Cafe.Launcher.UI.Controls.ConfirmDialog>()
-            .Single(control => control.IsOpen);
-        var surface = dialog
-            .GetVisualDescendants()
-            .OfType<global::Cafe.Launcher.UI.Controls.DialogSurface>()
-            .Single();
-
+        var surface = context.Single<ConfirmDialog>(c => c.IsOpen).GetVisualDescendants().OfType<DialogSurface>().Single();
         Assert.True(surface.Bounds.Width <= 540);
         Assert.True(surface.Bounds.Height < 480);
     }
@@ -505,46 +370,27 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = CreateContext();
         context.Window.Show();
-
         context.ViewModel.Dialogs.Gallery.OpenCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
-        Assert.True(context.ViewModel.Dialogs.Gallery.IsVisible);
-        Assert.True(context.ViewModel.Dialogs.Gallery.Groups.Count >= 12, $"Expected 12+ families, got {context.ViewModel.Dialogs.Gallery.Groups.Count}.");
-        var totalItems = context.ViewModel.Dialogs.Gallery.Groups.Sum(group => group.Items.Count);
+        var gallery = context.ViewModel.Dialogs.Gallery;
+        Assert.True(gallery.IsVisible);
+        Assert.True(gallery.Groups.Count >= 12, $"Expected 12+ families, got {gallery.Groups.Count}.");
+        var totalItems = gallery.Groups.Sum(g => g.Items.Count);
         Assert.True(totalItems >= 130, $"Expected 130+ tokens, got {totalItems}.");
-        Assert.Contains(context.ViewModel.Dialogs.Gallery.Groups, group => group.Family == "Color");
-        Assert.Contains(context.ViewModel.Dialogs.Gallery.Groups, group => group.Family == "Component");
-        Assert.Contains(
-            context.ViewModel.Dialogs.Gallery.Groups.SelectMany(group => group.Items),
-            item => item.Key == "Launcher.Text.Primary");
+        Assert.Contains(gallery.Groups, g => g.Family == "Color");
+        Assert.Contains(gallery.Groups, g => g.Family == "Component");
+        Assert.Contains(gallery.Groups.SelectMany(g => g.Items), item => item.Key == "Launcher.Text.Primary");
 
-        var gallerySurface = context.Window
-            .GetVisualDescendants()
-            .OfType<global::Cafe.Launcher.UI.Controls.DialogSurface>()
-            .Single(surface => ReferenceEquals(
-                surface.CloseCommand,
-                context.ViewModel.Dialogs.Gallery.CloseCommand));
-        var scrollViewer = gallerySurface
-            .GetVisualDescendants()
-            .OfType<ScrollViewer>()
-            .Single(control => control.Name == "PART_ScrollViewer");
-        var contentPresenter = gallerySurface
-            .GetVisualDescendants()
-            .OfType<ContentPresenter>()
-            .Single(control => control.Name == "PART_ScrollContentPresenter");
-        var galleryContent = Assert.IsType<StackPanel>(contentPresenter.Content);
-        var scrollTopLeft = scrollViewer.TranslatePoint(default, gallerySurface);
-        var contentTopLeft = galleryContent.TranslatePoint(default, gallerySurface);
-        Assert.NotNull(scrollTopLeft);
-        Assert.NotNull(contentTopLeft);
-        Assert.Equal(
-            scrollTopLeft.Value.X + scrollViewer.Padding.Left,
-            contentTopLeft.Value.X);
+        var surface = context.Single<DialogSurface>(s => ReferenceEquals(s.CloseCommand, gallery.CloseCommand));
+        var scrollViewer = surface.GetVisualDescendants().OfType<ScrollViewer>().Single(c => c.Name == "PART_ScrollViewer");
+        var galleryContent = Assert.IsType<StackPanel>(surface.GetVisualDescendants().OfType<ContentPresenter>().Single(c => c.Name == "PART_ScrollContentPresenter").Content);
+        Assert.Equal(scrollViewer.TranslatePoint(default, surface)!.Value.X + scrollViewer.Padding.Left,
+            galleryContent.TranslatePoint(default, surface)!.Value.X);
 
-        context.ViewModel.Dialogs.Gallery.CloseCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-        Assert.False(context.ViewModel.Dialogs.Gallery.IsVisible);
+        gallery.CloseCommand.Execute(null);
+        context.Flush();
+        Assert.False(gallery.IsVisible);
     }
 
     [AvaloniaFact]
@@ -555,14 +401,12 @@ public sealed partial class MainWindowHeadlessTests
         context.ViewModel.Dialogs.ShowSetupWizard();
         context.ViewModel.Dialogs.SetupWizardExitConfirm.Show();
         context.ViewModel.Dialogs.ShowCriticalError("boom", "details");
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
-        // 顶层叠层：设置 < 对话框 < Toast，且必须是同一父容器下的真实兄弟节点。
-        var settings = context.Window.GetVisualDescendants().OfType<MainWindowSettingsOverlay>().Single();
-        var dialogs = context.Window.GetVisualDescendants().OfType<MainWindowDialogsOverlay>().Single();
-        var toast = context.Window.GetVisualDescendants().OfType<MainWindowToastOverlay>().Single();
+        var settings = context.Single<MainWindowSettingsOverlay>();
+        var dialogs = context.Single<MainWindowDialogsOverlay>();
+        var toast = context.Single<MainWindowToastOverlay>();
         var shellRoot = dialogs.GetVisualParent();
-
         Assert.NotNull(shellRoot);
         Assert.Same(shellRoot, settings.GetVisualParent());
         Assert.Same(shellRoot, toast.GetVisualParent());
@@ -570,14 +414,10 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Equal(LauncherConstants.ZIndexDialog, dialogs.ZIndex);
         Assert.Equal(LauncherConstants.ZIndexToast, toast.ZIndex);
 
-        // 对话框宿主内部：错误层与向导共用父容器，向导的退出确认再叠在向导之上。
-        var wizard = context.Window.GetVisualDescendants().OfType<SetupWizardOverlay>().Single();
-        var errorLayer = context.Window.GetVisualDescendants().OfType<Grid>()
-            .Single(grid => grid.Name == "ErrorDialogLayer");
-        var exitConfirm = context.Window.GetVisualDescendants().OfType<Control>()
-            .Single(control => control.Name == "SetupWizardExitConfirmLayer");
+        var wizard = context.Single<SetupWizardOverlay>();
+        var errorLayer = context.ByName<Grid>("ErrorDialogLayer");
+        var exitConfirm = context.ByName<Control>("SetupWizardExitConfirmLayer");
         var dialogsRoot = wizard.GetVisualParent();
-
         Assert.NotNull(dialogsRoot);
         Assert.Same(dialogsRoot, errorLayer.GetVisualParent());
         Assert.Same(dialogsRoot, exitConfirm.GetVisualParent());
@@ -588,125 +428,73 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Equal(LauncherConstants.ZIndexSetupWizardConfirmation, exitConfirm.ZIndex);
     }
 
-    private static Button[] ShowResourcePanel(TestContext context)
-    {
-        context.ViewModel.ResourcePanel.IsResourcePanelVisible = true;
-        Dispatcher.UIThread.RunJobs();
-        return context.Window.GetVisualDescendants().OfType<Button>()
-            .Where(button =>
-                ReferenceEquals(button.Command, context.ViewModel.ResourcePanel.CloseResourcePanelCommand)
-                || ReferenceEquals(button.Command, context.ViewModel.ResourcePanel.RefreshResourcePanelCommand)
-                || ReferenceEquals(button.Command, context.ViewModel.ResourcePanel.SaveResourcePanelCommand))
-            .ToArray();
-    }
-
-    private static Button[] ShowLogViewer(TestContext context)
-    {
-        context.ViewModel.LogViewer.IsVisible = true;
-        Dispatcher.UIThread.RunJobs();
-        return context.Window.GetVisualDescendants().OfType<Button>()
-            .Where(button =>
-                ReferenceEquals(button.Command, context.ViewModel.LogViewer.CloseCommand)
-                || ReferenceEquals(button.Command, context.ViewModel.LogExport.OpenCommand))
-            .ToArray();
-    }
-
-    private static Button[] ShowLogExport(TestContext context)
-    {
-        context.ViewModel.LogExport.OpenCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-        return context.Window.GetVisualDescendants().OfType<Button>()
-            .Where(button =>
-                ReferenceEquals(button.Command, context.ViewModel.LogExport.CloseCommand)
-                || ReferenceEquals(button.Command, context.ViewModel.LogExport.ExportCommand))
-            .ToArray();
-    }
-
-    /// <summary>
-    /// A checked content row draws its glyph on the accent fill, and that fill is retinted per
-    /// theme (M3 tone 40 in light, tone 80 in dark). Fluent ships a white glyph, which disappears
-    /// on the pale dark-theme fill, so the pairing is asserted on the rendered controls rather
-    /// than on the style source: the user sees contrast, not selectors.
-    /// </summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void LogExport_WhenAContentRowIsChecked_KeepsItsGlyphReadable(bool isDark)
     {
+        var variant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
         using var context = CreateContext();
-        // 本用例自己改主题变体，因此显式还原：无头套件共享 Application，留下的值会决定后面
-        // golden 截到亮色还是暗色（AUD-TEST-013）。
-        using var themeVariant = ThemeVariantSnapshot.Capture(
-            isDark ? ThemeVariant.Dark : ThemeVariant.Light);
-        // Applied through the settings view model: that is the path which also replays the M3
-        // colour scheme with the tones belonging to the theme. Switching the variant alone would
-        // leave the light-tone fill in place and hide the very problem this guard exists for.
+        using var themeVariant = ThemeVariantSnapshot.Capture(variant);
         context.ViewModel.Settings.Appearance.ApplyTheme(isDark ? ThemeModes.Dark : ThemeModes.Light);
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
-        PrepareGoldenWindow(context, isDark ? ThemeVariant.Dark : ThemeVariant.Light);
+        PrepareGoldenWindow(context, variant);
         context.Window.Show();
         ShowLogExport(context);
         context.ViewModel.LogExport.IncludeCrashReports = true;
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
-        var checkedBox = context.Window.GetVisualDescendants().OfType<CheckBox>()
-            .Single(box => box.IsChecked == true && box.IsEnabled);
-        var glyph = checkedBox.GetVisualDescendants().OfType<global::Avalonia.Controls.Shapes.Path>()
-            .Single(path => path.Name == "CheckGlyph");
-        var normalRectangle = checkedBox.GetVisualDescendants().OfType<Border>()
-            .Single(border => border.Name == "NormalRectangle");
-
+        var checkedBox = context.Single<CheckBox>(b => b.IsChecked == true && b.IsEnabled);
+        var glyph = checkedBox.GetVisualDescendants().OfType<global::Avalonia.Controls.Shapes.Path>().Single(p => p.Name == "CheckGlyph");
+        var rect = checkedBox.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "NormalRectangle");
         var glyphColor = ((ISolidColorBrush)glyph.Fill!).Color;
-        var fillColor = ((ISolidColorBrush)normalRectangle.Background!).Color;
+        var fillColor = ((ISolidColorBrush)rect.Background!).Color;
         var ratio = ColorUtils.GetContrastRatio(glyphColor, fillColor);
+        Assert.True(ratio >= 3.0, $"[{(isDark ? "Dark" : "Light")}] the checked glyph ({glyphColor}) contrasts {ratio:F2}:1 with its fill ({fillColor}); expected at least 3:1.");
+    }
 
-        Assert.True(
-            ratio >= 3.0,
-            $"[{(isDark ? "Dark" : "Light")}] the checked glyph ({glyphColor}) contrasts {ratio:F2}:1 "
-            + $"with its fill ({fillColor}); expected at least 3:1.");
+    private static Button[] ShowResourcePanel(TestContext context)
+    {
+        context.ViewModel.ResourcePanel.IsResourcePanelVisible = true;
+        context.Flush();
+        var rp = context.ViewModel.ResourcePanel;
+        return context.ButtonsFor(false, rp.CloseResourcePanelCommand, rp.RefreshResourcePanelCommand, rp.SaveResourcePanelCommand);
+    }
+
+    private static Button[] ShowLogViewer(TestContext context)
+    {
+        context.ViewModel.LogViewer.IsVisible = true;
+        context.Flush();
+        return context.ButtonsFor(false, context.ViewModel.LogViewer.CloseCommand, context.ViewModel.LogExport.OpenCommand);
+    }
+
+    private static Button[] ShowLogExport(TestContext context)
+    {
+        context.ViewModel.LogExport.OpenCommand.Execute(null);
+        context.Flush();
+        return context.ButtonsFor(false, context.ViewModel.LogExport.CloseCommand, context.ViewModel.LogExport.ExportCommand);
     }
 
     private static Button[] ShowLongConfirmation(TestContext context)
     {
-        context.ViewModel.Dialogs.RepairConfirm.Show(string.Concat(Enumerable.Repeat(
-            "下载源已切换，修复前需要重新确认本地文件状态。",
-            30)));
-        Dispatcher.UIThread.RunJobs();
-        return context.Window.GetVisualDescendants().OfType<Button>()
-            .Where(button =>
-                (ReferenceEquals(button.Command, context.ViewModel.Dialogs.RepairConfirm.CancelCommand)
-                    || ReferenceEquals(button.Command, context.ViewModel.Dialogs.RepairConfirm.ConfirmCommand))
-                && button.IsEffectivelyVisible)
-            .ToArray();
+        context.ViewModel.Dialogs.RepairConfirm.Show(string.Concat(Enumerable.Repeat("下载源已切换，修复前需要重新确认本地文件状态。", 30)));
+        context.Flush();
+        return context.ButtonsFor(true, context.ViewModel.Dialogs.RepairConfirm.CancelCommand, context.ViewModel.Dialogs.RepairConfirm.ConfirmCommand);
     }
 
     private static Button[] ShowSetupWizard(TestContext context)
     {
         context.ViewModel.Dialogs.ShowSetupWizard();
-        // 未同意协议时跳过钮隐藏（跳过等于绕过门禁）；本用例量的是已可退出形态的动作可达性。
         context.ViewModel.Dialogs.SetupWizard.IsAgreementAccepted = true;
-        Dispatcher.UIThread.RunJobs();
-        return context.Window.GetVisualDescendants().OfType<Button>()
-            .Where(button =>
-                ReferenceEquals(button.Command, context.ViewModel.Dialogs.ShowSetupWizardExitConfirmCommand)
-                || ReferenceEquals(button.Command, context.ViewModel.Dialogs.SetupWizard.NextCommand))
-            .ToArray();
+        context.Flush();
+        return context.ButtonsFor(false, context.ViewModel.Dialogs.ShowSetupWizardExitConfirmCommand, context.ViewModel.Dialogs.SetupWizard.NextCommand);
     }
 
-    /// <summary>
-    /// 退到发布页的形态：多一行说明，因此这一形态也要在最小窗口下量一次动作可达性。
-    /// </summary>
     private static Button[] ShowUpdateDialog(TestContext context)
     {
-        context.ViewModel.Dialogs.LauncherUpdate.Show(
-            "1.2.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: "## 更新内容");
-        Dispatcher.UIThread.RunJobs();
-        return context.Window.GetVisualDescendants().OfType<Button>()
-            .Where(button =>
-                button.IsEffectivelyVisible
-                && (ReferenceEquals(button.Command, context.ViewModel.Dialogs.LauncherUpdate.ConfirmCommand)
-                    || ReferenceEquals(button.Command, context.ViewModel.Dialogs.LauncherUpdate.CancelCommand)))
-            .ToArray();
+        context.ViewModel.Dialogs.LauncherUpdate.Show("1.2.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported, releaseNotes: "## 更新内容");
+        context.Flush();
+        return context.ButtonsFor(true, context.ViewModel.Dialogs.LauncherUpdate.ConfirmCommand, context.ViewModel.Dialogs.LauncherUpdate.CancelCommand);
     }
 }

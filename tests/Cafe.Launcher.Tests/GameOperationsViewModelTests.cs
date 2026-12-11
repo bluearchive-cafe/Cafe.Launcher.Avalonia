@@ -1,19 +1,17 @@
+using System.Reflection;
 using Cafe.Launcher.UI.Features.SetupWizard;
-using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Core.Helpers;
-using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Constants;
+using Cafe.Launcher.Core.Helpers;
+using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.Tests;
 
 [Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed partial class GameOperationsViewModelTests : IDisposable
 {
-    /// <summary>
-    /// 本类各静态装配辅助方法共用的临时父目录：xUnit 为每个测试方法新建实例，故它本身
-    /// 就是每测试一个；每次装配再取一个子目录，保持「每个上下文一个独立数据根」的原语义。
-    /// </summary>
     private readonly TestDirectory tempDir = TestDirectory.Create();
 
     public void Dispose() => tempDir.Dispose();
@@ -21,177 +19,109 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     [Fact]
     public void LegacyDelegateProperties_AreRemoved()
     {
-        var propertyNames = typeof(GameOperationsViewModel)
-            .GetProperties(System.Reflection.BindingFlags.Instance |
-                System.Reflection.BindingFlags.Public |
-                System.Reflection.BindingFlags.NonPublic)
-            .Select(property => property.Name);
+        var names = typeof(GameOperationsViewModel)
+            .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Select(p => p.Name);
 
-        Assert.DoesNotContain("GetSnapshot", propertyNames);
-        Assert.DoesNotContain("RequestRefreshAsync", propertyNames);
-        Assert.DoesNotContain("RequestRefreshAfterPersistedResumeAsync", propertyNames);
-        Assert.DoesNotContain("ApplySnapshotAsync", propertyNames);
-        Assert.DoesNotContain("MinimizeWindow", propertyNames);
+        foreach (var legacy in new[] { "GetSnapshot", "RequestRefreshAsync", "RequestRefreshAfterPersistedResumeAsync", "ApplySnapshotAsync", "MinimizeWindow" })
+            Assert.DoesNotContain(legacy, names);
     }
 
     [Fact]
     public void ApplyProgress_ForUninstall_ShowsScanningThenProcessedEntries()
     {
-        var context = CreateContext();
-        context.ViewModel.Uninstall.Open(ReadySnapshot());
-        context.ViewModel.Uninstall.BeginExecution();
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Uninstall,
-            Stage = GameOperationStage.UninstallScanning,
-            IsRunning = true
-        });
+        var ctx = CreateContext();
+        ctx.ViewModel.Uninstall.Open(ReadySnapshot());
+        ctx.ViewModel.Uninstall.BeginExecution();
+        ctx.ViewModel.ApplyProgress(UninstallProgress(GameOperationStage.UninstallScanning));
 
-        Assert.True(context.ViewModel.Uninstall.IsIndeterminate);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.UninstallScanning), context.ViewModel.Uninstall.ProgressDetail);
+        Assert.True(ctx.ViewModel.Uninstall.IsIndeterminate);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UninstallScanning), ctx.ViewModel.Uninstall.ProgressDetail);
 
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Uninstall,
-            Stage = GameOperationStage.Uninstalling,
-            Progress = 47,
-            ProcessedEntryCount = 50,
-            TotalEntryCount = 100,
-            IsRunning = true
-        });
+        ctx.ViewModel.ApplyProgress(UninstallProgress(GameOperationStage.Uninstalling, 47, 50, 100));
 
-        Assert.False(context.ViewModel.Uninstall.IsIndeterminate);
-        Assert.Equal(47, context.ViewModel.Uninstall.ProgressValue);
-        Assert.Equal(context.Localizer.F(LocalizationKeys.UninstallProgress, 50, 100), context.ViewModel.Uninstall.ProgressDetail);
+        Assert.False(ctx.ViewModel.Uninstall.IsIndeterminate);
+        Assert.Equal(47, ctx.ViewModel.Uninstall.ProgressValue);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.UninstallProgress, 50, 100), ctx.ViewModel.Uninstall.ProgressDetail);
     }
 
     [Fact]
     public void UninstallStepStates_MarkOnlyTheStepsAlreadyFinishedAsDone()
     {
-        // 扫描阶段的清理项还没开始：它此前被判成「已完成」，于是三个徽章同时处于完成态。
-        var context = CreateContext();
-        context.ViewModel.Uninstall.Open(ReadySnapshot());
-        context.ViewModel.Uninstall.BeginExecution();
+        var ctx = CreateContext();
+        var uninstall = ctx.ViewModel.Uninstall;
+        uninstall.Open(ReadySnapshot());
+        uninstall.BeginExecution();
 
-        var uninstall = context.ViewModel.Uninstall;
         Assert.True(uninstall.IsScanActive);
         Assert.False(uninstall.IsScanDone);
         Assert.False(uninstall.IsDeleteActive);
         Assert.False(uninstall.IsDeleteDone);
         Assert.False(uninstall.IsCleanupActive);
 
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Uninstall,
-            Stage = GameOperationStage.Uninstalling,
-            Progress = 47,
-            IsRunning = true
-        });
+        ctx.ViewModel.ApplyProgress(UninstallProgress(GameOperationStage.Uninstalling, 47));
         Assert.False(uninstall.IsScanActive);
         Assert.True(uninstall.IsScanDone);
         Assert.True(uninstall.IsDeleteActive);
         Assert.False(uninstall.IsDeleteDone);
         Assert.False(uninstall.IsCleanupActive);
 
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Uninstall,
-            Stage = GameOperationStage.UninstallCleanup,
-            Progress = 95,
-            IsRunning = true
-        });
+        ctx.ViewModel.ApplyProgress(UninstallProgress(GameOperationStage.UninstallCleanup, 95));
         Assert.True(uninstall.IsScanDone);
         Assert.True(uninstall.IsDeleteDone);
         Assert.True(uninstall.IsCleanupActive);
 
-        // 结果页不再有「进行中」的步骤：进度板整体退场，徽章不能停在 active。
         uninstall.Complete(new GameOperationResult { Success = true });
         Assert.False(uninstall.IsScanActive);
         Assert.False(uninstall.IsDeleteActive);
         Assert.False(uninstall.IsCleanupActive);
     }
 
-    [Fact]
-    public void UninstallResultScope_ReportsTheScopeThatWasExecutedNotTheCurrentSelection()
+    [Theory]
+    [InlineData(true, LocalizationKeys.UninstallResultScopeWithCompatibility)]
+    [InlineData(false, LocalizationKeys.UninstallResultScopeGameDirectory)]
+    public void UninstallResultScope_ReportsTheScopeThatWasExecuted(bool withCompatibility, LocalizationKeys expectedKey)
     {
-        // 范围在确认页冻结时捕获：结果页说的必须是这次真正删了什么，
-        // 而不是用户事后（或结果页上残留控件）的勾选状态。
-        var context = CreateContext();
-        var uninstall = context.ViewModel.Uninstall;
+        var ctx = CreateContext();
+        var uninstall = ctx.ViewModel.Uninstall;
         uninstall.Open(ReadySnapshot());
-        uninstall.IsCompatibilitySelected = true;
+        uninstall.IsCompatibilitySelected = withCompatibility;
         uninstall.BeginExecution();
-        uninstall.IsCompatibilitySelected = false;
+        if (withCompatibility) uninstall.IsCompatibilitySelected = false;
         uninstall.Complete(new GameOperationResult { Success = true, AffectedFileCount = 12, AffectedBytes = 2048 });
 
-        Assert.Equal(
-            context.Localizer.T(LocalizationKeys.UninstallResultScopeWithCompatibility),
-            uninstall.ResultScopeText);
-    }
-
-    [Fact]
-    public void UninstallResultScope_WhenDirectoryWasDeletedWithoutTheOption_SaysTheCompatibilityEnvironmentWasKept()
-    {
-        var context = CreateContext();
-        var uninstall = context.ViewModel.Uninstall;
-        uninstall.Open(ReadySnapshot());
-        uninstall.BeginExecution();
-        uninstall.Complete(new GameOperationResult { Success = true, AffectedFileCount = 12, AffectedBytes = 2048 });
-
-        Assert.Equal(
-            context.Localizer.T(LocalizationKeys.UninstallResultScopeGameDirectory),
-            uninstall.ResultScopeText);
+        Assert.Equal(ctx.Localizer.T(expectedKey), uninstall.ResultScopeText);
     }
 
     [Fact]
     public void UninstallProgressTitle_WhileDeleting_SaysWhatIsHappeningInsteadOfRepeatingTheStepLabel()
     {
-        // 标题此前回落到步骤名（"Delete files"），读起来像进度板下方那三个步骤标签之一。
-        var context = CreateContext();
-        var uninstall = context.ViewModel.Uninstall;
+        var ctx = CreateContext();
+        var uninstall = ctx.ViewModel.Uninstall;
         uninstall.Open(ReadySnapshot());
         uninstall.BeginExecution();
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Uninstall,
-            Stage = GameOperationStage.Uninstalling,
-            Progress = 47,
-            IsRunning = true
-        });
+        ctx.ViewModel.ApplyProgress(UninstallProgress(GameOperationStage.Uninstalling, 47));
 
-        Assert.Equal(context.Localizer.T(LocalizationKeys.UninstallDeletingStep), uninstall.ProgressTitle);
-        Assert.NotEqual(context.Localizer.T(LocalizationKeys.UninstallDeleteStep), uninstall.ProgressTitle);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UninstallDeletingStep), uninstall.ProgressTitle);
+        Assert.NotEqual(ctx.Localizer.T(LocalizationKeys.UninstallDeleteStep), uninstall.ProgressTitle);
     }
 
     [Fact]
     public async Task RefreshRequested_AwaitsSubscribersStrictlyInRegistrationOrder()
     {
-        var context = CreateContext();
+        var ctx = CreateContext();
         var sequence = new List<string>();
-        var firstSubscriberRelease = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.RemoteUnavailable
-        });
-        context.ViewModel.RefreshRequested += async _ =>
-        {
-            sequence.Add("first-start");
-            await firstSubscriberRelease.Task;
-            sequence.Add("first-end");
-        };
-        context.ViewModel.RefreshRequested += _ =>
-        {
-            sequence.Add("second");
-            return Task.CompletedTask;
-        };
+        var firstRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.RemoteUnavailable));
+        ctx.ViewModel.RefreshRequested += async _ => { sequence.Add("first-start"); await firstRelease.Task; sequence.Add("first-end"); };
+        ctx.ViewModel.RefreshRequested += _ => { sequence.Add("second"); return Task.CompletedTask; };
 
-        var commandTask = context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        var task = ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
         await Task.Yield();
 
         Assert.Equal(["first-start"], sequence);
-        firstSubscriberRelease.SetResult();
-        await commandTask.WaitAsync(TimeSpan.FromSeconds(5));
+        firstRelease.SetResult();
+        await task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(["first-start", "first-end", "second"], sequence);
     }
 
@@ -200,18 +130,14 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     [InlineData(LauncherRuntimeState.Ready, false, true)]
     [InlineData(LauncherRuntimeState.Corrupted, true, false)]
     [InlineData(LauncherRuntimeState.RemoteUnavailable, true, false)]
-    public void ApplySnapshot_MapsIdlePanelVisibility(
-        LauncherRuntimeState state,
-        bool installVisible,
-        bool controlVisible)
+    public void ApplySnapshot_MapsIdlePanelVisibility(LauncherRuntimeState state, bool installVisible, bool controlVisible)
     {
-        var context = CreateContext();
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(Snapshot(state));
 
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot { RuntimeState = state });
-
-        Assert.Equal(installVisible, context.ViewModel.IsInstallPanelVisible);
-        Assert.Equal(controlVisible, context.ViewModel.IsControlPanelVisible);
-        Assert.False(context.ViewModel.IsProgressPanelVisible);
+        Assert.Equal(installVisible, ctx.ViewModel.IsInstallPanelVisible);
+        Assert.Equal(controlVisible, ctx.ViewModel.IsControlPanelVisible);
+        Assert.False(ctx.ViewModel.IsProgressPanelVisible);
     }
 
     [Theory]
@@ -221,130 +147,88 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     [InlineData(LauncherRuntimeState.RemoteUnavailable, "Refresh")]
     [InlineData(LauncherRuntimeState.BelowLowestVersion, "Update")]
     [InlineData(LauncherRuntimeState.UpdateAvailable, "Update")]
-    public void ApplySnapshot_MapsInstallButtonIconToAction(
-        LauncherRuntimeState state,
-        string expectedIconKind)
+    public void ApplySnapshot_MapsInstallButtonIconToAction(LauncherRuntimeState state, string expectedIconKind)
     {
-        var context = CreateContext();
-
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot { RuntimeState = state });
-
-        Assert.Equal(expectedIconKind, context.ViewModel.InstallButtonIconKind);
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(Snapshot(state));
+        Assert.Equal(expectedIconKind, ctx.ViewModel.InstallButtonIconKind);
     }
 
     [Fact]
     public void ApplySnapshot_WhenFreshInstallIsBlocked_DisablesCommandAndExplainsShortage()
     {
-        var context = CreateContext();
-        context.Shell.IsInstallBlockedByDiskSpace = true;
-        context.Shell.InstallDiskSpaceMessage = "磁盘空间不足：需要 10GB，可用 6GB。";
+        var ctx = CreateContext();
+        ctx.Shell.IsInstallBlockedByDiskSpace = true;
+        ctx.Shell.InstallDiskSpaceMessage = "磁盘空间不足：需要 10GB，可用 6GB。";
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
-
-        Assert.False(context.ViewModel.InstallOrUpdateCommand.CanExecute(null));
-        Assert.Equal(context.Shell.InstallDiskSpaceMessage, context.ViewModel.InstallButtonToolTip);
+        Assert.False(ctx.ViewModel.InstallOrUpdateCommand.CanExecute(null));
+        Assert.Equal(ctx.Shell.InstallDiskSpaceMessage, ctx.ViewModel.InstallButtonToolTip);
     }
 
     [Fact]
     public void ApplySnapshot_WhenInstallIsNotBlocked_LeavesCommandAvailableAndUsesActionTooltip()
     {
-        var context = CreateContext();
-        context.Shell.IsBusy = true;
-        context.Shell.IsInstallBlockedByDiskSpace = false;
+        var ctx = CreateContext();
+        ctx.Shell.IsBusy = true;
+        ctx.Shell.IsInstallBlockedByDiskSpace = false;
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
-
-        Assert.True(context.ViewModel.InstallOrUpdateCommand.CanExecute(null));
-        Assert.Equal(context.ViewModel.InstallButtonText, context.ViewModel.InstallButtonToolTip);
+        Assert.True(ctx.ViewModel.InstallOrUpdateCommand.CanExecute(null));
+        Assert.Equal(ctx.ViewModel.InstallButtonText, ctx.ViewModel.InstallButtonToolTip);
     }
 
     [Fact]
     public void ApplySnapshot_WhenDiskSpaceBlockClears_NotifiesCommandAndRestoresInstallAction()
     {
-        var context = CreateContext();
-        var canExecuteChangedCount = 0;
-        context.ViewModel.InstallOrUpdateCommand.CanExecuteChanged += (_, _) => canExecuteChangedCount++;
-        context.Shell.IsInstallBlockedByDiskSpace = true;
-        context.Shell.InstallDiskSpaceMessage = "磁盘空间不足：需要 10GB，可用 6GB。";
+        var ctx = CreateContext();
+        var canExecuteChanged = 0;
+        ctx.ViewModel.InstallOrUpdateCommand.CanExecuteChanged += (_, _) => canExecuteChanged++;
+        ctx.Shell.IsInstallBlockedByDiskSpace = true;
+        ctx.Shell.InstallDiskSpaceMessage = "磁盘空间不足：需要 10GB，可用 6GB。";
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
+        Assert.False(ctx.ViewModel.InstallOrUpdateCommand.CanExecute(null));
+        Assert.Equal(ctx.Shell.InstallDiskSpaceMessage, ctx.ViewModel.InstallButtonToolTip);
 
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
+        canExecuteChanged = 0;
+        ctx.Shell.IsInstallBlockedByDiskSpace = false;
+        ctx.Shell.InstallDiskSpaceMessage = "";
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
-        Assert.False(context.ViewModel.InstallOrUpdateCommand.CanExecute(null));
-        Assert.Equal(context.Shell.InstallDiskSpaceMessage, context.ViewModel.InstallButtonToolTip);
-
-        canExecuteChangedCount = 0;
-        context.Shell.IsInstallBlockedByDiskSpace = false;
-        context.Shell.InstallDiskSpaceMessage = "";
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
-
-        Assert.True(canExecuteChangedCount > 0);
-        Assert.True(context.ViewModel.InstallOrUpdateCommand.CanExecute(null));
-        Assert.Equal(context.ViewModel.InstallButtonText, context.ViewModel.InstallButtonToolTip);
+        Assert.True(canExecuteChanged > 0);
+        Assert.True(ctx.ViewModel.InstallOrUpdateCommand.CanExecute(null));
+        Assert.Equal(ctx.ViewModel.InstallButtonText, ctx.ViewModel.InstallButtonToolTip);
     }
 
     [Fact]
     public async Task StartGameCommand_WhenLaunchSucceeds_MinimizesWindowAndShowsSuccess()
     {
-        var context = CreateContext();
+        var ctx = CreateContext();
         var minimized = false;
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
-        context.Backend.LaunchResult = new GameLaunchResult
-        {
-            Success = true,
-            Message = "started",
-            Validation = new ManifestValidationResult
-            {
-                Success = true,
-                Message = "validated"
-            }
-        };
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-        context.ViewModel.MinimizeRequested += () => minimized = true;
+        var notifications = SubscribeToasts(ctx);
+        ctx.Backend.LaunchResult = SuccessfulLaunchResult();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        ctx.ViewModel.MinimizeRequested += () => minimized = true;
 
-        await context.ViewModel.StartGameCommand.ExecuteAsync(null);
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
 
         Assert.True(minimized);
-        Assert.False(context.Shell.IsBusy);
-        Assert.Equal("validated", context.Shell.LaunchCheckValueText);
-        Assert.Contains(notifications, item => item.Severity == ToastSeverity.Success);
+        Assert.False(ctx.Shell.IsBusy);
+        Assert.Equal("validated", ctx.Shell.LaunchCheckValueText);
+        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Success);
     }
 
     [Fact]
     public async Task StartGameCommand_WhenAfterLaunchBehaviorExits_RaisesExitInsteadOfMinimize()
     {
-        // The host interface carries both window verbs, so this pins that the journey's choice
-        // reaches the right one through the view model's events.
-        var context = CreateContext();
-        var minimized = false;
-        var exited = false;
-        context.Backend.LaunchResult = new GameLaunchResult
-        {
-            Success = true,
-            Message = "started",
-            Validation = new ManifestValidationResult
-            {
-                Success = true,
-                Message = "validated"
-            }
-        };
-        context.ViewModel.ApplySnapshot(ReadySnapshot(afterLaunchBehavior: AfterLaunchBehaviors.Exit));
-        context.ViewModel.MinimizeRequested += () => minimized = true;
-        context.ViewModel.ExitRequested += () => exited = true;
+        var ctx = CreateContext();
+        var (minimized, exited) = (false, false);
+        ctx.Backend.LaunchResult = SuccessfulLaunchResult();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot(afterLaunchBehavior: AfterLaunchBehaviors.Exit));
+        ctx.ViewModel.MinimizeRequested += () => minimized = true;
+        ctx.ViewModel.ExitRequested += () => exited = true;
 
-        await context.ViewModel.StartGameCommand.ExecuteAsync(null);
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
 
         Assert.True(exited);
         Assert.False(minimized);
@@ -353,709 +237,450 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     [Fact]
     public async Task StartGameCommand_WhenLaunchVerificationFindsDamagedFiles_OffersRepairThatRunsOnConfirm()
     {
-        var context = CreateContext();
-        context.Backend.LaunchResult = new GameLaunchResult
+        var ctx = CreateContext();
+        ctx.Backend.LaunchResult = new GameLaunchResult
         {
             Success = false,
             Message = "damaged",
-            Validation = new ManifestValidationResult
-            {
-                Success = false,
-                DamagedFileCount = 1,
-                MissingFileCount = 1,
-                Message = "damaged"
-            }
+            Validation = new ManifestValidationResult { Success = false, DamagedFileCount = 1, MissingFileCount = 1, Message = "damaged" }
         };
-        context.Backend.RepairResult = new GameOperationResult { Success = true, Message = "repaired" };
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
+        ctx.Backend.RepairResult = new GameOperationResult { Success = true, Message = "repaired" };
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
 
-        await context.ViewModel.StartGameCommand.ExecuteAsync(null);
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
 
-        Assert.True(context.Dialogs.RepairConfirm.IsVisible);
-        Assert.Equal(
-            context.Localizer.T(LocalizationKeys.LaunchDamageRepairPrompt),
-            context.Dialogs.RepairConfirm.Message);
+        Assert.True(ctx.Dialogs.RepairConfirm.IsVisible);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.LaunchDamageRepairPrompt), ctx.Dialogs.RepairConfirm.Message);
 
-        await context.Dialogs.RepairConfirm.ConfirmCommand.ExecuteAsync(null);
-
-        Assert.Equal(1, context.Backend.RepairCallCount);
-        Assert.False(context.Dialogs.RepairConfirm.IsVisible);
+        await ctx.Dialogs.RepairConfirm.ConfirmCommand.ExecuteAsync(null);
+        Assert.Equal(1, ctx.Backend.RepairCallCount);
+        Assert.False(ctx.Dialogs.RepairConfirm.IsVisible);
     }
 
     [Fact]
     public async Task InstallOrUpdateCommand_WhenInstallationStateIsCorrupted_ShowsRepairDialog()
     {
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.Corrupted
-        });
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.Corrupted));
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
 
-        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
-
-        Assert.True(context.Dialogs.RepairConfirm.IsVisible);
-        Assert.Equal(0, context.Backend.InstallCallCount);
-        Assert.False(context.Shell.IsBusy);
+        Assert.True(ctx.Dialogs.RepairConfirm.IsVisible);
+        Assert.Equal(0, ctx.Backend.InstallCallCount);
+        Assert.False(ctx.Shell.IsBusy);
     }
 
     [Fact]
     public async Task InstallOrUpdateCommand_WhenRemoteStateIsUnavailable_RefreshesWithoutDownloading()
     {
-        var context = CreateContext();
-        GameOperationsRefreshMode? refreshMode = null;
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.RemoteUnavailable
-        });
-        context.ViewModel.RefreshRequested += mode =>
-        {
-            refreshMode = mode;
-            return Task.CompletedTask;
-        };
+        var ctx = CreateContext();
+        GameOperationsRefreshMode? mode = null;
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.RemoteUnavailable));
+        ctx.ViewModel.RefreshRequested += m => { mode = m; return Task.CompletedTask; };
 
-        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
 
-        Assert.Equal(GameOperationsRefreshMode.Normal, refreshMode);
-        Assert.Equal(0, context.Backend.InstallCallCount);
+        Assert.Equal(GameOperationsRefreshMode.Normal, mode);
+        Assert.Equal(0, ctx.Backend.InstallCallCount);
     }
 
     [Fact]
     public async Task InstallOrUpdateCommand_WhenDownloadCompletes_RefreshesAndAppliesSnapshot()
     {
-        var context = CreateContext();
-        var snapshot = new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        };
-        GameOperationsRefreshMode? refreshMode = null;
-        context.ViewModel.ApplySnapshot(snapshot);
-        context.Backend.InstallResult = new GameOperationResult
-        {
-            Success = true,
-            Message = "installed"
-        };
-        context.ViewModel.RefreshRequested += mode =>
-        {
-            refreshMode = mode;
-            context.ViewModel.ApplySnapshot(ReadySnapshot());
-            return Task.CompletedTask;
-        };
+        var ctx = CreateContext();
+        GameOperationsRefreshMode? mode = null;
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
+        ctx.Backend.InstallResult = new GameOperationResult { Success = true, Message = "installed" };
+        ctx.ViewModel.RefreshRequested += m => { mode = m; ctx.ViewModel.ApplySnapshot(ReadySnapshot()); return Task.CompletedTask; };
 
-        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
 
-        Assert.Equal(1, context.Backend.InstallCallCount);
-        Assert.Equal(GameOperationsRefreshMode.SkipPersistedResume, refreshMode);
-        Assert.True(context.ViewModel.IsControlPanelVisible);
-        Assert.False(context.ViewModel.IsInstallPanelVisible);
-        Assert.False(context.Shell.IsBusy);
+        Assert.Equal(1, ctx.Backend.InstallCallCount);
+        Assert.Equal(GameOperationsRefreshMode.SkipPersistedResume, mode);
+        Assert.True(ctx.ViewModel.IsControlPanelVisible);
+        Assert.False(ctx.ViewModel.IsInstallPanelVisible);
+        Assert.False(ctx.Shell.IsBusy);
     }
 
-    [Fact]
-    public async Task CheckForGameUpdateCommand_WhenUpdateAvailable_RefreshesAndRaisesInfoToast()
+    [Theory]
+    [InlineData(LauncherRuntimeState.UpdateAvailable, "1.73.0", LocalizationKeys.GameCheckUpdateAvailable)]
+    [InlineData(LauncherRuntimeState.Ready, "1.72.0", LocalizationKeys.GameCheckUpdateUpToDate)]
+    public async Task CheckForGameUpdateCommand_RefreshesAndReportsVersionToast(
+        LauncherRuntimeState refreshedState, string latestVersion, LocalizationKeys expectedKey)
     {
-        var context = CreateContext();
-        var snapshot = ReadySnapshot();
-        ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
-        context.ViewModel.ApplySnapshot(snapshot);
-        GameOperationsRefreshMode? refreshMode = null;
-        context.ViewModel.RefreshRequested += mode =>
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        GameOperationsRefreshMode? mode = null;
+        ctx.ViewModel.RefreshRequested += m =>
         {
-            refreshMode = mode;
-            context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
+            mode = m;
+            ctx.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
             {
-                RuntimeState = LauncherRuntimeState.UpdateAvailable,
-                Remote = new LauncherRemoteState
-                {
-                    GameConfig = new GameConfigResponse { GameLatestVersion = "1.73.0" }
-                }
+                RuntimeState = refreshedState,
+                Remote = new LauncherRemoteState { GameConfig = new GameConfigResponse { GameLatestVersion = latestVersion } }
             });
             return Task.CompletedTask;
         };
 
-        await context.ViewModel.CheckForGameUpdateCommand.ExecuteAsync(null);
+        await ctx.ViewModel.CheckForGameUpdateCommand.ExecuteAsync(null);
 
-        Assert.Equal(GameOperationsRefreshMode.SkipPersistedResume, refreshMode);
-        Assert.NotNull(raised);
-        Assert.Equal(
-            context.Localizer.F(LocalizationKeys.GameCheckUpdateAvailable, "1.73.0"),
-            raised!.Message);
-        Assert.False(context.Shell.IsBusy);
+        Assert.Equal(GameOperationsRefreshMode.SkipPersistedResume, mode);
+        Assert.Contains(notifications, t => t.Message == ctx.Localizer.F(expectedKey, latestVersion));
+        Assert.False(ctx.Shell.IsBusy);
     }
 
-    [Fact]
-    public async Task CheckForGameUpdateCommand_WhenReady_ReportsUpToDate()
+    [Theory]
+    [InlineData(nameof(GameShortcutStatus.Created), null, LocalizationKeys.GameShortcutCreated, null)]
+    [InlineData(nameof(GameShortcutStatus.UnsupportedPlatform), null, LocalizationKeys.GameShortcutUnsupported, null)]
+    [InlineData(nameof(GameShortcutStatus.GameNotResolved), null, LocalizationKeys.GameShortcutTargetMissing, null)]
+    [InlineData(nameof(GameShortcutStatus.Failed), "access denied", null, "access denied")]
+    public async Task CreateGameShortcutCommand_ShowsExpectedToastForStatus(
+        string statusName, string? detail, LocalizationKeys? expectedKey, string? expectedSubstring)
     {
-        var context = CreateContext();
-        var snapshot = ReadySnapshot();
-        var raised = new List<ToastNotification>();
-        context.ToastService.ToastRaised += raised.Add;
-        context.ViewModel.ApplySnapshot(snapshot);
-        context.ViewModel.RefreshRequested += _ =>
-        {
-            context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-            {
-                RuntimeState = LauncherRuntimeState.Ready,
-                Remote = new LauncherRemoteState
-                {
-                    GameConfig = new GameConfigResponse { GameLatestVersion = "1.72.0" }
-                }
-            });
-            return Task.CompletedTask;
-        };
+        var status = Enum.Parse<GameShortcutStatus>(statusName);
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        if (status != GameShortcutStatus.Created)
+            ctx.ShortcutService.CreationResult = new GameShortcutResult(status, detail ?? "");
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
 
-        await context.ViewModel.CheckForGameUpdateCommand.ExecuteAsync(null);
+        await ctx.ViewModel.CreateGameShortcutCommand.ExecuteAsync(null);
 
-        Assert.Contains(
-            raised,
-            toast => toast.Message == context.Localizer.F(LocalizationKeys.GameCheckUpdateUpToDate, "1.72.0"));
-        Assert.False(context.Shell.IsBusy);
-    }
-
-    [Fact]
-    public async Task CreateGameShortcutCommand_WhenCreated_ShowsSuccessToast()
-    {
-        var context = CreateContext();
-        ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-
-        await context.ViewModel.CreateGameShortcutCommand.ExecuteAsync(null);
-
-        Assert.NotNull(context.ShortcutService.LastSnapshot);
-        Assert.NotNull(raised);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.GameShortcutCreated), raised!.Message);
-        Assert.False(context.Shell.IsBusy);
-    }
-
-    [Fact]
-    public async Task CreateGameShortcutCommand_WhenUnsupported_ShowsWarningToast()
-    {
-        var context = CreateContext();
-        ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
-        context.ShortcutService.CreationResult = new GameShortcutResult(GameShortcutStatus.UnsupportedPlatform);
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-
-        await context.ViewModel.CreateGameShortcutCommand.ExecuteAsync(null);
-
-        Assert.NotNull(raised);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.GameShortcutUnsupported), raised!.Message);
-    }
-
-    [Fact]
-    public async Task CreateGameShortcutCommand_WhenResolutionFails_ShowsTargetWarningToast()
-    {
-        var context = CreateContext();
-        ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
-        context.ShortcutService.CreationResult = new GameShortcutResult(GameShortcutStatus.GameNotResolved);
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-
-        await context.ViewModel.CreateGameShortcutCommand.ExecuteAsync(null);
-
-        Assert.NotNull(raised);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.GameShortcutTargetMissing), raised!.Message);
-    }
-
-    [Fact]
-    public async Task CreateGameShortcutCommand_WhenCreationFails_ShowsErrorToastWithDetail()
-    {
-        var context = CreateContext();
-        ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
-        context.ShortcutService.CreationResult = new GameShortcutResult(GameShortcutStatus.Failed, "access denied");
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-
-        await context.ViewModel.CreateGameShortcutCommand.ExecuteAsync(null);
-
-        Assert.NotNull(raised);
-        Assert.Contains("access denied", raised!.Message, StringComparison.Ordinal);
+        Assert.NotNull(ctx.ShortcutService.LastSnapshot);
+        var raised = Assert.Single(notifications);
+        if (expectedKey.HasValue) Assert.Equal(ctx.Localizer.T(expectedKey.Value), raised.Message);
+        if (expectedSubstring is not null) Assert.Contains(expectedSubstring, raised.Message, StringComparison.Ordinal);
+        Assert.False(ctx.Shell.IsBusy);
     }
 
     [Fact]
     public void OpenGameFolderCommand_WhenFolderMissing_ShowsWarningToast()
     {
-        var context = CreateContext();
-        ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
-        context.ShortcutService.OpenDirectory = _ => false;
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.ShortcutService.OpenDirectory = _ => false;
         var snapshot = ReadySnapshot(@"C:\games\missing");
-        context.ViewModel.ApplySnapshot(snapshot);
+        ctx.ViewModel.ApplySnapshot(snapshot);
 
-        context.ViewModel.OpenGameFolderCommand.Execute(null);
+        ctx.ViewModel.OpenGameFolderCommand.Execute(null);
 
-        Assert.Equal(snapshot, context.ShortcutService.LastSnapshot);
-        Assert.NotNull(raised);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.GameFolderMissing), raised!.Message);
+        Assert.Equal(snapshot, ctx.ShortcutService.LastSnapshot);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.GameFolderMissing), Assert.Single(notifications).Message);
     }
 
     [Fact]
     public async Task InstallOrUpdateCommand_WhenBackendFails_RetainsActionableResult()
     {
-        var context = CreateContext();
-        ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
-        context.Backend.InstallResult = new GameOperationResult
-        {
-            Success = false,
-            Message = "offline",
-            ErrorCode = GameOperationErrorCode.Network
-        };
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.Backend.InstallResult = new GameOperationResult { Success = false, Message = "offline", ErrorCode = GameOperationErrorCode.Network };
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
-        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
 
-        Assert.Null(raised);
-        Assert.False(context.ViewModel.IsTaskDialogVisible);
-        Assert.True(context.ViewModel.IsTaskCardVisible);
-        Assert.True(context.ViewModel.IsTaskFailed);
-        Assert.True(context.ViewModel.CanRetryTask);
-        Assert.Equal("offline", context.ViewModel.TaskMessage);
-    }
-
-    [Fact]
-    public async Task RetryAction_WhenSecondAttemptFails_ReturnsFailureWithoutRaisingAnotherToast()
-    {
-        var context = CreateContext();
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
-        context.Backend.InstallResult = new GameOperationResult
-        {
-            Success = false,
-            Message = "first failure"
-        };
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
-        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
-        context.Backend.InstallResult = new GameOperationResult
-        {
-            Success = false,
-            Message = "second failure"
-        };
-
-        await context.ViewModel.RetryTaskCommand.ExecuteAsync(null);
-
-        Assert.True(context.ViewModel.IsTaskFailed);
-        Assert.Equal("second failure", context.ViewModel.TaskMessage);
         Assert.Empty(notifications);
-        Assert.Equal(2, context.Backend.InstallCallCount);
+        Assert.False(ctx.ViewModel.IsTaskDialogVisible);
+        Assert.True(ctx.ViewModel.IsTaskCardVisible);
+        Assert.True(ctx.ViewModel.IsTaskFailed);
+        Assert.True(ctx.ViewModel.CanRetryTask);
+        Assert.Equal("offline", ctx.ViewModel.TaskMessage);
     }
 
-    [Fact]
-    public async Task RetryAction_WhenSecondAttemptSucceeds_ReturnsSuccess()
+    [Theory]
+    [InlineData(false, "second failure", true)]
+    [InlineData(true, "installed", false)]
+    public async Task RetryAction_ReflectsSecondAttemptOutcomeWithoutToast(bool secondSuccess, string secondMessage, bool expectFailed)
     {
-        var context = CreateContext();
-        ToastNotification? raised = null;
-        context.ToastService.ToastRaised += toast => raised = toast;
-        context.Backend.InstallResult = new GameOperationResult
-        {
-            Success = false,
-            Message = "first failure"
-        };
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
-        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
-        context.Backend.InstallResult = new GameOperationResult
-        {
-            Success = true,
-            Message = "installed"
-        };
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.Backend.InstallResult = new GameOperationResult { Success = false, Message = "first failure" };
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        ctx.Backend.InstallResult = new GameOperationResult { Success = secondSuccess, Message = secondMessage };
 
-        await context.ViewModel.RetryTaskCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RetryTaskCommand.ExecuteAsync(null);
 
-        Assert.False(context.ViewModel.IsTaskFailed);
-        Assert.Equal("installed", context.ViewModel.TaskMessage);
-        Assert.Equal(2, context.Backend.InstallCallCount);
+        Assert.Equal(expectFailed, ctx.ViewModel.IsTaskFailed);
+        Assert.Equal(secondMessage, ctx.ViewModel.TaskMessage);
+        if (!secondSuccess) Assert.Empty(notifications);
+        Assert.Equal(2, ctx.Backend.InstallCallCount);
     }
 
     [Fact]
     public async Task ViewLogAction_RaisesOpenLogViewerRequestOnce()
     {
-        var context = CreateContext();
-        ToastNotification? raised = null;
+        var ctx = CreateContext();
         var requests = 0;
-        context.ToastService.ToastRaised += toast => raised = toast;
-        context.ViewModel.OpenLogViewerRequested += () =>
-        {
-            requests++;
-            return Task.CompletedTask;
-        };
-        context.Backend.InstallResult = new GameOperationResult
-        {
-            Success = false,
-            Message = "offline"
-        };
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
-        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        ctx.ViewModel.OpenLogViewerRequested += () => { requests++; return Task.CompletedTask; };
+        ctx.Backend.InstallResult = new GameOperationResult { Success = false, Message = "offline" };
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
 
-        await context.ViewModel.ViewTaskLogCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ViewTaskLogCommand.ExecuteAsync(null);
 
-        Assert.False(context.ViewModel.IsTaskDialogVisible);
-        Assert.True(context.ViewModel.HasTaskResult);
+        Assert.False(ctx.ViewModel.IsTaskDialogVisible);
+        Assert.True(ctx.ViewModel.HasTaskResult);
         Assert.Equal(1, requests);
     }
 
     [Fact]
     public async Task RequestRepairCommand_WhenStateAllowsRepair_ShowsConfirmation()
     {
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-
-        await context.ViewModel.RequestRepairCommand.ExecuteAsync(null);
-
-        Assert.True(context.Dialogs.RepairConfirm.IsVisible);
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        await ctx.ViewModel.RequestRepairCommand.ExecuteAsync(null);
+        Assert.True(ctx.Dialogs.RepairConfirm.IsVisible);
     }
 
     [Fact]
     public async Task RepairAsync_WhenStateNoLongerAllowsRepair_ReportsInsteadOfSilence()
     {
-        // 用户在确认框上点过确认之后状态仍可能变化（后台刷新）：此时不能静默什么都不做。
-        var context = CreateContext();
-        var raised = new List<ToastNotification>();
-        context.ToastService.ToastRaised += raised.Add;
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.Corrupted
-        });
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
+        var ctx = CreateContext();
+        var raised = SubscribeToasts(ctx);
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.Corrupted));
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
-        await context.ViewModel.RepairAsync();
+        await ctx.ViewModel.RepairAsync();
 
-        Assert.Equal(0, context.Backend.RepairCallCount);
-        // 闸门必须早于 PrepareOperation（D3）：后者会把面板 latch 到 Progress，而只有
-        // SetIdlePanels 能把它复位——被拒绝的修复若从它底下走过去，用户看到的是主界面卡在
-        // 进度态却什么都没发生，比原来的静默更糟。
-        Assert.Equal(GameOperationPanelMode.Install, context.ViewModel.PanelMode);
-        var notification = Assert.Single(raised);
-        Assert.Equal(ToastSeverity.Warning, notification.Severity);
-        Assert.Equal(
-            context.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState),
-            notification.Message);
+        Assert.Equal(0, ctx.Backend.RepairCallCount);
+        Assert.Equal(GameOperationPanelMode.Install, ctx.ViewModel.PanelMode);
+        AssertUnavailableWarningToast(ctx, raised);
     }
 
     [Fact]
     public async Task RepairAsync_WhenRepairCompletes_RefreshesState()
     {
-        var context = CreateContext();
+        var ctx = CreateContext();
         var refreshCount = 0;
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-        context.Backend.RepairResult = new GameOperationResult
-        {
-            Success = true,
-            Message = "repaired"
-        };
-        context.ViewModel.RefreshRequested += _ =>
-        {
-            refreshCount++;
-            return Task.CompletedTask;
-        };
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        ctx.Backend.RepairResult = new GameOperationResult { Success = true, Message = "repaired" };
+        ctx.ViewModel.RefreshRequested += _ => { refreshCount++; return Task.CompletedTask; };
 
-        await context.ViewModel.RepairAsync();
+        await ctx.ViewModel.RepairAsync();
 
-        Assert.Equal(1, context.Backend.RepairCallCount);
+        Assert.Equal(1, ctx.Backend.RepairCallCount);
         Assert.Equal(1, refreshCount);
     }
 
     [Fact]
     public void PauseResumeCommand_TogglesBackendAndPresentation()
     {
-        var context = CreateContext();
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.Downloading,
-            CanPause = true
-        });
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.Downloading, CanPause = true });
 
-        context.ViewModel.PauseResumeCommand.Execute(null);
+        ctx.ViewModel.PauseResumeCommand.Execute(null);
+        Assert.True(ctx.Backend.IsPaused);
+        Assert.True(ctx.ViewModel.IsPaused);
+        Assert.Equal("Play", ctx.ViewModel.PauseResumeIcon);
 
-        Assert.True(context.Backend.IsPaused);
-        Assert.True(context.ViewModel.IsPaused);
-        Assert.Equal("Play", context.ViewModel.PauseResumeIcon);
-
-        context.ViewModel.PauseResumeCommand.Execute(null);
-
-        Assert.False(context.Backend.IsPaused);
-        Assert.False(context.ViewModel.IsPaused);
-        Assert.Equal("Pause", context.ViewModel.PauseResumeIcon);
+        ctx.ViewModel.PauseResumeCommand.Execute(null);
+        Assert.False(ctx.Backend.IsPaused);
+        Assert.False(ctx.ViewModel.IsPaused);
+        Assert.Equal("Pause", ctx.ViewModel.PauseResumeIcon);
     }
 
     [Fact]
     public void RequestStopCommand_WhenDownloadIsRunning_ShowsConfirmation()
     {
-        var context = CreateContext();
-        context.Backend.IsDownloadRunning = true;
-        context.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download });
+        var ctx = CreateContext();
+        ctx.Backend.IsDownloadRunning = true;
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download });
 
-        context.ViewModel.RequestStopCommand.Execute(null);
+        ctx.ViewModel.RequestStopCommand.Execute(null);
 
-        Assert.True(context.Dialogs.StopConfirm.IsVisible);
-        Assert.Equal(0, context.Backend.StopCallCount);
+        Assert.True(ctx.Dialogs.StopConfirm.IsVisible);
+        Assert.Equal(0, ctx.Backend.StopCallCount);
     }
 
     [Fact]
     public void InstallationRunningChanged_NotifiesObserversUntilViewModelIsDisposed()
     {
-        var context = CreateContext();
-        var notificationCount = 0;
-        context.ViewModel.PropertyChanged += (_, eventArgs) =>
-        {
-            if (eventArgs.PropertyName == nameof(GameOperationsViewModel.IsDownloadRunning))
-            {
-                notificationCount++;
-            }
-        };
+        var ctx = CreateContext();
+        var count = 0;
+        ctx.ViewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(GameOperationsViewModel.IsDownloadRunning)) count++; };
 
-        context.Backend.IsDownloadRunning = true;
+        ctx.Backend.IsDownloadRunning = true;
+        Assert.Equal(1, count);
+        Assert.True(ctx.ViewModel.IsDownloadRunning);
 
-        Assert.Equal(1, notificationCount);
-        Assert.True(context.ViewModel.IsDownloadRunning);
-
-        context.ViewModel.Dispose();
-        context.Backend.IsDownloadRunning = false;
-
-        Assert.Equal(1, notificationCount);
+        ctx.ViewModel.Dispose();
+        ctx.Backend.IsDownloadRunning = false;
+        Assert.Equal(1, count);
     }
 
     [Fact]
     public async Task RequestUninstallCommand_WhenOpened_DefaultsToGameDirectoryAndShowsItsSizeAndTheOptionalPrefixSize()
     {
-        // 游戏目录默认删除；兼容环境是额外选项，目录和兼容环境的大小分别展示。
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        context.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
-        context.Backend.MeasureFootprintResult = new UninstallFootprint(1234567, 890);
-        context.ViewModel.Uninstall.IsCompatibilitySelected = true;
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
+        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
+        ctx.Backend.MeasureFootprintResult = new UninstallFootprint(1234567, 890);
+        ctx.ViewModel.Uninstall.IsCompatibilitySelected = true;
 
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
-        Assert.False(context.ViewModel.Uninstall.IsCompatibilitySelected);
-        Assert.Equal(1, context.Backend.MeasureFootprintCallCount);
-        Assert.Equal("1.18", context.ViewModel.Uninstall.TotalSizeText);
-        Assert.Contains("MB", context.ViewModel.Uninstall.TotalSizeUnitText, StringComparison.Ordinal);
-        Assert.Contains(FileSizeFormatter.Format(890), context.ViewModel.Uninstall.CompatibilitySizeText, StringComparison.Ordinal);
+        Assert.False(ctx.ViewModel.Uninstall.IsCompatibilitySelected);
+        Assert.Equal(1, ctx.Backend.MeasureFootprintCallCount);
+        Assert.Equal("1.18", ctx.ViewModel.Uninstall.TotalSizeText);
+        Assert.Contains("MB", ctx.ViewModel.Uninstall.TotalSizeUnitText, StringComparison.Ordinal);
+        Assert.Contains(FileSizeFormatter.Format(890), ctx.ViewModel.Uninstall.CompatibilitySizeText, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData(LauncherRuntimeState.RemoteUnavailable)]
     [InlineData(LauncherRuntimeState.BelowLowestVersion)]
     [InlineData(LauncherRuntimeState.UpdateAvailable)]
-    public async Task RequestUninstallCommand_WhenRemoteStateDoesNotAllowLaunch_StillConfirmsAndUninstalls(
-        LauncherRuntimeState runtimeState)
+    [InlineData(LauncherRuntimeState.Corrupted)]
+    public async Task RequestUninstallCommand_WhenStateAllowsUninstall_ConfirmsAndUninstallsDirectory(LauncherRuntimeState runtimeState)
     {
-        var context = CreateContext();
+        var ctx = CreateContext();
         var snapshot = ReadySnapshot("C:\\Game");
         snapshot.RuntimeState = runtimeState;
-        context.ViewModel.ApplySnapshot(snapshot);
-        context.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
+        ctx.ViewModel.ApplySnapshot(snapshot);
+        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
 
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
-        Assert.True(context.ViewModel.Uninstall.IsVisible);
-        Assert.True(context.ViewModel.Uninstall.ConfirmCommand.CanExecute(null));
-        await context.ViewModel.Uninstall.ConfirmCommand.ExecuteAsync(null);
-        Assert.Equal(1, context.Backend.UninstallCallCount);
-        Assert.Equal(UninstallScope.GameDirectory, context.Backend.LastUninstallScope);
-    }
-
-    [Fact]
-    public async Task RequestUninstallCommand_WhenMetadataIsCorrupted_ConfirmsDirectoryDeletionWithoutAnExtraSelection()
-    {
-        var context = CreateContext();
-        var snapshot = ReadySnapshot("C:\\Game");
-        snapshot.RuntimeState = LauncherRuntimeState.Corrupted;
-        context.ViewModel.ApplySnapshot(snapshot);
-        context.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
-
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
-
-        Assert.True(context.ViewModel.Uninstall.IsVisible);
-        Assert.False(context.ViewModel.Uninstall.IsCompatibilitySelected);
-        Assert.True(context.ViewModel.Uninstall.ConfirmCommand.CanExecute(null));
-        await context.ViewModel.Uninstall.ConfirmCommand.ExecuteAsync(null);
-        Assert.True(context.ViewModel.Uninstall.IsResult);
-        Assert.True(context.ViewModel.Uninstall.IsVisible);
-        Assert.Equal(UninstallScope.GameDirectory, context.Backend.LastUninstallScope);
-        Assert.Equal(1, context.Backend.UninstallCallCount);
+        Assert.True(ctx.ViewModel.Uninstall.IsVisible);
+        Assert.False(ctx.ViewModel.Uninstall.IsCompatibilitySelected);
+        Assert.True(ctx.ViewModel.Uninstall.ConfirmCommand.CanExecute(null));
+        await ctx.ViewModel.Uninstall.ConfirmCommand.ExecuteAsync(null);
+        Assert.True(ctx.ViewModel.Uninstall.IsResult);
+        Assert.True(ctx.ViewModel.Uninstall.IsVisible);
+        Assert.Equal(1, ctx.Backend.UninstallCallCount);
+        Assert.Equal(UninstallScope.GameDirectory, ctx.Backend.LastUninstallScope);
     }
 
     [Fact]
     public async Task ConfirmUninstallAsync_WhenCurrentPathChanges_UsesTheDirectoryShownInTheConfirmation()
     {
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\ConfirmedGame"));
-        context.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\DifferentGame"));
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\ConfirmedGame"));
+        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\DifferentGame"));
 
-        await context.ViewModel.Uninstall.ConfirmCommand.ExecuteAsync(null);
-
-        Assert.Equal("C:\\ConfirmedGame", context.Backend.LastUninstallGamePath);
+        await ctx.ViewModel.Uninstall.ConfirmCommand.ExecuteAsync(null);
+        Assert.Equal("C:\\ConfirmedGame", ctx.Backend.LastUninstallGamePath);
     }
 
     [Fact]
     public async Task RequestUninstallCommand_WhenMeasurementIsStillRunning_ShowsTheDialogRightAway()
     {
-        // 回归（ADR-030 第 4 条）：统计曾经跑在 Show 之前——实测 37k 文件的安装目录要 3.4 秒，
-        // 点击卸载在那期间「没反应」，关掉设置页之后对话框才冒出来。对话框必须先出现。
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        context.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
-        context.Backend.MeasureFootprintCompletion = new TaskCompletionSource<UninstallFootprint>();
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
+        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
+        ctx.Backend.MeasureFootprintCompletion = new TaskCompletionSource<UninstallFootprint>();
 
-        var pending = context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        var pending = ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        Assert.True(ctx.ViewModel.Uninstall.IsVisible);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UninstallCalculating), ctx.ViewModel.Uninstall.CompatibilitySizeText);
 
-        Assert.True(context.ViewModel.Uninstall.IsVisible);
-        Assert.Equal(
-            context.Localizer.T(LocalizationKeys.UninstallCalculating),
-            context.ViewModel.Uninstall.CompatibilitySizeText);
-
-        context.Backend.MeasureFootprintCompletion.SetResult(new UninstallFootprint(1234567, 890));
+        ctx.Backend.MeasureFootprintCompletion.SetResult(new UninstallFootprint(1234567, 890));
         await pending;
 
-        // 测量回来之后换成带数字的那句。
-        Assert.Equal("1.18", context.ViewModel.Uninstall.TotalSizeText);
-        Assert.Contains("MB", context.ViewModel.Uninstall.TotalSizeUnitText, StringComparison.Ordinal);
-        Assert.Contains(FileSizeFormatter.Format(890), context.ViewModel.Uninstall.CompatibilitySizeText, StringComparison.Ordinal);
+        Assert.Equal("1.18", ctx.ViewModel.Uninstall.TotalSizeText);
+        Assert.Contains("MB", ctx.ViewModel.Uninstall.TotalSizeUnitText, StringComparison.Ordinal);
+        Assert.Contains(FileSizeFormatter.Format(890), ctx.ViewModel.Uninstall.CompatibilitySizeText, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task ConfirmUninstallAsync_WhilePending_BlocksCloseAndDuplicateExecutionThenKeepsResult()
     {
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        context.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
-        context.Backend.UninstallCompletion = new TaskCompletionSource<GameOperationResult>();
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
-        var pending = context.ViewModel.ConfirmUninstallAsync();
-        Assert.True(context.ViewModel.IsUninstallExecuting);
-        Assert.True(context.Shell.IsBusy);
-        Assert.False(context.ViewModel.IsProgressPanelVisible);
-        context.ViewModel.Uninstall.CloseCommand.Execute(null);
-        await context.ViewModel.ConfirmUninstallAsync();
-        Assert.Equal(1, context.Backend.UninstallCallCount);
-        Assert.True(context.ViewModel.Uninstall.IsVisible);
-        context.Backend.UninstallCompletion.SetResult(new GameOperationResult { Success = true, AffectedFileCount = 12, AffectedBytes = 2048 });
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
+        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
+        ctx.Backend.UninstallCompletion = new TaskCompletionSource<GameOperationResult>();
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+
+        var pending = ctx.ViewModel.ConfirmUninstallAsync();
+        Assert.True(ctx.ViewModel.IsUninstallExecuting);
+        Assert.True(ctx.Shell.IsBusy);
+        Assert.False(ctx.ViewModel.IsProgressPanelVisible);
+
+        ctx.ViewModel.Uninstall.CloseCommand.Execute(null);
+        await ctx.ViewModel.ConfirmUninstallAsync();
+        Assert.Equal(1, ctx.Backend.UninstallCallCount);
+        Assert.True(ctx.ViewModel.Uninstall.IsVisible);
+
+        ctx.Backend.UninstallCompletion.SetResult(new GameOperationResult { Success = true, AffectedFileCount = 12, AffectedBytes = 2048 });
         await pending;
-        Assert.False(context.Shell.IsBusy);
-        Assert.False(context.ViewModel.IsUninstallExecuting);
-        Assert.True(context.ViewModel.Uninstall.IsVisible);
-        Assert.True(context.ViewModel.Uninstall.IsCleanCompletion);
+        Assert.False(ctx.Shell.IsBusy);
+        Assert.False(ctx.ViewModel.IsUninstallExecuting);
+        Assert.True(ctx.ViewModel.Uninstall.IsVisible);
+        Assert.True(ctx.ViewModel.Uninstall.IsCleanCompletion);
     }
 
     [Theory]
     [InlineData(false, UninstallScope.GameDirectory)]
     [InlineData(true, UninstallScope.GameDirectoryAndManagedCompatibility)]
-    public async Task ConfirmUninstallAsync_WhenOptionIsToggled_ForwardsTheMatchingScope(
-        bool thoroughSelected,
-        UninstallScope expected)
+    public async Task ConfirmUninstallAsync_WhenOptionIsToggled_ForwardsTheMatchingScope(bool thoroughSelected, UninstallScope expected)
     {
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        context.ViewModel.Uninstall.IsCompatibilitySelected = thoroughSelected;
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
+        ctx.ViewModel.Uninstall.Open(((IGameOperationJourneyHost)ctx.ViewModel).CurrentSnapshot!);
+        ctx.ViewModel.Uninstall.IsCompatibilitySelected = thoroughSelected;
 
-        context.ViewModel.Uninstall.Open(((IGameOperationJourneyHost)context.ViewModel).CurrentSnapshot!);
-        context.ViewModel.Uninstall.IsCompatibilitySelected = thoroughSelected;
-        await context.ViewModel.ConfirmUninstallAsync();
-
-        Assert.Equal(expected, context.Backend.LastUninstallScope);
+        await ctx.ViewModel.ConfirmUninstallAsync();
+        Assert.Equal(expected, ctx.Backend.LastUninstallScope);
     }
 
     [Fact]
     public async Task RequestUninstallCommand_WhenValidationSucceeds_ShowsTheWholeDirectorySize()
     {
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        context.Backend.ValidateUninstallResult = new GameOperationResult
-        {
-            Success = true,
-            AffectedBytes = 1024
-        };
-        context.Backend.MeasureFootprintResult = new UninstallFootprint(1_140_416_350, 0);
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
+        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedBytes = 1024 };
+        ctx.Backend.MeasureFootprintResult = new UninstallFootprint(1_140_416_350, 0);
 
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
-        Assert.True(context.ViewModel.Uninstall.IsVisible);
-        Assert.Contains("C:\\Game", context.ViewModel.Uninstall.GamePath, StringComparison.Ordinal);
-        // 数值与单位分居两个属性：数值走大字、单位与「估算」走小字。
-        Assert.Equal("1.06", context.ViewModel.Uninstall.TotalSizeText);
-        Assert.Equal(
-            context.Localizer.F(LocalizationKeys.UninstallEstimatedUnit, "GB"),
-            context.ViewModel.Uninstall.TotalSizeUnitText);
+        Assert.True(ctx.ViewModel.Uninstall.IsVisible);
+        Assert.Contains("C:\\Game", ctx.ViewModel.Uninstall.GamePath, StringComparison.Ordinal);
+        Assert.Equal("1.06", ctx.ViewModel.Uninstall.TotalSizeText);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.UninstallEstimatedUnit, "GB"), ctx.ViewModel.Uninstall.TotalSizeUnitText);
     }
 
     [Fact]
     public async Task ConfirmUninstallAsync_WhenUninstallCompletes_RefreshesState()
     {
-        var context = CreateContext();
-        context.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
+        var ctx = CreateContext();
+        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
         var refreshCount = 0;
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        context.Backend.UninstallResult = new GameOperationResult
-        {
-            Success = true,
-            Message = "uninstalled"
-        };
-        context.ViewModel.RefreshRequested += _ =>
-        {
-            refreshCount++;
-            return Task.CompletedTask;
-        };
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
+        ctx.Backend.UninstallResult = new GameOperationResult { Success = true, Message = "uninstalled" };
+        ctx.ViewModel.RefreshRequested += _ => { refreshCount++; return Task.CompletedTask; };
 
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
-        await context.ViewModel.ConfirmUninstallAsync();
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ConfirmUninstallAsync();
 
-        Assert.Equal(1, context.Backend.UninstallCallCount);
+        Assert.Equal(1, ctx.Backend.UninstallCallCount);
         Assert.Equal(1, refreshCount);
-        Assert.False(context.Shell.IsBusy);
+        Assert.False(ctx.Shell.IsBusy);
     }
 
     [Fact]
     public async Task ResumePersistedDownloadAsync_WhenResultExists_RefreshesAndResetsPauseCapability()
     {
-        var context = CreateContext();
+        var ctx = CreateContext();
         var refreshCount = 0;
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-        context.Backend.ResumeResult = new GameOperationResult
-        {
-            Success = false,
-            ErrorCode = GameOperationErrorCode.Stopped,
-            Message = "stopped"
-        };
-        context.ViewModel.RefreshRequested += _ =>
-        {
-            refreshCount++;
-            return Task.CompletedTask;
-        };
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        ctx.Backend.ResumeResult = new GameOperationResult { Success = false, ErrorCode = GameOperationErrorCode.Stopped, Message = "stopped" };
+        ctx.ViewModel.RefreshRequested += _ => { refreshCount++; return Task.CompletedTask; };
 
-        await context.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
+        await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
 
-        Assert.Equal(1, context.Backend.ResumeCallCount);
+        Assert.Equal(1, ctx.Backend.ResumeCallCount);
         Assert.Equal(1, refreshCount);
-        Assert.False(context.ViewModel.CanPauseOperation);
-        Assert.False(context.Shell.IsBusy);
+        Assert.False(ctx.ViewModel.CanPauseOperation);
+        Assert.False(ctx.Shell.IsBusy);
     }
 
     [Fact]
     public void ApplyProgress_MapsRepairConfirmationAndDownloadDetails()
     {
-        var context = CreateContext();
-
-        context.ViewModel.ApplyProgress(new GameOperationProgress
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress
         {
             OperationKind = GameOperationKind.Repair,
             Stage = GameOperationStage.RepairConfirmation,
@@ -1063,12 +688,11 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
             AffectedFileCount = 2,
             DownloadedSize = 1024
         });
+        Assert.Equal(0, ctx.ViewModel.ProgressValue);
+        Assert.Empty(ctx.ViewModel.ProgressSpeed);
+        Assert.Contains("2", ctx.ViewModel.ProgressDetail, StringComparison.Ordinal);
 
-        Assert.Equal(0, context.ViewModel.ProgressValue);
-        Assert.Empty(context.ViewModel.ProgressSpeed);
-        Assert.Contains("2", context.ViewModel.ProgressDetail, StringComparison.Ordinal);
-
-        context.ViewModel.ApplyProgress(new GameOperationProgress
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress
         {
             OperationKind = GameOperationKind.Download,
             Stage = GameOperationStage.Downloading,
@@ -1079,141 +703,78 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
             EstimatedRemaining = TimeSpan.FromSeconds(1),
             CanPause = true
         });
-
-        Assert.Equal(50, context.ViewModel.ProgressValue);
-        Assert.Equal("1MB/s", context.ViewModel.ProgressSpeed);
-        Assert.NotEmpty(context.ViewModel.ProgressSize);
-        Assert.NotEmpty(context.ViewModel.ProgressEstimated);
-        Assert.True(context.ViewModel.CanPauseOperation);
+        Assert.Equal(50, ctx.ViewModel.ProgressValue);
+        Assert.Equal("1MB/s", ctx.ViewModel.ProgressSpeed);
+        Assert.NotEmpty(ctx.ViewModel.ProgressSize);
+        Assert.NotEmpty(ctx.ViewModel.ProgressEstimated);
+        Assert.True(ctx.ViewModel.CanPauseOperation);
     }
 
     [Fact]
     public void ApplyProgress_WhenSameStageProgressArrivesOutOfOrder_ClampsToMonotonicValue()
     {
-        // AUD-PERF-006：并行校验的进度回调可能乱序到达（递增与回调非原子），
-        // 同阶段内显示值不得瞬时回退。
-        var context = CreateContext();
-
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.FileCheck,
-            Progress = 50
-        });
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.FileCheck,
-            Progress = 30
-        });
-
-        Assert.Equal(50, context.ViewModel.ProgressValue);
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.FileCheck, Progress = 50 });
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.FileCheck, Progress = 30 });
+        Assert.Equal(50, ctx.ViewModel.ProgressValue);
     }
 
     [Fact]
     public void ApplyProgress_WhenStageChanges_AllowsProgressToRestartFromLowerValue()
     {
-        var context = CreateContext();
-
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.FileCheck,
-            Progress = 100
-        });
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.VerificationRetry,
-            Progress = 0,
-            FailedFileCount = 3,
-            RetryAttempt = 1,
-            RetryLimit = 3
-        });
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.FileCheck,
-            Progress = 0
-        });
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.FileCheck,
-            Progress = 40
-        });
-
-        Assert.Equal(40, context.ViewModel.ProgressValue);
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.FileCheck, Progress = 100 });
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.VerificationRetry, Progress = 0, FailedFileCount = 3, RetryAttempt = 1, RetryLimit = 3 });
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.FileCheck, Progress = 0 });
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.FileCheck, Progress = 40 });
+        Assert.Equal(40, ctx.ViewModel.ProgressValue);
     }
 
     [Theory]
     [InlineData(GameOperationKind.Download, GameOperationStage.Downloading, "Download")]
     [InlineData(GameOperationKind.Repair, GameOperationStage.RepairCheck, "Tools")]
     [InlineData(GameOperationKind.Idle, GameOperationStage.Idle, "Sync")]
-    public void ApplyProgress_ForOperationKind_UsesSemanticProgressIcon(
-        GameOperationKind operationKind,
-        GameOperationStage stage,
-        string expectedIconKind)
+    public void ApplyProgress_ForOperationKind_UsesSemanticProgressIcon(GameOperationKind kind, GameOperationStage stage, string expectedIcon)
     {
-        var context = CreateContext();
-
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = operationKind,
-            Stage = stage
-        });
-
-        Assert.Equal(expectedIconKind, context.ViewModel.ProgressIconKind);
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = kind, Stage = stage });
+        Assert.Equal(expectedIcon, ctx.ViewModel.ProgressIconKind);
     }
 
     [Fact]
     public async Task InstallOrUpdateCommand_WhenPreparingAfterPreviousOperation_UsesIdleProgressIcon()
     {
-        var context = CreateContext();
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Repair,
-            Stage = GameOperationStage.RepairCheck
-        });
-        ((IGameOperationJourneyHost)context.ViewModel).Present(new GameOperationPresentation.Completed(new GameOperationResult { Success = true }));
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
-        context.Backend.InstallCompletion = new TaskCompletionSource<GameOperationResult>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Repair, Stage = GameOperationStage.RepairCheck });
+        ((IGameOperationJourneyHost)ctx.ViewModel).Present(new GameOperationPresentation.Completed(new GameOperationResult { Success = true }));
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
+        ctx.Backend.InstallCompletion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var commandTask = context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        var task = ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        Assert.True(ctx.ViewModel.IsProgressPanelVisible);
+        Assert.Equal("Sync", ctx.ViewModel.ProgressIconKind);
 
-        Assert.True(context.ViewModel.IsProgressPanelVisible);
-        Assert.Equal("Sync", context.ViewModel.ProgressIconKind);
-
-        context.Backend.InstallCompletion.SetResult(new GameOperationResult());
-        await commandTask.WaitAsync(TimeSpan.FromSeconds(5));
+        ctx.Backend.InstallCompletion.SetResult(new GameOperationResult());
+        await task.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     [Fact]
     public async Task ConfirmUninstallAsync_WhenStartingAfterPreviousOperation_KeepsProgressInUninstallDialog()
     {
-        var context = CreateContext();
-        context.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.Downloading
-        });
-        ((IGameOperationJourneyHost)context.ViewModel).Present(new GameOperationPresentation.Completed(new GameOperationResult { Success = true }));
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-        context.Backend.UninstallCompletion = new TaskCompletionSource<GameOperationResult>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var ctx = CreateContext();
+        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.Downloading });
+        ((IGameOperationJourneyHost)ctx.ViewModel).Present(new GameOperationPresentation.Completed(new GameOperationResult { Success = true }));
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        ctx.Backend.UninstallCompletion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
-        var uninstallTask = context.ViewModel.ConfirmUninstallAsync();
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        var uninstallTask = ctx.ViewModel.ConfirmUninstallAsync();
 
-        Assert.True(context.ViewModel.Uninstall.IsExecuting);
-        Assert.False(context.ViewModel.IsProgressPanelVisible);
+        Assert.True(ctx.ViewModel.Uninstall.IsExecuting);
+        Assert.False(ctx.ViewModel.IsProgressPanelVisible);
 
-        context.Backend.UninstallCompletion.SetResult(new GameOperationResult());
+        ctx.Backend.UninstallCompletion.SetResult(new GameOperationResult());
         await uninstallTask.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
@@ -1222,18 +783,11 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     [InlineData(GameOperationStage.VerificationRetry, 0, null, 2, 1, 3, "2", "1/3")]
     [InlineData(GameOperationStage.VerificationFailed, 0, null, 2, 0, 0, "2", null)]
     public void ApplyProgress_MapsPreflightAndVerificationStagesAndClearsDownloadMetrics(
-        GameOperationStage stage,
-        long requiredBytes,
-        long? availableBytes,
-        int failedFileCount,
-        int retryAttempt,
-        int retryLimit,
-        string expectedText,
-        string? secondExpectedText)
+        GameOperationStage stage, long requiredBytes, long? availableBytes, int failedFileCount,
+        int retryAttempt, int retryLimit, string expectedText, string? secondExpectedText)
     {
-        var context = CreateContext();
-
-        context.ViewModel.ApplyProgress(new GameOperationProgress
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress
         {
             OperationKind = GameOperationKind.Download,
             Stage = stage,
@@ -1248,426 +802,297 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
             EstimatedRemaining = TimeSpan.FromSeconds(1)
         });
 
-        Assert.Contains(expectedText, context.ViewModel.ProgressDetail, StringComparison.Ordinal);
-        if (secondExpectedText is not null)
-        {
-            Assert.Contains(secondExpectedText, context.ViewModel.ProgressDetail, StringComparison.Ordinal);
-        }
-        Assert.Empty(context.ViewModel.ProgressSpeed);
-        Assert.Empty(context.ViewModel.ProgressSize);
-        Assert.Empty(context.ViewModel.ProgressEstimated);
+        Assert.Contains(expectedText, ctx.ViewModel.ProgressDetail, StringComparison.Ordinal);
+        if (secondExpectedText is not null) Assert.Contains(secondExpectedText, ctx.ViewModel.ProgressDetail, StringComparison.Ordinal);
+        Assert.Empty(ctx.ViewModel.ProgressSpeed);
+        Assert.Empty(ctx.ViewModel.ProgressSize);
+        Assert.Empty(ctx.ViewModel.ProgressEstimated);
     }
 
     [Theory]
     [MemberData(nameof(AllOperationStages))]
-    public void ApplyProgress_ForEveryStage_ProducesLocalizedPresentation(
-        GameOperationStage stage)
+    public void ApplyProgress_ForEveryStage_ProducesLocalizedPresentation(GameOperationStage stage)
     {
-        var context = CreateContext();
-
-        context.ViewModel.ApplyProgress(new GameOperationProgress
-        {
-            OperationKind = GameOperationKind.Download,
-            Stage = stage,
-        });
-
-        Assert.NotEmpty(context.ViewModel.ProgressTitle);
-        Assert.NotEmpty(context.ViewModel.ProgressDetail);
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = stage });
+        Assert.NotEmpty(ctx.ViewModel.ProgressTitle);
+        Assert.NotEmpty(ctx.ViewModel.ProgressDetail);
     }
 
-    public static TheoryData<GameOperationStage> AllOperationStages =>
-        new(Enum.GetValues<GameOperationStage>());
+    public static TheoryData<GameOperationStage> AllOperationStages => new(Enum.GetValues<GameOperationStage>());
 
     [Fact]
     public async Task StartGameCommand_WhenBusyOrStateMissing_DoesNotStartGame()
     {
-        var context = CreateContext();
-        context.Shell.IsBusy = true;
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
+        var ctx = CreateContext();
+        ctx.Shell.IsBusy = true;
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
+        Assert.Equal(0, ctx.Backend.LaunchCallCount);
 
-        await context.ViewModel.StartGameCommand.ExecuteAsync(null);
-
-        Assert.Equal(0, context.Backend.LaunchCallCount);
-
-        var missingStateContext = CreateContext();
-        await missingStateContext.ViewModel.StartGameCommand.ExecuteAsync(null);
-
-        Assert.Equal(0, missingStateContext.Backend.LaunchCallCount);
+        var missing = CreateContext();
+        await missing.ViewModel.StartGameCommand.ExecuteAsync(null);
+        Assert.Equal(0, missing.Backend.LaunchCallCount);
     }
 
     [Fact]
     public async Task StartGameCommand_WhenLaunchIsBlocked_ShowsWarning()
     {
-        var context = CreateContext();
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-        context.Backend.LaunchResult = new GameLaunchResult
-        {
-            Success = false,
-            Message = "blocked",
-            Validation = new ManifestValidationResult
-            {
-                Success = false,
-                Message = "invalid"
-            }
-        };
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        ctx.Backend.LaunchResult = new GameLaunchResult { Success = false, Message = "blocked", Validation = new ManifestValidationResult { Success = false, Message = "invalid" } };
 
-        await context.ViewModel.StartGameCommand.ExecuteAsync(null);
-
-        Assert.Contains(notifications, item => item.Severity == ToastSeverity.Warning);
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
+        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Warning);
     }
 
     [Fact]
     public async Task StartGameCommand_WhenLaunchIsBlocked_WritesDiagnosticDetailsAsWarning()
     {
-        var logDirectory = TestDirectory.Create();
-        try
+        using var logDirectory = TestDirectory.Create();
+        using var logger = new UnifiedLogger(logDirectory);
+        var ctx = CreateContext(new LocalDiagnostics(logger));
+        var notifications = SubscribeToasts(ctx);
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        ctx.Backend.LaunchResult = new GameLaunchResult
         {
-            using var logger = new UnifiedLogger(logDirectory);
-            var context = CreateContext(new LocalDiagnostics(logger));
-            var notifications = new List<ToastNotification>();
-            context.ToastService.ToastRaised += notifications.Add;
-            context.ViewModel.ApplySnapshot(ReadySnapshot());
-            context.Backend.LaunchResult = new GameLaunchResult
-            {
-                Success = false,
-                Message = "The game process did not start.",
-                DiagnosticMessage = "Requested runner: auto\n- umu: unavailable — umu-run was not found on PATH.",
-                Validation = new ManifestValidationResult { Success = false, Message = "invalid" }
-            };
+            Success = false,
+            Message = "The game process did not start.",
+            DiagnosticMessage = "Requested runner: auto\n- umu: unavailable — umu-run was not found on PATH.",
+            Validation = new ManifestValidationResult { Success = false, Message = "invalid" }
+        };
 
-            await context.ViewModel.StartGameCommand.ExecuteAsync(null);
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
+        logger.Dispose();
 
-            logger.Dispose();
-            var log = File.ReadAllText(logger.LogFilePath);
-            Assert.Contains("[WRN] [GameLaunch]", log, StringComparison.Ordinal);
-            Assert.Contains("umu-run was not found on PATH.", log, StringComparison.Ordinal);
-            var notification = Assert.Single(notifications);
-            Assert.Equal("The game process did not start.", notification.Message);
-            Assert.DoesNotContain("umu-run was not found on PATH.", notification.Message, StringComparison.Ordinal);
-        }
-        finally
-        {
-            logDirectory.Dispose();
-        }
+        var log = File.ReadAllText(logger.LogFilePath);
+        Assert.Contains("[WRN] [GameLaunch]", log, StringComparison.Ordinal);
+        Assert.Contains("umu-run was not found on PATH.", log, StringComparison.Ordinal);
+        var notification = Assert.Single(notifications);
+        Assert.Equal("The game process did not start.", notification.Message);
+        Assert.DoesNotContain("umu-run was not found on PATH.", notification.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task InstallOrUpdateCommand_WhenStateIsReady_ReturnsUnavailable()
     {
-        var context = CreateContext();
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
 
-        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
 
-        Assert.Equal(0, context.Backend.InstallCallCount);
-        // 名字承诺的是「报出不可用」，而这条分支从前只 return null——用户表现为「点了没反应」，
-        // 与 ADR-027/029 建立的口径不一致（DEF-5）。断言补成它名字承诺的东西。
-        var notification = Assert.Single(notifications);
-        Assert.Equal(ToastSeverity.Warning, notification.Severity);
-        Assert.Equal(
-            context.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState),
-            notification.Message);
+        Assert.Equal(0, ctx.Backend.InstallCallCount);
+        AssertUnavailableWarningToast(ctx, notifications);
     }
 
     [Fact]
     public async Task RequestRepairAndRepair_WhenStateIsInvalid_DoNotCallBackend()
     {
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
-        await context.ViewModel.RequestRepairCommand.ExecuteAsync(null);
-        await context.ViewModel.RepairAsync();
+        await ctx.ViewModel.RequestRepairCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RepairAsync();
 
-        Assert.False(context.Dialogs.RepairConfirm.IsVisible);
-        Assert.Equal(0, context.Backend.RepairCallCount);
+        Assert.False(ctx.Dialogs.RepairConfirm.IsVisible);
+        Assert.Equal(0, ctx.Backend.RepairCallCount);
     }
 
     [Fact]
     public async Task RequestRepairCommand_WhenNotInstalled_ShowsWarningToast()
     {
-        var context = CreateContext();
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
-        await context.ViewModel.RequestRepairCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RequestRepairCommand.ExecuteAsync(null);
 
-        var notification = Assert.Single(notifications);
-        Assert.Equal(ToastSeverity.Warning, notification.Severity);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState), notification.Message);
-        Assert.False(context.Dialogs.RepairConfirm.IsVisible);
+        AssertUnavailableWarningToast(ctx, notifications);
+        Assert.False(ctx.Dialogs.RepairConfirm.IsVisible);
     }
 
     [Fact]
     public async Task RequestUninstallCommand_WhenNotInstalled_ShowsWarningToast()
     {
-        var context = CreateContext();
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
-        var notification = Assert.Single(notifications);
-        Assert.Equal(ToastSeverity.Warning, notification.Severity);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState), notification.Message);
-        Assert.False(context.ViewModel.Uninstall.IsVisible);
+        AssertUnavailableWarningToast(ctx, notifications);
+        Assert.False(ctx.ViewModel.Uninstall.IsVisible);
     }
 
     [Fact]
     public void RequestStopCommand_WhenNoTaskIsRunning_DoesNothing()
     {
-        var context = CreateContext();
-
-        context.ViewModel.RequestStopCommand.Execute(null);
-
-        Assert.Equal(0, context.Backend.StopCallCount);
-        Assert.False(context.Dialogs.StopConfirm.IsVisible);
+        var ctx = CreateContext();
+        ctx.ViewModel.RequestStopCommand.Execute(null);
+        Assert.Equal(0, ctx.Backend.StopCallCount);
+        Assert.False(ctx.Dialogs.StopConfirm.IsVisible);
     }
 
-    [Fact]
-    public void StopOperation_WhenIntentIsUserStop_DiscardsTheCheckpointReason()
+    [Theory]
+    [InlineData(GameOperationStopIntent.UserStop, DownloadStopReason.UserRequested)]
+    [InlineData(GameOperationStopIntent.ProcessExit, DownloadStopReason.ApplicationExit)]
+    public void StopOperation_MapsIntentToCheckpointReason(GameOperationStopIntent intent, DownloadStopReason expected)
     {
-        var context = CreateContext();
-
-        context.ViewModel.StopOperation(GameOperationStopIntent.UserStop);
-
-        Assert.Equal(1, context.Backend.StopCallCount);
-        Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
-    }
-
-    [Fact]
-    public void StopOperation_WhenIntentIsProcessExit_KeepsTheCheckpointReason()
-    {
-        var context = CreateContext();
-
-        context.ViewModel.StopOperation(GameOperationStopIntent.ProcessExit);
-
-        Assert.Equal(1, context.Backend.StopCallCount);
-        Assert.Equal(DownloadStopReason.ApplicationExit, context.Backend.LastStopReason);
+        var ctx = CreateContext();
+        ctx.ViewModel.StopOperation(intent);
+        Assert.Equal(1, ctx.Backend.StopCallCount);
+        Assert.Equal(expected, ctx.Backend.LastStopReason);
     }
 
     [Fact]
     public void PauseResumeCommand_WhenProgressCannotPause_DoesNothing()
     {
-        var context = CreateContext();
-
-        context.ViewModel.PauseResumeCommand.Execute(null);
-
-        Assert.False(context.Backend.IsPaused);
+        var ctx = CreateContext();
+        ctx.ViewModel.PauseResumeCommand.Execute(null);
+        Assert.False(ctx.Backend.IsPaused);
     }
 
-    [Fact]
-    public async Task RequestUninstallCommand_WhenValidationFails_ReportsReasonAndSkipsConfirmation()
+    [Theory]
+    [InlineData("cannot uninstall", false)]
+    [InlineData("", true)]
+    public async Task RequestUninstallCommand_WhenValidationFails_ReportsWarningAndSkipsConfirmation(string message, bool expectGeneric)
     {
-        // 预检失败必须给可见反馈（ADR-029）：卸载按钮此刻可点，什么都不发生就是「点了没反应」。
-        var context = CreateContext();
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        context.Backend.ValidateUninstallResult = new GameOperationResult
-        {
-            Success = false,
-            Message = "cannot uninstall"
-        };
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
+        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = false, Message = message };
 
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
-        Assert.False(context.ViewModel.Uninstall.IsVisible);
+        Assert.False(ctx.ViewModel.Uninstall.IsVisible);
         var notification = Assert.Single(notifications);
         Assert.Equal(ToastSeverity.Warning, notification.Severity);
-        Assert.Equal("cannot uninstall", notification.Message);
-    }
-
-    [Fact]
-    public async Task RequestUninstallCommand_WhenValidationFailsWithoutReason_ReportsGenericWarning()
-    {
-        // 执行层没给原因时退回笼统文案：宁可少说，也不能弹出一个空白的提示。
-        var context = CreateContext();
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
-        context.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        context.Backend.ValidateUninstallResult = new GameOperationResult
-        {
-            Success = false,
-            Message = ""
-        };
-
-        await context.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
-
-        Assert.False(context.ViewModel.Uninstall.IsVisible);
-        var notification = Assert.Single(notifications);
-        Assert.Equal(ToastSeverity.Warning, notification.Severity);
-        Assert.Equal(
-            context.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState),
-            notification.Message);
+        Assert.Equal(expectGeneric ? ctx.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState) : message, notification.Message);
     }
 
     [Fact]
     public async Task ResumePersistedDownloadAsync_WhenNoResult_DoesNotRefresh()
     {
-        var context = CreateContext();
+        var ctx = CreateContext();
         var refreshCount = 0;
-        context.ViewModel.ApplySnapshot(ReadySnapshot());
-        context.Backend.ResumeResult = null;
-        context.ViewModel.RefreshRequested += _ =>
-        {
-            refreshCount++;
-            return Task.CompletedTask;
-        };
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        ctx.Backend.ResumeResult = null;
+        ctx.ViewModel.RefreshRequested += _ => { refreshCount++; return Task.CompletedTask; };
 
-        await context.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
+        await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
 
         Assert.Equal(0, refreshCount);
-        Assert.False(context.Shell.IsBusy);
+        Assert.False(ctx.Shell.IsBusy);
     }
 
     [Fact]
     public async Task BackendExceptions_RetainActionableFailureResult()
     {
-        var context = CreateContext();
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled
-        });
-        context.Backend.InstallException = new InvalidOperationException("install failed");
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
+        ctx.Backend.InstallException = new InvalidOperationException("install failed");
 
-        await context.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
 
         Assert.Empty(notifications);
-        Assert.True(context.ViewModel.IsTaskFailed);
-        Assert.True(context.ViewModel.CanRetryTask);
-        Assert.Contains("install failed", context.ViewModel.TaskMessage, StringComparison.OrdinalIgnoreCase);
-        Assert.False(context.Shell.IsBusy);
+        Assert.True(ctx.ViewModel.IsTaskFailed);
+        Assert.True(ctx.ViewModel.CanRetryTask);
+        Assert.Contains("install failed", ctx.ViewModel.TaskMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.False(ctx.Shell.IsBusy);
     }
 
     [Fact]
     public void SessionStateChanged_WhenRunning_ShowsTheRunningLineWithoutToasts()
     {
-        var context = CreateContext();
-        var notifications = SubscribeToasts(context);
-        context.ViewModel.ShowRequested += () => throw new InvalidOperationException("running must not restore the window");
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.ViewModel.ShowRequested += () => throw new InvalidOperationException("running must not restore the window");
 
-        context.SessionMonitor.Transition(GameSessionState.Running);
+        ctx.SessionMonitor.Transition(GameSessionState.Running);
 
-        Assert.Equal(
-            context.Localizer.T(LocalizationKeys.GameSessionRunning),
-            context.ViewModel.GameSessionStateText);
-        Assert.True(context.ViewModel.IsGameSessionVisible);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.GameSessionRunning), ctx.ViewModel.GameSessionStateText);
+        Assert.True(ctx.ViewModel.IsGameSessionVisible);
         Assert.Empty(notifications);
     }
 
     [Fact]
     public void SessionStateChanged_WhenStartFailed_RestoresWindowReportsErrorAndShowsTheLine()
     {
-        // 看护判成「启动失败」：先恢复窗口再报错，两件事都要发生（ADR-035）。
-        var context = CreateContext();
-        var notifications = SubscribeToasts(context);
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
         var showRequested = false;
-        context.ViewModel.ShowRequested += () => showRequested = true;
-        context.SessionMonitor.Transition(
-            GameSessionState.StartFailed,
-            new Cafe.Launcher.Core.Services.GameRuntime.GameLaunchExitInfo(53, TimeSpan.FromSeconds(2), DateTimeOffset.Now, "wine"));
+        ctx.ViewModel.ShowRequested += () => showRequested = true;
+        ctx.SessionMonitor.Transition(GameSessionState.StartFailed, new GameLaunchExitInfo(53, TimeSpan.FromSeconds(2), DateTimeOffset.Now, "wine"));
 
         Assert.True(showRequested);
-        Assert.Contains(notifications, toast =>
-            toast.Severity == ToastSeverity.Error
-            && string.Equals(
-                toast.Message,
-                context.Localizer.F(LocalizationKeys.GameSessionStartFailed, 53),
-                StringComparison.Ordinal));
-        Assert.Equal(
-            context.Localizer.F(LocalizationKeys.GameSessionStartFailed, 53),
-            context.ViewModel.GameSessionStateText);
-        Assert.True(context.ViewModel.IsGameSessionVisible);
+        var expected = ctx.Localizer.F(LocalizationKeys.GameSessionStartFailed, 53);
+        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Error && string.Equals(t.Message, expected, StringComparison.Ordinal));
+        Assert.Equal(expected, ctx.ViewModel.GameSessionStateText);
+        Assert.True(ctx.ViewModel.IsGameSessionVisible);
     }
 
-    [Fact]
-    public void SessionStateChanged_WhenExitedAndAfterLaunchBehaviorIsKeepOpen_UpdatesTheLineSilently()
+    [Theory]
+    [InlineData(AfterLaunchBehaviors.KeepOpen, false)]
+    [InlineData(AfterLaunchBehaviors.Minimize, true)]
+    public void SessionStateChanged_WhenExited_HonorsAfterLaunchBehaviorWithoutToasts(string behavior, bool expectRestore)
     {
-        // 启动后策略非最小化时，游戏正常退出不恢复窗口、不弹 Toast，只换状态行。
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.Ready,
-            Settings = new LauncherSettings { AfterLaunchBehavior = AfterLaunchBehaviors.KeepOpen }
-        });
-        var notifications = SubscribeToasts(context);
-        context.ViewModel.ShowRequested += () => throw new InvalidOperationException("KeepOpen exit must not restore the window");
-        context.SessionMonitor.Transition(GameSessionState.Running);
-        notifications.Clear();
-
-        context.SessionMonitor.Transition(
-            GameSessionState.Exited,
-            new Cafe.Launcher.Core.Services.GameRuntime.GameLaunchExitInfo(0, TimeSpan.FromHours(2), DateTimeOffset.Now, "umu"));
-
-        Assert.Equal(
-            context.Localizer.F(LocalizationKeys.GameSessionExited, 0),
-            context.ViewModel.GameSessionStateText);
-        Assert.True(context.ViewModel.IsGameSessionVisible);
-        Assert.Empty(notifications);
-    }
-
-    [Fact]
-    public void SessionStateChanged_WhenExitedAndAfterLaunchBehaviorIsMinimize_RestoresWindowWithoutToasts()
-    {
-        // 启动后策略为最小化时，游戏退出后自动还原窗口，仍不弹 Toast（ADR-035 2026-12-09 修订）。
-        var context = CreateContext();
-        context.ViewModel.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.Ready,
-            Settings = new LauncherSettings { AfterLaunchBehavior = AfterLaunchBehaviors.Minimize }
-        });
-        var notifications = SubscribeToasts(context);
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot(afterLaunchBehavior: behavior));
+        var notifications = SubscribeToasts(ctx);
         var showRequested = false;
-        context.ViewModel.ShowRequested += () => showRequested = true;
-        context.SessionMonitor.Transition(GameSessionState.Running);
+        ctx.ViewModel.ShowRequested += () => showRequested = true;
+        ctx.SessionMonitor.Transition(GameSessionState.Running);
         notifications.Clear();
 
-        context.SessionMonitor.Transition(
-            GameSessionState.Exited,
-            new Cafe.Launcher.Core.Services.GameRuntime.GameLaunchExitInfo(0, TimeSpan.FromHours(2), DateTimeOffset.Now, "umu"));
+        ctx.SessionMonitor.Transition(GameSessionState.Exited, new GameLaunchExitInfo(0, TimeSpan.FromHours(2), DateTimeOffset.Now, "umu"));
 
-        Assert.True(showRequested);
-        Assert.Equal(
-            context.Localizer.F(LocalizationKeys.GameSessionExited, 0),
-            context.ViewModel.GameSessionStateText);
-        Assert.True(context.ViewModel.IsGameSessionVisible);
+        Assert.Equal(expectRestore, showRequested);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.GameSessionExited, 0), ctx.ViewModel.GameSessionStateText);
+        Assert.True(ctx.ViewModel.IsGameSessionVisible);
         Assert.Empty(notifications);
     }
 
     [Fact]
     public void SessionStateChanged_WhenExitedWithoutExitInfo_ShowsTheLineWithoutACode()
     {
-        // 轮询判定的退出（宿主早已退出，家族消失才被看见）没有可归属的退出码：
-        // 不硬凑数字，用不带退出码的那句。
-        var context = CreateContext();
-        var notifications = SubscribeToasts(context);
-        context.SessionMonitor.Transition(GameSessionState.Running);
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+        ctx.SessionMonitor.Transition(GameSessionState.Running);
         notifications.Clear();
 
-        context.SessionMonitor.Transition(GameSessionState.Exited);
+        ctx.SessionMonitor.Transition(GameSessionState.Exited);
 
-        Assert.Equal(
-            context.Localizer.T(LocalizationKeys.GameSessionExitedNoCode),
-            context.ViewModel.GameSessionStateText);
-        Assert.True(context.ViewModel.IsGameSessionVisible);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.GameSessionExitedNoCode), ctx.ViewModel.GameSessionStateText);
+        Assert.True(ctx.ViewModel.IsGameSessionVisible);
         Assert.Empty(notifications);
+    }
+
+    private static GameOperationProgress UninstallProgress(
+        GameOperationStage stage, int progress = 0, int processed = 0, int total = 0) => new()
+    {
+        OperationKind = GameOperationKind.Uninstall,
+        Stage = stage,
+        Progress = progress,
+        ProcessedEntryCount = processed,
+        TotalEntryCount = total,
+        IsRunning = true
+    };
+
+    private static GameLaunchResult SuccessfulLaunchResult() => new()
+    {
+        Success = true,
+        Message = "started",
+        Validation = new ManifestValidationResult { Success = true, Message = "validated" }
+    };
+
+    private static void AssertUnavailableWarningToast(TestContext ctx, List<ToastNotification> notifications)
+    {
+        var n = Assert.Single(notifications);
+        Assert.Equal(ToastSeverity.Warning, n.Severity);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState), n.Message);
     }
 
     private static List<ToastNotification> SubscribeToasts(TestContext context)
@@ -1684,45 +1109,31 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         diagnostics ??= new LocalDiagnostics();
         var localizer = new LocalizationService();
         var toastService = new ToastService();
-        var shell = new ShellViewModel(
-            LauncherProfiles.Cafe,
-            localizer,
-            toastService,
-            new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow });
-        shell.IsBusy = false;
-        var dialogs = new DialogsViewModel(LauncherProfiles.Cafe, localizer, new NoticeStateService(TestDataRoot.ForDirectory(NextDataRoot())),
-            new SetupWizardViewModel(localizer, new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan), diagnostics, new StubFilePickerService()),
+        var shell = new ShellViewModel(LauncherProfiles.Cafe, localizer, toastService,
+            new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow })
+        { IsBusy = false };
+        var dialogs = new DialogsViewModel(LauncherProfiles.Cafe, localizer,
+            new NoticeStateService(TestDataRoot.ForDirectory(NextDataRoot())),
+            new SetupWizardViewModel(localizer, new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
+                new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan), diagnostics, new StubFilePickerService()),
             diagnostics);
         var backend = new StubGameOperationExecutor();
         var sessionMonitor = new FakeGameSessionMonitor();
         var shortcutService = new TestGameShortcutService();
-        var errorHandling = new ErrorHandlingService(
-            localizer,
-            diagnostics,
-            toastService);
         var viewModel = new GameOperationsViewModel(
-            backend,
-            shortcutService,
-            sessionMonitor,
-            localizer,
-            toastService,
-            diagnostics,
-            shell,
-            dialogs,
-            errorHandling,
-            _ => Task.CompletedTask);
+            backend, shortcutService, sessionMonitor, localizer, toastService, diagnostics, shell, dialogs,
+            new ErrorHandlingService(localizer, diagnostics, toastService), _ => Task.CompletedTask);
         return new TestContext(viewModel, backend, sessionMonitor, shortcutService, shell, dialogs, toastService, localizer);
     }
 
-    private static LauncherStatusSnapshot ReadySnapshot(
-        string gamePath = "",
-        string afterLaunchBehavior = AfterLaunchBehaviors.Minimize) =>
-        new()
-        {
-            RuntimeState = LauncherRuntimeState.Ready,
-            LocalGame = new LocalInstallationState { GamePath = gamePath },
-            Settings = new LauncherSettings { AfterLaunchBehavior = afterLaunchBehavior }
-        };
+    private static LauncherStatusSnapshot Snapshot(LauncherRuntimeState state) => new() { RuntimeState = state };
+
+    private static LauncherStatusSnapshot ReadySnapshot(string gamePath = "", string afterLaunchBehavior = AfterLaunchBehaviors.Minimize) => new()
+    {
+        RuntimeState = LauncherRuntimeState.Ready,
+        LocalGame = new LocalInstallationState { GamePath = gamePath },
+        Settings = new LauncherSettings { AfterLaunchBehavior = afterLaunchBehavior }
+    };
 
     private sealed record TestContext(
         GameOperationsViewModel ViewModel,

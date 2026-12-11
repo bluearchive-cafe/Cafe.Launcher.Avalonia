@@ -307,8 +307,8 @@ public sealed class BackgroundViewModelHeadlessTests
         var viewModel = new BackgroundViewModel(
             context.Provider.GetRequiredService<RemoteImageStore>(),
             context.Provider.GetRequiredService<LocalDiagnostics>(),
-            _ => { },
-            (path, target) =>
+            wallpaperChanged: _ => { },
+            imageLoader: (path, target) =>
             {
                 lock (requestedTargets)
                 {
@@ -319,8 +319,8 @@ public sealed class BackgroundViewModelHeadlessTests
                 Assert.True(releaseDecode.Task.Wait(TimeSpan.FromSeconds(5)), "Timed out waiting to release decode.");
                 return BackgroundImageDecoder.Decode(path, target);
             },
-            () => null,
-            metrics);
+            bundledImageLoader: () => null,
+            windowMetrics: metrics);
         try
         {
             var settings = CreateCustomBackgroundSettings(wallpaperPath);
@@ -378,8 +378,8 @@ public sealed class BackgroundViewModelHeadlessTests
             var viewModel = new BackgroundViewModel(
                 context.Provider.GetRequiredService<RemoteImageStore>(),
                 context.Provider.GetRequiredService<LocalDiagnostics>(),
-                _ => { },
-                (path, target) =>
+                wallpaperChanged: _ => { },
+                imageLoader: (path, target) =>
                 {
                     lock (loadedPaths)
                     {
@@ -388,8 +388,8 @@ public sealed class BackgroundViewModelHeadlessTests
 
                     return BackgroundImageDecoder.Decode(path, target);
                 },
-                () => null,
-                metrics);
+                bundledImageLoader: () => null,
+                windowMetrics: metrics);
             try
             {
                 var settings = CreateCustomBackgroundSettings(wallpaperFolder);
@@ -445,8 +445,8 @@ public sealed class BackgroundViewModelHeadlessTests
         var viewModel = new BackgroundViewModel(
             context.Provider.GetRequiredService<RemoteImageStore>(),
             context.Provider.GetRequiredService<LocalDiagnostics>(),
-            _ => { },
-            (path, target) =>
+            wallpaperChanged: _ => { },
+            imageLoader: (path, target) =>
             {
                 if (string.Equals(path, firstPath, StringComparison.Ordinal))
                 {
@@ -462,7 +462,7 @@ public sealed class BackgroundViewModelHeadlessTests
 
                 return bitmap;
             },
-            () => null);
+            bundledImageLoader: () => null);
         try
         {
             var firstSettings = CreateCustomBackgroundSettings(fromFolder ? firstFolder : firstPath);
@@ -512,10 +512,10 @@ public sealed class BackgroundViewModelHeadlessTests
         new(
             context.Provider.GetRequiredService<RemoteImageStore>(),
             context.Provider.GetRequiredService<LocalDiagnostics>(),
-            _ => { },
-            (path, target) => BackgroundImageDecoder.Decode(path, target),
-            () => null,
-            metrics);
+            wallpaperChanged: _ => { },
+            imageLoader: (path, target) => BackgroundImageDecoder.Decode(path, target),
+            bundledImageLoader: () => null,
+            windowMetrics: metrics);
 
     [AvaloniaFact]
     public void Constructor_WhenDecemberEighthEasterEggActive_LoadsEasterEggBundledAsset()

@@ -27,26 +27,14 @@
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsCloseBehavior"
                                          IsChecked="{Binding Settings.Editor.Current.CloseBehavior, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:CloseBehaviors.Minimize}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[closeBehaviorMinimize]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[closeBehaviorMinimize]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[closeBehaviorMinimize]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[closeBehaviorMinimize]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsCloseBehavior"
                                          IsChecked="{Binding Settings.Editor.Current.CloseBehavior, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:CloseBehaviors.Exit}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[closeBehaviorExit]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[closeBehaviorExit]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[closeBehaviorExit]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[closeBehaviorExit]}"/>
                         </StackPanel>
                     </Border>
                 </controls:SettingRow.Action>
@@ -79,26 +67,14 @@
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsStatusDetailMode"
                                          IsChecked="{Binding Settings.Editor.Current.StatusDetailMode, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:StatusDetailModes.Hidden}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[statusDetailModeHidden]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[statusDetailModeHidden]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[statusDetailModeHidden]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[statusDetailModeHidden]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsStatusDetailMode"
                                          IsChecked="{Binding Settings.Editor.Current.StatusDetailMode, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:StatusDetailModes.Compact}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[statusDetailModeCompact]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[statusDetailModeCompact]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[statusDetailModeCompact]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[statusDetailModeCompact]}"/>
                         </StackPanel>
                     </Border>
                 </controls:SettingRow.Action>
@@ -137,26 +113,14 @@
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsUpdateChannel"
                                          IsChecked="{Binding Settings.Editor.Current.UpdateChannel, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:UpdateChannels.Stable}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateChannelStable]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[launcherUpdateChannelStable]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[launcherUpdateChannelStable]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateChannelStable]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsUpdateChannel"
                                          IsChecked="{Binding Settings.Editor.Current.UpdateChannel, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:UpdateChannels.Beta}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateChannelBeta]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[launcherUpdateChannelBeta]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[launcherUpdateChannelBeta]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateChannelBeta]}"/>
                         </StackPanel>
                     </Border>
                 </controls:SettingRow.Action>

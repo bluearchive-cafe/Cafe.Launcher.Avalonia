@@ -47,11 +47,16 @@ public sealed partial class MainWindowHeadlessTests
         return new TestContext(directory, provider, window, viewModel);
     }
 
-    private static void OpenSettings(TestContext context)
+    private static void OpenSettings(TestContext context, string? category = null)
     {
         context.Window.Show();
         context.ViewModel.WindowChrome.ToggleSettingsCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
+        if (category is not null)
+        {
+            context.ViewModel.Settings.SelectedCategory = category;
+        }
+
+        context.Flush();
     }
 
     private static void AssertControlInsideWindow(Control control, Window window)
@@ -72,6 +77,37 @@ public sealed partial class MainWindowHeadlessTests
         MainWindow Window,
         MainWindowViewModel ViewModel) : IDisposable
     {
+        public void Flush() => Dispatcher.UIThread.RunJobs();
+        public void ShowAndFlush() { Window.Show(); Flush(); }
+        public void SetSize(double width, double height) { Window.Width = width; Window.Height = height; }
+
+        public IEnumerable<T> All<T>() where T : Visual => Window.GetVisualDescendants().OfType<T>();
+        public T Single<T>() where T : Visual => All<T>().Single();
+        public T Single<T>(Func<T, bool> predicate) where T : Visual => All<T>().Single(predicate);
+        public T ByClass<T>(string className) where T : Control => Single<T>(c => c.Classes.Contains(className));
+        public T ByName<T>(string name) where T : Control => Single<T>(c => c.Name == name);
+        public T ByAutomationName<T>(string name) where T : Control => Single<T>(c => AutomationProperties.GetName(c) == name);
+        public Button ByCommand(System.Windows.Input.ICommand command) => Single<Button>(b => ReferenceEquals(b.Command, command));
+
+        public Button[] ButtonsFor(bool visibleOnly, params System.Windows.Input.ICommand[] commands) =>
+            All<Button>().Where(b => (!visibleOnly || b.IsEffectivelyVisible) && commands.Any(c => ReferenceEquals(b.Command, c))).ToArray();
+
+        public object? ThemeResource(string key) => Window.FindResource(Window.ActualThemeVariant, key);
+        public Color ThemeColor(string key) => Assert.IsAssignableFrom<ISolidColorBrush>(ThemeResource(key)).Color;
+
+        public void PressKey(Key key, PhysicalKey physicalKey)
+        {
+            Window.KeyPress(key, RawInputModifiers.None, physicalKey, "");
+            Window.KeyRelease(key, RawInputModifiers.None, physicalKey, "");
+            Flush();
+        }
+
+        public void ClickPoint(Point point)
+        {
+            Window.MouseDown(point, MouseButton.Left);
+            Window.MouseUp(point, MouseButton.Left);
+        }
+
         /// <summary>拆卸顺序即所有权顺序：先关窗（停掉绑定与后台操作），再放容器，最后删目录。</summary>
         public void Dispose()
         {

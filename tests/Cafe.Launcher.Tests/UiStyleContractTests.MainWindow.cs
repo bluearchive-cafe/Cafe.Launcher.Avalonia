@@ -7,28 +7,18 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void LauncherIcons_UserFacingActions_UseApprovedSemanticMappings()
     {
-        var mainWindow = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var dialogs = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowDialogsOverlay.axaml"));
-        var settingsOverlay = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowSettingsOverlay.axaml"));
+        var mainWindow = LoadPresentationXaml("Views/MainWindow.axaml");
+        var settingsOverlay = LoadPresentationXaml("Views/MainWindowSettingsOverlay.axaml");
+        var actions = LoadPresentationXaml("Controls/GameOperationsSplitButton.axaml");
 
-        var actions = XDocument.Load(TestRepository.FromPresentationRoot("Controls/GameOperationsSplitButton.axaml"));
-        Assert.Contains(actions.Descendants(), element => element.Name.LocalName == "MaterialIcon"
-            && element.Attribute("Kind")?.Value == "{Binding Operations.PrimaryActionIcon}");
+        Assert.Contains(actions.Descendants(), e => e.Name.LocalName == "MaterialIcon" && e.Attribute("Kind")?.Value == "{Binding Operations.PrimaryActionIcon}");
 
-        var resourcePanelButton = mainWindow
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Button"
-                && element.Attribute("Command")?.Value == "{Binding ResourcePanel.OpenResourcePanelCommand}");
-        Assert.Equal(
-            "ClipboardText",
-            resourcePanelButton.Descendants().Single(element => element.Name.LocalName == "MaterialIcon").Attribute("Kind")?.Value);
+        var resourcePanelButton = mainWindow.Descendants().Single(e =>
+            e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding ResourcePanel.OpenResourcePanelCommand}");
+        Assert.Equal("ClipboardText", FindSingle(resourcePanelButton, "MaterialIcon").Attribute("Kind")?.Value);
 
-        var settingsFooterIcons = settingsOverlay
-            .Descendants()
-            .Where(element => element.Name.LocalName == "MaterialIcon")
-            .Select(element => element.Attribute("Kind")?.Value)
-            .ToArray();
+        var settingsFooterIcons = settingsOverlay.Descendants()
+            .Where(e => e.Name.LocalName == "MaterialIcon").Select(e => e.Attribute("Kind")?.Value).ToArray();
         Assert.Contains("CloseCircleOutline", settingsFooterIcons);
         Assert.Contains("ContentSave", settingsFooterIcons);
     }
@@ -36,308 +26,196 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void MainWindow_OperationPanel_HasOneStableLayout()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var panel = Assert.Single(document.Descendants(), element => HasClass(element, "bottom-panel"));
+        var doc = LoadPresentationXaml("Views/MainWindow.axaml");
+        var panel = Assert.Single(doc.Descendants(), e => HasClass(e, "bottom-panel"));
         Assert.Null(panel.Attribute("IsVisible"));
-        var layout = Assert.Single(panel.Elements(), element => element.Name.LocalName == "Grid");
+        var layout = Assert.Single(panel.Elements(), e => e.Name.LocalName == "Grid");
         Assert.Equal("*,Auto", layout.Attribute("ColumnDefinitions")?.Value);
-        Assert.Single(layout.Elements(), element => element.Name.LocalName == "GameOperationsSplitButton");
-        Assert.DoesNotContain(panel.Descendants(), element => element.Name.LocalName == "ProgressBar");
+        Assert.Single(layout.Elements(), e => e.Name.LocalName == "GameOperationsSplitButton");
+        Assert.DoesNotContain(panel.Descendants(), e => e.Name.LocalName == "ProgressBar");
     }
 
     [Fact]
     public void GameTaskDialog_PreparationUsesDraftActions()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/GameTaskDialog.axaml"));
+        var doc = LoadPresentationXaml("Views/GameTaskDialog.axaml");
         foreach (var command in new[] { "ChooseInstallPath", "ConfirmInstall", "IdentifyInstalledGame" })
-            Assert.Single(document.Descendants(), element => element.Attribute("Command")?.Value == "{Binding Operations." + command + "Command}");
-        Assert.DoesNotContain(document.Descendants().Attributes(), attribute => attribute.Value.Contains("ChangePersistedGamePath", StringComparison.Ordinal));
+            Assert.Single(doc.Descendants(), e => e.Attribute("Command")?.Value == "{Binding Operations." + command + "Command}");
+        Assert.DoesNotContain(doc.Descendants().Attributes(), a => a.Value.Contains("ChangePersistedGamePath", StringComparison.Ordinal));
     }
 
     [Fact]
     public void GameTaskDialog_ActionsHaveLocalizedAccessibleNames()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/GameTaskDialog.axaml"));
-        var buttons = document.Descendants().Where(element => element.Name.LocalName == "Button").ToArray();
+        var buttons = LoadPresentationXaml("Views/GameTaskDialog.axaml").Descendants().Where(e => e.Name.LocalName == "Button").ToArray();
         Assert.NotEmpty(buttons);
-        Assert.All(buttons, button =>
+        Assert.All(buttons, b =>
         {
-            Assert.Equal(button.Attribute("Content")?.Value, button.Attribute("AutomationProperties.Name")?.Value);
-            Assert.True(HasClass(button, "dialog-action"));
+            Assert.Equal(b.Attribute("Content")?.Value, b.Attribute("AutomationProperties.Name")?.Value);
+            Assert.True(HasClass(b, "dialog-action"));
         });
     }
 
     [Fact]
     public void MainWindow_ControlPanel_ExplainsTheStartAction()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var controlPanel = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Border"
-                && HasClass(element, "control-panel"));
-        Assert.Contains(
-            controlPanel.Descendants(),
-            element => element.Name.LocalName == "TextBlock"
-                && element.Attribute("Text")?.Value == "{Binding Shell.LaunchCheckText}");
+        var controlPanel = FindSingle(LoadPresentationXaml("Views/MainWindow.axaml"), "Border", "control-panel");
+        Assert.Contains(controlPanel.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.LaunchCheckText}");
     }
 
     [Fact]
     public void MainWindow_StatusCaptions_ExposeDownloadSource()
     {
-        // 统一底部状态行展示当前下载源，隐藏详情时整行隐藏。
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var captionBindings = document
-            .Descendants()
-            .Where(element =>
-                element.Name.LocalName == "TextBlock"
-                && element.Attribute("Text")?.Value == "{Binding Shell.DownloadSourceText}");
-        Assert.Single(captionBindings);
+        var doc = LoadPresentationXaml("Views/MainWindow.axaml");
+        Assert.Single(doc.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.DownloadSourceText}");
     }
 
     [Theory]
     [InlineData("OperationControlState", new[] { "Operations.GameSessionStateText", "Shell.LaunchCheckText", "Shell.NetworkText", "Shell.DownloadSourceText", "Shell.VersionText" })]
     public void MainWindow_StatusCaptions_UseStatusFirstOrder(string panelName, string[] expectedBindings)
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var panel = document.Descendants().Single(element =>
-            element.Attributes().Any(attribute => attribute.Name.LocalName == "Name" && attribute.Value == panelName));
-        var statusRow = panel.Descendants().Single(element =>
-            element.Name.LocalName == "TextBlock"
-            && element.Attribute("Text")?.Value == "{Binding Shell.DownloadSourceText}").Parent!;
-        Assert.Equal(
-            expectedBindings.Select(binding => "{Binding " + binding + "}"),
-            statusRow.Elements().Select(element => element.Attribute("Text")?.Value));
+        var panel = FindByName(LoadPresentationXaml("Views/MainWindow.axaml"), panelName);
+        var statusRow = panel.Descendants().Single(e =>
+            e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.DownloadSourceText}").Parent!;
+        Assert.Equal(expectedBindings.Select(b => "{Binding " + b + "}"), statusRow.Elements().Select(e => e.Attribute("Text")?.Value));
     }
 
     [Fact]
     public void MainWindow_SettingsAdvancedSection_ExposesLauncherSettingsReset()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/SettingsAdvancedSection.axaml"));
-        var resetButton = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Button"
-                && element.Attribute("Command")?.Value == "{Binding Settings.RequestResetSettingsCommand}");
+        var resetButton = LoadPresentationXaml("Views/SettingsAdvancedSection.axaml").Descendants().Single(e =>
+            e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding Settings.RequestResetSettingsCommand}");
+        AssertAttributes(resetButton, ("AutomationProperties.Name", "{Binding Shell.I18n[debugResetSettingsTitle]}"));
+        Assert.Contains(resetButton.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.I18n[debugResetSettingsConfirm]}");
 
-        Assert.Equal(
-            "{Binding Shell.I18n[debugResetSettingsTitle]}",
-            resetButton.Attribute("AutomationProperties.Name")?.Value);
-        Assert.Contains(
-            resetButton.Descendants(),
-            element => element.Name.LocalName == "TextBlock"
-                && element.Attribute("Text")?.Value == "{Binding Shell.I18n[debugResetSettingsConfirm]}");
-
-        // 复用 ADR-014 确认对话框族：设置页重置拥有独立可见性通道，但共享同一套文案键。
-        var overlay = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowDialogsOverlay.axaml"));
-        var dialog = overlay
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "ConfirmDialog"
-                && element.Attribute("IsOpen")?.Value == "{Binding Dialogs.SettingsResetConfirm.IsVisible}");
-        Assert.Equal(
-            "{Binding Shell.I18n[debugResetSettingsTitle]}",
-            dialog.Attribute("Title")?.Value);
-        Assert.Equal(
-            "{Binding Shell.I18n[debugResetSettingsConfirm]}",
-            dialog.Attribute("ConfirmText")?.Value);
-        Assert.Equal(
-            "{Binding Dialogs.SettingsResetConfirm.ConfirmCommand}",
-            dialog.Attribute("ConfirmCommand")?.Value);
-        Assert.Equal(
-            "{Binding Dialogs.SettingsResetConfirm.CancelCommand}",
-            dialog.Attribute("CancelCommand")?.Value);
+        var dialog = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml").Descendants().Single(e =>
+            e.Name.LocalName == "ConfirmDialog" && e.Attribute("IsOpen")?.Value == "{Binding Dialogs.SettingsResetConfirm.IsVisible}");
+        AssertAttributes(dialog,
+            ("Title", "{Binding Shell.I18n[debugResetSettingsTitle]}"),
+            ("ConfirmText", "{Binding Shell.I18n[debugResetSettingsConfirm]}"),
+            ("ConfirmCommand", "{Binding Dialogs.SettingsResetConfirm.ConfirmCommand}"),
+            ("CancelCommand", "{Binding Dialogs.SettingsResetConfirm.CancelCommand}"));
     }
 
     [Fact]
     public void MainWindow_GameOperationsSplitButtons_ReuseOneExtractedControl()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var manageEntries = document
-            .Descendants()
-            .Where(element => element.Name.LocalName == "GameOperationsSplitButton")
-            .ToArray();
-
-        // 紧凑布局与「仅按钮」布局各一处，共用同一控件；菜单不再在窗口中各自复制一份。
-        Assert.Single(manageEntries);
-        Assert.DoesNotContain(
-            document.Descendants(),
-            element => element.Name.LocalName == "MenuFlyout");
+        var doc = LoadPresentationXaml("Views/MainWindow.axaml");
+        Assert.Single(doc.Descendants(), e => e.Name.LocalName == "GameOperationsSplitButton");
+        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "MenuFlyout");
     }
 
     [Fact]
     public void GameOperationsSplitButton_ExposesFlyoutMenuWithOperationBindings()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Controls/GameOperationsSplitButton.axaml"));
-        var button = document.Descendants()
-            .Single(element => element.Name.LocalName == "SplitButton");
-
+        var button = FindSingle(LoadPresentationXaml("Controls/GameOperationsSplitButton.axaml"), "SplitButton");
         Assert.True(HasClass(button, "primary-operation"));
-        Assert.Equal("{Binding Operations.PrimaryActionCommand}", button.Attribute("Command")?.Value);
-        Assert.Equal("{Binding Operations.PrimaryActionText}", button.Attribute("AutomationProperties.Name")?.Value);
-        Assert.Equal("{Binding Operations.CanUsePrimaryAction}", button.Attribute("IsEnabled")?.Value);
+        AssertAttributes(button,
+            ("Command", "{Binding Operations.PrimaryActionCommand}"),
+            ("AutomationProperties.Name", "{Binding Operations.PrimaryActionText}"),
+            ("IsEnabled", "{Binding Operations.CanUsePrimaryAction}"));
 
-        var flyout = button.Descendants().Single(element => element.Name.LocalName == "MenuFlyout");
-        Assert.Equal("TopEdgeAlignedRight", flyout.Attribute("Placement")?.Value);
-        Assert.Equal("{StaticResource Launcher.Component.LaunchSplit.Menu.VerticalOffset}", flyout.Attribute("VerticalOffset")?.Value);
-        Assert.Equal("Separator", flyout.Elements().Last().PreviousNode is XElement separator ? separator.Name.LocalName : "");
+        var flyout = FindSingle(button, "MenuFlyout");
+        AssertAttributes(flyout,
+            ("Placement", "TopEdgeAlignedRight"),
+            ("VerticalOffset", "{StaticResource Launcher.Component.LaunchSplit.Menu.VerticalOffset}"));
+        Assert.Equal("Separator", flyout.Elements().Last().PreviousNode is XElement sep ? sep.Name.LocalName : "");
 
-        Dictionary<string, string> expectedMenuItems = new(StringComparer.Ordinal)
+        (string Command, string Header)[] expectedItems =
+        [
+            ("{Binding Operations.CheckForGameUpdateCommand}", "{Binding Shell.I18n[gameCheckUpdate]}"),
+            ("{Binding Operations.CreateGameShortcutCommand}", "{Binding Shell.I18n[gameCreateShortcut]}"),
+            ("{Binding Operations.OpenGameFolderCommand}", "{Binding Shell.I18n[gameOpenFolder]}"),
+            ("{Binding Operations.RequestRepairCommand}", "{Binding Shell.I18n[repair]}"),
+            ("{Binding Operations.RequestTerminateGameCommand}", "{Binding Shell.I18n[terminateGame]}"),
+            ("{Binding Operations.RequestUninstallCommand}", "{Binding Shell.I18n[uninstall]}")
+        ];
+
+        var menuItems = flyout.Elements().Where(e => e.Name.LocalName == "MenuItem").ToArray();
+        Assert.Equal(expectedItems.Length, menuItems.Length);
+        foreach (var (command, header) in expectedItems)
         {
-            ["{Binding Operations.CheckForGameUpdateCommand}"] = "{Binding Shell.I18n[gameCheckUpdate]}",
-            ["{Binding Operations.CreateGameShortcutCommand}"] = "{Binding Shell.I18n[gameCreateShortcut]}",
-            ["{Binding Operations.OpenGameFolderCommand}"] = "{Binding Shell.I18n[gameOpenFolder]}",
-            ["{Binding Operations.RequestRepairCommand}"] = "{Binding Shell.I18n[repair]}",
-            ["{Binding Operations.RequestTerminateGameCommand}"] = "{Binding Shell.I18n[terminateGame]}",
-            ["{Binding Operations.RequestUninstallCommand}"] = "{Binding Shell.I18n[uninstall]}"
-        };
-
-        var menuItems = flyout
-            .Elements()
-            .Where(element => element.Name.LocalName == "MenuItem")
-            .ToArray();
-        Assert.Equal(expectedMenuItems.Count, menuItems.Length);
-        foreach (var (command, header) in expectedMenuItems)
-        {
-            var menuItem = menuItems.Single(element => element.Attribute("Command")?.Value == command);
-            Assert.Equal(header, menuItem.Attribute("Header")?.Value);
-            Assert.Equal(
-                header,
-                menuItem.Attributes().Single(attribute => attribute.Name.LocalName == "AutomationProperties.Name").Value);
-            var icon = menuItem.Descendants().Single(element => element.Name.LocalName == "MaterialIcon");
-            Assert.Equal("{StaticResource Launcher.Icon.Md}", icon.Attribute("Width")?.Value);
+            var item = menuItems.Single(e => e.Attribute("Command")?.Value == command);
+            Assert.Equal(header, item.Attribute("Header")?.Value);
+            Assert.Equal(header, GetLocalAttribute(item, "AutomationProperties.Name"));
+            Assert.Equal("{StaticResource Launcher.Icon.Md}", FindSingle(item, "MaterialIcon").Attribute("Width")?.Value);
         }
     }
 
     [Fact]
     public void GameTaskSurfaces_KeepPreparationModalAndExecutionProgressFloating()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/GameTaskDialog.axaml"));
-        Assert.DoesNotContain(document.Descendants(), element => element.Name.LocalName == "ProgressBar");
-        var card = XDocument.Load(TestRepository.FromPresentationRoot("Views/GameTaskCard.axaml"));
-        var progress = Assert.Single(card.Descendants(), element => element.Name.LocalName == "ProgressBar"
-            && element.Attribute("Value")?.Value == "{Binding Operations.ProgressValue}");
-        Assert.Equal("{Binding Operations.ProgressValue}", progress.Attribute("Value")?.Value);
-        Assert.Equal("{Binding Operations.IsProgressIndeterminate}", progress.Attribute("IsIndeterminate")?.Value);
+        Assert.DoesNotContain(LoadPresentationXaml("Views/GameTaskDialog.axaml").Descendants(), e => e.Name.LocalName == "ProgressBar");
+        var progress = Assert.Single(LoadPresentationXaml("Views/GameTaskCard.axaml").Descendants(),
+            e => e.Name.LocalName == "ProgressBar" && e.Attribute("Value")?.Value == "{Binding Operations.ProgressValue}");
+        AssertAttributes(progress,
+            ("Value", "{Binding Operations.ProgressValue}"),
+            ("IsIndeterminate", "{Binding Operations.IsProgressIndeterminate}"));
     }
 
     [Fact]
     public void MainWindow_TitleBarActions_ExposeAccessibleTokenizedPointerAndKeyboardFeedback()
     {
-        var view = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        Dictionary<string, string> expectedNames = new(StringComparer.Ordinal)
+        var view = LoadPresentationXaml("Views/MainWindow.axaml");
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        (string Command, string Name)[] expectedActions =
+        [
+            ("{Binding WindowChrome.OpenDebugPanelCommand}", "{Binding Shell.I18n[debugPanel]}"),
+            ("{Binding ResourcePanel.OpenResourcePanelCommand}", "{Binding Shell.I18n[resourcePanel]}"),
+            ("{Binding WindowChrome.ToggleSettingsCommand}", "{Binding Shell.I18n[settings]}"),
+            ("{Binding WindowChrome.MinimizeCommand}", "{Binding Shell.I18n[minimize]}"),
+            ("{Binding WindowChrome.CloseCommand}", "{Binding Shell.I18n[close]}")
+        ];
+
+        var brandRow = view.Descendants().Single(e => HasClass(e, "titlebar-brand-row"));
+        Assert.Equal(["{Binding Shell.ProductName}", "{Binding Shell.TitleBarVersionText}"],
+            brandRow.Descendants().Where(e => e.Name.LocalName == "TextBlock").Select(e => e.Attribute("Text")?.Value ?? "").ToArray());
+        Assert.DoesNotContain(brandRow.Descendants(), e => e.Name.LocalName == "Image");
+
+        var actionButtons = brandRow.Parent!.Descendants().Where(e => e.Name.LocalName == "Button" && HasClass(e, "chrome")).ToArray();
+        Assert.Equal(expectedActions.Length, actionButtons.Length);
+        foreach (var (command, expectedName) in expectedActions)
         {
-            ["{Binding WindowChrome.OpenDebugPanelCommand}"] = "{Binding Shell.I18n[debugPanel]}",
-            ["{Binding ResourcePanel.OpenResourcePanelCommand}"] = "{Binding Shell.I18n[resourcePanel]}",
-            ["{Binding WindowChrome.ToggleSettingsCommand}"] = "{Binding Shell.I18n[settings]}",
-            ["{Binding WindowChrome.MinimizeCommand}"] = "{Binding Shell.I18n[minimize]}",
-            ["{Binding WindowChrome.CloseCommand}"] = "{Binding Shell.I18n[close]}"
-        };
-
-        var brandRow = view
-            .Descendants()
-            .Single(element => HasClass(element, "titlebar-brand-row"));
-        var titleBar = brandRow.Parent!;
-        Assert.Equal(
-            ["{Binding Shell.ProductName}", "{Binding Shell.TitleBarVersionText}"],
-            brandRow
-                .Descendants()
-                .Where(element => element.Name.LocalName == "TextBlock")
-                .Select(element => element.Attribute("Text")?.Value ?? "")
-                .ToArray());
-        Assert.DoesNotContain(
-            brandRow.Descendants(),
-            element => element.Name.LocalName == "Image");
-
-        var actionButtons = titleBar
-            .Descendants()
-            .Where(element =>
-                element.Name.LocalName == "Button"
-                && HasClass(element, "chrome"))
-            .ToArray();
-        Assert.Equal(expectedNames.Count, actionButtons.Length);
-
-        foreach (var (command, expectedName) in expectedNames)
-        {
-            var button = actionButtons
-                .Single(element =>
-                    element.Attribute("Command")?.Value == command);
-
+            var button = actionButtons.Single(e => e.Attribute("Command")?.Value == command);
             Assert.True(HasClass(button, "chrome"));
             Assert.Equal(expectedName, button.Attribute("ToolTip.Tip")?.Value);
-            Assert.Equal(
-                expectedName,
-                button.Attributes()
-                    .Single(attribute => attribute.Name.LocalName == "AutomationProperties.Name")
-                    .Value);
+            Assert.Equal(expectedName, GetLocalAttribute(button, "AutomationProperties.Name"));
         }
 
-        var chrome = GetStyleSetters(styles, "Button.chrome");
-        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", chrome["Width"]);
-        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", chrome["Height"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Color.Chrome.Hover}",
-            GetStyleSetters(styles, "Button.chrome:pointerover")["Background"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Color.Danger}",
-            GetStyleSetters(styles, "Button.chrome.close:pointerover")["Background"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Color.Danger.Pressed}",
-            GetStyleSetters(styles, "Button.chrome.close:pressed")["Background"]);
-
-        var focus = GetStyleSetters(styles, "Button:focus-visible");
-        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}", focus["BorderBrush"]);
-        Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", focus["BorderThickness"]);
+        AssertStyleSetters(styles, "Button.chrome",
+            ("Width", "{StaticResource Launcher.Control.Height.Setting}"),
+            ("Height", "{StaticResource Launcher.Control.Height.Setting}"));
+        AssertStyleSetters(styles, "Button.chrome:pointerover", ("Background", "{StaticResource Launcher.Color.Chrome.Hover}"));
+        AssertStyleSetters(styles, "Button.chrome.close:pointerover", ("Background", "{StaticResource Launcher.Color.Danger}"));
+        AssertStyleSetters(styles, "Button.chrome.close:pressed", ("Background", "{StaticResource Launcher.Color.Danger.Pressed}"));
+        AssertStyleSetters(styles, "Button:focus-visible",
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
+            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
     }
 
     [Fact]
     public void MainWindow_DataTemplateRootBindings_UseTypedNamedElementSyntax()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var bindingValues = document
-            .Descendants()
-            .SelectMany(element => element.Attributes())
-            .Select(attribute => attribute.Value)
-            .Where(value => value.Contains("Root", StringComparison.Ordinal))
-            .ToArray();
+        var values = LoadPresentationXaml("Views/MainWindow.axaml").Descendants()
+            .SelectMany(e => e.Attributes()).Select(a => a.Value)
+            .Where(v => v.Contains("Root", StringComparison.Ordinal)).ToArray();
 
-        Assert.DoesNotContain(
-            bindingValues,
-            value => value.Contains("ElementName=Root", StringComparison.Ordinal));
-        Assert.Equal(
-            7,
-            bindingValues.Count(value =>
-                value.Contains(
-                    "#Root.((vm:MainWindowViewModel)DataContext).",
-                    StringComparison.Ordinal)));
+        Assert.DoesNotContain(values, v => v.Contains("ElementName=Root", StringComparison.Ordinal));
+        Assert.Equal(7, values.Count(v => v.Contains("#Root.((vm:MainWindowViewModel)DataContext).", StringComparison.Ordinal)));
     }
 
     [Fact]
     public void SharedLauncherStyles_AreApplicationScopedForSplitViews()
     {
-        const string sharedStylesSource =
-            "avares://Cafe.Launcher.UI/Views/MainWindow.Styles.axaml";
-        var application = XDocument.Load(TestRepository.FromHostRoot("App.axaml"));
-        var mainWindow = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-
-        Assert.Contains(
-            application.Descendants(),
-            element =>
-                element.Name.LocalName == "StyleInclude"
-                && element.Attribute("Source")?.Value == sharedStylesSource);
-        Assert.DoesNotContain(
-            mainWindow.Descendants(),
-            element =>
-                element.Name.LocalName == "StyleInclude"
-                && element.Attribute("Source")?.Value == sharedStylesSource);
+        const string source = "avares://Cafe.Launcher.UI/Views/MainWindow.Styles.axaml";
+        Assert.Contains(LoadHostXaml("App.axaml").Descendants(), e => e.Name.LocalName == "StyleInclude" && e.Attribute("Source")?.Value == source);
+        Assert.DoesNotContain(LoadPresentationXaml("Views/MainWindow.axaml").Descendants(), e => e.Name.LocalName == "StyleInclude" && e.Attribute("Source")?.Value == source);
     }
 
     [Fact]
     public void LauncherSettings_JsonProperties_AreExplicitNonGeneratedDeclarations()
     {
         var source = File.ReadAllText(TestRepository.FromCoreRoot("Models/LauncherSettings.cs"));
-
         Assert.DoesNotContain("[property:", source, StringComparison.Ordinal);
         Assert.DoesNotContain("[ObservableProperty]", source, StringComparison.Ordinal);
         Assert.Contains("public sealed class LauncherSettings", source, StringComparison.Ordinal);
@@ -349,12 +227,8 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void DebugResetDialogMembers_AreExplicitlyDeclared()
     {
-        var source = File.ReadAllText(TestRepository.FromPresentationRoot("ViewModels/DialogsViewModel.cs"));
-
-        Assert.Contains("public ConfirmationDialogViewModel DebugResetConfirm { get; }", source, StringComparison.Ordinal);
-
-        // 确认机制（可见性/文案/命令/顺序调用错误策略）由共享模块单点实现，
-        // 家族成员不再各自手写命令与事件。
+        Assert.Contains("public ConfirmationDialogViewModel DebugResetConfirm { get; }",
+            File.ReadAllText(TestRepository.FromPresentationRoot("ViewModels/DialogsViewModel.cs")), StringComparison.Ordinal);
         var module = File.ReadAllText(TestRepository.FromPresentationRoot("ViewModels/ConfirmationDialogViewModel.cs"));
         Assert.Contains("public IRelayCommand CancelCommand", module, StringComparison.Ordinal);
         Assert.Contains("public IAsyncRelayCommand ConfirmCommand", module, StringComparison.Ordinal);
@@ -363,14 +237,7 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void SplitViewDataTemplates_UseTypedRootBindings()
     {
-        string[] paths =
-        [
-            "Views/MainWindowDialogsOverlay.axaml",
-            "Views/MainWindowToastOverlay.axaml",
-            "Views/SettingsAppearanceSection.axaml"
-        ];
-
-        foreach (var path in paths)
+        foreach (var path in new[] { "Views/MainWindowDialogsOverlay.axaml", "Views/MainWindowToastOverlay.axaml", "Views/SettingsAppearanceSection.axaml" })
         {
             var markup = File.ReadAllText(TestRepository.FromPresentationRoot(path));
             Assert.DoesNotContain("DataContext.", markup, StringComparison.Ordinal);
@@ -381,456 +248,226 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void MainWindow_SemanticContractClasses_HaveDeclaredStyleSelectors()
     {
-        var selectors = new[]
-        {
-            "Views/MainWindow.Styles.axaml",
-            "Views/Styles/RemoteContent.axaml"
-        }
-            .Select(path => XDocument.Load(TestRepository.FromPresentationRoot(path)))
-            .SelectMany(document => document.Descendants())
-            .Where(element => element.Name.LocalName == "Style")
-            .Select(element => element.Attribute("Selector")?.Value ?? "")
-            .ToArray();
-        string[] semanticClasses =
-        [
-            "news-row",
-            "news-viewport",
-            "operation-actions",
-            "operation-layout",
-            "operation-status",
-            "primary-operation",
-            "secondary-operation"
-        ];
+        var selectors = new[] { "Views/MainWindow.Styles.axaml", "Views/Styles/RemoteContent.axaml" }
+            .Select(LoadPresentationXaml).SelectMany(d => d.Descendants())
+            .Where(e => e.Name.LocalName == "Style").Select(e => e.Attribute("Selector")?.Value ?? "").ToArray();
 
-        foreach (var semanticClass in semanticClasses)
-        {
-            Assert.Contains(
-                selectors,
-                selector => Regex.IsMatch(
-                    selector,
-                    $@"\.{Regex.Escape(semanticClass)}(?:[^A-Za-z0-9_-]|$)",
-                    RegexOptions.CultureInvariant));
-        }
+        foreach (var cls in new[] { "news-row", "news-viewport", "operation-actions", "operation-layout", "operation-status", "primary-operation", "secondary-operation" })
+            Assert.Contains(selectors, s => Regex.IsMatch(s, $@"\.{Regex.Escape(cls)}(?:[^A-Za-z0-9_-]|$)", RegexOptions.CultureInvariant));
     }
 
     [Fact]
     public void MainWindow_RemoteContent_UsesIndependentCardsWithOuterVerticalScroll()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var remoteSurface = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Border"
-                && HasClass(element, "remote-surface"));
-        var layoutHost = remoteSurface
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "ScrollViewer"
-                && HasClass(element, "remote-content-layout-host"));
-        var cards = layoutHost
-            .Descendants()
-            .Where(element =>
-                element.Name.LocalName == "Border"
-                && HasClass(element, "remote-content-card"))
-            .ToArray();
+        var doc = LoadPresentationXaml("Views/MainWindow.axaml");
+        var remoteSurface = FindSingle(doc, "Border", "remote-surface");
+        var layoutHost = FindSingle(remoteSurface, "ScrollViewer", "remote-content-layout-host");
+        var cards = layoutHost.Descendants().Where(e => e.Name.LocalName == "Border" && HasClass(e, "remote-content-card")).ToArray();
 
-        Assert.DoesNotContain(remoteSurface.Attributes(), attribute =>
-            attribute.Name.LocalName == "Classes"
-            && attribute.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Contains("surface", StringComparer.Ordinal));
+        Assert.False(HasClass(remoteSurface, "surface"));
         Assert.Equal(2, cards.Length);
-        Assert.All(
-            new[] { "notice-card", "news-card" },
-            cardClass => Assert.Single(cards, card => HasClass(card, cardClass)));
+        Assert.All(new[] { "notice-card", "news-card" }, c => Assert.Single(cards, card => HasClass(card, c)));
         Assert.DoesNotContain(cards, card => HasClass(card, "social-media-card"));
-        var bannerStage = layoutHost
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Grid"
-                && HasClass(element, "banner-stage"));
-        Assert.DoesNotContain(bannerStage.Ancestors(), element => HasClass(element, "remote-content-card"));
 
-        var layoutStack = layoutHost.Elements().Single(element => element.Name.LocalName == "StackPanel");
-        Assert.DoesNotContain(layoutStack.Elements(), element => element.Name.LocalName == "ScrollViewer");
+        var bannerStage = FindSingle(layoutHost, "Grid", "banner-stage");
+        Assert.DoesNotContain(bannerStage.Ancestors(), e => HasClass(e, "remote-content-card"));
+        Assert.DoesNotContain(layoutHost.Elements().Single(e => e.Name.LocalName == "StackPanel").Elements(), e => e.Name.LocalName == "ScrollViewer");
 
-        var newsViewport = cards
-            .Single(card => HasClass(card, "news-card"))
-            .Descendants()
-            .Single(element => HasClass(element, "news-viewport"));
-        var newsCard = cards.Single(card => HasClass(card, "news-card"));
-        var nestedScrollViewers = layoutHost
-            .Descendants()
-            .Where(element => element.Name.LocalName == "ScrollViewer")
-            .ToArray();
-        Assert.Single(nestedScrollViewers);
-        Assert.Single(nestedScrollViewers, element => HasClass(element, "news-viewport"));
-        Assert.Contains(newsCard.Descendants(), element => element == nestedScrollViewers.Single(e => HasClass(e, "news-viewport")));
-        Assert.Equal("Auto", newsViewport.Attribute("VerticalScrollBarVisibility")?.Value);
-        Assert.Equal("Disabled", newsViewport.Attribute("HorizontalScrollBarVisibility")?.Value);
+        var newsCard = cards.Single(c => HasClass(c, "news-card"));
+        var nestedScrollViewers = layoutHost.Descendants().Where(e => e.Name.LocalName == "ScrollViewer").ToArray();
+        var newsViewport = Assert.Single(nestedScrollViewers);
+        Assert.True(HasClass(newsViewport, "news-viewport"));
+        Assert.Contains(newsCard.Descendants(), e => e == newsViewport);
+        AssertAttributes(newsViewport, ("VerticalScrollBarVisibility", "Auto"), ("HorizontalScrollBarVisibility", "Disabled"));
 
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        var cardStyle = GetStyleSetters(styles, "Border.remote-content-card");
-        Assert.Equal("{DynamicResource Launcher.Color.Panel.Background}", cardStyle["Background"]);
-        Assert.Equal("{StaticResource Launcher.Radius.Sm}", cardStyle["CornerRadius"]);
-        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Md}", cardStyle["Padding"]);
-        var layoutHostStyle = GetStyleSetters(styles, "ScrollViewer.remote-content-layout-host");
-        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Md}", layoutHostStyle["Padding"]);
-        Assert.Equal("Auto", layoutHostStyle["VerticalScrollBarVisibility"]);
-        Assert.Equal("Disabled", layoutHostStyle["HorizontalScrollBarVisibility"]);
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        AssertStyleSetters(styles, "Border.remote-content-card",
+            ("Background", "{DynamicResource Launcher.Color.Panel.Background}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Md}"));
+        AssertStyleSetters(styles, "ScrollViewer.remote-content-layout-host",
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Md}"),
+            ("VerticalScrollBarVisibility", "Auto"),
+            ("HorizontalScrollBarVisibility", "Disabled"));
     }
 
     [Fact]
     public void MainWindow_RemoteContentLoadError_CarriesTheCardBackground()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var errorCard = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Border"
-                && HasClass(element, "remote-content-load-error"));
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        var errorStyle = GetStyleSetters(styles, "Border.remote-content-load-error");
+        var errorCard = FindSingle(LoadPresentationXaml("Views/MainWindow.axaml"), "Border", "remote-content-load-error");
+        AssertStyleSetters(LoadPresentationXaml("Views/MainWindow.Styles.axaml"), "Border.remote-content-load-error",
+            ("Background", "{DynamicResource Launcher.Color.Panel.Background}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"));
 
-        // 失败态替代整块内容区，必须与 remote-content-card 同底同圆角，
-        // 否则加载失败时透出壁纸，呈现为无背景的悬空错误文字。
-        Assert.Equal("{DynamicResource Launcher.Color.Panel.Background}", errorStyle["Background"]);
-        Assert.Equal("{StaticResource Launcher.Radius.Sm}", errorStyle["CornerRadius"]);
-
-        // 文案指引"刷新重试"，卡片必须就地给出重试动作，而不是让用户去别处找刷新按钮。
-        var retryButton = errorCard
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Button"
-                && element.Attribute("Command")?.Value == "{Binding RefreshCommand}");
-        Assert.Equal("{Binding Shell.I18n[retry]}", retryButton.Attribute("AutomationProperties.Name")?.Value);
-        Assert.Single(
-            retryButton.Descendants(),
-            icon => icon.Name.LocalName == "MaterialIcon"
-                && icon.Attribute("Kind")?.Value == "Refresh");
+        var retryButton = errorCard.Descendants().Single(e => e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding RefreshCommand}");
+        AssertAttributes(retryButton, ("AutomationProperties.Name", "{Binding Shell.I18n[retry]}"));
+        Assert.Single(retryButton.Descendants(), icon => icon.Name.LocalName == "MaterialIcon" && icon.Attribute("Kind")?.Value == "Refresh");
     }
 
     [Fact]
     public void MainWindow_NewsTabs_UseNativeSelectionAndScrollableReadableRows()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var newsCard = document
-            .Descendants()
-            .Single(element => HasClass(element, "news-card"));
-        var tabs = newsCard
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "TabControl"
-                && HasClass(element, "news-tabs"));
-        var viewport = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "ScrollViewer"
-                && HasClass(element, "news-viewport"));
-        var newsList = viewport.Elements().Single(element => element.Name.LocalName == "ItemsControl");
-        var itemsPanel = newsList
-            .Elements()
-            .Single(element => element.Name.LocalName == "ItemsControl.ItemsPanel")
-            .Descendants()
-            .Where(element => element.Name.LocalName == "StackPanel")
-            .Single();
-        var rowButton = newsList.Descendants().Single(element =>
-            element.Name.LocalName == "Button"
-            && HasClass(element, "news-row"));
-        var rowBorder = rowButton.Elements().Single(element => element.Name.LocalName == "Border");
-        var title = rowButton.Descendants().Single(element =>
-            element.Name.LocalName == "TextBlock"
-            && element.Attribute("Text")?.Value == "{Binding Title}");
-            var date = rowButton.Descendants().Single(element =>
-            element.Name.LocalName == "TextBlock"
-                && element.Attribute("Text")?.Value == "{Binding Subtitle}");
+        var doc = LoadPresentationXaml("Views/MainWindow.axaml");
+        var newsCard = doc.Descendants().Single(e => HasClass(e, "news-card"));
+        var tabs = FindSingle(newsCard, "TabControl", "news-tabs");
+        var viewport = FindSingle(doc, "ScrollViewer", "news-viewport");
+        var newsList = viewport.Elements().Single(e => e.Name.LocalName == "ItemsControl");
+        var itemsPanel = FindSingle(newsList.Elements().Single(e => e.Name.LocalName == "ItemsControl.ItemsPanel"), "StackPanel");
+        var rowButton = FindSingle(newsList, "Button", "news-row");
+        var rowBorder = rowButton.Elements().Single(e => e.Name.LocalName == "Border");
+        var title = rowButton.Descendants().Single(e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Title}");
+        var date = rowButton.Descendants().Single(e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Subtitle}");
 
-        Assert.Equal("{Binding RemoteContent.NewsCategories}", tabs.Attribute("ItemsSource")?.Value);
-        Assert.Equal(
-            "{Binding RemoteContent.SelectedNewsCategory, Mode=TwoWay}",
-            tabs.Attribute("SelectedItem")?.Value);
-        Assert.Equal("{x:Null}", tabs.Attribute("PageTransition")?.Value);
-        var remoteStyles = XDocument.Load(TestRepository.FromPresentationRoot("Views/Styles/RemoteContent.axaml"));
-        var tabControlTheme = remoteStyles
-            .Descendants()
-            .Single(element => element.Name.LocalName == "ControlTheme"
-                && element.Attributes().Any(attribute => attribute.Name.LocalName == "Key"
-                    && attribute.Value == "Launcher.RemoteContent.NewsTabControlTheme"));
-        var tabHeaderScrollViewer = tabControlTheme
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "ScrollViewer"
-                && element.Attribute("Classes") is null);
-        Assert.Equal("Auto", tabHeaderScrollViewer.Attribute("HorizontalScrollBarVisibility")?.Value);
-        Assert.Equal("Disabled", tabHeaderScrollViewer.Attribute("VerticalScrollBarVisibility")?.Value);
-        var tabItemTheme = remoteStyles
-            .Descendants()
-            .Single(element => element.Name.LocalName == "ControlTheme"
-                && element.Attributes().Any(attribute => attribute.Name.LocalName == "Key"
-                    && attribute.Value == "Launcher.RemoteContent.NewsTabItemTheme"));
-        Assert.Equal("TabItem", tabItemTheme.Attribute("TargetType")?.Value);
-        Assert.Equal("{StaticResource {x:Type TabItem}}", tabItemTheme.Attribute("BasedOn")?.Value);
-        Assert.Contains(
-            tabItemTheme.Elements(),
-            element =>
-                element.Name.LocalName == "Style"
-                && element.Attribute("Selector")?.Value == "^:selected");
-        var tabTheme = tabControlTheme;
-        var tabItemsPanel = tabTheme
-            .Descendants()
-            .Single(element => element.Name.LocalName == "StackPanel");
-        Assert.Equal("Horizontal", tabItemsPanel.Attribute("Orientation")?.Value);
-        Assert.Equal("{StaticResource Launcher.Spacing.Xs}", tabItemsPanel.Attribute("Spacing")?.Value);
-        var tabItemSetters = tabItemTheme
-            .Elements()
-            .Where(element => element.Name.LocalName == "Setter")
-            .ToDictionary(
-                element => element.Attribute("Property")?.Value ?? "",
-                element => element.Attribute("Value")?.Value ?? "",
-                StringComparer.Ordinal);
-        Assert.Equal("{StaticResource Launcher.Color.Transparent}", tabItemSetters["Background"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Color.Transparent}",
-            tabItemTheme
-                .Elements()
-                .Single(element => element.Name.LocalName == "Style" && element.Attribute("Selector")?.Value == "^:selected")
-                .Elements()
-                .Single(element => element.Name.LocalName == "Setter" && element.Attribute("Property")?.Value == "Background")
-                .Attribute("Value")?.Value);
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.Primary}",
-            tabItemTheme
-                .Elements()
-                .Single(element => element.Name.LocalName == "Style" && element.Attribute("Selector")?.Value == "^:selected /template/ Border#PART_SelectedPipe")
-                .Elements()
-                .Single(element => element.Name.LocalName == "Setter")
-                .Attribute("Value")?.Value);
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Tabs.Indicator.Margin}",
-            tabItemTheme
-                .Elements()
-                .Single(element => element.Name.LocalName == "Style" && element.Attribute("Selector")?.Value == "^[TabStripPlacement=Top] /template/ Border#PART_SelectedPipe")
-                .Elements()
-                .Single(element => element.Name.LocalName == "Setter")
-                .Attribute("Value")?.Value);
-        var appResources = XDocument.Load(TestRepository.FromHostRoot("App.axaml"));
-        var tabIndicatorMargin = appResources
-            .Descendants()
-            .Single(element => element.Name.LocalName == "Thickness"
-                && element.Attributes().Any(attribute =>
-                    attribute.Name.LocalName == "Key"
-                    && attribute.Value == "Launcher.Component.Tabs.Indicator.Margin"));
-        Assert.Equal("0,4,0,2", tabIndicatorMargin.Value);
-        var tabHeaderMargin = appResources
-            .Descendants()
-            .Single(element => element.Name.LocalName == "Thickness"
-                && element.Attributes().Any(attribute =>
-                    attribute.Name.LocalName == "Key"
-                    && attribute.Value == "Launcher.Component.Tabs.Header.Margin"));
-        Assert.Equal("0,0,0,4", tabHeaderMargin.Value);
-        Assert.DoesNotContain(newsCard.Descendants(), element =>
-            element.Name.LocalName == "TextBlock"
-            && element.Attribute("Text")?.Value == "{Binding Shell.I18n[news]}");
-        Assert.DoesNotContain(newsCard.Descendants(), element =>
-            element.Name.LocalName == "Button"
-            && HasClass(element, "news-tab"));
-        Assert.Null(viewport.Attribute("Height"));
-        Assert.Equal("{StaticResource Launcher.Layout.News.Viewport.Height}", viewport.Attribute("MaxHeight")?.Value);
-        Assert.Equal("Auto", viewport.Attribute("VerticalScrollBarVisibility")?.Value);
-        Assert.Equal("Disabled", viewport.Attribute("HorizontalScrollBarVisibility")?.Value);
-        Assert.Equal("StackPanel", itemsPanel.Name.LocalName);
-        Assert.Equal("{StaticResource Launcher.Spacing.Sm}", itemsPanel.Attribute("Spacing")?.Value);
-        Assert.Null(rowButton.Attribute("Height"));
-        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", rowButton.Attribute("MinHeight")?.Value);
+        AssertAttributes(tabs,
+            ("ItemsSource", "{Binding RemoteContent.NewsCategories}"),
+            ("SelectedItem", "{Binding RemoteContent.SelectedNewsCategory, Mode=TwoWay}"),
+            ("PageTransition", "{x:Null}"));
+
+        var remoteStyles = LoadPresentationXaml("Views/Styles/RemoteContent.axaml");
+        var tabControlTheme = remoteStyles.Descendants().Single(e => e.Name.LocalName == "ControlTheme" && GetLocalAttribute(e, "Key") == "Launcher.RemoteContent.NewsTabControlTheme");
+        var tabHeaderScroll = tabControlTheme.Descendants().Single(e => e.Name.LocalName == "ScrollViewer" && e.Attribute("Classes") is null);
+        AssertAttributes(tabHeaderScroll, ("HorizontalScrollBarVisibility", "Auto"), ("VerticalScrollBarVisibility", "Disabled"));
+        AssertAttributes(FindSingle(tabControlTheme, "StackPanel"), ("Orientation", "Horizontal"), ("Spacing", "{StaticResource Launcher.Spacing.Xs}"));
+
+        var tabItemTheme = remoteStyles.Descendants().Single(e => e.Name.LocalName == "ControlTheme" && GetLocalAttribute(e, "Key") == "Launcher.RemoteContent.NewsTabItemTheme");
+        AssertAttributes(tabItemTheme, ("TargetType", "TabItem"), ("BasedOn", "{StaticResource {x:Type TabItem}}"));
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}",
+            tabItemTheme.Elements().Single(e => e.Name.LocalName == "Setter" && e.Attribute("Property")?.Value == "Background").Attribute("Value")?.Value);
+
+        string TabItemStyleSetter(string selector, string? property = null) => tabItemTheme.Elements()
+            .Single(e => e.Name.LocalName == "Style" && e.Attribute("Selector")?.Value == selector).Elements()
+            .Single(e => e.Name.LocalName == "Setter" && (property is null || e.Attribute("Property")?.Value == property))
+            .Attribute("Value")!.Value;
+
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", TabItemStyleSetter("^:selected", "Background"));
+        Assert.Equal("{DynamicResource Launcher.Color.Primary}", TabItemStyleSetter("^:selected /template/ Border#PART_SelectedPipe"));
+        Assert.Equal("{StaticResource Launcher.Component.Tabs.Indicator.Margin}", TabItemStyleSetter("^[TabStripPlacement=Top] /template/ Border#PART_SelectedPipe"));
+
+        AssertResourceValues(LoadHostXaml("App.axaml"),
+            ("Launcher.Component.Tabs.Indicator.Margin", "0,4,0,2"),
+            ("Launcher.Component.Tabs.Header.Margin", "0,0,0,4"));
+
+        Assert.DoesNotContain(newsCard.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.I18n[news]}");
+        Assert.DoesNotContain(newsCard.Descendants(), e => e.Name.LocalName == "Button" && HasClass(e, "news-tab"));
+        AssertAttributes(viewport, ("Height", null), ("MaxHeight", "{StaticResource Launcher.Layout.News.Viewport.Height}"),
+            ("VerticalScrollBarVisibility", "Auto"), ("HorizontalScrollBarVisibility", "Disabled"));
+        AssertAttributes(itemsPanel, ("Spacing", "{StaticResource Launcher.Spacing.Sm}"));
+        AssertAttributes(rowButton, ("Height", null), ("MinHeight", "{StaticResource Launcher.Control.Height.Setting}"), ("ToolTip.Tip", "{Binding Title}"));
         Assert.True(HasClass(rowButton, "content-link"));
         Assert.True(HasClass(rowBorder, "content-row"));
         Assert.True(HasClass(rowBorder, "news-content-row"));
-        Assert.Equal("1", title.Attribute("MaxLines")?.Value);
-        Assert.Equal("NoWrap", title.Attribute("TextWrapping")?.Value);
-        Assert.Equal("CharacterEllipsis", title.Attribute("TextTrimming")?.Value);
-        Assert.Equal("{Binding Title}", rowButton.Attribute("ToolTip.Tip")?.Value);
-        Assert.Equal("Right", date.Attribute("HorizontalAlignment")?.Value);
-        Assert.Equal("Right", date.Attribute("TextAlignment")?.Value);
+        AssertAttributes(title, ("MaxLines", "1"), ("TextWrapping", "NoWrap"), ("TextTrimming", "CharacterEllipsis"));
+        AssertAttributes(date, ("HorizontalAlignment", "Right"), ("TextAlignment", "Right"));
 
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        var newsContentRow = GetStyleSetters(styles, "Border.content-row.news-content-row");
-        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Sm}", newsContentRow["Padding"]);
-        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.None}", newsContentRow["Margin"]);
+        AssertStyleSetters(LoadPresentationXaml("Views/MainWindow.Styles.axaml"), "Border.content-row.news-content-row",
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Sm}"),
+            ("Margin", "{StaticResource Launcher.Spacing.Thickness.None}"));
     }
 
     [Fact]
     public void MainWindow_CarouselNavigation_UsesTokenizedHitTargetsAndLocalizedNames()
     {
-        var view = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        Dictionary<string, string> expectedNames = new(StringComparer.Ordinal)
+        var view = LoadPresentationXaml("Views/MainWindow.axaml");
+        foreach (var (command, expectedName) in new[]
         {
-            ["{Binding RemoteContent.SelectPreviousBannerCommand}"] = "{Binding Shell.I18n[previousBanner]}",
-            ["{Binding RemoteContent.SelectNextBannerCommand}"] = "{Binding Shell.I18n[nextBanner]}"
-        };
-
-        foreach (var (command, expectedName) in expectedNames)
+            ("{Binding RemoteContent.SelectPreviousBannerCommand}", "{Binding Shell.I18n[previousBanner]}"),
+            ("{Binding RemoteContent.SelectNextBannerCommand}", "{Binding Shell.I18n[nextBanner]}")
+        })
         {
-            var button = view
-                .Descendants()
-                .Single(element =>
-                    element.Name.LocalName == "Button"
-                    && element.Attribute("Command")?.Value == command);
-            var icon = button.Elements().Single(element => element.Name.LocalName == "MaterialIcon");
-
+            var button = view.Descendants().Single(e => e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == command);
+            var icon = button.Elements().Single(e => e.Name.LocalName == "MaterialIcon");
             Assert.True(HasClass(button, "carousel-navigation"));
             Assert.Equal(expectedName, button.Attribute("ToolTip.Tip")?.Value);
-            Assert.Equal(
-                expectedName,
-                button.Attributes()
-                    .Single(attribute => attribute.Name.LocalName == "AutomationProperties.Name")
-                    .Value);
-            Assert.Equal("{StaticResource Launcher.Icon.Xxl}", icon.Attribute("Width")?.Value);
-            Assert.Equal("{StaticResource Launcher.Icon.Xxl}", icon.Attribute("Height")?.Value);
+            Assert.Equal(expectedName, GetLocalAttribute(button, "AutomationProperties.Name"));
+            AssertAttributes(icon, ("Width", "{StaticResource Launcher.Icon.Xxl}"), ("Height", "{StaticResource Launcher.Icon.Xxl}"));
         }
 
-        var navigation = GetStyleSetters(styles, "Button.icon-button.carousel-navigation");
-        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", navigation["Width"]);
-        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", navigation["Height"]);
-        // 箭头压在壁纸上，hover/pressed 反馈走 chrome 态层，
-        // 图标前景保持 OnChrome 豁免（spec §7）。
-        Assert.Equal(
-            "{StaticResource Launcher.Color.Chrome.Hover}",
-            GetStyleSetters(styles, "Button.icon-button.carousel-navigation:pointerover")["Background"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Color.Chrome.Pressed}",
-            GetStyleSetters(styles, "Button.icon-button.carousel-navigation:pressed")["Background"]);
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        AssertStyleSetters(styles, "Button.icon-button.carousel-navigation",
+            ("Width", "{StaticResource Launcher.Control.Height.Setting}"),
+            ("Height", "{StaticResource Launcher.Control.Height.Setting}"));
+        AssertStyleSetters(styles, "Button.icon-button.carousel-navigation:pointerover", ("Background", "{StaticResource Launcher.Color.Chrome.Hover}"));
+        AssertStyleSetters(styles, "Button.icon-button.carousel-navigation:pressed", ("Background", "{StaticResource Launcher.Color.Chrome.Pressed}"));
     }
 
     [Fact]
     public void MainWindow_CarouselControls_OverlayNavigationWithoutPageText()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var bannerStage = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Grid"
-                && HasClass(element, "banner-stage"));
-        var bannerFrame = bannerStage.Parent!;
-        Assert.Equal("Border", bannerFrame.Name.LocalName);
-        Assert.True(HasClass(bannerFrame, "banner-frame"));
-        var navigationButtons = bannerStage.Descendants().Where(element =>
-            element.Name.LocalName == "Button"
-            && HasClass(element, "carousel-navigation"))
-            .ToArray();
-        var dots = bannerStage.Descendants().Where(element =>
-            element.Name.LocalName == "Border"
-            && HasClass(element, "banner-dot"))
-            .ToArray();
-        var bannerLink = bannerStage.Descendants().Single(element =>
-            element.Name.LocalName == "Button"
-            && HasClass(element, "banner-link"));
+        var doc = LoadPresentationXaml("Views/MainWindow.axaml");
+        var stage = FindSingle(doc, "Grid", "banner-stage");
+        Assert.Equal("Border", stage.Parent!.Name.LocalName);
+        Assert.True(HasClass(stage.Parent, "banner-frame"));
 
-        Assert.DoesNotContain(
-            bannerStage.Descendants(),
-            element => HasClass(element, "banner-page-indicator"));
-        var edgeGradients = bannerStage.Descendants().Where(element =>
-            element.Name.LocalName == "Border"
-            && HasClass(element, "banner-edge-gradient"))
-            .ToArray();
-        Assert.Equal(
-            "{Binding #Root.((vm:MainWindowViewModel)DataContext).Shell.I18n[banner]}",
-            bannerLink.Attribute("AutomationProperties.Name")?.Value);
-        Assert.Equal(2, navigationButtons.Length);
+        var navButtons = stage.Descendants().Where(e => e.Name.LocalName == "Button" && HasClass(e, "carousel-navigation")).ToArray();
+        var edgeGradients = stage.Descendants().Where(e => e.Name.LocalName == "Border" && HasClass(e, "banner-edge-gradient")).ToArray();
+        var dots = stage.Descendants().Where(e => e.Name.LocalName == "Border" && HasClass(e, "banner-dot")).ToArray();
+
+        AssertAttributes(FindSingle(stage, "Button", "banner-link"),
+            ("AutomationProperties.Name", "{Binding #Root.((vm:MainWindowViewModel)DataContext).Shell.I18n[banner]}"));
+        Assert.DoesNotContain(stage.Descendants(), e => HasClass(e, "banner-page-indicator"));
+        Assert.Equal(2, navButtons.Length);
         Assert.Equal(2, edgeGradients.Length);
-        Assert.All(
-            edgeGradients,
-            gradient => Assert.Contains("banner-edge-gradient", gradient.Attribute("Classes")?.Value, StringComparison.Ordinal));
-        Assert.All(navigationButtons, button =>
+        Assert.All(navButtons, b =>
         {
-            Assert.Equal("{Binding RemoteContent.HasMultipleBanners}", button.Attribute("IsEnabled")?.Value);
-            Assert.NotNull(button.Attribute("ToolTip.Tip"));
-            Assert.NotNull(button.Attribute("AutomationProperties.Name"));
+            AssertAttributes(b, ("IsEnabled", "{Binding RemoteContent.HasMultipleBanners}"));
+            Assert.NotNull(b.Attribute("ToolTip.Tip"));
+            Assert.NotNull(b.Attribute("AutomationProperties.Name"));
         });
         Assert.NotEmpty(dots);
-        Assert.DoesNotContain(
-            bannerStage.Descendants(),
-            element => element.Name.LocalName == "Button" && HasClass(element, "dot"));
-        Assert.DoesNotContain(
-            bannerStage.Descendants(),
-            element => element.Attributes().Any(attribute =>
-                attribute.Value.Contains("SelectBannerCommand", StringComparison.Ordinal)));
-        var bannerIndicators = bannerStage.Descendants().Single(element =>
-            element.Name.LocalName == "Grid" && HasClass(element, "banner-indicators"));
-        Assert.Equal("False", bannerIndicators.Attribute("IsHitTestVisible")?.Value);
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Banner.Indicator.Margin}",
-            bannerIndicators.Attribute("Margin")?.Value);
-        Assert.DoesNotContain(
-            document.Descendants(),
-            element => element.Attributes().Any(attribute =>
-                attribute.Value.Contains("ToggleCarouselLoop", StringComparison.Ordinal)
-                || attribute.Value.Contains("CarouselPause", StringComparison.Ordinal)));
+        Assert.DoesNotContain(stage.Descendants(), e => e.Name.LocalName == "Button" && HasClass(e, "dot"));
+        Assert.DoesNotContain(stage.Descendants(), e => e.Attributes().Any(a => a.Value.Contains("SelectBannerCommand", StringComparison.Ordinal)));
+        AssertAttributes(FindSingle(stage, "Grid", "banner-indicators"),
+            ("IsHitTestVisible", "False"),
+            ("Margin", "{StaticResource Launcher.Component.Banner.Indicator.Margin}"));
+        Assert.DoesNotContain(doc.Descendants(), e => e.Attributes().Any(a =>
+            a.Value.Contains("ToggleCarouselLoop", StringComparison.Ordinal) || a.Value.Contains("CarouselPause", StringComparison.Ordinal)));
 
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        var bannerLinkStyle = GetStyleSetters(styles, "Button.banner-link");
-        Assert.Equal("{StaticResource Launcher.Color.Transparent}", bannerLinkStyle["Background"]);
-        Assert.DoesNotContain(
-            styles.Descendants(),
-            element => element.Name.LocalName == "Style"
-                && element.Attribute("Selector")?.Value is "Button.banner-link:pointerover" or "Button.banner-link:pressed");
-        var bannerFrameStyle = GetStyleSetters(styles, "Border.banner-frame");
-        Assert.Equal("{StaticResource Launcher.Radius.Sm}", bannerFrameStyle["CornerRadius"]);
-        Assert.Equal("True", bannerFrameStyle["ClipToBounds"]);
-        var bannerControl = GetStyleSetters(styles, "Button.banner-control");
-        Assert.Equal("{StaticResource Launcher.Color.Transparent}", bannerControl["Background"]);
-        Assert.Equal("{StaticResource Launcher.Text.OnChrome}", bannerControl["Foreground"]);
-        Assert.Equal("0", bannerControl["Opacity"]);
-        Assert.Equal("False", bannerControl["IsHitTestVisible"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Spacing.Thickness.Sm}",
-            GetStyleSetters(styles, "Button.banner-control.carousel-navigation")["Margin"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Layout.Banner.EdgeGradient.Width}",
-            GetStyleSetters(styles, "Border.banner-edge-gradient")["Width"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Radius.Sm}",
-            GetStyleSetters(styles, "Border.banner-edge-gradient")["CornerRadius"]);
-        Assert.Equal("0", GetStyleSetters(styles, "Border.banner-edge-gradient")["Opacity"]);
-        Assert.Equal(
-            "1",
-            GetStyleSetters(styles, "Grid.banner-stage.active > Border.banner-edge-gradient")["Opacity"]);
-        var remoteContentStyles = XDocument.Load(TestRepository.FromPresentationRoot("Views/Styles/RemoteContent.axaml"));
-        var bannerDots = GetStyleSetters(remoteContentStyles, "Border.banner-dot");
-        Assert.Equal("{DynamicResource Launcher.Color.Carousel.Dot.Inactive}", bannerDots["Background"]);
-        Assert.Equal("{StaticResource Launcher.Spacing.Xs}", bannerDots["Width"]);
-        Assert.Equal("{StaticResource Launcher.Spacing.Xs}", bannerDots["Height"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Banner.Indicator.CornerRadius}",
-            bannerDots["CornerRadius"]);
-        var activeBannerDot = GetStyleSetters(remoteContentStyles, "Border.banner-dot.active");
-        Assert.Equal("{DynamicResource Launcher.Color.Carousel.Dot.Active}", activeBannerDot["Background"]);
-        Assert.Equal("{StaticResource Launcher.Spacing.Md}", activeBannerDot["Width"]);
-        Assert.Equal("1", GetStyleSetters(styles, "Grid.banner-stage.active > Button.banner-control")["Opacity"]);
-        Assert.Equal("True", GetStyleSetters(styles, "Grid.banner-stage.active > Button.banner-control")["IsHitTestVisible"]);
-        Assert.Equal("True", GetStyleSetters(styles, "Grid.banner-stage.active > Grid.banner-control")["IsHitTestVisible"]);
-        Assert.Equal(
-            "{StaticResource Launcher.StateLayer.Disabled.Content}",
-            GetStyleSetters(styles, "Grid.banner-stage.active > Button.banner-control:disabled")["Opacity"]);
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var remoteStyles = LoadPresentationXaml("Views/Styles/RemoteContent.axaml");
+        AssertStyleSetters(styles, "Button.banner-link", ("Background", "{StaticResource Launcher.Color.Transparent}"));
+        Assert.DoesNotContain(styles.Descendants(), e =>
+            e.Name.LocalName == "Style" && e.Attribute("Selector")?.Value is "Button.banner-link:pointerover" or "Button.banner-link:pressed");
+        AssertStyleSetters(styles, "Border.banner-frame", ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"), ("ClipToBounds", "True"));
+        AssertStyleSetters(styles, "Button.banner-control",
+            ("Background", "{StaticResource Launcher.Color.Transparent}"),
+            ("Foreground", "{StaticResource Launcher.Text.OnChrome}"),
+            ("Opacity", "0"),
+            ("IsHitTestVisible", "False"));
+        AssertStyleSetters(styles, "Button.banner-control.carousel-navigation", ("Margin", "{StaticResource Launcher.Spacing.Thickness.Sm}"));
+        AssertStyleSetters(styles, "Border.banner-edge-gradient",
+            ("Width", "{StaticResource Launcher.Layout.Banner.EdgeGradient.Width}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
+            ("Opacity", "0"));
+        AssertStyleSetters(styles, "Grid.banner-stage.active > Border.banner-edge-gradient", ("Opacity", "1"));
+        AssertStyleSetters(remoteStyles, "Border.banner-dot",
+            ("Background", "{DynamicResource Launcher.Color.Carousel.Dot.Inactive}"),
+            ("Width", "{StaticResource Launcher.Spacing.Xs}"),
+            ("Height", "{StaticResource Launcher.Spacing.Xs}"),
+            ("CornerRadius", "{StaticResource Launcher.Component.Banner.Indicator.CornerRadius}"));
+        AssertStyleSetters(remoteStyles, "Border.banner-dot.active",
+            ("Background", "{DynamicResource Launcher.Color.Carousel.Dot.Active}"),
+            ("Width", "{StaticResource Launcher.Spacing.Md}"));
+        AssertStyleSetters(styles, "Grid.banner-stage.active > Button.banner-control", ("Opacity", "1"), ("IsHitTestVisible", "True"));
+        AssertStyleSetters(styles, "Grid.banner-stage.active > Grid.banner-control", ("IsHitTestVisible", "True"));
+        AssertStyleSetters(styles, "Grid.banner-stage.active > Button.banner-control:disabled", ("Opacity", "{StaticResource Launcher.StateLayer.Disabled.Content}"));
     }
 
     [Fact]
     public void MainWindow_IsResizableWithMinimumViewportConstraints()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var window = document.Root;
-
-        Assert.NotNull(window);
-        Assert.Equal("True", window.Attribute("CanResize")?.Value);
-        Assert.Equal("{StaticResource Launcher.Layout.Window.MinWidth}", window.Attribute("MinWidth")?.Value);
-        Assert.Equal("{StaticResource Launcher.Layout.Window.MinHeight}", window.Attribute("MinHeight")?.Value);
+        var window = Assert.IsType<XElement>(LoadPresentationXaml("Views/MainWindow.axaml").Root);
+        AssertAttributes(window,
+            ("CanResize", "True"),
+            ("MinWidth", "{StaticResource Launcher.Layout.Window.MinWidth}"),
+            ("MinHeight", "{StaticResource Launcher.Layout.Window.MinHeight}"));
     }
 
     [Fact]
     public void GameTaskDialog_PathDoesNotBindSettingsEditor()
     {
         var view = File.ReadAllText(TestRepository.FromPresentationRoot("Views/GameTaskDialog.axaml"));
-        Assert.Contains("Operations.InstallPathDraft", view, StringComparison.Ordinal);
         var card = File.ReadAllText(TestRepository.FromPresentationRoot("Views/GameTaskCard.axaml"));
+        Assert.Contains("Operations.InstallPathDraft", view, StringComparison.Ordinal);
         Assert.Contains("{Binding Operations.CompactTaskSummary}", card, StringComparison.Ordinal);
         Assert.DoesNotContain("ToggleTaskDetails", card, StringComparison.Ordinal);
         Assert.DoesNotContain("ScrollViewer", card, StringComparison.Ordinal);
@@ -841,60 +478,42 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void MainWindow_SocialActions_AddTopRightVerticalIconButtonsAndUseRemoteContentVisibilitySetting()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var actions = document.Descendants().Single(element =>
-            element.Name.LocalName == "StackPanel" && HasClass(element, "social-actions"));
-        var officialSiteButton = actions.Elements().Single(element =>
-            element.Name.LocalName == "Button" && HasClass(element, "official-site"));
-        var items = actions.Elements().Single(element => element.Name.LocalName == "ItemsControl");
-        var actionButton = items.Descendants().Single(element =>
-            element.Name.LocalName == "Button" && HasClass(element, "social-action"));
-        var layoutPanel = document.Descendants().Single(element =>
-            element.Name.LocalName == "Panel"
-            && element.Elements().Any(child => child.Name.LocalName == "Border" && HasClass(child, "remote-surface"))
-            && element.Elements().Any(child => child.Name.LocalName == "StackPanel" && HasClass(child, "social-actions")));
+        var doc = LoadPresentationXaml("Views/MainWindow.axaml");
+        var actions = FindSingle(doc, "StackPanel", "social-actions");
+        var official = actions.Elements().Single(e => e.Name.LocalName == "Button" && HasClass(e, "official-site"));
+        var items = actions.Elements().Single(e => e.Name.LocalName == "ItemsControl");
+        var actionButton = FindSingle(items, "Button", "social-action");
+        var layoutPanel = doc.Descendants().Single(e =>
+            e.Name.LocalName == "Panel"
+            && e.Elements().Any(c => c.Name.LocalName == "Border" && HasClass(c, "remote-surface"))
+            && e.Elements().Any(c => c.Name.LocalName == "StackPanel" && HasClass(c, "social-actions")));
 
-        Assert.Contains(layoutPanel.Elements(), element =>
-            element.Name.LocalName == "Border" && HasClass(element, "remote-surface"));
-        Assert.Equal("{Binding RemoteContent.HasRemoteContent}", items.Attribute("IsVisible")?.Value);
-        Assert.Equal("{Binding RemoteContent.SocialMediaItems}", items.Attribute("ItemsSource")?.Value);
-        Assert.Equal("Vertical", items.Descendants().Single(element => element.Name.LocalName == "StackPanel").Attribute("Orientation")?.Value);
+        Assert.Contains(layoutPanel.Elements(), e => e.Name.LocalName == "Border" && HasClass(e, "remote-surface"));
+        AssertAttributes(items, ("IsVisible", "{Binding RemoteContent.HasRemoteContent}"), ("ItemsSource", "{Binding RemoteContent.SocialMediaItems}"));
+        AssertAttributes(FindSingle(items, "StackPanel"), ("Orientation", "Vertical"));
         Assert.True(HasClass(actionButton, "social-chip"));
-        Assert.Equal("{Binding Title}", actionButton.Attribute("ToolTip.Tip")?.Value);
-        Assert.Equal("{Binding Title}", actionButton.Attribute("AutomationProperties.Name")?.Value);
-        Assert.DoesNotContain(actionButton.Descendants(), element => element.Name.LocalName == "TextBlock");
+        AssertAttributes(actionButton, ("ToolTip.Tip", "{Binding Title}"), ("AutomationProperties.Name", "{Binding Title}"));
+        Assert.DoesNotContain(actionButton.Descendants(), e => e.Name.LocalName == "TextBlock");
 
-        Assert.True(HasClass(officialSiteButton, "social-chip"));
-        Assert.True(HasClass(officialSiteButton, "social-action"));
-        Assert.Equal(
-            "{Binding RemoteContent.HasRemoteContent}",
-            officialSiteButton.Attribute("IsVisible")?.Value);
-        Assert.Equal(
-            "{Binding Shell.I18n[officialSite]}",
-            officialSiteButton.Attribute("ToolTip.Tip")?.Value);
-        Assert.Equal(
-            "{Binding Shell.I18n[officialSite]}",
-            officialSiteButton.Attribute("AutomationProperties.Name")?.Value);
-        Assert.Equal(
-            "{Binding WindowChrome.OpenOfficialSiteCommand}",
-            officialSiteButton.Attribute("Command")?.Value);
-        Assert.DoesNotContain(officialSiteButton.Descendants(), element => element.Name.LocalName == "TextBlock");
-        Assert.Equal("Web",
-            officialSiteButton.Descendants().Single(element => element.Name.LocalName == "MaterialIcon").Attribute("Kind")?.Value);
-        Assert.Equal(
-            "Button",
-            actions.Elements().First().Name.LocalName);
+        Assert.True(HasClass(official, "social-chip"));
+        Assert.True(HasClass(official, "social-action"));
+        AssertAttributes(official,
+            ("IsVisible", "{Binding RemoteContent.HasRemoteContent}"),
+            ("ToolTip.Tip", "{Binding Shell.I18n[officialSite]}"),
+            ("AutomationProperties.Name", "{Binding Shell.I18n[officialSite]}"),
+            ("Command", "{Binding WindowChrome.OpenOfficialSiteCommand}"));
+        Assert.DoesNotContain(official.Descendants(), e => e.Name.LocalName == "TextBlock");
+        Assert.Equal("Web", FindSingle(official, "MaterialIcon").Attribute("Kind")?.Value);
+        Assert.Equal("Button", actions.Elements().First().Name.LocalName);
         Assert.True(HasClass(actions.Elements().First(), "official-site"));
 
-        var mainStyles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        var remoteStyles = XDocument.Load(TestRepository.FromPresentationRoot("Views/Styles/RemoteContent.axaml"));
-        var actionsStyle = GetStyleSetters(mainStyles, "StackPanel.social-actions");
-        var actionButtonStyle = GetStyleSetters(remoteStyles, "Button.social-chip.social-action");
-        Assert.Equal("Right", actionsStyle["HorizontalAlignment"]);
-        Assert.Equal("Top", actionsStyle["VerticalAlignment"]);
-        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Xl}", actionsStyle["Margin"]);
-        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", actionButtonStyle["Width"]);
-        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", actionButtonStyle["Height"]);
-        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.None}", actionButtonStyle["Padding"]);
+        AssertStyleSetters(LoadPresentationXaml("Views/MainWindow.Styles.axaml"), "StackPanel.social-actions",
+            ("HorizontalAlignment", "Right"),
+            ("VerticalAlignment", "Top"),
+            ("Margin", "{StaticResource Launcher.Spacing.Thickness.Xl}"));
+        AssertStyleSetters(LoadPresentationXaml("Views/Styles/RemoteContent.axaml"), "Button.social-chip.social-action",
+            ("Width", "{StaticResource Launcher.Control.Height.Setting}"),
+            ("Height", "{StaticResource Launcher.Control.Height.Setting}"),
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.None}"));
     }
 }

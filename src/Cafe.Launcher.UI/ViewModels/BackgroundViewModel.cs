@@ -168,41 +168,18 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         ILauncherDiagnostics diagnostics,
         Action<LauncherSettings> wallpaperChanged,
         IWindowMetricsService? windowMetrics = null,
-        Func<string, CancellationToken, Task<IImage?>>? videoThumbnailLoader = null)
-        : this(
-            remoteImageStore,
-            diagnostics,
-            wallpaperChanged,
-            (path, targetPhysicalSize) => BackgroundImageDecoder.Decode(path, targetPhysicalSize),
-            isEggActive => LoadBundledBackground(diagnostics, isEggActive),
-            windowMetrics,
-            videoThumbnailLoader,
-            isDecemberEighthEasterEggActive: null)
-    {
-    }
-
-    /// <param name="imageLoader">
-    /// Receives the image path and the window physical-size snapshot to decode against;
-    /// implementations derive the constrained decode box from it (see
-    /// <see cref="BackgroundImageDecoder.GetTargetBox"/>). Passing the snapshot the load
-    /// decision was made on keeps <see cref="lastDecodeTarget"/> equal to the box the
-    /// bitmap was actually decoded for.
-    /// </param>
-    internal BackgroundViewModel(
-        IRemoteImageStore remoteImageStore,
-        ILauncherDiagnostics diagnostics,
-        Action<LauncherSettings> wallpaperChanged,
-        Func<string, PixelSize, IImage?> imageLoader,
-        Func<IImage?> bundledImageLoader,
-        IWindowMetricsService? windowMetrics = null,
         Func<string, CancellationToken, Task<IImage?>>? videoThumbnailLoader = null,
+        Func<string, PixelSize, IImage?>? imageLoader = null,
+        Func<IImage?>? bundledImageLoader = null,
         Func<bool>? isDecemberEighthEasterEggActive = null)
         : this(
             remoteImageStore,
             diagnostics,
             wallpaperChanged,
-            imageLoader,
-            _ => bundledImageLoader(),
+            imageLoader ?? ((path, targetPhysicalSize) => BackgroundImageDecoder.Decode(path, targetPhysicalSize)),
+            bundledImageLoader is not null
+                ? _ => bundledImageLoader()
+                : isEggActive => LoadBundledBackground(diagnostics, isEggActive),
             windowMetrics,
             videoThumbnailLoader,
             isDecemberEighthEasterEggActive)

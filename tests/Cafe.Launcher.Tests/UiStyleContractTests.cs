@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Xml;
 
 namespace Cafe.Launcher.Tests;
@@ -121,6 +122,71 @@ public sealed partial class UiStyleContractTests
                             : []))
             .ToList();
     }
+
+    private static readonly ConcurrentDictionary<string, XDocument> XamlCache = new(StringComparer.Ordinal);
+
+    private static XDocument LoadPresentationXaml(string relativePath) =>
+        XamlCache.GetOrAdd("ui:" + relativePath, _ => XDocument.Load(TestRepository.FromPresentationRoot(relativePath)));
+
+    private static XDocument LoadHostXaml(string relativePath) =>
+        XamlCache.GetOrAdd("host:" + relativePath, _ => XDocument.Load(TestRepository.FromHostRoot(relativePath)));
+
+    private static void AssertStyleSetters(
+        XDocument document,
+        string selector,
+        params (string Property, string? Expected)[] checks)
+    {
+        var setters = GetStyleSetters(document, selector);
+        foreach (var (property, expected) in checks)
+        {
+            if (expected is null)
+            {
+                Assert.DoesNotContain(property, setters.Keys);
+            }
+            else
+            {
+                Assert.Equal(expected, setters[property]);
+            }
+        }
+    }
+
+    private static void AssertAttributes(XElement element, params (string Name, string? Expected)[] checks)
+    {
+        foreach (var (name, expected) in checks)
+        {
+            if (expected is null)
+            {
+                Assert.Null(element.Attribute(name));
+            }
+            else
+            {
+                Assert.Equal(expected, element.Attribute(name)?.Value);
+            }
+        }
+    }
+
+    private static string GetResourceValue(XDocument document, string key) =>
+        document
+            .Descendants()
+            .Single(element => element.Attributes().Any(attribute =>
+                attribute.Name.LocalName == "Key" && attribute.Value == key))
+            .Value
+            .Trim();
+
+    private static void AssertResourceValues(XDocument document, params (string Key, string Expected)[] checks)
+    {
+        foreach (var (key, expected) in checks)
+            Assert.Equal(expected, GetResourceValue(document, key));
+    }
+
+    private static XElement FindSingle(XContainer container, string localName, string? className = null) =>
+        container.Descendants().Single(e => e.Name.LocalName == localName && (className is null || HasClass(e, className)));
+
+    private static XElement FindByName(XContainer container, string xamlName) =>
+        container.Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == xamlName));
+
+    private static string? GetLocalAttribute(XElement element, string localName) =>
+        element.Attributes().SingleOrDefault(a => a.Name.LocalName == localName)?.Value;
 
     private static bool HasClass(XElement element, string className) =>
         element.Attribute("Classes")?.Value
@@ -370,7 +436,7 @@ public sealed partial class UiStyleContractTests
                 element.Name.LocalName == "Style"
                 && element.Attribute("Selector")?.Value == selector);
         matchingStyle ??= StyleFiles
-            .Select(path => XDocument.Load(TestRepository.FromPresentationRoot(path)))
+            .Select(LoadPresentationXaml)
             .SelectMany(styleDocument => styleDocument.Descendants())
             .Single(element =>
                 element.Name.LocalName == "Style"

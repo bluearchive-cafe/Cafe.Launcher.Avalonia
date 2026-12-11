@@ -22,26 +22,14 @@
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsDownloadSource"
                                          IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Official}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[downloadSourceOfficial]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[downloadSourceOfficial]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[downloadSourceOfficial]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[downloadSourceOfficial]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsDownloadSource"
                                          IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Cafe}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[downloadSourceCafe]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[downloadSourceCafe]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[downloadSourceCafe]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[downloadSourceCafe]}"/>
                         </StackPanel>
                     </Border>
                 </controls:SettingRow.Action>

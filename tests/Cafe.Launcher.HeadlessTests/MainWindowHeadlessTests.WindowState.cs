@@ -6,6 +6,13 @@ namespace Cafe.Launcher.HeadlessTests;
 
 public sealed partial class MainWindowHeadlessTests
 {
+    private static SystemTrayService AttachTestTray(TestContext context)
+    {
+        var tray = new SystemTrayService(LauncherProfiles.Cafe, context.Window, new LocalizationService(), new TestTrayPlatform());
+        context.Window.SetSystemTray(tray);
+        return tray;
+    }
+
     [AvaloniaTheory]
     [InlineData("1.2.3")]
     [InlineData("1.2.3-beta.4")]
@@ -14,41 +21,24 @@ public sealed partial class MainWindowHeadlessTests
         using var context = CreateContext(configure: services => services.AddSingleton(
             new LauncherBuildIdentity(launcherVersion, "abc1234", "2026-11-01", "Debug")));
         context.Window.Width = context.Window.MinWidth;
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
+        context.ShowAndFlush();
 
-        var titleBar = context.Window.GetVisualDescendants()
-            .OfType<Grid>()
-            .Single(control => control.Name == "TitleBar");
-        var title = titleBar.GetVisualDescendants()
-            .OfType<TextBlock>()
-            .Single(control => control.Classes.Contains("titlebar-brand"));
-        var version = titleBar.GetVisualDescendants()
-            .OfType<TextBlock>()
-            .Single(control => control.Classes.Contains("titlebar-version"));
+        var titleBar = context.ByName<Grid>("TitleBar");
+        var title = titleBar.GetVisualDescendants().OfType<TextBlock>().Single(c => c.Classes.Contains("titlebar-brand"));
+        var version = titleBar.GetVisualDescendants().OfType<TextBlock>().Single(c => c.Classes.Contains("titlebar-version"));
         var badge = Assert.IsType<Border>(version.Parent);
-        var fill = Assert.IsAssignableFrom<ISolidColorBrush>(badge.Background);
-        Assert.True(fill.Color.A is > 0 and < byte.MaxValue);
+        Assert.True(Assert.IsAssignableFrom<ISolidColorBrush>(badge.Background).Color.A is > 0 and < byte.MaxValue);
         Assert.Equal(context.Window.FindResource("Launcher.Text.OnChrome.Muted"), version.Foreground);
         Assert.True(version.FontSize < title.FontSize);
 
-        foreach (var language in new[]
-        {
-            LauncherLanguages.English,
-            LauncherLanguages.SimplifiedChinese,
-            LauncherLanguages.TraditionalChinese,
-            LauncherLanguages.Japanese
-        })
+        foreach (var language in new[] { LauncherLanguages.English, LauncherLanguages.SimplifiedChinese, LauncherLanguages.TraditionalChinese, LauncherLanguages.Japanese })
         {
             context.ViewModel.Shell.ApplyLanguage(language, hasSnapshot: false);
-            Dispatcher.UIThread.RunJobs();
-
+            context.Flush();
             Assert.Equal($"v{launcherVersion}", version.Text);
             Assert.True(version.IsEffectivelyVisible);
             AssertControlInsideWindow(version, context.Window);
-            var titleRight = title.TranslatePoint(new Point(title.Bounds.Width, 0), titleBar)!.Value.X;
-            var versionLeft = version.TranslatePoint(default, titleBar)!.Value.X;
-            Assert.True(versionLeft > titleRight);
+            Assert.True(version.TranslatePoint(default, titleBar)!.Value.X > title.TranslatePoint(new Point(title.Bounds.Width, 0), titleBar)!.Value.X);
             Assert.True(context.Window.IsWithinTitleBar(version));
             Assert.False(MainWindow.IsInteractive(version));
             Assert.False(MainWindow.IsInteractive(badge));
@@ -59,43 +49,29 @@ public sealed partial class MainWindowHeadlessTests
     public void MainWindow_WhenShown_LoadsRealXamlAndOverlayBindings()
     {
         using var context = CreateContext();
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
+        context.ShowAndFlush();
 
-        var settingsOverlay = context.Window
-            .GetVisualDescendants()
-            .OfType<Grid>()
-            .Single(control => control.Classes.Contains("settings-overlay"));
+        var settingsOverlay = context.ByClass<Grid>("settings-overlay");
         Assert.False(settingsOverlay.IsVisible);
 
         context.ViewModel.WindowChrome.IsSettingsVisible = true;
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.True(settingsOverlay.IsVisible);
-        Assert.Single(context.Window.GetVisualDescendants().OfType<MainWindowSettingsOverlay>());
-        Assert.Single(context.Window.GetVisualDescendants().OfType<MainWindowDialogsOverlay>());
-        Assert.Single(context.Window.GetVisualDescendants().OfType<MainWindowToastOverlay>());
+        Assert.Single(context.All<MainWindowSettingsOverlay>());
+        Assert.Single(context.All<MainWindowDialogsOverlay>());
+        Assert.Single(context.All<MainWindowToastOverlay>());
     }
 
     [AvaloniaFact]
     public void MainWindow_TitleBarDragHitTesting_ExcludesInteractiveControlsAndNonTitleContent()
     {
         using var context = CreateContext();
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
+        context.ShowAndFlush();
 
-        var titleBar = context.Window.GetVisualDescendants()
-            .OfType<Grid>()
-            .Single(control => control.Name == "TitleBar");
-        var settingsButton = titleBar.GetVisualDescendants()
-            .OfType<Button>()
-            .Single(control => control.Classes.Contains("settings"));
-        var title = titleBar.GetVisualDescendants()
-            .OfType<TextBlock>()
-            .Single(control => control.Classes.Contains("titlebar-brand"));
-        var outsideTitleBar = context.Window.GetVisualDescendants()
-            .OfType<Grid>()
-            .Single(control => control.Classes.Contains("operation-layout"));
+        var titleBar = context.ByName<Grid>("TitleBar");
+        var settingsButton = titleBar.GetVisualDescendants().OfType<Button>().Single(c => c.Classes.Contains("settings"));
+        var title = titleBar.GetVisualDescendants().OfType<TextBlock>().Single(c => c.Classes.Contains("titlebar-brand"));
+        var outsideTitleBar = context.ByClass<Grid>("operation-layout");
 
         Assert.True(context.Window.IsWithinTitleBar(settingsButton));
         Assert.True(context.Window.IsWithinTitleBar(title));
@@ -104,34 +80,20 @@ public sealed partial class MainWindowHeadlessTests
         Assert.False(context.Window.IsWithinTitleBar(outsideTitleBar));
     }
 
-    /// <summary>
-    /// 标题栏是自绘的，拖动走 <c>OnPointerPressed</c> → <c>BeginMoveDrag</c>。触摸接触同样报
-    /// <c>IsLeftButtonPressed</c>，而同一窗口只有一个主指针：Win32 的 <c>BeginMoveDrag</c> 对
-    /// 非主指针**同步抛出** <c>InvalidOperationException</c>（Avalonia 12.1.3 把这个抛出从 Post
-    /// 回调里前移到了调用点），宿主的 dispatcher 策略会把它升级成致命崩溃——于是「第二根手指
-    /// 搭在标题栏上」会直接把启动器换成崩溃报告窗口。这里按多指接触钉住那条守卫。
-    /// </summary>
     [AvaloniaFact]
     public void MainWindow_TitleBarDrag_WithASecondTouchContact_DoesNotStartADrag()
     {
         using var context = CreateContext();
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        var titleBar = context.Window.GetVisualDescendants()
-            .OfType<Grid>()
-            .Single(control => control.Name == "TitleBar");
+        context.ShowAndFlush();
+        var titleBar = context.ByName<Grid>("TitleBar");
         var pressPoint = new Point(titleBar.Bounds.Width / 2, titleBar.Bounds.Height / 2);
 
         var firstContact = context.Window.TouchBegin(pressPoint);
         var secondContact = context.Window.TouchBegin(pressPoint);
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         context.Window.TouchEnd(secondContact, pressPoint);
         context.Window.TouchEnd(firstContact, pressPoint);
-        Dispatcher.UIThread.RunJobs();
-
-        // 报错即失败：修好之前这条在 Win32 上是 BeginMoveDrag 的同步抛出。
+        context.Flush();
         Assert.True(context.Window.IsVisible);
     }
 
@@ -139,30 +101,25 @@ public sealed partial class MainWindowHeadlessTests
     public void ConfigureViewModel_WiresAndUnwiresPlatformCapabilities()
     {
         var context = CreateContext();
-        var viewModel = context.ViewModel;
-
-        Assert.NotNull(viewModel.Settings.Appearance.GetBackgroundBitmapAsync);
-        Assert.NotNull(viewModel.Settings.PreviewAppearanceAsync);
-        Assert.NotNull(viewModel.Settings.SavedSettingsFollowThrough);
-        Assert.NotNull(viewModel.RemoteContent.OpenExternalUrlRequested);
+        var vm = context.ViewModel;
+        Assert.NotNull(vm.Settings.Appearance.GetBackgroundBitmapAsync);
+        Assert.NotNull(vm.Settings.PreviewAppearanceAsync);
+        Assert.NotNull(vm.Settings.SavedSettingsFollowThrough);
+        Assert.NotNull(vm.RemoteContent.OpenExternalUrlRequested);
 
         context.Dispose();
-
-        Assert.Null(viewModel.Settings.Appearance.GetBackgroundBitmapAsync);
-        Assert.Null(viewModel.Settings.PreviewAppearanceAsync);
-        Assert.Null(viewModel.Settings.SavedSettingsFollowThrough);
-        Assert.Null(viewModel.RemoteContent.OpenExternalUrlRequested);
+        Assert.Null(vm.Settings.Appearance.GetBackgroundBitmapAsync);
+        Assert.Null(vm.Settings.PreviewAppearanceAsync);
+        Assert.Null(vm.Settings.SavedSettingsFollowThrough);
+        Assert.Null(vm.RemoteContent.OpenExternalUrlRequested);
     }
 
     [AvaloniaFact]
     public void DebugEntry_VisibilityMatchesBuildConfiguration()
     {
         using var context = CreateContext();
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
-        var button = context.Window.GetVisualDescendants().OfType<Button>().Single(control =>
-            ReferenceEquals(control.Command, context.ViewModel.WindowChrome.OpenDebugPanelCommand));
-
+        context.ShowAndFlush();
+        var button = context.ByCommand(context.ViewModel.WindowChrome.OpenDebugPanelCommand);
 #if DEBUG
         Assert.True(button.IsEffectivelyVisible);
 #else
@@ -174,10 +131,8 @@ public sealed partial class MainWindowHeadlessTests
     public void DebugResetSettings_WhenRequested_ShowsConfirmationDialog()
     {
         using var context = CreateContext();
-
         context.ViewModel.Debug.ResetSettingsCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.True(context.ViewModel.Dialogs.DebugResetConfirm.IsVisible);
     }
 
@@ -187,36 +142,30 @@ public sealed partial class MainWindowHeadlessTests
     public void SettingsResetConfirmation_HasRoomForMessageAndActions(string language, double textScale)
     {
         using var context = CreateContext();
-        context.Window.Width = 1024;
-        context.Window.Height = 640;
+        context.SetSize(1024, 640);
         context.ViewModel.Shell.ApplyLanguage(language, hasSnapshot: false);
-        OpenSettings(context);
-        context.ViewModel.Settings.SelectedCategory = SettingsCategoryCodes.Advanced;
-        Dispatcher.UIThread.RunJobs();
+        OpenSettings(context, SettingsCategoryCodes.Advanced);
 
-        var resetButton = context.Window.GetVisualDescendants().OfType<Button>().Single(
-            button => ReferenceEquals(button.Command, context.ViewModel.Settings.RequestResetSettingsCommand));
+        var resetButton = context.ByCommand(context.ViewModel.Settings.RequestResetSettingsCommand);
         Assert.True(resetButton.IsEffectivelyVisible);
         resetButton.Command!.Execute(null);
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
-        var dialog = context.Window.GetVisualDescendants().OfType<ConfirmDialog>().Single(control => control.IsOpen);
+        var dialog = context.Single<ConfirmDialog>(c => c.IsOpen);
         using var typography = new TypographyScaleSnapshot(dialog, textScale);
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
 
         var surface = dialog.GetVisualDescendants().OfType<DialogSurface>().Single();
-        var message = surface.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("dialog-message"));
+        var message = surface.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("dialog-message"));
         var cancel = dialog.FindControl<Button>("SafeActionButton")!;
-        var messageBottom = message.TranslatePoint(new Point(0, message.Bounds.Height), surface);
-        var cancelTop = cancel.TranslatePoint(default, surface);
-        Assert.NotNull(messageBottom);
-        Assert.NotNull(cancelTop);
+        var messageBottom = message.TranslatePoint(new Point(0, message.Bounds.Height), surface)!.Value;
+        var cancelTop = cancel.TranslatePoint(default, surface)!.Value;
 
         Assert.Equal(440, surface.Bounds.Width);
-        Assert.True(cancelTop.Value.Y - messageBottom.Value.Y >= 24);
+        Assert.True(cancelTop.Y - messageBottom.Y >= 24);
         Assert.True(message.IsEffectivelyVisible);
         Assert.True(cancel.IsEffectivelyVisible);
-        Assert.True(cancelTop.Value.Y + cancel.Bounds.Height <= surface.Bounds.Height);
+        Assert.True(cancelTop.Y + cancel.Bounds.Height <= surface.Bounds.Height);
     }
 
     [AvaloniaTheory]
@@ -227,82 +176,70 @@ public sealed partial class MainWindowHeadlessTests
     public void ShortConfirmations_KeepActionsInsideSurfaceWithLargerText(string language)
     {
         using var context = CreateContext();
-        context.Window.Width = 1024;
-        context.Window.Height = 640;
+        context.SetSize(1024, 640);
         context.ViewModel.Shell.ApplyLanguage(language, hasSnapshot: false);
         context.Window.Show();
 
         var vm = context.ViewModel;
-        var confirmations = new (Action Show, Action Hide, double Width)[]
-        {
+        (Action Show, Action Hide, double Width)[] confirmations =
+        [
             (vm.Dialogs.ShowStopConfirm, () => vm.Dialogs.StopConfirm.IsVisible = false, 440),
             (vm.Dialogs.ShowDownloadRunningCloseConfirm, () => vm.Dialogs.DownloadRunningCloseConfirm.IsVisible = false, 540),
             (() => vm.Settings.IsUnsavedChangesVisible = true, () => vm.Settings.IsUnsavedChangesVisible = false, 440),
             (() => vm.ResourcePanel.DiscardChangesConfirm.Show(vm.Shell.I18n[LocalizationKeys.ResourcePanelUnsavedChangesMessage]),
                 () => vm.ResourcePanel.DiscardChangesConfirm.IsVisible = false, 440),
-            (() => vm.Dialogs.ShowSetupWizardExitConfirmCommand.Execute(null), () => vm.Dialogs.SetupWizardExitConfirm.IsVisible = false, 440),
-        };
+            (() => vm.Dialogs.ShowSetupWizardExitConfirmCommand.Execute(null), () => vm.Dialogs.SetupWizardExitConfirm.IsVisible = false, 440)
+        ];
 
         foreach (var (show, hide, width) in confirmations)
         {
             show();
-            Dispatcher.UIThread.RunJobs();
-
-            var dialog = context.Window.GetVisualDescendants().OfType<ConfirmDialog>().Single(control => control.IsOpen);
-            using (var typography = new TypographyScaleSnapshot(dialog, 1.5))
+            context.Flush();
+            var dialog = context.Single<ConfirmDialog>(c => c.IsOpen);
+            using (new TypographyScaleSnapshot(dialog, 1.5))
             {
-                Dispatcher.UIThread.RunJobs();
-
+                context.Flush();
                 var surface = dialog.GetVisualDescendants().OfType<DialogSurface>().Single();
                 var confirm = dialog.FindControl<Button>(dialog.IsDangerConfirm ? "DangerActionButton" : "PrimaryActionButton")!;
                 var cancel = dialog.FindControl<Button>("SafeActionButton")!;
-                var confirmStart = confirm.TranslatePoint(default, surface);
-                var cancelEnd = cancel.TranslatePoint(new Point(cancel.Bounds.Width, cancel.Bounds.Height), surface);
-                Assert.NotNull(confirmStart);
-                Assert.NotNull(cancelEnd);
+                var confirmStart = confirm.TranslatePoint(default, surface)!.Value;
+                var cancelEnd = cancel.TranslatePoint(new Point(cancel.Bounds.Width, cancel.Bounds.Height), surface)!.Value;
                 Assert.Equal(width, surface.Bounds.Width);
                 Assert.True(confirm.IsEffectivelyVisible);
                 Assert.True(cancel.IsEffectivelyVisible);
-                Assert.InRange(confirmStart.Value.X, 28, surface.Bounds.Width);
-                Assert.InRange(cancelEnd.Value.X, confirmStart.Value.X, surface.Bounds.Width - 28);
-                Assert.InRange(cancelEnd.Value.Y, 0, surface.Bounds.Height);
+                Assert.InRange(confirmStart.X, 28, surface.Bounds.Width);
+                Assert.InRange(cancelEnd.X, confirmStart.X, surface.Bounds.Width - 28);
+                Assert.InRange(cancelEnd.Y, 0, surface.Bounds.Height);
             }
-
             hide();
-            Dispatcher.UIThread.RunJobs();
+            context.Flush();
         }
     }
+
+    private static GameOperationPanelMode ParsePanelMode(string panelMode) => panelMode switch
+    {
+        "install" => GameOperationPanelMode.Install,
+        "progress" => GameOperationPanelMode.Progress,
+        "control" => GameOperationPanelMode.Control,
+        _ => throw new ArgumentOutOfRangeException(nameof(panelMode))
+    };
 
     [AvaloniaTheory]
     [InlineData("install")]
     [InlineData("progress")]
     [InlineData("control")]
-    public void MainWindow_AtMinimumWindowSize_RemoteContentDoesNotOverlapOperationPanel(
-        string panelMode)
+    public void MainWindow_AtMinimumWindowSize_RemoteContentDoesNotOverlapOperationPanel(string panelMode)
     {
         using var context = CreateContext();
-        context.Window.Width = 1024;
-        context.Window.Height = 640;
+        context.SetSize(1024, 640);
         context.ViewModel.RemoteContent.IsPanelVisible = true;
-        context.ViewModel.Operations.PanelMode = panelMode switch
-        {
-            "install" => GameOperationPanelMode.Install,
-            "progress" => GameOperationPanelMode.Progress,
-            "control" => GameOperationPanelMode.Control,
-            _ => throw new ArgumentOutOfRangeException(nameof(panelMode)),
-        };
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
+        context.ViewModel.Operations.PanelMode = ParsePanelMode(panelMode);
+        context.ShowAndFlush();
 
-        var remotePanel = context.Window.GetVisualDescendants().OfType<Border>()
-            .Single(control => control.Classes.Contains("remote-surface"));
-        // ADR-016：三种状态共享同一任务容器，底栏对遥测面板的让位约束对所有模式一致。
-        var operationPanel = context.Window.GetVisualDescendants().OfType<Border>()
-            .Single(control => control.Classes.Contains("operation-surface"));
-
+        var remotePanel = context.ByClass<Border>("remote-surface");
+        var operationPanel = context.ByClass<Border>("operation-surface");
         Assert.True(remotePanel.IsEffectivelyVisible);
-        Assert.True(
-            remotePanel.Bounds.Bottom <= operationPanel.Bounds.Top,
+        Assert.True(remotePanel.Bounds.Bottom <= operationPanel.Bounds.Top,
             $"Remote panel bottom {remotePanel.Bounds.Bottom} overlaps operation panel top {operationPanel.Bounds.Top}.");
     }
 
@@ -311,114 +248,72 @@ public sealed partial class MainWindowHeadlessTests
     [InlineData("progress", 1, 1)]
     [InlineData("control", 1, 1)]
     public void MainWindow_AtMinimumWindowSize_KeepsOperationActionsInsideWindow(
-        string panelMode,
-        int expectedActionCount,
-        int expectedPrimaryActionCount)
+        string panelMode, int expectedActionCount, int expectedPrimaryActionCount)
     {
         using var context = CreateContext();
         context.ViewModel.Settings.Editor.Current.StatusDetailMode = StatusDetailModes.Compact;
-        context.Window.Width = 1024;
-        context.Window.Height = 640;
-        context.ViewModel.Operations.PanelMode = panelMode switch
-        {
-            "install" => GameOperationPanelMode.Install,
-            "progress" => GameOperationPanelMode.Progress,
-            "control" => GameOperationPanelMode.Control,
-            _ => throw new ArgumentOutOfRangeException(nameof(panelMode)),
-        };
+        context.SetSize(1024, 640);
+        context.ViewModel.Operations.PanelMode = ParsePanelMode(panelMode);
         context.ViewModel.Operations.CanPauseOperation = panelMode == "progress";
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
+        context.ShowAndFlush();
 
-        var actions = context.Window
-            .GetVisualDescendants()
-            .OfType<Control>()
-            .Where(control =>
-                control.IsEffectivelyVisible
-                && (control.Classes.Contains("primary-operation")
-                    || control.Classes.Contains("secondary-operation")))
-            .ToArray();
-
+        var actions = context.All<Control>()
+            .Where(c => c.IsEffectivelyVisible && (c.Classes.Contains("primary-operation") || c.Classes.Contains("secondary-operation"))).ToArray();
         Assert.Equal(expectedActionCount, actions.Length);
-        Assert.Equal(
-            expectedPrimaryActionCount,
-            actions.Count(control => control.Classes.Contains("primary-operation")));
-        Assert.All(actions, control =>
-        {
-            Assert.True(control.IsEffectivelyVisible);
-            AssertControlInsideWindow(control, context.Window);
-        });
+        Assert.Equal(expectedPrimaryActionCount, actions.Count(c => c.Classes.Contains("primary-operation")));
+        Assert.All(actions, c => { Assert.True(c.IsEffectivelyVisible); AssertControlInsideWindow(c, context.Window); });
     }
 
     [AvaloniaTheory]
     [InlineData(1300, 754)]
     [InlineData(1024, 640)]
-    public void MainWindow_InstallPanel_AtDefaultAndMinimumWindowSizes_KeepsPathAndActionsReachable(
-        double width,
-        double height)
+    public void MainWindow_InstallPanel_AtDefaultAndMinimumWindowSizes_KeepsPathAndActionsReachable(double width, double height)
     {
         using var context = CreateContext();
-        context.Window.Width = width;
-        context.Window.Height = height;
+        context.SetSize(width, height);
         context.ViewModel.Shell.IsBusy = false;
         context.ViewModel.Operations.ApplySnapshot(new LauncherStatusSnapshot
         { RuntimeState = LauncherRuntimeState.NotInstalled, LocalGame = new LocalInstallationState { GamePath = @"D:\Games\BlueArchive_JP" } });
         context.ViewModel.Operations.OpenInstallPreparationCommand.Execute(null);
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
-        var surface = context.Window.GetVisualDescendants().OfType<Cafe.Launcher.UI.Controls.DialogSurface>()
-            .Single(control => control.Name == "GameTaskSurface");
-        var path = surface.GetVisualDescendants().OfType<TextBox>()
-            .Single(control => control.IsEffectivelyVisible && control.Text == context.ViewModel.Operations.TaskPath);
+        context.ShowAndFlush();
+
+        var surface = context.ByName<DialogSurface>("GameTaskSurface");
+        var path = surface.GetVisualDescendants().OfType<TextBox>().Single(c => c.IsEffectivelyVisible && c.Text == context.ViewModel.Operations.TaskPath);
         AssertControlInsideWindow(path, context.Window);
-        var actions = surface.GetVisualDescendants().OfType<Button>().Where(control => control.IsEffectivelyVisible).ToArray();
+        var actions = surface.GetVisualDescendants().OfType<Button>().Where(c => c.IsEffectivelyVisible).ToArray();
         Assert.NotEmpty(actions);
-        Assert.All(actions, action => AssertControlInsideWindow(action, context.Window));
+        Assert.All(actions, a => AssertControlInsideWindow(a, context.Window));
     }
 
     [AvaloniaTheory]
     [InlineData(true, false, false)]
     [InlineData(false, false, true)]
     [InlineData(false, true, false)]
-    public void MainWindow_InstallButton_CombinesDiskSpaceCommandAndBusyBinding(
-        bool isBlockedByDiskSpace,
-        bool isBusy,
-        bool expectedEnabled)
+    public void MainWindow_InstallButton_CombinesDiskSpaceCommandAndBusyBinding(bool isBlockedByDiskSpace, bool isBusy, bool expectedEnabled)
     {
         using var context = CreateContext();
         context.ViewModel.Shell.IsBusy = false;
         context.ViewModel.Operations.ApplySnapshot(new LauncherStatusSnapshot
-        {
-            RuntimeState = LauncherRuntimeState.NotInstalled,
-            LocalGame = new LocalInstallationState { GamePath = @"D:\Games\BlueArchive_JP" }
-        });
+        { RuntimeState = LauncherRuntimeState.NotInstalled, LocalGame = new LocalInstallationState { GamePath = @"D:\Games\BlueArchive_JP" } });
         context.ViewModel.Operations.OpenInstallPreparationCommand.Execute(null);
         context.ViewModel.Shell.IsInstallBlockedByDiskSpace = isBlockedByDiskSpace;
         context.ViewModel.Shell.IsBusy = isBusy;
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
-        var installButton = context.Window.GetVisualDescendants().OfType<Button>()
-            .Single(button => ReferenceEquals(button.Command, context.ViewModel.Operations.ConfirmInstallCommand));
-        Assert.Equal(expectedEnabled, installButton.IsEffectivelyEnabled);
+        context.ShowAndFlush();
+
+        Assert.Equal(expectedEnabled, context.ByCommand(context.ViewModel.Operations.ConfirmInstallCommand).IsEffectivelyEnabled);
     }
 
     [AvaloniaFact]
     public void MainWindow_SettingsButtonHasBoundCommandAndAutomationName()
     {
         using var context = CreateContext();
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
-        var button = context.Window
-            .GetVisualDescendants()
-            .OfType<Button>()
-            .Single(control => control.Classes.Contains("settings"));
-
+        context.ShowAndFlush();
+        var button = context.ByClass<Button>("settings");
         Assert.Same(context.ViewModel.WindowChrome.ToggleSettingsCommand, button.Command);
         Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(button)));
 
         button.Command!.Execute(button.CommandParameter);
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.True(context.ViewModel.WindowChrome.IsSettingsVisible);
     }
 
@@ -427,37 +322,31 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = CreateContext();
         context.Window.Show();
-        context.ViewModel.Dialogs.DownloadRunningCloseConfirm.IsVisible = false;
-        context.ViewModel.Dialogs.StopConfirm.IsVisible = false;
-        context.ViewModel.Settings.IsUnsavedChangesVisible = false;
-        context.ViewModel.Dialogs.RepairConfirm.IsVisible = false;
-        context.ViewModel.Dialogs.ResourcePanelSourceConfirm.IsVisible = false;
-        context.ViewModel.Operations.Uninstall.CloseCommand.Execute(null);
-        context.ViewModel.Dialogs.IsNoticeDialogVisible = false;
-        context.ViewModel.ResourcePanel.IsResourcePanelVisible = false;
-        context.ViewModel.WindowChrome.IsSettingsVisible = true;
-        Dispatcher.UIThread.RunJobs();
+        var vm = context.ViewModel;
+        vm.Dialogs.DownloadRunningCloseConfirm.IsVisible = false;
+        vm.Dialogs.StopConfirm.IsVisible = false;
+        vm.Settings.IsUnsavedChangesVisible = false;
+        vm.Dialogs.RepairConfirm.IsVisible = false;
+        vm.Dialogs.ResourcePanelSourceConfirm.IsVisible = false;
+        vm.Operations.Uninstall.CloseCommand.Execute(null);
+        vm.Dialogs.IsNoticeDialogVisible = false;
+        vm.ResourcePanel.IsResourcePanelVisible = false;
+        vm.WindowChrome.IsSettingsVisible = true;
+        context.Flush();
 
-        var handled = context.ViewModel.TryHandleEscape();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.True(handled);
-        Assert.False(context.ViewModel.WindowChrome.IsSettingsVisible);
+        Assert.True(vm.TryHandleEscape());
+        context.Flush();
+        Assert.False(vm.WindowChrome.IsSettingsVisible);
     }
 
     [AvaloniaFact]
     public void MainWindow_CloseCommand_WhenConfiguredToMinimize_UsesWindowFallback()
     {
         using var context = CreateContext();
-        context.ViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings
-        {
-            CloseBehavior = CloseBehaviors.Minimize
-        });
+        context.ViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings { CloseBehavior = CloseBehaviors.Minimize });
         context.Window.Show();
-
         context.ViewModel.WindowChrome.CloseCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.Equal(WindowState.Minimized, context.Window.WindowState);
     }
 
@@ -466,16 +355,11 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = CreateContext();
         context.Window.Show();
-
         context.Window.ApplySavedWindowState(new LauncherSettings
         {
             RememberWindowPositionAndSize = true,
-            WindowPositionX = 120,
-            WindowPositionY = 240,
-            WindowWidth = 1200,
-            WindowHeight = 700
+            WindowPositionX = 120, WindowPositionY = 240, WindowWidth = 1200, WindowHeight = 700
         });
-
         Assert.Equal(new PixelPoint(120, 240), context.Window.Position);
         Assert.Equal(1200, context.Window.Width);
         Assert.Equal(700, context.Window.Height);
@@ -484,11 +368,7 @@ public sealed partial class MainWindowHeadlessTests
         var geometry = context.Window.TryCaptureGeometry();
         Assert.True(geometry.HasValue);
         geometry.Value.ApplyTo(captured);
-
-        Assert.Equal(120, captured.WindowPositionX);
-        Assert.Equal(240, captured.WindowPositionY);
-        Assert.Equal(1200, captured.WindowWidth);
-        Assert.Equal(700, captured.WindowHeight);
+        Assert.Equal((120, 240, 1200d, 700d), (captured.WindowPositionX, captured.WindowPositionY, captured.WindowWidth, captured.WindowHeight));
     }
 
     [AvaloniaFact]
@@ -496,27 +376,19 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = CreateContext();
         context.Window.Show();
-        var originalPosition = context.Window.Position;
-        var originalWidth = context.Window.Width;
-        var originalHeight = context.Window.Height;
+        var (origPos, origW, origH) = (context.Window.Position, context.Window.Width, context.Window.Height);
 
         context.Window.ApplySavedWindowState(new LauncherSettings
         {
             RememberWindowPositionAndSize = false,
-            WindowPositionX = 120,
-            WindowPositionY = 240,
-            WindowWidth = 1200,
-            WindowHeight = 700
+            WindowPositionX = 120, WindowPositionY = 240, WindowWidth = 1200, WindowHeight = 700
         });
-
         var captured = new LauncherSettings { RememberWindowPositionAndSize = false };
         var geometry = context.Window.TryCaptureGeometry();
         Assert.True(geometry.HasValue);
         geometry.Value.ApplyTo(captured);
 
-        Assert.Equal(originalPosition, context.Window.Position);
-        Assert.Equal(originalWidth, context.Window.Width);
-        Assert.Equal(originalHeight, context.Window.Height);
+        Assert.Equal((origPos, origW, origH), (context.Window.Position, context.Window.Width, context.Window.Height));
         Assert.Null(captured.WindowPositionX);
         Assert.Null(captured.WindowPositionY);
         Assert.Null(captured.WindowWidth);
@@ -527,20 +399,11 @@ public sealed partial class MainWindowHeadlessTests
     public void MainWindow_CloseCommand_WhenTrayIsConfigured_HidesWindow()
     {
         using var context = CreateContext();
-        context.ViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings
-        {
-            CloseBehavior = CloseBehaviors.Minimize
-        });
-        using var trayService = new SystemTrayService(LauncherProfiles.Cafe, 
-            context.Window,
-            new LocalizationService(),
-            new TestTrayPlatform());
-        context.Window.SetSystemTray(trayService);
+        context.ViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings { CloseBehavior = CloseBehaviors.Minimize });
+        using var tray = AttachTestTray(context);
         context.Window.Show();
-
         context.ViewModel.WindowChrome.CloseCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.False(context.Window.IsVisible);
         Assert.NotEqual(WindowState.Minimized, context.Window.WindowState);
     }
@@ -548,19 +411,11 @@ public sealed partial class MainWindowHeadlessTests
     [AvaloniaFact]
     public void MainWindow_LaunchMinimize_WhenTrayIsConfigured_HidesWindow()
     {
-        // The game-launch toast reports "minimized to tray", so this path must hide the
-        // window rather than leaving it on the taskbar.
         using var context = CreateContext();
-        using var trayService = new SystemTrayService(LauncherProfiles.Cafe, 
-            context.Window,
-            new LocalizationService(),
-            new TestTrayPlatform());
-        context.Window.SetSystemTray(trayService);
+        using var tray = AttachTestTray(context);
         context.Window.Show();
-
         ((IGameOperationJourneyHost)context.ViewModel.Operations).Present(new GameOperationPresentation.Window(GameOperationWindowAction.Minimize));
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.False(context.Window.IsVisible);
         Assert.NotEqual(WindowState.Minimized, context.Window.WindowState);
     }
@@ -568,42 +423,25 @@ public sealed partial class MainWindowHeadlessTests
     [AvaloniaFact]
     public void MainWindow_LaunchMinimize_WithoutTray_FallsBackToTaskbarMinimize()
     {
-        // A hidden window with no tray icon cannot be restored, so the fallback must stay.
         using var context = CreateContext();
         context.Window.Show();
-
         ((IGameOperationJourneyHost)context.ViewModel.Operations).Present(new GameOperationPresentation.Window(GameOperationWindowAction.Minimize));
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.Equal(WindowState.Minimized, context.Window.WindowState);
     }
 
     [AvaloniaFact]
     public void MainWindow_LaunchExit_WhenCloseBehaviorIsMinimize_ClosesInsteadOfHidingToTray()
     {
-        // The launch-exit path must not route through the close path: with CloseBehavior left on
-        // "minimize to tray", going through PerformClose would turn "exit after launch" into a
-        // silent tray hide. Closed fires on a real close and not on a tray Hide, so it separates
-        // the two outcomes where IsVisible alone cannot.
         using var context = CreateContext();
-        context.ViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings
-        {
-            CloseBehavior = CloseBehaviors.Minimize
-        });
-        using var trayService = new SystemTrayService(LauncherProfiles.Cafe, 
-            context.Window,
-            new LocalizationService(),
-            new TestTrayPlatform());
-        context.Window.SetSystemTray(trayService);
-        context.Window.Show();
-        Dispatcher.UIThread.RunJobs();
-
+        context.ViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings { CloseBehavior = CloseBehaviors.Minimize });
+        using var tray = AttachTestTray(context);
+        context.ShowAndFlush();
         var closed = false;
         context.Window.Closed += (_, _) => closed = true;
 
         ((IGameOperationJourneyHost)context.ViewModel.Operations).Present(new GameOperationPresentation.Window(GameOperationWindowAction.Exit));
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.True(closed);
         Assert.False(context.Window.IsVisible);
     }
@@ -611,19 +449,11 @@ public sealed partial class MainWindowHeadlessTests
     [AvaloniaFact]
     public void MainWindow_TitleBarMinimize_WhenTrayIsConfigured_StaysOnTaskbar()
     {
-        // The launch path hides to tray, but the title-bar minimize button still asks for a
-        // taskbar minimize — guard against the two paths being collapsed into one handler.
         using var context = CreateContext();
-        using var trayService = new SystemTrayService(LauncherProfiles.Cafe, 
-            context.Window,
-            new LocalizationService(),
-            new TestTrayPlatform());
-        context.Window.SetSystemTray(trayService);
+        using var tray = AttachTestTray(context);
         context.Window.Show();
-
         context.ViewModel.WindowChrome.MinimizeCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-
+        context.Flush();
         Assert.True(context.Window.IsVisible);
         Assert.Equal(WindowState.Minimized, context.Window.WindowState);
     }
@@ -633,14 +463,8 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = CreateContext();
         OpenSettings(context);
-
-        var isDirty = context.ViewModel.Settings.IsSettingsDirty;
-        var isUnsaved = context.ViewModel.Settings.IsUnsavedChangesVisible;
-
-        context.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
-        context.Window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
-        Dispatcher.UIThread.RunJobs();
-
+        var (isDirty, isUnsaved) = (context.ViewModel.Settings.IsSettingsDirty, context.ViewModel.Settings.IsUnsavedChangesVisible);
+        context.PressKey(Key.Escape, PhysicalKey.Escape);
         Assert.False(context.ViewModel.WindowChrome.IsSettingsVisible,
             $"IsDirty={isDirty} IsUnsaved={isUnsaved} IsVisible={context.ViewModel.WindowChrome.IsSettingsVisible}");
     }
@@ -653,12 +477,7 @@ public sealed partial class MainWindowHeadlessTests
         context.ViewModel.Settings.Editor.Current.Language = LauncherLanguages.Japanese;
         Assert.True(context.ViewModel.Settings.IsSettingsDirty);
 
-        context.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
-        context.Window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
-        Dispatcher.UIThread.RunJobs();
-
-        // ESC 不是「一律关闭」：有未保存改动的表面必须把关闭路由到确认，
-        // 设置层保持打开，等用户在确认框里选择。
+        context.PressKey(Key.Escape, PhysicalKey.Escape);
         Assert.True(context.ViewModel.WindowChrome.IsSettingsVisible);
         Assert.True(context.ViewModel.Settings.IsUnsavedChangesVisible);
     }
@@ -669,18 +488,12 @@ public sealed partial class MainWindowHeadlessTests
         using var context = CreateContext();
         context.Window.Show();
         ShowLogViewer(context);
-        var searchBox = context.Window.GetVisualDescendants()
-            .OfType<TextBox>()
-            .Single(box => box.Name == "LogSearchBox");
+        var searchBox = context.ByName<TextBox>("LogSearchBox");
         searchBox.Focus();
-        Dispatcher.UIThread.RunJobs();
+        context.Flush();
         Assert.True(searchBox.IsFocused);
 
-        context.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
-        context.Window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
-        Dispatcher.UIThread.RunJobs();
-
-        // 可编辑控件不吞 ESC：顶层模态仍收到关闭语义（输入框没有待提交的编辑状态）。
+        context.PressKey(Key.Escape, PhysicalKey.Escape);
         Assert.False(context.ViewModel.LogViewer.IsVisible);
     }
 
@@ -694,7 +507,6 @@ public sealed partial class MainWindowHeadlessTests
 
         first.ViewModel.WindowChrome.MinimizeCommand.Execute(null);
         Assert.Equal(WindowState.Normal, first.Window.WindowState);
-
         second.ViewModel.WindowChrome.MinimizeCommand.Execute(null);
         Assert.Equal(WindowState.Minimized, first.Window.WindowState);
     }

@@ -9,99 +9,53 @@ namespace Cafe.Launcher.Core.Models;
 
 public sealed class LauncherSettings : SettingsModel
 {
-    private string gamePath = "";
-    private string launchCheckMode = LaunchCheckModes.LocalManifest;
-    private string proxyMode = ProxyModes.Auto;
-    private string closeBehavior = CloseBehaviors.Minimize;
-    private string language = LauncherLanguages.Auto;
-    private string themeMode = ThemeModes.System;
-    private string motionMode = MotionModes.System;
-    private string themeColorMode = ThemeColorModes.Default;
-    private string themeColorExtractionAlgorithm = ThemeColorExtractionAlgorithms.CelebiScore;
-    private string themeColorVariant = ThemeColorVariants.TonalSpot;
-    private string neutralColorStrategy = NeutralColorStrategies.BrandBlue;
-    private string customThemeColor = LauncherConstants.DefaultThemeColor;
-    private List<string> themeColorPalette = [];
-    private int selectedThemeColorPaletteIndex;
-    private string downloadSpeedLimit = DownloadSpeedLimits.Unlimited;
-    private bool enableHttp2 = true;
-    private bool allowBlockedNetworkAddresses;
-    private bool enableStartupUpdateCheck = true;
-    private bool showRemoteContentCard = true;
-    private bool rememberWindowPositionAndSize;
-    private int? windowPositionX;
-    private int? windowPositionY;
-    private double? windowWidth;
-    private double? windowHeight;
-    private string patchUrlGroup = PatchUrlGroups.Official;
-    private string customBackgroundPath = "";
-    private string backgroundSource = BackgroundSources.Bundled;
-    private string backgroundFit = BackgroundFits.UniformToFill;
-    private string backgroundFillColor = "#FF000000";
-    private int backgroundVideoVolume;
-    private bool backgroundVideoMuted;
-    private string resourcePanelUid = "";
-    private string updateChannel = UpdateChannels.Stable;
-    private string logLevel =
-#if DEBUG
-        LogLevels.Verbose
-#else
-        LogLevels.Information
-#endif
-    ;
-    private string resourcePanelUidSource = ResourcePanelUidSources.Auto;
-    private GameRuntimeSettings gameRuntime = new();
-    private string afterLaunchBehavior = AfterLaunchBehaviors.Minimize;
-    private string statusDetailMode = StatusDetailModes.Compact;
-    private string acceptedAgreementVersion = "";
-
     [JsonPropertyName("gamePath")]
-    public string GamePath { get => gamePath; set => SetProperty(ref gamePath, value); }
+    public string GamePath { get; set => SetProperty(ref field, value); } = "";
 
     [JsonPropertyName("launchCheckMode")]
-    public string LaunchCheckMode { get => launchCheckMode; set => SetProperty(ref launchCheckMode, value); }
+    public string LaunchCheckMode { get; set => SetProperty(ref field, value); } = LaunchCheckModes.LocalManifest;
 
     [JsonPropertyName("proxyMode")]
-    public string ProxyMode { get => proxyMode; set => SetProperty(ref proxyMode, value); }
+    public string ProxyMode { get; set => SetProperty(ref field, value); } = ProxyModes.Auto;
 
     [JsonPropertyName("closeBehavior")]
-    public string CloseBehavior { get => closeBehavior; set => SetProperty(ref closeBehavior, value); }
+    public string CloseBehavior { get; set => SetProperty(ref field, value); } = CloseBehaviors.Minimize;
 
     [JsonPropertyName("language")]
-    public string Language { get => language; set => SetProperty(ref language, value); }
+    public string Language { get; set => SetProperty(ref field, value); } = LauncherLanguages.Auto;
 
     [JsonPropertyName("themeMode")]
-    public string ThemeMode { get => themeMode; set => SetProperty(ref themeMode, value); }
+    public string ThemeMode { get; set => SetProperty(ref field, value); } = ThemeModes.System;
 
     [JsonPropertyName("motionMode")]
-    public string MotionMode { get => motionMode; set => SetProperty(ref motionMode, value); }
+    public string MotionMode { get; set => SetProperty(ref field, value); } = MotionModes.System;
 
     [JsonPropertyName("themeColorMode")]
-    public string ThemeColorMode { get => themeColorMode; set => SetProperty(ref themeColorMode, value); }
+    public string ThemeColorMode { get; set => SetProperty(ref field, value); } = ThemeColorModes.Default;
 
     [JsonPropertyName("themeColorExtractionAlgorithm")]
-    public string ThemeColorExtractionAlgorithm { get => themeColorExtractionAlgorithm; set => SetProperty(ref themeColorExtractionAlgorithm, value); }
+    public string ThemeColorExtractionAlgorithm { get; set => SetProperty(ref field, value); } = ThemeColorExtractionAlgorithms.CelebiScore;
 
     [JsonPropertyName("themeColorVariant")]
-    public string ThemeColorVariant { get => themeColorVariant; set => SetProperty(ref themeColorVariant, value); }
+    public string ThemeColorVariant { get; set => SetProperty(ref field, value); } = ThemeColorVariants.TonalSpot;
 
     [JsonPropertyName("neutralColorStrategy")]
-    public string NeutralColorStrategy { get => neutralColorStrategy; set => SetProperty(ref neutralColorStrategy, value); }
+    public string NeutralColorStrategy { get; set => SetProperty(ref field, value); } = NeutralColorStrategies.BrandBlue;
 
     [JsonPropertyName("customThemeColor")]
-    public string CustomThemeColor { get => customThemeColor; set => SetProperty(ref customThemeColor, value); }
+    public string CustomThemeColor { get; set => SetProperty(ref field, value); } = LauncherConstants.DefaultThemeColor;
 
     [JsonPropertyName("themeColorPalette")]
-    public List<string> ThemeColorPalette { get => themeColorPalette; set => SetProperty(ref themeColorPalette, value); }
+    public List<string> ThemeColorPalette { get; set => SetProperty(ref field, value); } = [];
 
     [JsonPropertyName("selectedThemeColorPaletteIndex")]
-    public int SelectedThemeColorPaletteIndex { get => selectedThemeColorPaletteIndex; set => SetProperty(ref selectedThemeColorPaletteIndex, value); }
+    public int SelectedThemeColorPaletteIndex { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("downloadSpeedLimit")]
-    public string DownloadSpeedLimit { get => downloadSpeedLimit; set => SetProperty(ref downloadSpeedLimit, value); }
+    public string DownloadSpeedLimit { get; set => SetProperty(ref field, value); } = DownloadSpeedLimits.Unlimited;
 
     [JsonPropertyName("enableHttp2")]
-    public bool EnableHttp2 { get => enableHttp2; set => SetProperty(ref enableHttp2, value); }
+    public bool EnableHttp2 { get; set => SetProperty(ref field, value); } = true;
 
     /// <summary>
     /// 高级兼容开关：允许远程地址解析到本机或内网。hosts 型 GitHub 加速器（FastGithub、
@@ -110,79 +64,80 @@ public sealed class LauncherSettings : SettingsModel
     /// localhost 名字与字面地址的限制不变（ADR-060、AUD-SEC-008）。
     /// </summary>
     [JsonPropertyName("allowBlockedNetworkAddresses")]
-    public bool AllowBlockedNetworkAddresses { get => allowBlockedNetworkAddresses; set => SetProperty(ref allowBlockedNetworkAddresses, value); }
+    public bool AllowBlockedNetworkAddresses { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("enableStartupUpdateCheck")]
-    public bool EnableStartupUpdateCheck { get => enableStartupUpdateCheck; set => SetProperty(ref enableStartupUpdateCheck, value); }
+    public bool EnableStartupUpdateCheck { get; set => SetProperty(ref field, value); } = true;
 
     [JsonPropertyName("showRemoteContentCard")]
-    public bool ShowRemoteContentCard { get => showRemoteContentCard; set => SetProperty(ref showRemoteContentCard, value); }
+    public bool ShowRemoteContentCard { get; set => SetProperty(ref field, value); } = true;
 
     [JsonPropertyName("rememberWindowPositionAndSize")]
-    public bool RememberWindowPositionAndSize { get => rememberWindowPositionAndSize; set => SetProperty(ref rememberWindowPositionAndSize, value); }
+    public bool RememberWindowPositionAndSize { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("windowPositionX")]
-    public int? WindowPositionX { get => windowPositionX; set => SetProperty(ref windowPositionX, value); }
+    public int? WindowPositionX { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("windowPositionY")]
-    public int? WindowPositionY { get => windowPositionY; set => SetProperty(ref windowPositionY, value); }
+    public int? WindowPositionY { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("windowWidth")]
-    public double? WindowWidth { get => windowWidth; set => SetProperty(ref windowWidth, value); }
+    public double? WindowWidth { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("windowHeight")]
-    public double? WindowHeight { get => windowHeight; set => SetProperty(ref windowHeight, value); }
+    public double? WindowHeight { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("patchUrlGroup")]
-    public string PatchUrlGroup { get => patchUrlGroup; set => SetProperty(ref patchUrlGroup, value); }
+    public string PatchUrlGroup { get; set => SetProperty(ref field, value); } = PatchUrlGroups.Official;
 
     [JsonPropertyName("customBackgroundPath")]
-    public string CustomBackgroundPath { get => customBackgroundPath; set => SetProperty(ref customBackgroundPath, value); }
+    public string CustomBackgroundPath { get; set => SetProperty(ref field, value); } = "";
 
     [JsonPropertyName("backgroundSource")]
-    public string BackgroundSource { get => backgroundSource; set => SetProperty(ref backgroundSource, value); }
+    public string BackgroundSource { get; set => SetProperty(ref field, value); } = BackgroundSources.Bundled;
 
     [JsonPropertyName("backgroundFit")]
-    public string BackgroundFit { get => backgroundFit; set => SetProperty(ref backgroundFit, value); }
+    public string BackgroundFit { get; set => SetProperty(ref field, value); } = BackgroundFits.UniformToFill;
 
     [JsonPropertyName("backgroundFillColor")]
-    public string BackgroundFillColor { get => backgroundFillColor; set => SetProperty(ref backgroundFillColor, value); }
+    public string BackgroundFillColor { get; set => SetProperty(ref field, value); } = "#FF000000";
 
     [JsonPropertyName("backgroundVideoVolume")]
-    public int BackgroundVideoVolume { get => backgroundVideoVolume; set => SetProperty(ref backgroundVideoVolume, value); }
+    public int BackgroundVideoVolume { get; set => SetProperty(ref field, value); }
 
     /// <summary>Silences video playback while retaining the configured volume.</summary>
     [JsonPropertyName("backgroundVideoMuted")]
-    public bool BackgroundVideoMuted { get => backgroundVideoMuted; set => SetProperty(ref backgroundVideoMuted, value); }
+    public bool BackgroundVideoMuted { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("resourcePanelUid")]
-    public string ResourcePanelUid { get => resourcePanelUid; set => SetProperty(ref resourcePanelUid, value); }
+    public string ResourcePanelUid { get; set => SetProperty(ref field, value); } = "";
 
     [JsonPropertyName("updateChannel")]
-    public string UpdateChannel { get => updateChannel; set => SetProperty(ref updateChannel, value); }
+    public string UpdateChannel { get; set => SetProperty(ref field, value); } = UpdateChannels.Stable;
 
     [JsonPropertyName("logLevel")]
-    public string LogLevel { get => logLevel; set => SetProperty(ref logLevel, value); }
+    public string LogLevel { get; set => SetProperty(ref field, value); } =
+#if DEBUG
+        LogLevels.Verbose;
+#else
+        LogLevels.Information;
+#endif
 
     [JsonPropertyName("resourcePanelUidSource")]
-    public string ResourcePanelUidSource { get => resourcePanelUidSource; set => SetProperty(ref resourcePanelUidSource, value); }
+    public string ResourcePanelUidSource { get; set => SetProperty(ref field, value); } = ResourcePanelUidSources.Auto;
 
     [JsonPropertyName("gameRuntime")]
-    public GameRuntimeSettings GameRuntime { get => gameRuntime; set => SetProperty(ref gameRuntime, value); }
+    public GameRuntimeSettings GameRuntime { get; set => SetProperty(ref field, value); } = new();
 
     [JsonPropertyName("afterLaunchBehavior")]
-    public string AfterLaunchBehavior { get => afterLaunchBehavior; set => SetProperty(ref afterLaunchBehavior, value); }
+    public string AfterLaunchBehavior { get; set => SetProperty(ref field, value); } = AfterLaunchBehaviors.Minimize;
 
     [JsonPropertyName("statusDetailMode")]
-    public string StatusDetailMode { get => statusDetailMode; set => SetProperty(ref statusDetailMode, value); }
+    public string StatusDetailMode { get; set => SetProperty(ref field, value); } = StatusDetailModes.Compact;
 
     /// <summary>用户在设置向导中同意的协议版本；空值表示尚未同意。</summary>
     [JsonPropertyName("acceptedAgreementVersion")]
-    public string AcceptedAgreementVersion
-    {
-        get => acceptedAgreementVersion;
-        set => SetProperty(ref acceptedAgreementVersion, value);
-    }
+    public string AcceptedAgreementVersion { get; set => SetProperty(ref field, value); } = "";
 
     /// <summary>
     /// Deep-clones this settings object.

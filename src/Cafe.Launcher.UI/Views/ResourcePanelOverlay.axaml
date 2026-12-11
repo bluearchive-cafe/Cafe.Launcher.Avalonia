@@ -144,26 +144,14 @@
                                             <RadioButton Classes="segment-option"
                                                          GroupName="ResourcePanelUidSource"
                                                          IsChecked="{Binding ResourcePanel.SelectedResourcePanelUidSource, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:ResourcePanelUidSources.Auto}, Mode=TwoWay}"
-                                                         AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUidSourceAuto]}">
-                                                <StackPanel Classes="segment-content" Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}">
-                                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                                    <TextBlock Text="{Binding Shell.I18n[resourcePanelUidSourceAuto]}"/>
-                                                </StackPanel>
-                                            </RadioButton>
+                                                         Content="{Binding Shell.I18n[resourcePanelUidSourceAuto]}"
+                                                         AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUidSourceAuto]}"/>
                                             <Border Classes="segmented-divider"/>
                                             <RadioButton Classes="segment-option"
                                                          GroupName="ResourcePanelUidSource"
                                                          IsChecked="{Binding ResourcePanel.SelectedResourcePanelUidSource, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:ResourcePanelUidSources.Custom}, Mode=TwoWay}"
-                                                         AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUidSourceCustom]}">
-                                                <StackPanel Classes="segment-content" Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}">
-                                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                                    <TextBlock Text="{Binding Shell.I18n[resourcePanelUidSourceCustom]}"/>
-                                                </StackPanel>
-                                            </RadioButton>
+                                                         Content="{Binding Shell.I18n[resourcePanelUidSourceCustom]}"
+                                                         AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUidSourceCustom]}"/>
                                         </StackPanel>
                                     </Border>
                                 </Grid>

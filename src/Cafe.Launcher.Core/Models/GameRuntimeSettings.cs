@@ -5,27 +5,21 @@ namespace Cafe.Launcher.Core.Models;
 
 public sealed class GameRuntimeSettings : SettingsModel
 {
-    private string runner = GameRuntimeRunners.Auto;
-    private string? runnerPath;
-    private string? prefixPath;
-    private string? protonPath;
-    private bool enableMangoHud;
-
     [JsonPropertyName("runner")]
-    public string Runner { get => runner; set => SetProperty(ref runner, value); }
+    public string Runner { get; set => SetProperty(ref field, value); } = GameRuntimeRunners.Auto;
 
     [JsonPropertyName("runnerPath")]
-    public string? RunnerPath { get => runnerPath; set => SetProperty(ref runnerPath, value); }
+    public string? RunnerPath { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("prefixPath")]
-    public string? PrefixPath { get => prefixPath; set => SetProperty(ref prefixPath, value); }
+    public string? PrefixPath { get; set => SetProperty(ref field, value); }
 
     [JsonPropertyName("protonPath")]
-    public string? ProtonPath { get => protonPath; set => SetProperty(ref protonPath, value); }
+    public string? ProtonPath { get; set => SetProperty(ref field, value); }
 
     /// <summary>Enables the installed MangoHud Vulkan overlay for Linux compatibility launches.</summary>
     [JsonPropertyName("enableMangoHud")]
-    public bool EnableMangoHud { get => enableMangoHud; set => SetProperty(ref enableMangoHud, value); }
+    public bool EnableMangoHud { get; set => SetProperty(ref field, value); }
 
     public GameRuntimeSettings DeepClone() => new()
     {

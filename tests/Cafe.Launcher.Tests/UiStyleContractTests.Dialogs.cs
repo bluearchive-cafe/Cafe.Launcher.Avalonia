@@ -9,178 +9,134 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void UpdateProgressArea_UsesTopDividerAndShowsDownloadSpeed()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowDialogsOverlay.axaml"));
-        var divider = document.Descendants().Single(element =>
-            element.Name.LocalName == "Separator"
-            && element.Attribute("Classes")?.Value == "update-progress-divider");
-        var speed = document.Descendants().Single(element =>
-            element.Name.LocalName == "TextBlock"
-            && element.Attribute("Text")?.Value == "{Binding Dialogs.LauncherUpdate.DownloadSpeedText}");
+        var doc = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml");
+        var divider = FindSingle(doc, "Separator", "update-progress-divider");
+        var speed = doc.Descendants().Single(e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Dialogs.LauncherUpdate.DownloadSpeedText}");
 
-        Assert.Equal("{Binding Dialogs.LauncherUpdate.IsApplying}", divider.Attribute("IsVisible")?.Value);
-        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.None}", divider.Attribute("Margin")?.Value);
-        Assert.Equal("{DynamicResource Launcher.Color.Outline}", divider.Attribute("Background")?.Value);
-        Assert.Equal("{Binding Dialogs.LauncherUpdate.IsDownloading}", speed.Attribute("IsVisible")?.Value);
+        AssertAttributes(divider,
+            ("IsVisible", "{Binding Dialogs.LauncherUpdate.IsApplying}"),
+            ("Margin", "{StaticResource Launcher.Spacing.Thickness.None}"),
+            ("Background", "{DynamicResource Launcher.Color.Outline}"));
+        AssertAttributes(speed, ("IsVisible", "{Binding Dialogs.LauncherUpdate.IsDownloading}"));
     }
 
     [Fact]
     public void DialogAlert_LeftAccentBar_IsNotClippedByARoundedCorner()
     {
-        // 警示卡只有左侧 3px 强调边：起始两角必须是平角，否则圆弧把强调边两端切圆。
-        // 两处绑定一起钉住——厚度退回「四边等宽」或圆角退回对称档都会让这个形态消失。
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        var alert = GetStyleSetters(styles, "Border.dialog-alert");
-
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Dialog.Alert.BorderThickness}",
-            alert["BorderThickness"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Dialog.Alert.CornerRadius}",
-            alert["CornerRadius"]);
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        AssertStyleSetters(styles, "Border.dialog-alert",
+            ("BorderThickness", "{StaticResource Launcher.Component.Dialog.Alert.BorderThickness}"),
+            ("CornerRadius", "{StaticResource Launcher.Component.Dialog.Alert.CornerRadius}"));
     }
 
     [Fact]
     public void UpdateReleaseNotesPreview_UsesGfmCompatibleParserProfile()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowDialogsOverlay.axaml"));
+        var doc = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml");
         XNamespace controls = "using:Cafe.Launcher.UI.Controls";
-
-        Assert.Single(document.Descendants(controls + "RemoteMarkdownView"));
+        Assert.Single(doc.Descendants(controls + "RemoteMarkdownView"));
 
         var styles = File.ReadAllText(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        Assert.Contains("controls|RemoteMarkdownView", styles, StringComparison.Ordinal);
-        Assert.Contains("{DynamicResource Launcher.Text.Primary}", styles, StringComparison.Ordinal);
-        Assert.Contains("{DynamicResource Launcher.Color.Content.Row}", styles, StringComparison.Ordinal);
-        Assert.Contains("{DynamicResource Launcher.Color.Card.Border}", styles, StringComparison.Ordinal);
+        foreach (var expected in new[]
+        {
+            "controls|RemoteMarkdownView",
+            "{DynamicResource Launcher.Text.Primary}",
+            "{DynamicResource Launcher.Color.Content.Row}",
+            "{DynamicResource Launcher.Color.Card.Border}"
+        })
+        {
+            Assert.Contains(expected, styles, StringComparison.Ordinal);
+        }
 
-        var app = File.ReadAllText(TestRepository.FromHostRoot("App.axaml"));
-        Assert.Contains("avares://MarkView.Avalonia/Themes/MarkdownTheme.axaml", app, StringComparison.Ordinal);
+        Assert.Contains(
+            "avares://MarkView.Avalonia/Themes/MarkdownTheme.axaml",
+            File.ReadAllText(TestRepository.FromHostRoot("App.axaml")),
+            StringComparison.Ordinal);
     }
 
     [Fact]
     public void OverlayOrder_IsBaseThenSettingsThenDialogsThenToast()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.axaml"));
-        var all = document.Descendants().ToList();
+        var doc = LoadPresentationXaml("Views/MainWindow.axaml");
+        var all = doc.Descendants().ToList();
+        var overlays = new[] { "MainWindowSettingsOverlay", "MainWindowDebugOverlay", "MainWindowLogViewerOverlay", "MainWindowDialogsOverlay", "MainWindowToastOverlay" }
+            .Select(name => FindSingle(doc, name))
+            .ToArray();
 
-        XElement Overlay(string name) =>
-            document.Descendants().Single(element => element.Name.LocalName == name);
+        for (var i = 0; i < overlays.Length - 1; i++)
+            Assert.True(all.IndexOf(overlays[i]) < all.IndexOf(overlays[i + 1]));
 
-        var settings = Overlay("MainWindowSettingsOverlay");
-        var logViewer = Overlay("MainWindowLogViewerOverlay");
-        var debug = Overlay("MainWindowDebugOverlay");
-        var dialogs = Overlay("MainWindowDialogsOverlay");
-        var toast = Overlay("MainWindowToastOverlay");
-
-        Assert.True(all.IndexOf(settings) < all.IndexOf(debug));
-        Assert.True(all.IndexOf(debug) < all.IndexOf(logViewer));
-        Assert.True(all.IndexOf(logViewer) < all.IndexOf(dialogs));
-        Assert.True(all.IndexOf(dialogs) < all.IndexOf(toast));
-
-        // 顶层覆盖层是 ShellRoot 的直接子元素：ZIndex 必须写在它们身上，
-        // 写在 UserControl 内部根 Grid 上不会影响兄弟顺序。
-        Assert.Equal(
-            "{x:Static constants:LauncherConstants.ZIndexSettings}",
-            settings.Attribute("ZIndex")?.Value);
-        Assert.Equal(
-            "{x:Static constants:LauncherConstants.ZIndexDialog}",
-            dialogs.Attribute("ZIndex")?.Value);
-        Assert.Equal(
-            "{x:Static constants:LauncherConstants.ZIndexToast}",
-            toast.Attribute("ZIndex")?.Value);
+        AssertAttributes(overlays[0], ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexSettings}"));
+        AssertAttributes(overlays[3], ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexDialog}"));
+        AssertAttributes(overlays[4], ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexToast}"));
     }
 
     [Fact]
     public void DialogLayer_DeclaresLayerZIndexOnEachSurfaceNotInStyles()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowDialogsOverlay.axaml"));
-        const string dialogZIndex = "{x:Static constants:LauncherConstants.ZIndexDialog}";
-        const string wizardZIndex = "{x:Static constants:LauncherConstants.ZIndexSetupWizard}";
-        const string wizardConfirmationZIndex =
-            "{x:Static constants:LauncherConstants.ZIndexSetupWizardConfirmation}";
+        var doc = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml");
+        AssertAttributes(FindSingle(doc, "SetupWizardOverlay"), ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexSetupWizard}"));
 
-        var wizard = document.Descendants()
-            .Single(element => element.Name.LocalName == "SetupWizardOverlay");
-        Assert.Equal(wizardZIndex, wizard.Attribute("ZIndex")?.Value);
+        var exitConfirmation = doc.Descendants().Single(e =>
+            e.Name.LocalName == "ConfirmDialog" && e.Attribute("IsOpen")?.Value == "{Binding Dialogs.SetupWizardExitConfirm.IsVisible}");
+        AssertAttributes(exitConfirmation, ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexSetupWizardConfirmation}"));
 
-        var exitConfirmation = document.Descendants()
-            .Single(element =>
-                element.Name.LocalName == "ConfirmDialog"
-                && element.Attribute("IsOpen")?.Value == "{Binding Dialogs.SetupWizardExitConfirm.IsVisible}");
-        Assert.Equal(wizardConfirmationZIndex, exitConfirmation.Attribute("ZIndex")?.Value);
-
-        // 直接 Grid 形式的对话框与 UserControl 形式的对话框同层，
-        // 否则声明顺序会悄悄决定谁盖住谁。
-        var dialogSurfaces = document.Descendants()
-            .Where(element => !ReferenceEquals(element, exitConfirmation))
-            .Where(element =>
-                element.Name.LocalName is "ConfirmDialog" or "UninstallDialog" or "ResourcePanelOverlay"
-                || (element.Name.LocalName == "Grid" && HasClass(element, "dialog-overlay")))
+        var dialogSurfaces = doc.Descendants()
+            .Where(e => !ReferenceEquals(e, exitConfirmation))
+            .Where(e => e.Name.LocalName is "ConfirmDialog" or "UninstallDialog" or "ResourcePanelOverlay"
+                || (e.Name.LocalName == "Grid" && HasClass(e, "dialog-overlay")))
             .ToArray();
 
         Assert.NotEmpty(dialogSurfaces);
-        Assert.All(dialogSurfaces, element =>
-            Assert.Equal(dialogZIndex, element.Attribute("ZIndex")?.Value));
+        Assert.All(dialogSurfaces, e => AssertAttributes(e, ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexDialog}")));
     }
 
     [Fact]
     public void SecondaryOverlays_CriticalActionsExposeLocalizedAutomationNames()
     {
-        Dictionary<string, Dictionary<string, string>> expectedActions = new(StringComparer.Ordinal)
-        {
-            ["Views/ResourcePanelOverlay.axaml"] = new(StringComparer.Ordinal)
-            {
-                // 头带 ✕ 迁入模板后经 CloseAutomationName 传递，不再出现在文件中。
-                ["{Binding ResourcePanel.SaveManualResourcePanelUidCommand}"] = "{Binding Shell.I18n[resourcePanelSaveUid]}",
-                ["{Binding ResourcePanel.CancelEditResourcePanelUidCommand}"] = "{Binding Shell.I18n[cancel]}",
-                ["{Binding ResourcePanel.BeginEditResourcePanelUidCommand}"] = "{Binding Shell.I18n[resourcePanelChangeUid]}",
-                ["{Binding ResourcePanel.RefreshResourcePanelCommand}"] = "{Binding Shell.I18n[resourcePanelRefresh]}",
-                ["{Binding ResourcePanel.SaveResourcePanelCommand}"] = "{Binding Shell.I18n[resourcePanelSave]}"
-            },
-            ["Views/MainWindowLogViewerOverlay.axaml"] = new(StringComparer.Ordinal)
-            {
-                ["{Binding LogViewer.CloseCommand}"] = "{Binding Shell.I18n[close]}",
-                ["{Binding LogExport.OpenCommand}"] = "{Binding Shell.I18n[exportLogs]}"
-            },
-            ["Views/MainWindowLogExportOverlay.axaml"] = new(StringComparer.Ordinal)
-            {
-                ["{Binding LogExport.CloseCommand}"] = "{Binding Shell.I18n[cancel]}",
-                ["{Binding LogExport.ExportCommand}"] = "{Binding Shell.I18n[logExportConfirm]}"
-            },
-            ["Views/MainWindowToastOverlay.axaml"] = new(StringComparer.Ordinal)
-            {
-                ["{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).Toasts.DismissToastCommand}"] =
-                    "{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[close]}"
-            },
-            ["Views/SetupWizardOverlay.axaml"] = new(StringComparer.Ordinal)
-            {
-                ["{Binding Dialogs.ShowSetupWizardExitConfirmCommand}"] = "{Binding Shell.I18n[setupWizardSkip]}",
-                ["{Binding Dialogs.SetupWizard.BrowseGamePathCommand}"] = "{Binding Shell.I18n[setupWizardBrowse]}",
-                ["{Binding Dialogs.SetupWizard.PreviousCommand}"] = "{Binding Shell.I18n[setupWizardPrevious]}",
-                ["{Binding Dialogs.SetupWizard.NextCommand}"] = "{Binding Shell.I18n[setupWizardNext]}",
-                ["{Binding Dialogs.SetupWizard.CompleteCommand}"] = "{Binding Shell.I18n[setupWizardFinish]}"
-            }
-        };
+        (string Path, (string Command, string ExpectedName)[] Actions)[] cases =
+        [
+            ("Views/ResourcePanelOverlay.axaml",
+            [
+                ("{Binding ResourcePanel.SaveManualResourcePanelUidCommand}", "{Binding Shell.I18n[resourcePanelSaveUid]}"),
+                ("{Binding ResourcePanel.CancelEditResourcePanelUidCommand}", "{Binding Shell.I18n[cancel]}"),
+                ("{Binding ResourcePanel.BeginEditResourcePanelUidCommand}", "{Binding Shell.I18n[resourcePanelChangeUid]}"),
+                ("{Binding ResourcePanel.RefreshResourcePanelCommand}", "{Binding Shell.I18n[resourcePanelRefresh]}"),
+                ("{Binding ResourcePanel.SaveResourcePanelCommand}", "{Binding Shell.I18n[resourcePanelSave]}")
+            ]),
+            ("Views/MainWindowLogViewerOverlay.axaml",
+            [
+                ("{Binding LogViewer.CloseCommand}", "{Binding Shell.I18n[close]}"),
+                ("{Binding LogExport.OpenCommand}", "{Binding Shell.I18n[exportLogs]}")
+            ]),
+            ("Views/MainWindowLogExportOverlay.axaml",
+            [
+                ("{Binding LogExport.CloseCommand}", "{Binding Shell.I18n[cancel]}"),
+                ("{Binding LogExport.ExportCommand}", "{Binding Shell.I18n[logExportConfirm]}")
+            ]),
+            ("Views/MainWindowToastOverlay.axaml",
+            [
+                ("{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).Toasts.DismissToastCommand}",
+                 "{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[close]}")
+            ]),
+            ("Views/SetupWizardOverlay.axaml",
+            [
+                ("{Binding Dialogs.ShowSetupWizardExitConfirmCommand}", "{Binding Shell.I18n[setupWizardSkip]}"),
+                ("{Binding Dialogs.SetupWizard.BrowseGamePathCommand}", "{Binding Shell.I18n[setupWizardBrowse]}"),
+                ("{Binding Dialogs.SetupWizard.PreviousCommand}", "{Binding Shell.I18n[setupWizardPrevious]}"),
+                ("{Binding Dialogs.SetupWizard.NextCommand}", "{Binding Shell.I18n[setupWizardNext]}"),
+                ("{Binding Dialogs.SetupWizard.CompleteCommand}", "{Binding Shell.I18n[setupWizardFinish]}")
+            ])
+        ];
 
-        foreach (var (path, expectedByCommand) in expectedActions)
+        foreach (var (path, actions) in cases)
         {
-            var document = XDocument.Load(TestRepository.FromPresentationRoot(path));
-            foreach (var (command, expectedName) in expectedByCommand)
+            var doc = LoadPresentationXaml(path);
+            foreach (var (command, expectedName) in actions)
             {
-                var matchingButtons = document
-                    .Descendants()
-                    .Where(element =>
-                        element.Name.LocalName == "Button"
-                        && element.Attribute("Command")?.Value == command)
-                    .ToList();
-
-                Assert.NotEmpty(matchingButtons);
-                Assert.All(
-                    matchingButtons,
-                    button => Assert.Equal(
-                        expectedName,
-                        button.Attributes().SingleOrDefault(attribute =>
-                            attribute.Name.LocalName == "AutomationProperties.Name")?.Value));
+                var buttons = doc.Descendants().Where(e => e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == command).ToList();
+                Assert.NotEmpty(buttons);
+                Assert.All(buttons, b => Assert.Equal(expectedName, GetLocalAttribute(b, "AutomationProperties.Name")));
             }
         }
     }
@@ -188,176 +144,89 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void ResourcePanel_InputsAndResourceChoicesExposeMeaningfulAutomationNames()
     {
-        // ADR-056：来源选择是分段 RadioButton 对，资源偏好是提交式 CheckBox。
-        // 控件语义换了，自动化名仍是「本地化、可读、逐控件」的。
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
-        var resourcePanel = FindMotionOverlay(
-            document,
-            "{Binding ResourcePanel.IsResourcePanelVisible}");
-        var uidInputs = resourcePanel
-            .Descendants()
-            .Where(element =>
-                element.Name.LocalName == "TextBox"
-                && element.Attribute("Text")?.Value
-                    == "{Binding ResourcePanel.ManualResourcePanelUid, Mode=TwoWay}")
-            .ToList();
-        var uidSourceSegments = resourcePanel
-            .Descendants()
-            .Where(element =>
-                element.Name.LocalName == "RadioButton"
-                && HasClass(element, "segment-option"))
-            .ToList();
-        var resourceSwitch = document
-            .Descendants()
-            .Single(element => element.Name.LocalName == "CheckBox");
+        var doc = LoadPresentationXaml("Views/ResourcePanelOverlay.axaml");
+        var panel = FindMotionOverlay(doc, "{Binding ResourcePanel.IsResourcePanelVisible}");
+        var uidInputs = panel.Descendants().Where(e =>
+            e.Name.LocalName == "TextBox" && e.Attribute("Text")?.Value == "{Binding ResourcePanel.ManualResourcePanelUid, Mode=TwoWay}").ToList();
+        var segments = panel.Descendants().Where(e => e.Name.LocalName == "RadioButton" && HasClass(e, "segment-option")).ToList();
+        var resourceSwitch = FindSingle(doc, "CheckBox");
 
         Assert.Equal(2, uidInputs.Count);
-        Assert.All(uidInputs, input => Assert.Equal(
-            "{Binding Shell.I18n[resourcePanelUid]}",
-            input.Attributes().SingleOrDefault(attribute =>
-                attribute.Name.LocalName == "AutomationProperties.Name")?.Value));
-        Assert.Equal(2, uidSourceSegments.Count);
-        Assert.All(uidSourceSegments, segment => Assert.True(
-            new[]
-            {
-                "{Binding Shell.I18n[resourcePanelUidSourceAuto]}",
-                "{Binding Shell.I18n[resourcePanelUidSourceCustom]}"
-            }.Contains(segment.Attributes().SingleOrDefault(attribute =>
-                attribute.Name.LocalName == "AutomationProperties.Name")?.Value)));
-        Assert.Equal(
-            "{Binding DisplayName}",
-            resourceSwitch.Attributes().SingleOrDefault(attribute =>
-                attribute.Name.LocalName == "AutomationProperties.Name")?.Value);
+        Assert.All(uidInputs, input => Assert.Equal("{Binding Shell.I18n[resourcePanelUid]}", GetLocalAttribute(input, "AutomationProperties.Name")));
+        Assert.Equal(2, segments.Count);
+        string[] expectedSources = ["{Binding Shell.I18n[resourcePanelUidSourceAuto]}", "{Binding Shell.I18n[resourcePanelUidSourceCustom]}"];
+        Assert.All(segments, s => Assert.Contains(GetLocalAttribute(s, "AutomationProperties.Name"), expectedSources));
+        Assert.Equal("{Binding DisplayName}", GetLocalAttribute(resourceSwitch, "AutomationProperties.Name"));
     }
 
     [Fact]
     public void ErrorDialog_HeaderProvidesLocalizedCloseAction() // ADR-015 dialog surface anatomy
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowDialogsOverlay.axaml"));
-        var errorSurface = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "DialogSurface"
-                && element.Attribute("Title")?.Value == "{Binding Shell.I18n[errorDialogTitle]}");
+        var doc = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml");
+        var errorSurface = doc.Descendants().Single(e =>
+            e.Name.LocalName == "DialogSurface" && e.Attribute("Title")?.Value == "{Binding Shell.I18n[errorDialogTitle]}");
 
-        // 头带 ✕ 由模板渲染，命令与本地化名称经表面属性传入。
-        Assert.Equal(
-            "{Binding Dialogs.ContinueAfterErrorCommand}",
-            errorSurface.Attribute("CloseCommand")?.Value);
-        Assert.Equal(
-            "{Binding Shell.I18n[close]}",
-            errorSurface.Attribute("CloseAutomationName")?.Value);
-        Assert.Equal(
-            "{Binding Shell.I18n[close]}",
-            errorSurface.Attribute("CloseToolTip")?.Value);
+        AssertAttributes(errorSurface,
+            ("CloseCommand", "{Binding Dialogs.ContinueAfterErrorCommand}"),
+            ("CloseAutomationName", "{Binding Shell.I18n[close]}"),
+            ("CloseToolTip", "{Binding Shell.I18n[close]}"));
     }
 
     [Fact]
     public void AppDialogSurfaceTokens_MatchGeneratorDeclaredDefaults() // ADR-010
     {
-        // The Brand Blue neutral strategy resets the dialog surface family to the
-        // values declared here; this pin keeps the XAML and the reset table from
-        // drifting apart.
-        var document = XDocument.Load(TestRepository.FromHostRoot("App.axaml"));
+        var doc = LoadHostXaml("App.axaml");
         foreach (var (key, light, dark) in MaterialSchemeGenerator.DialogSurfaceDefaults.Concat(MaterialSchemeGenerator.NeutralContentDefaults))
         {
-            Assert.Equal(light, ReadThemeBrushColor(document, "Light", key));
-            Assert.Equal(dark, ReadThemeBrushColor(document, "Dark", key));
+            Assert.Equal(light, ReadThemeBrushColor(doc, "Light", key));
+            Assert.Equal(dark, ReadThemeBrushColor(doc, "Dark", key));
         }
     }
 
     [Fact]
     public void ToastCloseButton_WhenRendered_UsesLocalizedAutomationNameAndToolTip()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowToastOverlay.axaml"));
-        var closeButton = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Button"
-                && element.Attribute("Command")?.Value
-                    == "{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).Toasts.DismissToastCommand}");
-        const string expectedBinding =
-            "{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[close]}";
+        var doc = LoadPresentationXaml("Views/MainWindowToastOverlay.axaml");
+        var closeButton = doc.Descendants().Single(e =>
+            e.Name.LocalName == "Button"
+            && e.Attribute("Command")?.Value == "{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).Toasts.DismissToastCommand}");
+        const string expected = "{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[close]}";
 
-        Assert.Equal(
-            expectedBinding,
-            closeButton.Attributes().Single(attribute =>
-                attribute.Name.LocalName == "AutomationProperties.Name").Value);
-        Assert.Equal(
-            expectedBinding,
-            closeButton.Attributes().Single(attribute =>
-                attribute.Name.LocalName == "ToolTip.Tip").Value);
+        Assert.Equal(expected, GetLocalAttribute(closeButton, "AutomationProperties.Name"));
+        Assert.Equal(expected, GetLocalAttribute(closeButton, "ToolTip.Tip"));
     }
 
     [Fact]
     public void ConfirmDialog_LongContentScrollsWhileActionsRemainFixed()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Controls/ConfirmDialog.axaml"));
-        var surface = document
-            .Descendants()
-            .Single(element => element.Name.LocalName == "DialogSurface");
-
-        // Basic 形态归约到 DialogSurface；尺寸由 Confirm token 家族背书。
-        Assert.Equal("Basic", surface.Attribute("Form")?.Value);
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}",
-            surface.Attribute("MaxHeight")?.Value);
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Dialog.Confirm.MinWidth}",
-            surface.Attribute("MinWidth")?.Value);
-        Assert.Equal("Center", surface.Attribute("VerticalAlignment")?.Value);
-        Assert.Null(surface.Attribute("Subtitle"));
-
-        // Basic 动作带绝不出现 hairline footer；三按钮规律保留。
-        Assert.DoesNotContain(
-            document.Descendants(),
-            element => element.Name.LocalName == "Border" && HasClass(element, "dialog-footer"));
-
-        var application = XDocument.Load(TestRepository.FromHostRoot("App.axaml"));
-        var maxHeightToken = application
-            .Descendants()
-            .Single(element => element.Attributes().Any(attribute =>
-                attribute.Name.LocalName == "Key"
-                && attribute.Value == "Launcher.Component.Dialog.Confirm.MaxHeight"));
-        Assert.Equal("480", maxHeightToken.Value);
-
-        var actions = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "StackPanel" && HasClass(element, "confirm-actions"));
-        Assert.Equal(3, actions.Elements().Count(element => element.Name.LocalName == "Button"));
+        var doc = LoadPresentationXaml("Controls/ConfirmDialog.axaml");
+        AssertAttributes(FindSingle(doc, "DialogSurface"),
+            ("Form", "Basic"),
+            ("MaxHeight", "{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"),
+            ("MinWidth", "{StaticResource Launcher.Component.Dialog.Confirm.MinWidth}"),
+            ("VerticalAlignment", "Center"),
+            ("Subtitle", null));
+        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "Border" && HasClass(e, "dialog-footer"));
+        Assert.Equal("480", GetResourceValue(LoadHostXaml("App.axaml"), "Launcher.Component.Dialog.Confirm.MaxHeight"));
+        Assert.Equal(3, FindSingle(doc, "StackPanel", "confirm-actions").Elements().Count(e => e.Name.LocalName == "Button"));
     }
 
     [Fact]
     public void DialogsOverlay_DialogsUseHairlineFooterForActions()
     {
-        // ADR-015：发丝动作带内化为 DialogSurface Panel 模板；视图文件只承载
-        // 表面实例（主 overlay 三 Panel + 一 Basic 公告，资源面板独立文件一个 Panel），
-        // 辅助动作进左槽。
         var text = File.ReadAllText(TestRepository.FromPresentationRoot("Views/MainWindowDialogsOverlay.axaml"));
-
         Assert.Equal(2, Regex.Count(text, @"Form=""Panel""", RegexOptions.CultureInvariant));
         Assert.Equal(1, Regex.Count(text, @"Form=""Basic""", RegexOptions.CultureInvariant));
         Assert.Equal(3, Regex.Count(text, @"Classes=""motion-surface""", RegexOptions.CultureInvariant));
-
-        // 发丝底带不再由调用方摆放：文件里不允许残留 legacy footer 标记。
         Assert.DoesNotContain("dialog-footer", text, StringComparison.Ordinal);
 
-        var panels = 0;
-        foreach (Match match in Regex.Matches(text, @"<controls:DialogSurface\b[^>]*>", RegexOptions.CultureInvariant))
-        {
-            if (match.Value.Contains(@"Form=""Panel""", StringComparison.Ordinal))
-            {
-                panels++;
-            }
-        }
-
+        var panels = Regex.Matches(text, @"<controls:DialogSurface\b[^>]*>", RegexOptions.CultureInvariant)
+            .Count(m => m.Value.Contains(@"Form=""Panel""", StringComparison.Ordinal));
         Assert.Equal(2, panels);
         Assert.Matches(
             """(?s)<controls:DialogSurface\b[^>]*Form="Panel"[^>]*>.*?<controls:DialogSurface\.FooterLeading>.*?</controls:DialogSurface\.FooterLeading>.*?</controls:DialogSurface>""",
             text);
 
-        // 资源面板覆盖层拆分后仍是一个 Panel 表面（与 SetupWizard 拆分模式同构）。
         var resourcePanelText = File.ReadAllText(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
         Assert.Equal(1, Regex.Count(resourcePanelText, @"Form=""Panel""", RegexOptions.CultureInvariant));
         Assert.Equal(1, Regex.Count(resourcePanelText, @"Classes=""motion-surface""", RegexOptions.CultureInvariant));
@@ -367,417 +236,212 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void CriticalDialogActions_ExposeMatchingLocalizedTooltipsAndAutomationNames()
     {
-        var confirmDialog = XDocument.Load(TestRepository.FromPresentationRoot("Controls/ConfirmDialog.axaml"));
-        Dictionary<string, string> confirmActions = new(StringComparer.Ordinal)
+        var confirmDialog = LoadPresentationXaml("Controls/ConfirmDialog.axaml");
+        foreach (var (cls, expected) in new[]
         {
-            ["flat-action"] = "{Binding CancelText, ElementName=Root}",
-            ["primary-action"] = "{Binding ConfirmText, ElementName=Root}",
-            ["danger-action"] = "{Binding ConfirmText, ElementName=Root}"
-        };
-
-        foreach (var (buttonClass, expectedBinding) in confirmActions)
+            ("flat-action", "{Binding CancelText, ElementName=Root}"),
+            ("primary-action", "{Binding ConfirmText, ElementName=Root}"),
+            ("danger-action", "{Binding ConfirmText, ElementName=Root}")
+        })
         {
-            var button = confirmDialog
-                .Descendants()
-                .Single(element =>
-                    element.Name.LocalName == "Button"
-                    && HasClass(element, "dialog-action")
-                    && HasClass(element, buttonClass));
-            Assert.Equal(expectedBinding, button.Attribute("ToolTip.Tip")?.Value);
-            Assert.Equal(
-                expectedBinding,
-                button.Attributes()
-                    .Single(attribute => attribute.Name.LocalName == "AutomationProperties.Name")
-                    .Value);
+            var button = confirmDialog.Descendants().Single(e => e.Name.LocalName == "Button" && HasClass(e, "dialog-action") && HasClass(e, cls));
+            Assert.Equal(expected, button.Attribute("ToolTip.Tip")?.Value);
+            Assert.Equal(expected, GetLocalAttribute(button, "AutomationProperties.Name"));
         }
 
-        var settingsOverlay = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowSettingsOverlay.axaml"));
-        Dictionary<string, string> settingsActions = new(StringComparer.Ordinal)
+        var settingsOverlay = LoadPresentationXaml("Views/MainWindowSettingsOverlay.axaml");
+        foreach (var (command, expected) in new[]
         {
-            ["{Binding WindowChrome.ToggleSettingsCommand}"] = "{Binding Shell.I18n[cancel]}",
-            ["{Binding Settings.SaveSettingsCommand}"] = "{Binding Settings.SaveButtonText}"
-        };
-
-        foreach (var (command, expectedBinding) in settingsActions)
+            ("{Binding WindowChrome.ToggleSettingsCommand}", "{Binding Shell.I18n[cancel]}"),
+            ("{Binding Settings.SaveSettingsCommand}", "{Binding Settings.SaveButtonText}")
+        })
         {
-            var button = settingsOverlay
-                .Descendants()
-                .Single(element =>
-                    element.Name.LocalName == "Button"
-                    && HasClass(element, "dialog-action")
-                    && element.Attribute("Command")?.Value == command);
-            Assert.Equal(expectedBinding, button.Attribute("ToolTip.Tip")?.Value);
-            Assert.Equal(
-                expectedBinding,
-                button.Attributes()
-                    .Single(attribute => attribute.Name.LocalName == "AutomationProperties.Name")
-                    .Value);
+            var button = settingsOverlay.Descendants().Single(e =>
+                e.Name.LocalName == "Button" && HasClass(e, "dialog-action") && e.Attribute("Command")?.Value == command);
+            Assert.Equal(expected, button.Attribute("ToolTip.Tip")?.Value);
+            Assert.Equal(expected, GetLocalAttribute(button, "AutomationProperties.Name"));
         }
     }
 
     [Fact]
     public void LocalizationManagement_UsesFixedDialogDimensions()
     {
-        // ADR-015 尺寸律：自适应优先，固定宽高退场；token 仅作 Max 上限背书。
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
-        var dialog = FindMotionOverlay(
-                document,
-                "{Binding ResourcePanel.IsResourcePanelVisible}")
-            .Elements()
-            .Single(element => element.Name.LocalName == "DialogSurface");
+        var doc = LoadPresentationXaml("Views/ResourcePanelOverlay.axaml");
+        var dialog = FindMotionOverlay(doc, "{Binding ResourcePanel.IsResourcePanelVisible}")
+            .Elements().Single(e => e.Name.LocalName == "DialogSurface");
 
-        Assert.Equal("{StaticResource Launcher.Layout.ResourcePanel.Width}", dialog.Attribute("MaxWidth")?.Value);
-        Assert.Equal("{StaticResource Launcher.Layout.ResourcePanel.Height}", dialog.Attribute("MaxHeight")?.Value);
-        Assert.Null(dialog.Attribute("Width"));
-        Assert.Null(dialog.Attribute("Height"));
+        AssertAttributes(dialog,
+            ("MaxWidth", "{StaticResource Launcher.Layout.ResourcePanel.Width}"),
+            ("MaxHeight", "{StaticResource Launcher.Layout.ResourcePanel.Height}"),
+            ("Width", null),
+            ("Height", null));
     }
 
     [Fact]
     public void DialogClose_FocusUsesSubtleAccentTreatment()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        var focus = GetStyleSetters(document, "Button.dialog-close:focus-visible");
-
-        Assert.Equal("{DynamicResource Launcher.Color.Primary.Soft}", focus["Background"]);
-        Assert.Equal("{DynamicResource Launcher.Color.Primary}", focus["BorderBrush"]);
-        Assert.Equal("{StaticResource Launcher.Border.Thickness.Default}", focus["BorderThickness"]);
+        var doc = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        AssertStyleSetters(doc, "Button.dialog-close:focus-visible",
+            ("Background", "{DynamicResource Launcher.Color.Primary.Soft}"),
+            ("BorderBrush", "{DynamicResource Launcher.Color.Primary}"),
+            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"));
     }
 
     [Fact]
     public void ConfirmDialogs_UseBasicMessageAndFilledPrimaryActions()
     {
-        var control = XDocument.Load(TestRepository.FromPresentationRoot("Controls/ConfirmDialog.axaml"));
-        var message = control
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "TextBlock"
-                && HasClass(element, "dialog-message"));
-        Assert.Equal(
-            "{Binding Message, ElementName=Root}",
-            message.Attribute("Text")?.Value);
+        var control = LoadPresentationXaml("Controls/ConfirmDialog.axaml");
+        AssertAttributes(FindSingle(control, "TextBlock", "dialog-message"), ("Text", "{Binding Message, ElementName=Root}"));
+        Assert.DoesNotContain(control.Descendants(), e => e.Name.LocalName == "MaterialIcon");
+        Assert.DoesNotContain(control.Descendants(), e => e.Name.LocalName == "Button" && HasClass(e, "dialog-close"));
+        Assert.Equal(3, control.Descendants().Count(e => e.Name.LocalName == "Button" && HasClass(e, "confirm-dialog-action")));
 
-        Assert.DoesNotContain(
-            control.Descendants(),
-            element => element.Name.LocalName == "MaterialIcon");
-        Assert.DoesNotContain(
-            control.Descendants(),
-            element => element.Name.LocalName == "Button" && HasClass(element, "dialog-close"));
-        Assert.Equal(
-            3,
-            control
-                .Descendants()
-                .Count(element => element.Name.LocalName == "Button" && HasClass(element, "confirm-dialog-action")));
+        AssertAttributes(FindSingle(control, "CheckBox"),
+            ("IsChecked", "{Binding IsOptionChecked, ElementName=Root, Mode=TwoWay}"),
+            ("Content", "{Binding OptionText, ElementName=Root}"),
+            ("AutomationProperties.Name", "{Binding OptionText, ElementName=Root}"));
 
-        // 可选行（ADR-030）：勾选项必须带本地化名（辅助技术要读得出这个破坏性选项），
-        // 且状态双向绑定（用户勾了要能读回来）。
-        var option = control
-            .Descendants()
-            .Single(element => element.Name.LocalName == "CheckBox");
-        Assert.Equal("{Binding IsOptionChecked, ElementName=Root, Mode=TwoWay}", option.Attribute("IsChecked")?.Value);
-        Assert.Equal("{Binding OptionText, ElementName=Root}", option.Attribute("Content")?.Value);
-        Assert.Equal(
-            "{Binding OptionText, ElementName=Root}",
-            option.Attribute("AutomationProperties.Name")?.Value);
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        Assert.Equal("{DynamicResource Launcher.Text.Primary}", GetActionThemeSetters(styles)["Foreground"]);
 
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        Assert.Equal(
-            "{DynamicResource Launcher.Text.Primary}",
-            GetActionThemeSetters(styles)["Foreground"]);
+        AssertStyleSetters(styles, "Button.primary-action",
+            ("Background", "{DynamicResource Launcher.Color.Primary}"),
+            ("Foreground", "{DynamicResource Launcher.Color.OnPrimary}"));
+        AssertStyleSetters(styles, "Button.primary-action:pointerover", ("Background", "{DynamicResource Launcher.Color.Primary.Hover}"));
+        AssertStyleSetters(styles, "Button.primary-action:pressed", ("Background", "{DynamicResource Launcher.Color.Primary.Pressed}"));
 
-        var filledPrimary = GetStyleSetters(styles, "Button.primary-action");
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.Primary}",
-            filledPrimary["Background"]);
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.OnPrimary}",
-            filledPrimary["Foreground"]);
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.Primary.Hover}",
-            GetStyleSetters(styles, "Button.primary-action:pointerover")["Background"]);
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.Primary.Pressed}",
-            GetStyleSetters(styles, "Button.primary-action:pressed")["Background"]);
-
-        var filledDanger = GetStyleSetters(styles, "Button.danger-action");
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.Error}",
-            filledDanger["Background"]);
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.OnError}",
-            filledDanger["Foreground"]);
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.Error.Hover}",
-            GetStyleSetters(styles, "Button.danger-action:pointerover")["Background"]);
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.Error.Pressed}",
-            GetStyleSetters(styles, "Button.danger-action:pressed")["Background"]);
+        AssertStyleSetters(styles, "Button.danger-action",
+            ("Background", "{DynamicResource Launcher.Color.Error}"),
+            ("Foreground", "{DynamicResource Launcher.Color.OnError}"));
+        AssertStyleSetters(styles, "Button.danger-action:pointerover", ("Background", "{DynamicResource Launcher.Color.Error.Hover}"));
+        AssertStyleSetters(styles, "Button.danger-action:pressed", ("Background", "{DynamicResource Launcher.Color.Error.Pressed}"));
     }
 
     [Fact]
     public void ConfirmDialogUsages_ExposeNoDeadAnatomyProperties()
     {
-        // ADR-015：永不渲染的旧解剖属性整体退场，调用点不得再传。
-        var deadPropertyNames = new[]
-        {
-            "IconKind",
-            "AlertTitle",
-            "IsWarningAlert",
-            "IsDangerAlert",
-            "ConfirmIconKind",
-            "CloseToolTip",
-            "DialogMaxWidth",
-            "Description"
-        };
-
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowDialogsOverlay.axaml"));
-        var usages = document
-            .Descendants()
-            .Where(element => element.Name.LocalName == "ConfirmDialog")
-            .ToArray();
-        // 调试重置 / 设置页重置共享同一对话框控件，各自独立实例。
-        // 卸载独立表面跨确认、执行、结果三阶段，不再使用 ConfirmDialog。
+        string[] deadProps = ["IconKind", "AlertTitle", "IsWarningAlert", "IsDangerAlert", "ConfirmIconKind", "CloseToolTip", "DialogMaxWidth", "Description"];
+        var usages = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml")
+            .Descendants().Where(e => e.Name.LocalName == "ConfirmDialog").ToArray();
         Assert.Equal(10, usages.Length);
 
         foreach (var usage in usages)
         {
-            foreach (var deadPropertyName in deadPropertyNames)
-            {
-                Assert.Null(usage.Attribute(deadPropertyName));
-            }
-
-            // 调用点必须同时给出门面归约所需的最小语义集。
-            Assert.NotNull(usage.Attribute("Title"));
-            Assert.NotNull(usage.Attribute("Message"));
-            Assert.NotNull(usage.Attribute("CancelCommand"));
-            Assert.NotNull(usage.Attribute("ConfirmCommand"));
+            foreach (var dead in deadProps) Assert.Null(usage.Attribute(dead));
+            foreach (var req in new[] { "Title", "Message", "CancelCommand", "ConfirmCommand" }) Assert.NotNull(usage.Attribute(req));
         }
     }
 
     [Fact]
     public void ResourcePanel_ChangeUidAction_RemainsVisibleForAutoSource()
     {
-        // 修改 UID 入口常驻：自动获取来源下也必须可见，避免"先切来源才能改 UID"的隐藏操作链。
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
-        var changeUidButton = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Button"
-                && element.Attribute("Command")?.Value
-                    == "{Binding ResourcePanel.BeginEditResourcePanelUidCommand}");
-        Assert.Null(changeUidButton.Attribute("IsVisible"));
+        var button = LoadPresentationXaml("Views/ResourcePanelOverlay.axaml").Descendants().Single(e =>
+            e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding ResourcePanel.BeginEditResourcePanelUidCommand}");
+        Assert.Null(button.Attribute("IsVisible"));
     }
 
     [Fact]
     public void ResourcePanel_StatusStripHasVisibleSurfaceAndBorder()
     {
-        var dialogs = XDocument.Load(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
-        var statusStrip = dialogs
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Border"
-                && HasClass(element, "resource-panel-status"));
-        Assert.True(HasClass(statusStrip, "info-strip"));
-        // 严重度经 Classes.danger 绑定驱动；UID 事实只在展示卡渲染，状态条只承载消息。
-        Assert.Equal(
-            "{Binding ResourcePanel.IsResourcePanelMessageError}",
-            statusStrip.Attribute("Classes.danger")?.Value);
-        Assert.DoesNotContain(
-            statusStrip.Descendants(),
-            element => element.Attribute("Text")?.Value == "{Binding ResourcePanel.ResourcePanelUidText}");
+        var strip = FindSingle(LoadPresentationXaml("Views/ResourcePanelOverlay.axaml"), "Border", "resource-panel-status");
+        Assert.True(HasClass(strip, "info-strip"));
+        AssertAttributes(strip, ("Classes.danger", "{Binding ResourcePanel.IsResourcePanelMessageError}"));
+        Assert.DoesNotContain(strip.Descendants(), e => e.Attribute("Text")?.Value == "{Binding ResourcePanel.ResourcePanelUidText}");
 
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        var statusStyle = GetStyleSetters(styles, "Border.info-strip.resource-panel-status");
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.Content.Row}",
-            statusStyle["Background"]);
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.Primary.Border}",
-            statusStyle["BorderBrush"]);
-        Assert.Equal("{StaticResource Launcher.Border.Thickness.Default}", statusStyle["BorderThickness"]);
-
-        var dangerStyle = GetStyleSetters(styles, "Border.info-strip.danger");
-        Assert.Equal("{DynamicResource Launcher.Color.Danger.Soft}", dangerStyle["Background"]);
-        Assert.Equal("{DynamicResource Launcher.Color.Danger}", dangerStyle["BorderBrush"]);
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        AssertStyleSetters(styles, "Border.info-strip.resource-panel-status",
+            ("Background", "{DynamicResource Launcher.Color.Content.Row}"),
+            ("BorderBrush", "{DynamicResource Launcher.Color.Primary.Border}"),
+            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"));
+        AssertStyleSetters(styles, "Border.info-strip.danger",
+            ("Background", "{DynamicResource Launcher.Color.Danger.Soft}"),
+            ("BorderBrush", "{DynamicResource Launcher.Color.Danger}"));
     }
 
     [Fact]
     public void ResourcePanel_UidCard_IsSingleCardWithThreeMutuallyExclusiveStates()
     {
-        // ADR-041：三张互斥卡并成一张卡内的三个互斥可见面板；共享 dialog-card 类不动，
-        // 圆角升档由资源面板专属的 uid-card 类承担。
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
-        var uidCard = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Border"
-                && HasClass(element, "uid-card"));
+        var doc = LoadPresentationXaml("Views/ResourcePanelOverlay.axaml");
+        var uidCard = FindSingle(doc, "Border", "uid-card");
         Assert.True(HasClass(uidCard, "dialog-card"));
-
-        var stateBindings = new[]
+        foreach (var state in new[]
         {
             "{Binding ResourcePanel.IsResourcePanelUidMissing}",
             "{Binding ResourcePanel.IsResourcePanelUidEditing}",
             "{Binding ResourcePanel.IsResourcePanelUidPresent}"
-        };
-        foreach (var binding in stateBindings)
+        })
         {
-            Assert.Single(uidCard.Descendants(), element =>
-                element.Attribute("IsVisible")?.Value == binding);
+            Assert.Single(uidCard.Descendants(), e => e.Attribute("IsVisible")?.Value == state);
         }
 
-        var styleSetters = GetStyleSetters(document, "Border.uid-card");
-        Assert.Equal(
-            "{StaticResource Launcher.Radius.Md}",
-            styleSetters["CornerRadius"]);
+        AssertStyleSetters(doc, "Border.uid-card", ("CornerRadius", "{StaticResource Launcher.Radius.Md}"));
     }
 
     [Fact]
     public void ResourcePanel_UidSource_IsSegmentedPairWithoutComboBox()
     {
-        // ADR-041：两个互斥选项直接常显为 MD3 分段按钮；ComboBox 与其专属 token 退场。
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
-        Assert.DoesNotContain(
-            document.Descendants(),
-            element => element.Name.LocalName == "ComboBox");
-        Assert.DoesNotContain(
-            document.Descendants(),
-            element => element.Attribute("MinWidth")?.Value
-                == "{StaticResource Launcher.Component.ResourcePanel.UidSource.MinWidth}");
+        var doc = LoadPresentationXaml("Views/ResourcePanelOverlay.axaml");
+        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "ComboBox");
+        Assert.DoesNotContain(doc.Descendants(), e => e.Attribute("MinWidth")?.Value == "{StaticResource Launcher.Component.ResourcePanel.UidSource.MinWidth}");
 
-        var segments = document
-            .Descendants()
-            .Where(element =>
-                element.Name.LocalName == "RadioButton"
-                && HasClass(element, "segment-option"))
-            .ToArray();
+        var segments = doc.Descendants().Where(e => e.Name.LocalName == "RadioButton" && HasClass(e, "segment-option")).ToArray();
         Assert.Equal(2, segments.Length);
-        Assert.All(segments, segment => Assert.Equal(
-            "ResourcePanelUidSource",
-            segment.Attribute("GroupName")?.Value));
-        // 前缀由 xmlns 决定（Core 命名空间收口后是 coreModels），断言只看枚举类型与成员，
-        // 免得每次调整 xmlns 前缀都要改契约。
-        Assert.Contains(segments, segment => segment.Attribute("IsChecked")?.Value
-            .Contains(":ResourcePanelUidSources.Auto}", StringComparison.Ordinal) == true);
-        Assert.Contains(segments, segment => segment.Attribute("IsChecked")?.Value
-            .Contains(":ResourcePanelUidSources.Custom}", StringComparison.Ordinal) == true);
-        Assert.All(segments, segment => Assert.True(
-            segment.Attribute("IsChecked")?.Value
-                .Contains("Converter={x:Static converters:SegmentOptionConverter.Instance}", StringComparison.Ordinal) == true
-            && segment.Attribute("IsChecked")?.Value.EndsWith(", Mode=TwoWay}", StringComparison.Ordinal) == true));
+        Assert.All(segments, s => Assert.Equal("ResourcePanelUidSource", s.Attribute("GroupName")?.Value));
+        Assert.Contains(segments, s => s.Attribute("IsChecked")?.Value.Contains(":ResourcePanelUidSources.Auto}", StringComparison.Ordinal) == true);
+        Assert.Contains(segments, s => s.Attribute("IsChecked")?.Value.Contains(":ResourcePanelUidSources.Custom}", StringComparison.Ordinal) == true);
+        Assert.All(segments, s => Assert.True(
+            s.Attribute("IsChecked")?.Value.Contains("Converter={x:Static converters:SegmentOptionConverter.Instance}", StringComparison.Ordinal) == true
+            && s.Attribute("IsChecked")?.Value.EndsWith(", Mode=TwoWay}", StringComparison.Ordinal) == true));
 
-        // busy 时整组禁用（分段容器承载 IsEnabled，与旧 ComboBox 一致）。
-        var segmented = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Border"
-                && HasClass(element, "segmented"));
-        Assert.Equal(
-            "{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}",
-            segmented.Attribute("IsEnabled")?.Value);
-
-        // Accent wash keeps a readable generated foreground on both host surfaces.
-        var checkedStyle = GetStyleSetters(document, "RadioButton.segment-option:checked");
-        Assert.Equal("{DynamicResource Launcher.Color.Primary.Soft}", checkedStyle["Background"]);
-        Assert.Equal("{DynamicResource Launcher.Color.Segmented.Selected.Foreground}", checkedStyle["Foreground"]);
+        AssertAttributes(FindSingle(doc, "Border", "segmented"),
+            ("IsEnabled", "{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}"));
+        AssertStyleSetters(doc, "RadioButton.segment-option:checked",
+            ("Background", "{DynamicResource Launcher.Color.Primary.Soft}"),
+            ("Foreground", "{DynamicResource Launcher.Color.Segmented.Selected.Foreground}"));
     }
 
     [Fact]
     public void ResourcePanel_ResourceEntries_UseSingleCardRowsWithCheckboxAndChip()
     {
-        // ADR-041：三张条目卡并成一张卡的三行（显式发丝分隔线），提交式选择用 CheckBox，
-        // 状态装进 chip（底色 + 图标 + 文案，不只靠颜色）。
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
-        var resourceCard = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Border"
-                && HasClass(element, "resource-card"));
-        Assert.True(HasClass(resourceCard, "dialog-card"));
-        Assert.Equal(
-            "{StaticResource Launcher.Radius.Md}",
-            GetStyleSetters(document, "Border.resource-card")["CornerRadius"]);
+        var doc = LoadPresentationXaml("Views/ResourcePanelOverlay.axaml");
+        var card = FindSingle(doc, "Border", "resource-card");
+        Assert.True(HasClass(card, "dialog-card"));
+        AssertStyleSetters(doc, "Border.resource-card", ("CornerRadius", "{StaticResource Launcher.Radius.Md}"));
 
-        var template = document
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "DataTemplate"
-                && element.Attributes().Any(attribute =>
-                    attribute.Name.LocalName == "Key"
-                    && attribute.Value == "ResourcePanelItemRowTemplate"));
-        Assert.DoesNotContain(
-            template.Descendants(),
-            element => element.Name.LocalName == "ToggleSwitch");
-        var resourceSwitch = template
-            .Descendants()
-            .Single(element => element.Name.LocalName == "CheckBox");
-        Assert.Equal("{Binding IsEnabled, Mode=TwoWay}", resourceSwitch.Attribute("IsChecked")?.Value);
-        Assert.Equal("{Binding IsOperable}", resourceSwitch.Attribute("IsEnabled")?.Value);
+        var template = doc.Descendants().Single(e => e.Name.LocalName == "DataTemplate" && GetLocalAttribute(e, "Key") == "ResourcePanelItemRowTemplate");
+        Assert.DoesNotContain(template.Descendants(), e => e.Name.LocalName == "ToggleSwitch");
+        AssertAttributes(FindSingle(template, "CheckBox"),
+            ("IsChecked", "{Binding IsEnabled, Mode=TwoWay}"),
+            ("IsEnabled", "{Binding IsOperable}"));
+        AssertAttributes(FindSingle(template, "Border", "status-chip"),
+            ("Classes.loading", "{Binding IsStatusLoading}"),
+            ("Classes.ready", "{Binding IsStatusReady}"),
+            ("Classes.waiting", "{Binding IsStatusWaiting}"),
+            ("Classes.failed", "{Binding IsStatusFailed}"));
 
-        var chip = template
-            .Descendants()
-            .Single(element =>
-                element.Name.LocalName == "Border"
-                && HasClass(element, "status-chip"));
-        Assert.Equal(
-            "{Binding IsStatusLoading}",
-            chip.Attribute("Classes.loading")?.Value);
-        Assert.Equal(
-            "{Binding IsStatusReady}",
-            chip.Attribute("Classes.ready")?.Value);
-        Assert.Equal(
-            "{Binding IsStatusWaiting}",
-            chip.Attribute("Classes.waiting")?.Value);
-        Assert.Equal(
-            "{Binding IsStatusFailed}",
-            chip.Attribute("Classes.failed")?.Value);
-
-        // 三行两线：分隔线是行与行之间的显式发丝元素（与向导复核列表同一手法）。
-        Assert.Equal(3, resourceCard.Descendants().Count(element =>
-            element.Name.LocalName == "ContentControl"));
-        Assert.Equal(2, resourceCard.Descendants().Count(element =>
-            element.Name.LocalName == "Border"
-            && HasClass(element, "resource-row-divider")));
+        Assert.Equal(3, card.Descendants().Count(e => e.Name.LocalName == "ContentControl"));
+        Assert.Equal(2, card.Descendants().Count(e => e.Name.LocalName == "Border" && HasClass(e, "resource-row-divider")));
     }
 
     [Fact]
     public void ResourcePanel_StatusChipStyles_MapStatusClassesToSemanticColors()
     {
-        // ADR-041 提案 1：Ready=Success（配新增 Success.Soft 底），Failed=Danger，
-        // Loading/Waiting 用中性的 Content.Row 底与 Text.Secondary 前景。
-        // 前景取 *Soft 配对档（OnSoft）：Success/Danger 直接压在 soft 底上只有 4.32/4.03。
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
-
-        var baseStyle = GetStyleSetters(document, "Border.status-chip");
-        Assert.Equal("{DynamicResource Launcher.Color.Content.Row}", baseStyle["Background"]);
-        Assert.Equal("{StaticResource Launcher.Radius.Full}", baseStyle["CornerRadius"]);
-
-        var readyBackground = GetStyleSetters(document, "Border.status-chip.ready");
-        Assert.Equal("{DynamicResource Launcher.Color.Success.Soft}", readyBackground["Background"]);
-        var readyIcon = GetStyleSetters(document, "Border.status-chip.ready materialIcons|MaterialIcon.status-chip-icon");
-        Assert.Equal("{DynamicResource Launcher.Color.Success.OnSoft}", readyIcon["Foreground"]);
-
-        var failedBackground = GetStyleSetters(document, "Border.status-chip.failed");
-        Assert.Equal("{DynamicResource Launcher.Color.Danger.Soft}", failedBackground["Background"]);
-        var failedText = GetStyleSetters(document, "Border.status-chip.failed TextBlock.status-chip-text");
-        Assert.Equal("{DynamicResource Launcher.Color.Danger.OnSoft}", failedText["Foreground"]);
+        var doc = LoadPresentationXaml("Views/ResourcePanelOverlay.axaml");
+        AssertStyleSetters(doc, "Border.status-chip",
+            ("Background", "{DynamicResource Launcher.Color.Content.Row}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Full}"));
+        AssertStyleSetters(doc, "Border.status-chip.ready", ("Background", "{DynamicResource Launcher.Color.Success.Soft}"));
+        AssertStyleSetters(doc, "Border.status-chip.ready materialIcons|MaterialIcon.status-chip-icon", ("Foreground", "{DynamicResource Launcher.Color.Success.OnSoft}"));
+        AssertStyleSetters(doc, "Border.status-chip.failed", ("Background", "{DynamicResource Launcher.Color.Danger.Soft}"));
+        AssertStyleSetters(doc, "Border.status-chip.failed TextBlock.status-chip-text", ("Foreground", "{DynamicResource Launcher.Color.Danger.OnSoft}"));
     }
 
     [Fact]
     public void OverlayStyles_LeaveLayerOrderToUseSites()
     {
-        // ZIndex 只排序兄弟节点：写进覆盖层内部根 Grid 的样式里不可能决定顶层叠层的顺序，
-        // 层级必须声明在真正的兄弟节点（MainWindow / MainWindowDialogsOverlay 的子项）上。
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-
-        foreach (var selector in new[]
-                 {
-                     "Grid.settings-overlay",
-                     "Grid.dialog-overlay",
-                     "Grid.setup-wizard-overlay"
-                 })
-        {
-            Assert.False(GetStyleSetters(styles, selector).ContainsKey("ZIndex"));
-        }
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        foreach (var selector in new[] { "Grid.settings-overlay", "Grid.dialog-overlay", "Grid.setup-wizard-overlay" })
+            AssertStyleSetters(styles, selector, ("ZIndex", null));
     }
 
     [Fact]
@@ -795,21 +459,9 @@ public sealed partial class UiStyleContractTests
         var styles = File.ReadAllText(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
         var behavior = File.ReadAllText(TestRepository.FromPresentationRoot("Views/OverlayFocusBehavior.cs"));
 
-        Assert.Equal(
-            3,
-            Regex.Count(
-                styles,
-                "KeyboardNavigation.TabNavigation\" Value=\"Cycle",
-                RegexOptions.CultureInvariant));
-        Assert.Equal(
-            3,
-            Regex.Count(
-                styles,
-                "OverlayFocusBehavior.IsEnabled\" Value=\"True",
-                RegexOptions.CultureInvariant));
+        Assert.Equal(3, Regex.Count(styles, "KeyboardNavigation.TabNavigation\" Value=\"Cycle", RegexOptions.CultureInvariant));
+        Assert.Equal(3, Regex.Count(styles, "OverlayFocusBehavior.IsEnabled\" Value=\"True", RegexOptions.CultureInvariant));
         Assert.Contains("previousFocus = focusManager.GetFocusedElement()", behavior, StringComparison.Ordinal);
-        // ADR-040（修订）：自动聚焦与归还焦点都不是键盘导航 —— 必须用 Unspecified，
-        // 否则打开叠层的一瞬间就会画出焦点环（Tab 会把焦点判成键盘导航）。
         Assert.Contains("?.Focus(NavigationMethod.Unspecified)", behavior, StringComparison.Ordinal);
         Assert.Contains("focus?.Focus(NavigationMethod.Unspecified)", behavior, StringComparison.Ordinal);
     }
@@ -817,69 +469,43 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void DialogSurface_ControlTheme_CarriesAnatomyPartsAndProfileTokens()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/Styles/DialogSurface.axaml"));
-        var templateText = document.ToString();
+        var doc = LoadPresentationXaml("Views/Styles/DialogSurface.axaml");
+        var templateText = doc.ToString();
 
-        foreach (var partName in new[]
-                 {
-                     "PART_PanelHead",
-                     "PART_SurfaceBorder",
-                     "PART_BasicHead",
-                     "PART_CloseButton",
-                     "PART_ScrollViewer",
-                     "PART_DirectContentPresenter",
-                     "PART_ScrollContentPresenter",
-                     "PART_FooterBand",
-                     "PART_FooterLeadingPresenter"
-                 })
+        foreach (var part in new[]
         {
-            Assert.Contains(partName, templateText, StringComparison.Ordinal);
+            "PART_PanelHead", "PART_SurfaceBorder", "PART_BasicHead", "PART_CloseButton",
+            "PART_ScrollViewer", "PART_DirectContentPresenter", "PART_ScrollContentPresenter",
+            "PART_FooterBand", "PART_FooterLeadingPresenter"
+        })
+        {
+            Assert.Contains(part, templateText, StringComparison.Ordinal);
         }
 
-        // ADR-015 表面档案：阴影必须经 BoxShadowsExtension 消费单一 token。
-        Assert.Contains(
-            "{helpers:BoxShadows {StaticResource Launcher.Elevation.Shadow.Dialog}}",
-            templateText,
-            StringComparison.Ordinal);
+        Assert.Contains("{helpers:BoxShadows {StaticResource Launcher.Elevation.Shadow.Dialog}}", templateText, StringComparison.Ordinal);
 
-        // 形态可见性由 RefreshChrome 以本地值管理；样式仅保留动作带皮肤差异。
-        var selectors = document
-            .Descendants()
-            .Where(element => element.Name.LocalName == "Style")
-            .Select(element => element.Attribute("Selector")?.Value ?? string.Empty)
-            .ToArray();
-        Assert.DoesNotContain(selectors, selector =>
-            selector.Contains("PART_PanelHead", StringComparison.Ordinal)
-            || selector.Contains("PART_BasicHead", StringComparison.Ordinal));
-        Assert.Contains("controls|DialogSurface /template/ Border#PART_FooterBand", selectors);
-        Assert.Contains("controls|DialogSurface:panel /template/ Border#PART_FooterBand", selectors);
-        Assert.Contains("controls|DialogSurface /template/ ScrollViewer#PART_ScrollViewer", selectors);
-        Assert.Contains("controls|DialogSurface:panel /template/ ScrollViewer#PART_ScrollViewer", selectors);
+        var selectors = doc.Descendants().Where(e => e.Name.LocalName == "Style")
+            .Select(e => e.Attribute("Selector")?.Value ?? string.Empty).ToArray();
+        Assert.DoesNotContain(selectors, s => s.Contains("PART_PanelHead", StringComparison.Ordinal) || s.Contains("PART_BasicHead", StringComparison.Ordinal));
+        foreach (var expected in new[]
+        {
+            "controls|DialogSurface /template/ Border#PART_FooterBand",
+            "controls|DialogSurface:panel /template/ Border#PART_FooterBand",
+            "controls|DialogSurface /template/ ScrollViewer#PART_ScrollViewer",
+            "controls|DialogSurface:panel /template/ ScrollViewer#PART_ScrollViewer"
+        })
+        {
+            Assert.Contains(expected, selectors);
+        }
 
-        var surfaceBorder = document
-            .Descendants()
-            .Single(element => element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value == "PART_SurfaceBorder");
-        Assert.Equal("{TemplateBinding ClipToBounds}", surfaceBorder.Attribute("ClipToBounds")?.Value);
-
-        var footerLeadingPresenter = document
-            .Descendants()
-            .Single(element => element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value == "PART_FooterLeadingPresenter");
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Dialog.FooterLeading.Margin}",
-            footerLeadingPresenter.Attribute("Margin")?.Value);
-
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Dialog.Basic.Content.Padding}",
-            GetStyleSetters(document, "controls|DialogSurface /template/ ScrollViewer#PART_ScrollViewer")["Padding"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Component.Dialog.Panel.Body.Padding}",
-            GetStyleSetters(document, "controls|DialogSurface:panel /template/ ScrollViewer#PART_ScrollViewer")["Padding"]);
+        AssertAttributes(FindByName(doc, "PART_SurfaceBorder"), ("ClipToBounds", "{TemplateBinding ClipToBounds}"));
+        AssertAttributes(FindByName(doc, "PART_FooterLeadingPresenter"), ("Margin", "{StaticResource Launcher.Component.Dialog.FooterLeading.Margin}"));
+        AssertStyleSetters(doc, "controls|DialogSurface /template/ ScrollViewer#PART_ScrollViewer",
+            ("Padding", "{StaticResource Launcher.Component.Dialog.Basic.Content.Padding}"));
+        AssertStyleSetters(doc, "controls|DialogSurface:panel /template/ ScrollViewer#PART_ScrollViewer",
+            ("Padding", "{StaticResource Launcher.Component.Dialog.Panel.Body.Padding}"));
     }
 
-    /// <summary>
-    /// ADR-040：动作顺序按 Fluent/WinUI —— do-it（primary/danger）在安全动作（flat）之前。
-    /// 这是一条不变量而非逐文件断言：任何新的动作带只要同时含两类动作就受约束。
-    /// </summary>
     [Theory]
     [InlineData("Controls/ConfirmDialog.axaml")]
     [InlineData("Views/MainWindowDialogsOverlay.axaml")]
@@ -890,144 +516,88 @@ public sealed partial class UiStyleContractTests
     [InlineData("Views/DesignGalleryOverlay.axaml")]
     public void DialogActionBands_PutDoItActionsBeforeSafeActions(string relativePath)
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot(relativePath));
-        var bands = document
-            .Descendants()
-            .Where(element => element.Name.LocalName == "StackPanel" && HasClass(element, "confirm-actions"))
-            .ToArray();
-
+        var bands = LoadPresentationXaml(relativePath).Descendants()
+            .Where(e => e.Name.LocalName == "StackPanel" && HasClass(e, "confirm-actions")).ToArray();
         Assert.NotEmpty(bands);
 
         foreach (var band in bands)
         {
-            var buttons = band.Descendants().Where(element => element.Name.LocalName == "Button").ToList();
-            var lastDoIt = buttons.FindLastIndex(button =>
-                HasClass(button, "primary-action") || HasClass(button, "danger-action"));
-            var firstSafe = buttons.FindIndex(button => HasClass(button, "flat-action"));
-
-            if (lastDoIt < 0 || firstSafe < 0)
-            {
-                continue;
-            }
-
-            Assert.True(
-                lastDoIt < firstSafe,
-                $"{relativePath}: do-it 动作必须在安全动作之前（do-it #{lastDoIt}, safe #{firstSafe}）。");
+            var buttons = band.Descendants().Where(e => e.Name.LocalName == "Button").ToList();
+            var lastDoIt = buttons.FindLastIndex(b => HasClass(b, "primary-action") || HasClass(b, "danger-action"));
+            var firstSafe = buttons.FindIndex(b => HasClass(b, "flat-action"));
+            if (lastDoIt >= 0 && firstSafe >= 0)
+                Assert.True(lastDoIt < firstSafe, $"{relativePath}: do-it 动作必须在安全动作之前（do-it #{lastDoIt}, safe #{firstSafe}）。");
         }
     }
 
-    /// <summary>ADR-040：确认框的动作顺序（确认 → 危险确认 → 取消）。</summary>
     [Fact]
     public void ConfirmDialog_PlacesConfirmAndDangerBeforeCancel()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Controls/ConfirmDialog.axaml"));
-        var band = document
-            .Descendants()
-            .Single(element => element.Name.LocalName == "StackPanel" && HasClass(element, "confirm-actions"));
-        var names = band
-            .Elements()
-            .Where(element => element.Name.LocalName == "Button")
-            .Select(element => element.Attributes().Single(attribute =>
-                attribute.Name.LocalName == "Name").Value)
-            .ToArray();
-
+        var band = FindSingle(LoadPresentationXaml("Controls/ConfirmDialog.axaml"), "StackPanel", "confirm-actions");
+        var names = band.Elements().Where(e => e.Name.LocalName == "Button")
+            .Select(e => GetLocalAttribute(e, "Name")).ToArray();
         Assert.Equal(["PrimaryActionButton", "DangerActionButton", "SafeActionButton"], names);
     }
 
-    /// <summary>
-    /// ADR-040（修订）：对话框动作按钮不画边框 —— 底色即形状。焦点视觉由全局开关统一关掉
-    /// （见 <c>GlobalFocusVisual_IsDisabledAppWide</c>）。
-    /// </summary>
     [Fact]
     public void DialogActionButtons_UseNeutralFillAndNoVisibleBorder()
     {
-        var styles = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         var common = GetActionThemeSetters(styles);
         Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Background}", common["Background"]);
         Assert.Equal("{DynamicResource Launcher.Text.Primary}", common["Foreground"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", common["BorderBrush"]);
         Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", common["BorderThickness"]);
         Assert.Empty(GetStyleSetters(styles, "Button.confirm-dialog-action"));
-        var application = XDocument.Load(TestRepository.FromHostRoot("App.axaml"));
-        Assert.Equal("#FFEDF0F5", ReadThemeBrushColor(application, "Light", "Launcher.Color.Dialog.Action.Background"));
-        Assert.Equal("#FF303744", ReadThemeBrushColor(application, "Dark", "Launcher.Color.Dialog.Action.Background"));
+
+        var app = LoadHostXaml("App.axaml");
+        Assert.Equal("#FFEDF0F5", ReadThemeBrushColor(app, "Light", "Launcher.Color.Dialog.Action.Background"));
+        Assert.Equal("#FF303744", ReadThemeBrushColor(app, "Dark", "Launcher.Color.Dialog.Action.Background"));
     }
 
-    /// <summary>
-    /// ADR-040（修订）：焦点视觉「默认不显示、键盘导航时显示」。
-    /// 框架默认焦点矩形（FocusAdorner）全局清掉；应用自己的 FocusRing 挂在 :focus-visible 上保留 ——
-    /// 因此这条契约同时钉住「矩形不出现」和「键盘环仍然存在且覆盖得到动作带的无边框规则」。
-    /// </summary>
     [Fact]
     public void FocusVisual_IsKeyboardOnly()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
-        var styles = document.Descendants().Where(element => element.Name.LocalName == "Style").ToList();
+        var doc = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var styles = doc.Descendants().Where(e => e.Name.LocalName == "Style").ToList();
 
-        // 1. 框架默认焦点矩形：全局清掉（它不是本仓语言，且会与 FocusRing 叠成双层框）。
-        Assert.Equal("{x:Null}", GetStyleSetters(document, "Control")["FocusAdorner"]);
+        AssertStyleSetters(doc, "Control", ("FocusAdorner", "{x:Null}"));
+        AssertStyleSetters(doc, "Button:focus-visible",
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
+            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
+        AssertStyleSetters(doc, "StackPanel.confirm-actions Button",
+            ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"),
+            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
+        AssertStyleSetters(doc, "StackPanel.confirm-actions Button:focus-visible",
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
+            ("BorderThickness", null));
 
-        // 2. 应用自己的焦点环：仍然挂在 :focus-visible 上（没有被抹掉）。
-        Assert.Equal(
-            "{DynamicResource Launcher.Color.FocusRing}",
-            GetStyleSetters(document, "Button:focus-visible")["BorderBrush"]);
-        Assert.Equal(
-            "{StaticResource Launcher.Border.Thickness.Focus}",
-            GetStyleSetters(document, "Button:focus-visible")["BorderThickness"]);
-
-        // 3. 动作带按钮：可见边框为零，但焦点环的厚度**常驻预留**（静止时描边透明），
-        //    所以聚焦只改颜色、不改几何 —— 否则聚焦那一刻按钮会变宽、右对齐的动作带整体位移。
-        var bandReserve = GetStyleSetters(document, "StackPanel.confirm-actions Button");
-        Assert.Equal("{StaticResource Launcher.Color.Transparent}", bandReserve["BorderBrush"]);
-        Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", bandReserve["BorderThickness"]);
-
-        var bandFocus = GetStyleSetters(document, "StackPanel.confirm-actions Button:focus-visible");
-        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}", bandFocus["BorderBrush"]);
-        Assert.DoesNotContain(
-            "BorderThickness",
-            bandFocus.Keys); // 聚焦不许再动厚度（这条是「宽度不变」的样式侧守卫）
-
-        var bandReserveIndex = styles.FindIndex(element =>
-            element.Attribute("Selector")?.Value == "StackPanel.confirm-actions Button");
-        var borderlessIndex = styles.FindIndex(element =>
-            element.Attribute("Selector")?.Value == "Button.flat-action");
-        var bandFocusIndex = styles.FindIndex(element =>
-            element.Attribute("Selector")?.Value == "StackPanel.confirm-actions Button:focus-visible");
-        Assert.True(
-            bandReserveIndex > borderlessIndex,
+        int StyleIndex(string selector) => styles.FindIndex(e => e.Attribute("Selector")?.Value == selector);
+        Assert.True(StyleIndex("StackPanel.confirm-actions Button") > StyleIndex("Button.flat-action"),
             "预留厚度的规则必须排在 flat-action 的静止样式之后（Avalonia 取最后一个匹配的 Setter）。");
-        Assert.True(bandFocusIndex > bandReserveIndex, "颜色规则必须排在预留厚度之后。");
+        Assert.True(StyleIndex("StackPanel.confirm-actions Button:focus-visible") > StyleIndex("StackPanel.confirm-actions Button"),
+            "颜色规则必须排在预留厚度之后。");
 
-        // 4. 程序式聚焦不得被判成键盘导航：源码里不能出现 NavigationMethod.Tab。
-        foreach (var relativePath in new[] { "Views/OverlayFocusBehavior.cs", "Controls/ConfirmDialog.axaml.cs" })
-        {
-            var source = File.ReadAllText(TestRepository.FromPresentationRoot(relativePath));
-            Assert.DoesNotContain("Focus(NavigationMethod.Tab)", source, StringComparison.Ordinal);
-        }
+        foreach (var path in new[] { "Views/OverlayFocusBehavior.cs", "Controls/ConfirmDialog.axaml.cs" })
+            Assert.DoesNotContain("Focus(NavigationMethod.Tab)", File.ReadAllText(TestRepository.FromPresentationRoot(path)), StringComparison.Ordinal);
     }
 
     [Fact]
     public void DialogFamily_ProfileTokens_AreDeclaredOnceInAppResources()
     {
-        var appResources = XDocument.Load(TestRepository.FromHostRoot("App.axaml"));
-        var xKey = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Key";
-
-        string TokenValue(string key) => appResources
-            .Descendants()
-            .Single(element => (string?)element.Attribute(xKey) == key)
-            .Value;
-
-        Assert.Equal("16", TokenValue("Launcher.Component.Dialog.CornerRadius"));
-        Assert.Equal("8", TokenValue("Launcher.Component.Dialog.Alert.CornerRadius"));
-        Assert.Equal(2, TokenValue("Launcher.Elevation.Shadow.Dialog").Split(',').Length);
-        Assert.Equal("32", TokenValue("Launcher.Component.Dialog.Badge.Size"));
-        Assert.Equal("16", TokenValue("Launcher.Component.Dialog.Badge.CornerRadius"));
-        Assert.Equal("20,0,10,0", TokenValue("Launcher.Component.Dialog.Panel.Head.Padding"));
-        Assert.Equal("24,18,24,18", TokenValue("Launcher.Component.Dialog.Panel.Body.Padding"));
-        Assert.Equal("24,14,24,20", TokenValue("Launcher.Component.Dialog.Panel.Footer.Padding"));
-        Assert.Equal("0,0,12,0", TokenValue("Launcher.Component.Dialog.FooterLeading.Margin"));
-        Assert.Equal("28,28,28,8", TokenValue("Launcher.Component.Dialog.Basic.Head.Padding"));
-        Assert.Equal("28,0,28,0", TokenValue("Launcher.Component.Dialog.Basic.Content.Padding"));
-        Assert.Equal("28,16,28,24", TokenValue("Launcher.Component.Dialog.Basic.Actions.Padding"));
+        var app = LoadHostXaml("App.axaml");
+        AssertResourceValues(app,
+            ("Launcher.Component.Dialog.CornerRadius", "16"),
+            ("Launcher.Component.Dialog.Alert.CornerRadius", "8"),
+            ("Launcher.Component.Dialog.Badge.Size", "32"),
+            ("Launcher.Component.Dialog.Badge.CornerRadius", "16"),
+            ("Launcher.Component.Dialog.Panel.Head.Padding", "20,0,10,0"),
+            ("Launcher.Component.Dialog.Panel.Body.Padding", "24,18,24,18"),
+            ("Launcher.Component.Dialog.Panel.Footer.Padding", "24,14,24,20"),
+            ("Launcher.Component.Dialog.FooterLeading.Margin", "0,0,12,0"),
+            ("Launcher.Component.Dialog.Basic.Head.Padding", "28,28,28,8"),
+            ("Launcher.Component.Dialog.Basic.Content.Padding", "28,0,28,0"),
+            ("Launcher.Component.Dialog.Basic.Actions.Padding", "28,16,28,24"));
+        Assert.Equal(2, GetResourceValue(app, "Launcher.Elevation.Shadow.Dialog").Split(',').Length);
     }
 }

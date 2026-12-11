@@ -13,12 +13,19 @@
         <Border Background="{TemplateBinding Background}"
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}"
-                CornerRadius="{TemplateBinding CornerRadius}">
-          <ContentPresenter Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            Padding="{TemplateBinding Padding}"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <StackPanel Classes="segment-content"
+                      Orientation="Horizontal"
+                      Spacing="{StaticResource Launcher.Spacing.Xs}"
+                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+            <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
+                                        Width="{StaticResource Launcher.Icon.Sm}"
+                                        Height="{StaticResource Launcher.Icon.Sm}"/>
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"/>
+          </StackPanel>
         </Border>
         <!-- An independent layer preserves the segment's original measurement and join. -->
         <Border x:Name="SegmentFocus" IsHitTestVisible="False"
@@ -61,13 +68,9 @@
     <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.None}"/>
     <Setter Property="Template" Value="{StaticResource SegmentedOptionTemplate}"/>
   </Style>
-  <Style Selector="RadioButton.segment-option > StackPanel.segment-content">
-    <Setter Property="Orientation" Value="Horizontal"/>
-    <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Xs}"/>
-  </Style>
   <!-- 勾选图标只在选中段参与布局（IsVisible 而非 Opacity：透明占位会让未选中段
        左侧出现一截空白）；非颜色线索由「选中段多一枚图标」继续承担。 -->
-  <Style Selector="materialIcons|MaterialIcon.segment-check">
+  <Style Selector="RadioButton.segment-option /template/ materialIcons|MaterialIcon.segment-check">
     <Setter Property="IsVisible" Value="False"/>
   </Style>
   <Style Selector="RadioButton.segment-option:pointerover">
@@ -95,7 +98,7 @@
   <Style Selector="RadioButton.segment-option:focus-visible /template/ Border#SegmentFocus">
     <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
   </Style>
-  <Style Selector="RadioButton.segment-option:checked materialIcons|MaterialIcon.segment-check">
+  <Style Selector="RadioButton.segment-option:checked /template/ materialIcons|MaterialIcon.segment-check">
     <Setter Property="IsVisible" Value="True"/>
   </Style>
 </Styles>

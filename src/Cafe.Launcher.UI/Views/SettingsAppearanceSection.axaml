@@ -21,38 +21,20 @@
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsThemeMode"
                                          IsChecked="{Binding Settings.Editor.Current.ThemeMode, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:ThemeModes.System}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[themeSystem]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[themeSystem]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[themeSystem]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[themeSystem]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsThemeMode"
                                          IsChecked="{Binding Settings.Editor.Current.ThemeMode, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:ThemeModes.Light}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[themeLight]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[themeLight]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[themeLight]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[themeLight]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsThemeMode"
                                          IsChecked="{Binding Settings.Editor.Current.ThemeMode, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:ThemeModes.Dark}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[themeDark]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[themeDark]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[themeDark]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[themeDark]}"/>
                         </StackPanel>
                     </Border>
                 </controls:SettingRow.Action>
@@ -76,38 +58,20 @@
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsBackgroundSource"
                                          IsChecked="{Binding Settings.Editor.Current.BackgroundSource, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:BackgroundSources.Bundled}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundSourceBundled]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[backgroundSourceBundled]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[backgroundSourceBundled]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundSourceBundled]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsBackgroundSource"
                                          IsChecked="{Binding Settings.Editor.Current.BackgroundSource, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:BackgroundSources.Remote}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundSourceRemote]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[backgroundSourceRemote]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[backgroundSourceRemote]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundSourceRemote]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsBackgroundSource"
                                          IsChecked="{Binding Settings.Editor.Current.BackgroundSource, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:BackgroundSources.Custom}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundSourceCustom]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[backgroundSourceCustom]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[backgroundSourceCustom]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundSourceCustom]}"/>
                         </StackPanel>
                     </Border>
                 </controls:SettingRow.Action>
@@ -187,38 +151,20 @@
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsBackgroundFit"
                                          IsChecked="{Binding Settings.Editor.Current.BackgroundFit, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:BackgroundFits.Fill}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundFitFill]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[backgroundFitFill]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[backgroundFitFill]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundFitFill]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsBackgroundFit"
                                          IsChecked="{Binding Settings.Editor.Current.BackgroundFit, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:BackgroundFits.Uniform}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundFitUniform]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[backgroundFitUniform]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[backgroundFitUniform]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundFitUniform]}"/>
                             <Border Classes="segmented-divider"/>
                             <RadioButton Classes="segment-option"
                                          GroupName="SettingsBackgroundFit"
                                          IsChecked="{Binding Settings.Editor.Current.BackgroundFit, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:BackgroundFits.UniformToFill}, Mode=TwoWay}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundFitUniformToFill]}">
-                                <StackPanel Classes="segment-content">
-                                    <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[backgroundFitUniformToFill]}"/>
-                                </StackPanel>
-                            </RadioButton>
+                                         Content="{Binding Shell.I18n[backgroundFitUniformToFill]}"
+                                         AutomationProperties.Name="{Binding Shell.I18n[backgroundFitUniformToFill]}"/>
                         </StackPanel>
                     </Border>
                 </controls:SettingRow.Action>
@@ -383,26 +329,14 @@
                                     <RadioButton Classes="segment-option"
                                                  GroupName="SettingsNeutralColorStrategy"
                                                  IsChecked="{Binding Settings.Editor.Current.NeutralColorStrategy, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:NeutralColorStrategies.BrandBlue}, Mode=TwoWay}"
-                                                 AutomationProperties.Name="{Binding Shell.I18n[neutralColorStrategyBrandBlue]}">
-                                        <StackPanel Classes="segment-content">
-                                            <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                                        Height="{StaticResource Launcher.Icon.Sm}"/>
-                                            <TextBlock Text="{Binding Shell.I18n[neutralColorStrategyBrandBlue]}"/>
-                                        </StackPanel>
-                                    </RadioButton>
+                                                 Content="{Binding Shell.I18n[neutralColorStrategyBrandBlue]}"
+                                                 AutomationProperties.Name="{Binding Shell.I18n[neutralColorStrategyBrandBlue]}"/>
                                     <Border Classes="segmented-divider"/>
                                     <RadioButton Classes="segment-option"
                                                  GroupName="SettingsNeutralColorStrategy"
                                                  IsChecked="{Binding Settings.Editor.Current.NeutralColorStrategy, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:NeutralColorStrategies.SeedFollowing}, Mode=TwoWay}"
-                                                 AutomationProperties.Name="{Binding Shell.I18n[neutralColorStrategySeedFollowing]}">
-                                        <StackPanel Classes="segment-content">
-                                            <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                                        Height="{StaticResource Launcher.Icon.Sm}"/>
-                                            <TextBlock Text="{Binding Shell.I18n[neutralColorStrategySeedFollowing]}"/>
-                                        </StackPanel>
-                                    </RadioButton>
+                                                 Content="{Binding Shell.I18n[neutralColorStrategySeedFollowing]}"
+                                                 AutomationProperties.Name="{Binding Shell.I18n[neutralColorStrategySeedFollowing]}"/>
                                 </StackPanel>
                             </Border>
                         </controls:SettingRow.Action>

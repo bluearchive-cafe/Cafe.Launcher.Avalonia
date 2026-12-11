@@ -773,10 +773,10 @@ public sealed class BackgroundViewModelTests : IDisposable
                 cache,
                 new LocalDiagnostics(),
                 onPaletteRefresh ?? (_ => { }),
-                fileLoader ?? ((_, _) => new TestImage()),
-                bundledLoader ?? (() => new TestImage()),
-                metrics,
+                windowMetrics: metrics,
                 videoThumbnailLoader: videoThumbnailLoader,
+                imageLoader: fileLoader ?? ((_, _) => new TestImage()),
+                bundledImageLoader: bundledLoader ?? (() => new TestImage()),
                 isDecemberEighthEasterEggActive: isDecemberEighthEasterEggActive);
         return new BackgroundHarness(cache, vm);
     }
