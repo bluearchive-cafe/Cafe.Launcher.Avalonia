@@ -1,3 +1,4 @@
+using Cafe.Launcher.Core.Helpers;
 using System;
 using Cafe.Launcher.UI.Models;
 

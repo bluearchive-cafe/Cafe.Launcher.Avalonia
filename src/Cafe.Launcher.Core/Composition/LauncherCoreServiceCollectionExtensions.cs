@@ -95,6 +95,7 @@ public static class LauncherCoreServiceCollectionExtensions
                 sp.GetRequiredService<IRemoteHttpUrlValidator>(),
                 () => SavedSettingsSnapshot(sp).ProxyMode));
         TryAddSingletonWithInterface<ILauncherApiClient, LauncherApiClient>(services);
+        services.TryAddSingleton<IRemoteManifestService, RemoteManifestService>();
 
         TryAddSingletonWithInterface<ICrc64Service, Crc64Service>(services);
         TryAddSingletonWithInterface<IDiskSpaceService, DiskSpaceService>(services);
@@ -155,6 +156,11 @@ public static class LauncherCoreServiceCollectionExtensions
             sp.GetRequiredService<RunnerOutputCapture>(),
             sp.GetRequiredService<CompatibilityEnvironmentPrecheck>(),
             sp.GetRequiredService<PrefixMetadataStore>()));
+        services.TryAddSingleton<ManifestValidationService>();
+        services.TryAddSingleton<IGameLaunchService, GameLaunchService>();
+        // 下载写入、续传读取与卸载清理必须使用同一份检查点。
+        services.TryAddSingleton<IDownloadCheckpointStore, DownloadCheckpointStore>();
+        services.TryAddSingleton<IGameUninstallService, GameUninstallService>();
         return services;
     }
 

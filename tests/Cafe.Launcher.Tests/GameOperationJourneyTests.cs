@@ -7,15 +7,6 @@ namespace Cafe.Launcher.Tests;
 [Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed class GameOperationJourneyTests
 {
-    private static GameLaunchResult SuccessfulLaunch(string runnerId = "", IReadOnlyList<string>? knownExeNames = null) => new()
-    {
-        Success = true,
-        Message = "launched",
-        RunnerId = runnerId,
-        KnownExeNames = knownExeNames ?? [],
-        Validation = new ManifestValidationResult { Message = "validation ok" }
-    };
-
     [Fact]
     public async Task StartGameAsync_WhenHostBusy_SkipsLaunch()
     {
@@ -26,17 +17,21 @@ public sealed class GameOperationJourneyTests
         Assert.Equal(0, ctx.Host.SetBusyCallCount);
     }
 
-    [Fact]
-    public async Task StartGameAsync_WhenLaunchSucceeds_ReportsCheckResultMinimizesAndClearsBusy()
+    [Theory]
+    [InlineData(ManifestValidationStatus.Passed, LocalizationKeys.ManifestValidationPassed)]
+    [InlineData(ManifestValidationStatus.Skipped, LocalizationKeys.LaunchCheckSkipped)]
+    [InlineData(ManifestValidationStatus.RemoteUnavailable, LocalizationKeys.LaunchCheckRemoteUnavailable)]
+    public async Task StartGameAsync_WhenLaunchSucceeds_ReportsCheckResultMinimizesAndClearsBusy(
+        ManifestValidationStatus checkStatus, LocalizationKeys checkMessage)
     {
         var ctx = CreateContext();
-        ctx.Executor.LaunchResult = SuccessfulLaunch();
+        ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch(checkStatus: checkStatus);
         var notifications = ctx.SubscribeToasts();
 
         await ctx.Journey.StartGameAsync(CreateSnapshot());
 
         Assert.Equal(1, ctx.Executor.LaunchCallCount);
-        Assert.Equal("validation ok", ctx.Host.LastLaunchCheckResult);
+        Assert.Equal(ctx.Localizer.T(checkMessage), ctx.Host.LastLaunchCheckResult);
         Assert.True(ctx.Host.MinimizeRequested);
         Assert.False(ctx.Host.IsBusy);
         Assert.Equal(2, ctx.Host.SetBusyCallCount);
@@ -51,7 +46,7 @@ public sealed class GameOperationJourneyTests
         string behavior, bool expectMinimize, bool expectExit, LocalizationKeys? expectedToast)
     {
         var ctx = CreateContext();
-        ctx.Executor.LaunchResult = SuccessfulLaunch();
+        ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
         var notifications = ctx.SubscribeToasts();
 
         await ctx.Journey.StartGameAsync(CreateSnapshot(afterLaunchBehavior: behavior));
@@ -76,16 +71,13 @@ public sealed class GameOperationJourneyTests
     public async Task StartGameAsync_WhenLaunchVerificationFindsDamagedFiles_ShowsRepairConfirmation()
     {
         var ctx = CreateContext();
-        ctx.Executor.LaunchResult = new GameLaunchResult
-        {
-            Success = false,
-            Message = "manifest damaged",
-            Validation = new ManifestValidationResult { Success = false, DamagedFileCount = 2, MissingFileCount = 1, SizeMismatchFileCount = 1, Message = "manifest damaged" }
-        };
+        ctx.Executor.LaunchResult = new GameLaunchResult.ValidationFailed(
+            new ManifestValidationResult(ManifestValidationStatus.FilesDamaged, MissingFileCount: 1, SizeMismatchFileCount: 1));
         var notifications = ctx.SubscribeToasts();
 
         await ctx.Journey.StartGameAsync(CreateSnapshot());
 
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.ManifestValidationFailed, 1, 1), ctx.Host.LastLaunchCheckResult);
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.LaunchDamageRepairPrompt), ctx.Host.RepairConfirmationShown);
         Assert.DoesNotContain(notifications, t => t.Severity == ToastSeverity.Warning);
         Assert.False(ctx.Host.MinimizeRequested);
@@ -96,25 +88,44 @@ public sealed class GameOperationJourneyTests
     public async Task StartGameAsync_WhenLaunchFailsWithoutDamagedFiles_ShowsWarningToast()
     {
         var ctx = CreateContext();
-        ctx.Executor.LaunchResult = new GameLaunchResult
-        {
-            Success = false,
-            Message = "update available",
-            Validation = new ManifestValidationResult { Success = false, Message = "update available" }
-        };
+        var expectedMessage = ctx.Localizer.F(LocalizationKeys.LocalManifestUnreadable, "manifest.json");
+        ctx.Executor.LaunchResult = new GameLaunchResult.ValidationFailed(
+            new ManifestValidationResult(ManifestValidationStatus.LocalManifestUnreadable, "manifest.json"));
         var notifications = ctx.SubscribeToasts();
 
         await ctx.Journey.StartGameAsync(CreateSnapshot());
 
         Assert.Null(ctx.Host.RepairConfirmationShown);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Warning && t.Message == "update available");
+        Assert.Equal(expectedMessage, ctx.Host.LastLaunchCheckResult);
+        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Warning && t.Message == expectedMessage);
+    }
+
+    [Fact]
+    public async Task StartGameAsync_WhenRuntimeThrows_KeepsCheckStatusAndShowsLaunchFailure()
+    {
+        var ctx = CreateContext();
+        var exception = new InvalidOperationException("runtime unavailable");
+        ctx.Executor.LaunchResult = new GameLaunchResult.RuntimeThrew(
+            new ManifestValidationResult(ManifestValidationStatus.Skipped),
+            new GameLaunchRequest("BlueArchive", "BlueArchive.exe", "game-path", []), "umu", exception);
+        var notifications = ctx.SubscribeToasts();
+
+        await ctx.Journey.StartGameAsync(CreateSnapshot());
+
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.LaunchCheckSkipped), ctx.Host.LastLaunchCheckResult);
+        var warning = Assert.Single(notifications);
+        Assert.Equal(ToastSeverity.Warning, warning.Severity);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.GameLaunchFailed, exception.Message), warning.Message);
+        Assert.Null(ctx.Host.RepairConfirmationShown);
+        Assert.Equal(0, ctx.SessionMonitor.BeginSessionCallCount);
+        Assert.False(ctx.Host.IsBusy);
     }
 
     [Fact]
     public async Task StartGameAsync_WhenLaunchSucceeds_HandsSessionToMonitor()
     {
         var ctx = CreateContext();
-        ctx.Executor.LaunchResult = SuccessfulLaunch("umu", ["BlueArchive"]);
+        ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch("umu", ["BlueArchive"]);
         var snapshot = CreateSnapshot();
         await ctx.Journey.StartGameAsync(snapshot);
 
@@ -127,7 +138,7 @@ public sealed class GameOperationJourneyTests
     public async Task StartGameAsync_WhenLaunchFails_MonitorIsNotToldAboutASession()
     {
         var ctx = CreateContext();
-        ctx.Executor.LaunchResult = new GameLaunchResult { Success = false, Message = "no runner", Validation = new ManifestValidationResult { Message = "no runner" } };
+        ctx.Executor.LaunchResult = new GameLaunchResult.TargetUnavailable(GameLaunchTargetStatus.ExecutableNameEmpty, "");
         await ctx.Journey.StartGameAsync(CreateSnapshot());
         Assert.Equal(0, ctx.SessionMonitor.BeginSessionCallCount);
     }
@@ -376,11 +387,19 @@ public sealed class GameOperationJourneyTests
     public async Task InstallOrUpdateAsync_WhenFinished_EmitsTypedResultWithoutToast(int code)
     {
         var ctx = CreateContext();
-        ctx.Executor.InstallResult = new GameOperationResult { Message = "result", ErrorCode = (GameOperationErrorCode)code };
+        ctx.Executor.InstallResult = (GameOperationErrorCode)code switch
+        {
+            GameOperationErrorCode.Network => new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline"),
+            GameOperationErrorCode.InsufficientDiskSpace => new GameDownloadResult.InsufficientDiskSpace(GameOperation.InstallOrUpdate),
+            GameOperationErrorCode.Stopped => new GameDownloadResult.Stopped(GameOperation.InstallOrUpdate),
+            _ => throw new ArgumentOutOfRangeException(nameof(code))
+        };
         var notifications = ctx.SubscribeToasts();
         await ctx.Journey.InstallOrUpdateAsync(CreateSnapshot(LauncherRuntimeState.NotInstalled));
 
-        Assert.Same(ctx.Executor.InstallResult, ctx.Host.CompletedResult);
+        Assert.NotNull(ctx.Host.CompletedResult);
+        Assert.Equal((GameOperationErrorCode)code, ctx.Host.CompletedResult.ErrorCode);
+        Assert.NotEmpty(ctx.Host.CompletedResult.Message);
         Assert.Empty(notifications);
         Assert.False(ctx.Host.IsBusy);
     }
@@ -414,13 +433,13 @@ public sealed class GameOperationJourneyTests
     {
         var ctx = CreateContext();
         var notifications = ctx.SubscribeToasts();
-        ctx.Executor.ValidateUninstallResult = new GameOperationResult { Success = false, Message = "game path is gone" };
+        ctx.Executor.ValidateUninstallResult = new GameUninstallResult.PathMissing("missing-path");
 
         Assert.Null(await ctx.Journey.ValidateUninstallAsync(CreateSnapshot()));
         Assert.Equal(1, ctx.Executor.ValidateUninstallCallCount);
         var n = Assert.Single(notifications);
         Assert.Equal(ToastSeverity.Warning, n.Severity);
-        Assert.Equal("game path is gone", n.Message);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.GamePathMissing, "missing-path"), n.Message);
     }
 
     [Fact]
@@ -428,11 +447,11 @@ public sealed class GameOperationJourneyTests
     {
         var ctx = CreateContext();
         var notifications = ctx.SubscribeToasts();
-        ctx.Executor.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
+        ctx.Executor.ValidateUninstallResult = new GameUninstallResult.Validated();
 
         var validation = await ctx.Journey.ValidateUninstallAsync(CreateSnapshot());
         Assert.NotNull(validation);
-        Assert.Equal(5, validation.AffectedFileCount);
+        Assert.True(validation.Success);
         Assert.Empty(notifications);
     }
 
@@ -448,20 +467,42 @@ public sealed class GameOperationJourneyTests
     }
 
     [Theory]
-    [InlineData(true, "uninstalled", nameof(GameOperationErrorCode.None), UninstallScope.GameDirectory)]
-    [InlineData(false, "game files are locked", nameof(GameOperationErrorCode.System), UninstallScope.GameDirectoryAndManagedCompatibility)]
-    public async Task ConfirmUninstallAsync_ReturnsExecutorResultWithoutToasts(
-        bool success, string message, string codeName, UninstallScope scope)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConfirmUninstallAsync_WhenProcessCheckBlocks_ShowsLocalizedFailureWithoutToasts(bool timeout)
     {
-        var code = Enum.Parse<GameOperationErrorCode>(codeName);
         var ctx = CreateContext();
         var notifications = ctx.SubscribeToasts();
-        ctx.Executor.UninstallResult = new GameOperationResult { Success = success, Message = message, ErrorCode = code };
+        ctx.Executor.UninstallResult = new GameUninstallResult.ProcessBlocked(timeout
+            ? new GameProcessBlock.ScanUnavailable()
+            : new GameProcessBlock.Running(["BlueArchive"]));
 
-        var result = await ctx.Journey.ConfirmUninstallAsync(CreateSnapshot(), scope);
-        Assert.Same(ctx.Executor.UninstallResult, result);
-        Assert.Equal(success, result.Success);
-        Assert.Equal(message, result.Message);
+        var result = await ctx.Journey.ConfirmUninstallAsync(CreateSnapshot(), UninstallScope.GameDirectoryAndManagedCompatibility);
+
+        Assert.False(result.Success);
+        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
+        Assert.Equal(timeout ? ctx.Localizer.T(LocalizationKeys.GameProcessScanUnavailable)
+            : ctx.Localizer.F(LocalizationKeys.GameIsRunning, "BlueArchive.exe"), result.Message);
+        Assert.Empty(notifications);
+    }
+
+    [Fact]
+    public async Task ConfirmUninstallAsync_WhenCompleted_OnlyAbbreviatesTheMessage()
+    {
+        var ctx = CreateContext();
+        var notifications = ctx.SubscribeToasts();
+        var leftovers = Enumerable.Range(1, 7).Select(i => $"locked-{i}").ToArray();
+        ctx.Executor.UninstallResult = new GameUninstallResult.Completed(new(17, 2048, leftovers), "custom-prefix");
+
+        var result = await ctx.Journey.ConfirmUninstallAsync(CreateSnapshot(), UninstallScope.GameDirectory);
+
+        Assert.True(result.Success);
+        Assert.Equal(GameOperationErrorCode.None, result.ErrorCode);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.UninstallCompletedWithLeftoversKeptPrefix,
+            string.Join(Environment.NewLine, leftovers.Take(5)), "custom-prefix"), result.Message);
+        Assert.NotNull(result.UninstallDetails);
+        Assert.Equal(leftovers, result.UninstallDetails.Leftovers);
+        Assert.Equal("custom-prefix", result.UninstallDetails.KeptPrefixPath);
         Assert.Empty(notifications);
     }
 
@@ -528,10 +569,13 @@ public sealed class GameOperationJourneyTests
     {
         var ctx = CreateContext();
         ctx.Host.RefreshException = new IOException("refresh failed");
-        ctx.Executor.UninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 17, AffectedBytes = 2048 };
+        ctx.Executor.UninstallResult = new GameUninstallResult.Completed(new(17, 2048, []), null);
 
         var result = await ctx.Journey.ConfirmUninstallAsync(CreateSnapshot(), UninstallScope.GameDirectory);
-        Assert.Same(ctx.Executor.UninstallResult, result);
+        Assert.True(result.Success);
+        Assert.Equal(17, result.AffectedFileCount);
+        Assert.Equal(2048, result.AffectedBytes);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UninstallCompleted), result.Message);
         Assert.False(ctx.Host.IsBusy);
     }
 
@@ -541,13 +585,13 @@ public sealed class GameOperationJourneyTests
         var ctx = CreateContext();
         var snapshot = CreateSnapshot(LauncherRuntimeState.NotInstalled);
         await ctx.Journey.InstallOrUpdateAsync(snapshot);
-        var completion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<GameDownloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         ctx.Executor.InstallCompletion = completion;
 
         var retry = ctx.Journey.InstallOrUpdateAsync(snapshot);
         var shutdown = ctx.Journey.PrepareForShutdownAsync();
         Assert.False(shutdown.IsCompleted);
-        completion.SetResult(new GameOperationResult { Success = true });
+        completion.SetResult(new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1));
         await retry;
         await shutdown;
         await ctx.Journey.InstallOrUpdateAsync(snapshot);

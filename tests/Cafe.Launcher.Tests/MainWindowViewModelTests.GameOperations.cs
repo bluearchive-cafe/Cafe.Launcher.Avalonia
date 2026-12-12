@@ -28,11 +28,7 @@ public partial class MainWindowViewModelTests
         snapshot.RuntimeState = LauncherRuntimeState.Corrupted;
         var backend = new StubGameOperationExecutor
         {
-            RepairResult = new GameOperationResult
-            {
-                Success = true,
-                Message = "repaired"
-            }
+            RepairResult = new GameDownloadResult.Completed(GameOperation.Repair, 1)
         };
         using var viewModel = await CreateViewModelAsync(
             new CountingCoreService(snapshot),
@@ -52,8 +48,8 @@ public partial class MainWindowViewModelTests
         snapshot.RuntimeState = LauncherRuntimeState.Ready;
         var backend = new StubGameOperationExecutor
         {
-            ValidateUninstallResult = new GameOperationResult { Success = true },
-            UninstallResult = new GameOperationResult { Success = true, Message = "uninstalled" }
+            ValidateUninstallResult = new GameUninstallResult.Validated(),
+            UninstallResult = new GameUninstallResult.Completed(new(0, 0, []), null)
         };
         using var viewModel = await CreateViewModelAsync(
             new CountingCoreService(snapshot),
@@ -73,8 +69,8 @@ public partial class MainWindowViewModelTests
         snapshot.RuntimeState = LauncherRuntimeState.Ready;
         var backend = new StubGameOperationExecutor
         {
-            ValidateUninstallResult = new GameOperationResult { Success = true },
-            UninstallResult = new GameOperationResult { Success = true, Message = "uninstalled" }
+            ValidateUninstallResult = new GameUninstallResult.Validated(),
+            UninstallResult = new GameUninstallResult.Completed(new(0, 0, []), null)
         };
         using var viewModel = await CreateViewModelAsync(
             new CountingCoreService(snapshot),
@@ -161,11 +157,7 @@ public partial class MainWindowViewModelTests
         toastService.ToastRaised += toast => raised = toast;
         var backend = new StubGameOperationExecutor
         {
-            InstallResult = new GameOperationResult
-            {
-                Success = false,
-                Message = "offline"
-            }
+            InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline")
         };
         var viewModel = await CreateViewModelAsync(
             new CountingCoreService(CreateSnapshot()),

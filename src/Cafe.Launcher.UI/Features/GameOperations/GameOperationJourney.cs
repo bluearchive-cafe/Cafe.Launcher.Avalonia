@@ -34,6 +34,9 @@ internal sealed class GameOperationJourney : IDisposable
     private readonly IGameSessionMonitor sessionMonitor;
     private readonly Func<TimeSpan, Task> delayAsync;
     private readonly LocalizationService localizer;
+    private readonly GameLaunchResultFormatter launchResultFormatter;
+    private readonly GameDownloadResultFormatter downloadResultFormatter;
+    private readonly GameUninstallResultFormatter uninstallResultFormatter;
     private readonly ToastService toastService;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly IErrorHandlingService errorHandling;
@@ -90,6 +93,9 @@ internal sealed class GameOperationJourney : IDisposable
         this.sessionMonitor = sessionMonitor;
         this.delayAsync = delayAsync;
         this.localizer = localizer;
+        launchResultFormatter = new GameLaunchResultFormatter(localizer);
+        downloadResultFormatter = new GameDownloadResultFormatter(localizer);
+        uninstallResultFormatter = new GameUninstallResultFormatter(localizer);
         this.toastService = toastService;
         this.diagnostics = diagnostics;
         this.errorHandling = errorHandling;
@@ -112,21 +118,21 @@ internal sealed class GameOperationJourney : IDisposable
 
         await RunBusyAsync("Game launch failed.", LocalizationKeys.GameLaunchFailed, async () =>
         {
-            var admission = GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Launch, snapshot);
+            var admission = GameOperationAttempt.Evaluate(GameOperation.Launch, snapshot);
             var launchResult = admission.Attempt is { } attempt
                 ? await executor.LaunchAsync(attempt)
-                : GameOperationAttempt.RejectLaunch(snapshot, localizer);
-            host.Present(new GameOperationPresentation.LaunchCheck(launchResult.Validation.Message));
-            var launchDiagnostic = BuildLaunchDiagnostic(launchResult);
+                : new GameLaunchResult.Rejected(snapshot.RuntimeState);
+            var feedback = launchResultFormatter.Format(launchResult);
+            host.Present(new GameOperationPresentation.LaunchCheck(feedback.LaunchCheck));
 
-            if (launchResult.Success)
+            if (launchResult is GameLaunchResult.RuntimeCompleted { Outcome.Success: true } started)
             {
-                await diagnostics.MessageAsync("GameLaunch", launchDiagnostic);
+                await diagnostics.MessageAsync("GameLaunch", feedback.Diagnostic);
                 // 会话看护从这一刻接管「游戏到底起没起来」：原生启动时宿主即游戏，
                 // 运行器启动时要等游戏进程家族现身（ADR-035）。
                 sessionMonitor.BeginSession(
-                    launchResult.RunnerId ?? "",
-                    launchResult.KnownExeNames,
+                    started.Outcome.RunnerId ?? "",
+                    started.KnownExeNames,
                     snapshot.LocalGame.GamePath);
                 await ApplyAfterLaunchBehaviorAsync(snapshot.Settings.AfterLaunchBehavior);
             }
@@ -137,19 +143,19 @@ internal sealed class GameOperationJourney : IDisposable
                 // finding the repair command themselves. The repair is the full CRC-64 pass rather
                 // than the official's manifest-diff shortcut, because this check only compares
                 // sizes — a same-size but corrupt file needs hashing to be caught.
-                if (launchResult.Validation.HasDamagedFiles)
+                if (launchResult is GameLaunchResult.ValidationFailed { Validation.HasDamagedFiles: true })
                 {
                     host.Present(new GameOperationPresentation.RepairConfirmation(localizer.T(LocalizationKeys.LaunchDamageRepairPrompt)));
                 }
                 else
                 {
-                    toastService.ShowWarning(launchResult.Message);
+                    toastService.ShowWarning(feedback.Message);
                 }
 
-                await diagnostics.WarningAsync("GameLaunch", launchDiagnostic);
-                if (launchResult.DiagnosticException is not null)
+                await diagnostics.WarningAsync("GameLaunch", feedback.Diagnostic);
+                if (feedback.DiagnosticException is not null)
                 {
-                    await diagnostics.ErrorAsync("GameLaunch", launchResult.DiagnosticException);
+                    await diagnostics.ErrorAsync("GameLaunch", feedback.DiagnosticException);
                 }
             }
         });
@@ -458,7 +464,7 @@ internal sealed class GameOperationJourney : IDisposable
 
         // 用户已经在确认框上点过确认：此时状态若又变得不允许，必须给可见反馈（ADR-027）。
         // 这道闸门必须早于 PrepareOperation，否则拒绝也会启动任务呈现并覆盖上一项结果。
-        var admission = GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Repair, snapshot);
+        var admission = GameOperationAttempt.Evaluate(GameOperation.Repair, snapshot);
         if (admission.Attempt is not { } attempt)
         {
             ShowOperationUnavailable();
@@ -474,7 +480,9 @@ internal sealed class GameOperationJourney : IDisposable
         GameOperationResult? result = null;
         try
         {
-            result = await executor.RepairAsync(attempt, progress => host.Present(new GameOperationPresentation.Progress(progress)));
+            var outcome = await executor.RepairAsync(attempt,
+                progress => host.Present(new GameOperationPresentation.Progress(progress)));
+            result = downloadResultFormatter.Format(outcome);
             refreshHandled = await RefreshAfterTaskAsync();
         }
         catch (Exception exception)
@@ -495,26 +503,23 @@ internal sealed class GameOperationJourney : IDisposable
     }
 
     /// <summary>
-    /// Validates uninstall eligibility and reports the affected file count.
     /// 预检失败时就地报出执行层给出的具体原因，并返回 null（ADR-029）：调用方拿到 null
     /// 即中止流程、无需再表态——拒绝在原地可见，与 ADR-027 对确认后拒绝的处理同构。
     /// </summary>
     public async Task<GameOperationResult?> ValidateUninstallAsync(LauncherStatusSnapshot snapshot)
     {
-        if (GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Uninstall, snapshot).Decision
+        if (GameOperationAttempt.Evaluate(GameOperation.Uninstall, snapshot).Decision
             == GameOperationDecision.RejectedForCurrentState)
         {
             ShowOperationUnavailable();
             return null;
         }
-        var validation = await executor.ValidateUninstallAsync(snapshot.LocalGame.GamePath);
+        var validation = uninstallResultFormatter.Format(await executor.ValidateUninstallAsync(snapshot.LocalGame.GamePath));
         if (validation.Success)
         {
             return validation;
         }
 
-        // 执行层的失败结果自带可执行的本地化原因（路径缺失／受保护／目录名非法／元数据缺失），
-        // 没有原因时才退回笼统的「当前状态不可用」，避免弹出一个没有内容的提示。
         if (string.IsNullOrWhiteSpace(validation.Message))
         {
             ShowOperationUnavailable();
@@ -548,10 +553,10 @@ internal sealed class GameOperationJourney : IDisposable
     /// <summary>Runs a confirmed uninstall and refreshes launcher state afterward.</summary>
     public async Task<GameOperationResult> ConfirmUninstallAsync(LauncherStatusSnapshot snapshot, UninstallScope scope)
     {
-        var admission = GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Uninstall, snapshot);
+        var admission = GameOperationAttempt.Evaluate(GameOperation.Uninstall, snapshot);
         if (admission.Attempt is not { } attempt)
         {
-            var rejected = GameOperationRejections.UnavailableResult(localizer);
+            var rejected = uninstallResultFormatter.Format(new GameUninstallResult.Rejected());
             host.Present(new GameOperationPresentation.UninstallCompleted(rejected));
             return rejected;
         }
@@ -561,7 +566,9 @@ internal sealed class GameOperationJourney : IDisposable
         try
         {
             host.Present(new GameOperationPresentation.Preparing());
-            var result = await executor.UninstallAsync(attempt, scope, progress => host.Present(new GameOperationPresentation.Progress(progress)));
+            var outcome = await executor.UninstallAsync(attempt, scope,
+                progress => host.Present(new GameOperationPresentation.Progress(progress)));
+            var result = uninstallResultFormatter.Format(outcome);
             // 刷新失败不改写已经确定的删除终态；用户始终能在原表面查看实际结果。
             try
             {
@@ -578,8 +585,7 @@ internal sealed class GameOperationJourney : IDisposable
         {
             // 与执行层同一口径：异常原文只进日志，界面只说本地化的原因与下一步。
             await diagnostics.ErrorAsync("GameUninstall", "Game uninstall failed.", exception);
-            var failed = GameOperationOutcomes.Failed(
-                localizer.T(LocalizationKeys.UninstallFailureGeneric), GameOperationErrorCode.System);
+            var failed = uninstallResultFormatter.GenericFailure();
             host.Present(new GameOperationPresentation.UninstallCompleted(failed));
             return failed;
         }
@@ -615,12 +621,12 @@ internal sealed class GameOperationJourney : IDisposable
 
     /// <summary>
     /// 修复的两道闸门（请求时与确认后）共用同一判据与同一处渲染：返回 true 表示已拒绝并已报出，
-    /// 调用方直接中止。策略判定仍归 <see cref="GameOperationPolicy.Decide"/>，这里只表态「被拒绝
+    /// 调用方直接中止。准入仍由 <see cref="GameOperationAttempt.Evaluate"/> 判定，这里只处理「被拒绝
     /// 对修复意味着什么」——就地警告并停下（ADR-027）。
     /// </summary>
     private bool RejectRepairIfUnavailable(LauncherStatusSnapshot snapshot)
     {
-        if (GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Repair, snapshot).Decision
+        if (GameOperationAttempt.Evaluate(GameOperation.Repair, snapshot).Decision
             != GameOperationDecision.RejectedForCurrentState)
         {
             return false;
@@ -671,8 +677,12 @@ internal sealed class GameOperationJourney : IDisposable
                 return;
             }
 
-            if (Volatile.Read(ref started) == 0) host.Present(new GameOperationPresentation.Preparing(GameOperationKind.Download, Automatic: true));
-            completed = result;
+            if (Volatile.Read(ref started) == 0)
+            {
+                var kind = result.Operation == GameOperation.Repair ? GameOperationKind.Repair : GameOperationKind.Download;
+                host.Present(new GameOperationPresentation.Preparing(kind, Automatic: true));
+            }
+            completed = downloadResultFormatter.Format(result);
             await RefreshAfterTaskAsync();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -723,7 +733,7 @@ internal sealed class GameOperationJourney : IDisposable
         {
             // 允许集只读策略表；拒绝后「对用户意味着什么」仍按状态就地分流——
             // 损坏给修复入口，IO/远端失败重读状态，其余状态报不可用（ADR-027）。
-            var admission = GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.InstallOrUpdate, snapshot);
+            var admission = GameOperationAttempt.Evaluate(GameOperation.InstallOrUpdate, snapshot);
             if (admission.Attempt is not { } attempt)
             {
                 switch (snapshot.RuntimeState)
@@ -749,7 +759,9 @@ internal sealed class GameOperationJourney : IDisposable
             taskStarted = true;
             NotifyInstallOverExistingContent(snapshot);
 
-            var result = await executor.InstallOrUpdateAsync(attempt, progress => host.Present(new GameOperationPresentation.Progress(progress)), cancellationToken);
+            var outcome = await executor.InstallOrUpdateAsync(attempt,
+                progress => host.Present(new GameOperationPresentation.Progress(progress)), cancellationToken);
+            var result = downloadResultFormatter.Format(outcome);
             refreshHandled = await RefreshAfterTaskAsync();
             return result;
         }
@@ -887,16 +899,5 @@ internal sealed class GameOperationJourney : IDisposable
     private void ApplySnapshotSafe(LauncherStatusSnapshot snapshot)
     {
         host.Present(new GameOperationPresentation.Snapshot(snapshot));
-    }
-
-    private static string BuildLaunchDiagnostic(GameLaunchResult launchResult)
-    {
-        if (string.IsNullOrWhiteSpace(launchResult.DiagnosticMessage)
-            || string.Equals(launchResult.Message, launchResult.DiagnosticMessage, StringComparison.Ordinal))
-        {
-            return launchResult.Message;
-        }
-
-        return $"{launchResult.Message}{Environment.NewLine}{launchResult.DiagnosticMessage}";
     }
 }

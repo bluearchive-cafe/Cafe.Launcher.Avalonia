@@ -18,7 +18,20 @@ public sealed record GameLaunchExitInfo(
 /// <summary>「游戏是不是在跑」一次扫描的输入（P0-B）：已知家族名与可选安装目录。</summary>
 public sealed record RunningGameQuery(
     IReadOnlyList<string> KnownExeNames,
-    string? InstallDirectory = null);
+    string? InstallDirectory = null)
+{
+    /// <summary>Uses the local launch configuration when present and falls back to the remote launch fields.</summary>
+    public static RunningGameQuery FromInstallation(
+        GameLauncherConfig? localConfig,
+        GameConfigResponse? remoteConfig,
+        string? installDirectory)
+    {
+        var names = localConfig?.Name is { Length: > 0 } hostExeName
+            ? GameProcessNames.FromLaunchConfiguration(hostExeName, localConfig.Params)
+            : GameProcessNames.FromLaunchConfiguration(remoteConfig?.GameStartExeName, remoteConfig?.GameStartParams);
+        return new RunningGameQuery(names, installDirectory);
+    }
+}
 
 /// <summary>Platform-agnostic description of a single game launch.</summary>
 public sealed record GameLaunchRequest(

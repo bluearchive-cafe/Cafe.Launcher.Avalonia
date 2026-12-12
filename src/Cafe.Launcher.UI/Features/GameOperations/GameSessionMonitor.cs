@@ -33,7 +33,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     /// 停在首个进度之前、状态行停在「启动中」再也不动；宿主退出后的核实扫描同理
     /// （AUD-PERF-011）。超时按「未知」处理——未知不是「没在跑」的证据。
     /// </summary>
-    internal static readonly TimeSpan DefaultScanTimeout = RunningGameGate.DefaultScanTimeout;
+    internal static readonly TimeSpan DefaultScanTimeout = BoundedProcessScan.DefaultScanTimeout;
 
     private readonly IGameProcessTracker gameProcessTracker;
     private readonly Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> scanRunningGameProcesses;

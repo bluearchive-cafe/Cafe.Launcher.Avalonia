@@ -1,9 +1,8 @@
 ﻿using System;
 using System.IO;
-using Cafe.Launcher.UI.Features.GameOperations;
-using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.Tests;
 

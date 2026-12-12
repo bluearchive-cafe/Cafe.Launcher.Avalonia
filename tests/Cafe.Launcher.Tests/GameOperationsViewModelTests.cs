@@ -206,7 +206,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var ctx = CreateContext();
         var minimized = false;
         var notifications = SubscribeToasts(ctx);
-        ctx.Backend.LaunchResult = SuccessfulLaunchResult();
+        ctx.Backend.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
         ctx.ViewModel.MinimizeRequested += () => minimized = true;
 
@@ -214,7 +214,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
 
         Assert.True(minimized);
         Assert.False(ctx.Shell.IsBusy);
-        Assert.Equal("validated", ctx.Shell.LaunchCheckValueText);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ManifestValidationPassed), ctx.Shell.LaunchCheckValueText);
         Assert.Contains(notifications, t => t.Severity == ToastSeverity.Success);
     }
 
@@ -223,7 +223,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     {
         var ctx = CreateContext();
         var (minimized, exited) = (false, false);
-        ctx.Backend.LaunchResult = SuccessfulLaunchResult();
+        ctx.Backend.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot(afterLaunchBehavior: AfterLaunchBehaviors.Exit));
         ctx.ViewModel.MinimizeRequested += () => minimized = true;
         ctx.ViewModel.ExitRequested += () => exited = true;
@@ -238,13 +238,9 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     public async Task StartGameCommand_WhenLaunchVerificationFindsDamagedFiles_OffersRepairThatRunsOnConfirm()
     {
         var ctx = CreateContext();
-        ctx.Backend.LaunchResult = new GameLaunchResult
-        {
-            Success = false,
-            Message = "damaged",
-            Validation = new ManifestValidationResult { Success = false, DamagedFileCount = 1, MissingFileCount = 1, Message = "damaged" }
-        };
-        ctx.Backend.RepairResult = new GameOperationResult { Success = true, Message = "repaired" };
+        ctx.Backend.LaunchResult = new GameLaunchResult.ValidationFailed(
+            new ManifestValidationResult(ManifestValidationStatus.FilesDamaged, MissingFileCount: 1));
+        ctx.Backend.RepairResult = new GameDownloadResult.Completed(GameOperation.Repair, 1);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
 
         await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
@@ -289,7 +285,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var ctx = CreateContext();
         GameOperationsRefreshMode? mode = null;
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
-        ctx.Backend.InstallResult = new GameOperationResult { Success = true, Message = "installed" };
+        ctx.Backend.InstallResult = new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1);
         ctx.ViewModel.RefreshRequested += m => { mode = m; ctx.ViewModel.ApplySnapshot(ReadySnapshot()); return Task.CompletedTask; };
 
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
@@ -373,7 +369,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     {
         var ctx = CreateContext();
         var notifications = SubscribeToasts(ctx);
-        ctx.Backend.InstallResult = new GameOperationResult { Success = false, Message = "offline", ErrorCode = GameOperationErrorCode.Network };
+        ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline");
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
@@ -383,25 +379,28 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         Assert.True(ctx.ViewModel.IsTaskCardVisible);
         Assert.True(ctx.ViewModel.IsTaskFailed);
         Assert.True(ctx.ViewModel.CanRetryTask);
-        Assert.Equal("offline", ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "offline"), ctx.ViewModel.TaskMessage);
     }
 
     [Theory]
-    [InlineData(false, "second failure", true)]
-    [InlineData(true, "installed", false)]
-    public async Task RetryAction_ReflectsSecondAttemptOutcomeWithoutToast(bool secondSuccess, string secondMessage, bool expectFailed)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RetryAction_ReflectsSecondAttemptOutcomeWithoutToast(bool secondSuccess)
     {
         var ctx = CreateContext();
         var notifications = SubscribeToasts(ctx);
-        ctx.Backend.InstallResult = new GameOperationResult { Success = false, Message = "first failure" };
+        ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "first failure");
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
-        ctx.Backend.InstallResult = new GameOperationResult { Success = secondSuccess, Message = secondMessage };
+        ctx.Backend.InstallResult = secondSuccess
+            ? new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1)
+            : new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "second failure");
 
         await ctx.ViewModel.RetryTaskCommand.ExecuteAsync(null);
 
-        Assert.Equal(expectFailed, ctx.ViewModel.IsTaskFailed);
-        Assert.Equal(secondMessage, ctx.ViewModel.TaskMessage);
+        Assert.Equal(!secondSuccess, ctx.ViewModel.IsTaskFailed);
+        Assert.Equal(secondSuccess ? ctx.Localizer.T(LocalizationKeys.InstallUpdateCompleted)
+            : ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "second failure"), ctx.ViewModel.TaskMessage);
         if (!secondSuccess) Assert.Empty(notifications);
         Assert.Equal(2, ctx.Backend.InstallCallCount);
     }
@@ -412,7 +411,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var ctx = CreateContext();
         var requests = 0;
         ctx.ViewModel.OpenLogViewerRequested += () => { requests++; return Task.CompletedTask; };
-        ctx.Backend.InstallResult = new GameOperationResult { Success = false, Message = "offline" };
+        ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline");
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
 
@@ -453,7 +452,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var ctx = CreateContext();
         var refreshCount = 0;
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        ctx.Backend.RepairResult = new GameOperationResult { Success = true, Message = "repaired" };
+        ctx.Backend.RepairResult = new GameDownloadResult.Completed(GameOperation.Repair, 1);
         ctx.ViewModel.RefreshRequested += _ => { refreshCount++; return Task.CompletedTask; };
 
         await ctx.ViewModel.RepairAsync();
@@ -513,7 +512,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
         ctx.Backend.MeasureFootprintResult = new UninstallFootprint(1234567, 890);
         ctx.ViewModel.Uninstall.IsCompatibilitySelected = true;
 
@@ -537,7 +536,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var snapshot = ReadySnapshot("C:\\Game");
         snapshot.RuntimeState = runtimeState;
         ctx.ViewModel.ApplySnapshot(snapshot);
-        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
 
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
@@ -556,7 +555,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\ConfirmedGame"));
-        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\DifferentGame"));
 
@@ -569,7 +568,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedFileCount = 5 };
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
         ctx.Backend.MeasureFootprintCompletion = new TaskCompletionSource<UninstallFootprint>();
 
         var pending = ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
@@ -589,8 +588,8 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
-        ctx.Backend.UninstallCompletion = new TaskCompletionSource<GameOperationResult>();
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
+        ctx.Backend.UninstallCompletion = new TaskCompletionSource<GameUninstallResult>();
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
         var pending = ctx.ViewModel.ConfirmUninstallAsync();
@@ -603,7 +602,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         Assert.Equal(1, ctx.Backend.UninstallCallCount);
         Assert.True(ctx.ViewModel.Uninstall.IsVisible);
 
-        ctx.Backend.UninstallCompletion.SetResult(new GameOperationResult { Success = true, AffectedFileCount = 12, AffectedBytes = 2048 });
+        ctx.Backend.UninstallCompletion.SetResult(new GameUninstallResult.Completed(new(12, 2048, []), null));
         await pending;
         Assert.False(ctx.Shell.IsBusy);
         Assert.False(ctx.ViewModel.IsUninstallExecuting);
@@ -630,7 +629,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true, AffectedBytes = 1024 };
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
         ctx.Backend.MeasureFootprintResult = new UninstallFootprint(1_140_416_350, 0);
 
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
@@ -642,13 +641,39 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ConfirmUninstallAsync_WithLeftoversAndKeptPrefix_PreservesAllDetailsInTheDialog()
+    {
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot(@"C:\Game"));
+        var leftovers = Enumerable.Range(0, 7).Select(i => $@"C:\Game\locked-{i}.bin").ToArray();
+        const string prefix = @"D:\custom-prefix";
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
+        ctx.Backend.UninstallResult = new GameUninstallResult.Completed(new(12, 2048, leftovers), prefix);
+        var notifications = SubscribeToasts(ctx);
+
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ConfirmUninstallAsync();
+
+        var dialog = ctx.ViewModel.Uninstall;
+        Assert.True(dialog.IsVisible);
+        Assert.True(dialog.IsResult);
+        Assert.False(dialog.IsFailed);
+        Assert.True(dialog.HasLogAction);
+        Assert.Equal(leftovers, dialog.Leftovers);
+        Assert.Equal(prefix, dialog.KeptPrefixPath);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.UninstallRemovedFilesValue, 12), dialog.RemovedFilesText);
+        Assert.Equal(FileSizeFormatter.FormatParts(2048).Value, dialog.RemovedSizeText);
+        Assert.Empty(notifications);
+    }
+
+    [Fact]
     public async Task ConfirmUninstallAsync_WhenUninstallCompletes_RefreshesState()
     {
         var ctx = CreateContext();
-        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
         var refreshCount = 0;
         ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        ctx.Backend.UninstallResult = new GameOperationResult { Success = true, Message = "uninstalled" };
+        ctx.Backend.UninstallResult = new GameUninstallResult.Completed(new(0, 0, []), null);
         ctx.ViewModel.RefreshRequested += _ => { refreshCount++; return Task.CompletedTask; };
 
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
@@ -665,7 +690,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var ctx = CreateContext();
         var refreshCount = 0;
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        ctx.Backend.ResumeResult = new GameOperationResult { Success = false, ErrorCode = GameOperationErrorCode.Stopped, Message = "stopped" };
+        ctx.Backend.ResumeResult = new GameDownloadResult.Stopped(GameOperation.InstallOrUpdate);
         ctx.ViewModel.RefreshRequested += _ => { refreshCount++; return Task.CompletedTask; };
 
         await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
@@ -748,13 +773,13 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Repair, Stage = GameOperationStage.RepairCheck });
         ((IGameOperationJourneyHost)ctx.ViewModel).Present(new GameOperationPresentation.Completed(new GameOperationResult { Success = true }));
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
-        ctx.Backend.InstallCompletion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ctx.Backend.InstallCompletion = new TaskCompletionSource<GameDownloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var task = ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
         Assert.True(ctx.ViewModel.IsProgressPanelVisible);
         Assert.Equal("Sync", ctx.ViewModel.ProgressIconKind);
 
-        ctx.Backend.InstallCompletion.SetResult(new GameOperationResult());
+        ctx.Backend.InstallCompletion.SetResult(new GameDownloadResult.Stopped(GameOperation.InstallOrUpdate));
         await task.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
@@ -762,11 +787,11 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     public async Task ConfirmUninstallAsync_WhenStartingAfterPreviousOperation_KeepsProgressInUninstallDialog()
     {
         var ctx = CreateContext();
-        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = true };
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
         ctx.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.Downloading });
         ((IGameOperationJourneyHost)ctx.ViewModel).Present(new GameOperationPresentation.Completed(new GameOperationResult { Success = true }));
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        ctx.Backend.UninstallCompletion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ctx.Backend.UninstallCompletion = new TaskCompletionSource<GameUninstallResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
         var uninstallTask = ctx.ViewModel.ConfirmUninstallAsync();
@@ -774,7 +799,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         Assert.True(ctx.ViewModel.Uninstall.IsExecuting);
         Assert.False(ctx.ViewModel.IsProgressPanelVisible);
 
-        ctx.Backend.UninstallCompletion.SetResult(new GameOperationResult());
+        ctx.Backend.UninstallCompletion.SetResult(new GameUninstallResult.StorageFailed());
         await uninstallTask.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
@@ -841,7 +866,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var ctx = CreateContext();
         var notifications = SubscribeToasts(ctx);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        ctx.Backend.LaunchResult = new GameLaunchResult { Success = false, Message = "blocked", Validation = new ManifestValidationResult { Success = false, Message = "invalid" } };
+        ctx.Backend.LaunchResult = new GameLaunchResult.TargetUnavailable(GameLaunchTargetStatus.ExecutableNameEmpty, "");
 
         await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
         Assert.Contains(notifications, t => t.Severity == ToastSeverity.Warning);
@@ -855,12 +880,17 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var ctx = CreateContext(new LocalDiagnostics(logger));
         var notifications = SubscribeToasts(ctx);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        ctx.Backend.LaunchResult = new GameLaunchResult
+        var launch = StubGameOperationExecutor.SuccessfulLaunch();
+        ctx.Backend.LaunchResult = launch with
         {
-            Success = false,
-            Message = "The game process did not start.",
-            DiagnosticMessage = "Requested runner: auto\n- umu: unavailable — umu-run was not found on PATH.",
-            Validation = new ManifestValidationResult { Success = false, Message = "invalid" }
+            Outcome = launch.Outcome with
+            {
+                Success = false,
+                RunnerId = null,
+                Failure = GameRuntimeLaunchFailure.NoRunnerSelected,
+                Candidates = [new("umu", new GameRunnerAvailability(GameRunnerAvailabilityStatus.NotFound,
+                    Message: "umu-run was not found on PATH."))]
+            }
         };
 
         await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
@@ -870,7 +900,10 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         Assert.Contains("[WRN] [GameLaunch]", log, StringComparison.Ordinal);
         Assert.Contains("umu-run was not found on PATH.", log, StringComparison.Ordinal);
         var notification = Assert.Single(notifications);
-        Assert.Equal("The game process did not start.", notification.Message);
+        var message = ctx.Localizer.F(LocalizationKeys.GameRuntimeNoRunnerAvailable,
+            ctx.Localizer.T(LocalizationKeys.GameRuntimeRunnerUmu), ctx.Localizer.T(LocalizationKeys.GameRuntimeStatusNotFound));
+        Assert.Equal(message, notification.Message);
+        Assert.Equal(message, ctx.Shell.LaunchCheckValueText);
         Assert.DoesNotContain("umu-run was not found on PATH.", notification.Message, StringComparison.Ordinal);
     }
 
@@ -955,21 +988,25 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Theory]
-    [InlineData("cannot uninstall", false)]
-    [InlineData("", true)]
-    public async Task RequestUninstallCommand_WhenValidationFails_ReportsWarningAndSkipsConfirmation(string message, bool expectGeneric)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RequestUninstallCommand_WhenValidationFails_ReportsWarningAndSkipsConfirmation(bool expectGeneric)
     {
         var ctx = CreateContext();
         var notifications = SubscribeToasts(ctx);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
-        ctx.Backend.ValidateUninstallResult = new GameOperationResult { Success = false, Message = message };
+        ctx.Backend.ValidateUninstallResult = expectGeneric
+            ? new GameUninstallResult.Rejected()
+            : new GameUninstallResult.PathProtected(@"C:\Game");
 
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
         Assert.False(ctx.ViewModel.Uninstall.IsVisible);
         var notification = Assert.Single(notifications);
         Assert.Equal(ToastSeverity.Warning, notification.Severity);
-        Assert.Equal(expectGeneric ? ctx.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState) : message, notification.Message);
+        Assert.Equal(expectGeneric ? ctx.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState)
+            : ctx.Localizer.F(LocalizationKeys.GamePathProtected, @"C:\Game"), notification.Message);
+        Assert.Equal(0, ctx.Backend.MeasureFootprintCallCount);
     }
 
     [Fact]
@@ -1079,13 +1116,6 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         ProcessedEntryCount = processed,
         TotalEntryCount = total,
         IsRunning = true
-    };
-
-    private static GameLaunchResult SuccessfulLaunchResult() => new()
-    {
-        Success = true,
-        Message = "started",
-        Validation = new ManifestValidationResult { Success = true, Message = "validated" }
     };
 
     private static void AssertUnavailableWarningToast(TestContext ctx, List<ToastNotification> notifications)

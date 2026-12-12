@@ -314,12 +314,16 @@ internal sealed class ShellLifecycle : IDisposable
         {
             var settingsForLanguage = await settingsService.ReadAsync(refreshToken);
             refreshToken.ThrowIfCancellationRequested();
-            settings.Editor.ApplySnapshot(settingsForLanguage);
+            var refreshedSettings = settings.Editor.TryRefreshSnapshot(settingsForLanguage);
             settingsSnapshotInitialized = true;
             ApplyMotionSettings(settingsForLanguage);
             ApplyLanguage(settingsForLanguage.Language);
-            settings.Appearance.Load(settingsForLanguage);
-            settings.Appearance.ApplyFrom(settingsForLanguage);
+            if (refreshedSettings)
+            {
+                settings.Appearance.Load(settingsForLanguage);
+                settings.Appearance.ApplyFrom(settingsForLanguage);
+            }
+
             shell.SetLoading();
             remoteContent.BeginLoading(settingsForLanguage.ShowRemoteContentCard);
 
@@ -568,18 +572,23 @@ internal sealed class ShellLifecycle : IDisposable
             ApplyLanguage(snapshot.Settings.Language);
         }
 
-        if (!string.Equals(snapshot.Settings.ThemeMode, preloadedSettings.ThemeMode, StringComparison.Ordinal))
+        if (!settings.IsSettingsDirty)
         {
-            settings.Appearance.ApplyTheme(snapshot.Settings.ThemeMode);
-        }
+            var draftAtBackgroundLoad = settings.Editor.Current;
+            if (!string.Equals(snapshot.Settings.ThemeMode, preloadedSettings.ThemeMode, StringComparison.Ordinal))
+            {
+                settings.Appearance.ApplyTheme(snapshot.Settings.ThemeMode);
+            }
 
-        await background.UpdateBackgroundImageAsync(
-            snapshot.Settings,
-            snapshot,
-            refreshCoordinator.LifetimeToken);
-        settings.Appearance.ApplyThemeColor(
-            snapshot.Settings.ThemeColorMode,
-            ColorUtils.ParseColorOrDefault(snapshot.Settings.CustomThemeColor));
+            await background.UpdateBackgroundImageAsync(snapshot.Settings, snapshot, refreshCoordinator.LifetimeToken);
+            // A new edit or a completed save during the background load owns the current appearance.
+            if (!settings.IsSettingsDirty && ReferenceEquals(draftAtBackgroundLoad, settings.Editor.Current))
+            {
+                settings.Appearance.ApplyThemeColor(
+                    snapshot.Settings.ThemeColorMode,
+                    ColorUtils.ParseColorOrDefault(snapshot.Settings.CustomThemeColor));
+            }
+        }
 
         shell.ApplySnapshot(snapshot, settings);
         operations.ApplySnapshot(snapshot);

@@ -1,12 +1,11 @@
 using Cafe.Launcher.Core.Models;
-using static Cafe.Launcher.UI.Features.GameOperations.GameOperationPolicy;
 using static Cafe.Launcher.Core.Models.LauncherRuntimeState;
 
 namespace Cafe.Launcher.Tests;
 
 /// <summary>
 /// 操作权限全表：4 操作 × 7 状态，28 格全部显式断言。新增
-/// LauncherRuntimeState 或 Operation 值时，下面的枚举长度守卫会先失败，
+/// LauncherRuntimeState 或 GameOperation 值时，下面的枚举长度守卫会先失败，
 /// 强制把新格子在本表里显式表态——这是策略表唯一允许的更新方式。
 /// </summary>
 public sealed class GameOperationPolicyTests
@@ -15,7 +14,7 @@ public sealed class GameOperationPolicyTests
     public void EnumCoverage_WhenGameOperationStatesOrOperationsChange_ForcesExplicitTableUpdate()
     {
         Assert.Equal(7, Enum.GetValues<LauncherRuntimeState>().Length);
-        Assert.Equal(4, Enum.GetValues<Operation>().Length);
+        Assert.Equal(4, Enum.GetValues<GameOperation>().Length);
     }
 
     /// <summary>
@@ -28,27 +27,27 @@ public sealed class GameOperationPolicyTests
     [Fact]
     public void Decide_ForEveryOperationAndState_MatchesTheDocumentedPermissionMatrix()
     {
-        var permitted = new HashSet<(Operation Operation, LauncherRuntimeState State)>
+        var permitted = new HashSet<(GameOperation Operation, LauncherRuntimeState State)>
         {
-            (Operation.Launch, Ready),
-            (Operation.InstallOrUpdate, NotInstalled),
-            (Operation.InstallOrUpdate, BelowLowestVersion),
-            (Operation.InstallOrUpdate, UpdateAvailable),
-            (Operation.Repair, Corrupted),
-            (Operation.Repair, Ready),
-            (Operation.Uninstall, Ready),
-            (Operation.Uninstall, Corrupted),
-            (Operation.Uninstall, IoFailure),
-            (Operation.Uninstall, RemoteUnavailable),
-            (Operation.Uninstall, BelowLowestVersion),
-            (Operation.Uninstall, UpdateAvailable),
+            (GameOperation.Launch, Ready),
+            (GameOperation.InstallOrUpdate, NotInstalled),
+            (GameOperation.InstallOrUpdate, BelowLowestVersion),
+            (GameOperation.InstallOrUpdate, UpdateAvailable),
+            (GameOperation.Repair, Corrupted),
+            (GameOperation.Repair, Ready),
+            (GameOperation.Uninstall, Ready),
+            (GameOperation.Uninstall, Corrupted),
+            (GameOperation.Uninstall, IoFailure),
+            (GameOperation.Uninstall, RemoteUnavailable),
+            (GameOperation.Uninstall, BelowLowestVersion),
+            (GameOperation.Uninstall, UpdateAvailable),
         };
 
         // 28 格里允许 12 格。这个数字是这张表的形状本身：改了它就必须同时改策略，
         // 而改策略会让下面的遍历红。
         Assert.Equal(12, permitted.Count);
 
-        foreach (var operation in Enum.GetValues<Operation>())
+        foreach (var operation in Enum.GetValues<GameOperation>())
         {
             foreach (var state in Enum.GetValues<LauncherRuntimeState>())
             {

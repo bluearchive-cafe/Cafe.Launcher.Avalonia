@@ -22,7 +22,9 @@ public sealed partial class GameOperationsViewModelTests
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(StateSnapshot(LauncherRuntimeState.NotInstalled, "target"));
         ctx.ViewModel.CommitInstallPathAsync = _ => Task.FromResult(true);
-        ctx.Backend.InstallResult = new GameOperationResult { Success = success };
+        ctx.Backend.InstallResult = success
+            ? new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1)
+            : new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline");
         ctx.ViewModel.RefreshRequested += _ => { ctx.ViewModel.ApplySnapshot(ReadySnapshot("target")); return Task.CompletedTask; };
         await ctx.ViewModel.OpenInstallPreparationCommand.ExecuteAsync(null);
         ctx.ViewModel.CreateInstallDesktopShortcut = selected;
@@ -76,7 +78,7 @@ public sealed partial class GameOperationsViewModelTests
         var ctx = CreateContext();
         var notices = SubscribeToasts(ctx);
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
-        var completion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<GameDownloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         ctx.Backend.InstallCompletion = completion;
 
         var running = ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
@@ -87,7 +89,7 @@ public sealed partial class GameOperationsViewModelTests
         Assert.True(ctx.ViewModel.IsTaskExecuting);
         Assert.Equal(0, ctx.Backend.StopCallCount);
 
-        completion.SetResult(new GameOperationResult { Success = true, Message = "installed" });
+        completion.SetResult(new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1));
         await running;
         Assert.False(ctx.ViewModel.IsTaskDialogVisible);
         Assert.True(ctx.ViewModel.HasTaskResult);
@@ -98,7 +100,7 @@ public sealed partial class GameOperationsViewModelTests
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.TaskViewResult), notice.PrimaryAction!.Label);
         await notice.PrimaryAction.ExecuteAsync(CancellationToken.None);
         Assert.True(ctx.ViewModel.IsTaskCardVisible);
-        Assert.Equal("installed", ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.InstallUpdateCompleted), ctx.ViewModel.TaskMessage);
         Assert.Equal(0, ctx.Backend.LaunchCallCount);
     }
 
@@ -107,7 +109,7 @@ public sealed partial class GameOperationsViewModelTests
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        var completion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<GameDownloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         ctx.Backend.RepairCompletion = completion;
 
         var running = ctx.ViewModel.RepairAsync();
@@ -125,7 +127,7 @@ public sealed partial class GameOperationsViewModelTests
         await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
         Assert.Equal(0, ctx.Backend.LaunchCallCount);
 
-        completion.SetResult(new GameOperationResult { ErrorCode = GameOperationErrorCode.Stopped, Message = "stopped" });
+        completion.SetResult(new GameDownloadResult.Stopped(GameOperation.Repair));
         await running;
         Assert.False(ctx.ViewModel.IsTaskExecuting);
         Assert.False(ctx.ViewModel.IsTaskStopping);
@@ -139,7 +141,7 @@ public sealed partial class GameOperationsViewModelTests
         var ctx = CreateContext();
         var snapshot = StateSnapshot(LauncherRuntimeState.NotInstalled, "original");
         ctx.ViewModel.ApplySnapshot(snapshot);
-        ctx.Backend.InstallResult = new GameOperationResult { Message = "old failure", ErrorCode = GameOperationErrorCode.Network };
+        ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "old failure");
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
         var writes = 0;
         ctx.ViewModel.CommitInstallPathAsync = _ => { writes++; return Task.FromResult(true); };
@@ -151,7 +153,7 @@ public sealed partial class GameOperationsViewModelTests
         ctx.ViewModel.CloseTaskCommand.Execute(null);
         Assert.Equal(0, writes);
         Assert.Equal("original", snapshot.LocalGame.GamePath);
-        Assert.Equal("old failure", ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "old failure"), ctx.ViewModel.TaskMessage);
         ctx.ViewModel.OpenInstallPreparationCommand.Execute(null);
         Assert.Equal("original", ctx.ViewModel.InstallPathDraft);
     }
@@ -249,12 +251,12 @@ public sealed partial class GameOperationsViewModelTests
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
-        ctx.Backend.InstallResult = new GameOperationResult { ErrorCode = GameOperationErrorCode.Network, Message = "offline" };
+        ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline");
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
         ctx.ViewModel.ApplySnapshot(Snapshot(state));
         await ctx.ViewModel.RetryTaskCommand.ExecuteAsync(null);
         Assert.Equal(1, ctx.Backend.InstallCallCount);
-        Assert.Equal("offline", ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "offline"), ctx.ViewModel.TaskMessage);
     }
 
     [Theory]
@@ -265,7 +267,7 @@ public sealed partial class GameOperationsViewModelTests
         var ctx = CreateContext();
         var original = StateSnapshot(LauncherRuntimeState.NotInstalled, "original");
         ctx.ViewModel.ApplySnapshot(original);
-        ctx.Backend.InstallResult = new GameOperationResult { ErrorCode = GameOperationErrorCode.Network };
+        ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline");
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
         var latest = StateSnapshot(LauncherRuntimeState.NotInstalled, changePath ? "different" : "original");
         ctx.ViewModel.ApplySnapshot(latest);
@@ -281,14 +283,14 @@ public sealed partial class GameOperationsViewModelTests
         var ctx = CreateContext();
         var notices = SubscribeToasts(ctx);
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
-        ctx.Backend.InstallResult = new GameOperationResult { ErrorCode = GameOperationErrorCode.Network, Message = "original failure" };
+        ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "original failure");
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.RemoteUnavailable));
         ctx.ViewModel.RefreshRequested += _ => throw new IOException("refresh failed");
 
         await ctx.ViewModel.RetryTaskCommand.ExecuteAsync(null);
         Assert.Equal(1, ctx.Backend.InstallCallCount);
-        Assert.Equal("original failure", ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "original failure"), ctx.ViewModel.TaskMessage);
         Assert.False(ctx.ViewModel.IsTaskExecuting);
         Assert.Single(notices);
     }
@@ -302,7 +304,8 @@ public sealed partial class GameOperationsViewModelTests
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(StateSnapshot(runtimeState, "target"));
         ctx.Backend.ResumeProgress = new GameOperationProgress { OperationKind = kind, Stage = GameOperationStage.Idle, Progress = -1 };
-        ctx.Backend.ResumeResult = new GameOperationResult { ErrorCode = GameOperationErrorCode.System, Message = "Directory preparation failed." };
+        ctx.Backend.ResumeResult = new GameDownloadResult.FileOperationFailed(
+            kind == GameOperationKind.Repair ? GameOperation.Repair : GameOperation.InstallOrUpdate, "Directory preparation failed.");
 
         await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
         Assert.Equal(ctx.Localizer.T(failureTitle), ctx.ViewModel.TaskTitle);
@@ -316,12 +319,81 @@ public sealed partial class GameOperationsViewModelTests
     }
 
     [Fact]
+    public async Task AutomaticResume_RepairResultWithoutProgress_RetriesRepairAndShowsNoChanges()
+    {
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(StateSnapshot(LauncherRuntimeState.Ready, "target"));
+        ctx.Backend.ResumeResult = new GameDownloadResult.VerificationFailed(GameOperation.Repair, 4, 2);
+        await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
+
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.TaskRepairFailed), ctx.ViewModel.TaskTitle);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.VerificationFailed, 2), ctx.ViewModel.TaskMessage);
+        Assert.True(ctx.ViewModel.CanRetryTask);
+        ctx.Backend.RepairResult = new GameDownloadResult.NoChanges(GameOperation.Repair);
+        await ctx.ViewModel.RetryTaskCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, ctx.Backend.RepairCallCount);
+        Assert.Equal(0, ctx.Backend.InstallCallCount);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.RepairNoChanges), ctx.ViewModel.TaskMessage);
+        Assert.False(ctx.ViewModel.CanRetryTask);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InstallOrUpdate_WhenPreflightBlocks_ShowsReasonWithoutOfferingRetry(bool processRunning)
+    {
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(StateSnapshot(LauncherRuntimeState.UpdateAvailable, "target"));
+        ctx.Backend.InstallResult = processRunning
+            ? new GameDownloadResult.ProcessBlocked(GameOperation.InstallOrUpdate, new GameProcessBlock.Running(["BlueArchive"]))
+            : new GameDownloadResult.InsufficientDiskSpace(GameOperation.InstallOrUpdate);
+
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+
+        Assert.True(ctx.ViewModel.IsTaskFailed);
+        Assert.False(ctx.ViewModel.CanRetryTask);
+        Assert.Equal(processRunning ? ctx.Localizer.F(LocalizationKeys.GameExecutableRunning, "BlueArchive.exe")
+            : ctx.Localizer.T(LocalizationKeys.DiskSpaceInsufficient), ctx.ViewModel.TaskMessage);
+    }
+
+    [Theory]
+    [InlineData("Stopped", false, true)]
+    [InlineData("AccessDenied", true, true)]
+    [InlineData("UnexpectedFailure", true, true)]
+    [InlineData("PathMissing", true, false)]
+    [InlineData("CdnConfigurationIncomplete", true, false)]
+    [InlineData("RemoteConfigurationIncomplete", true, false)]
+    [InlineData("Rejected", true, false)]
+    public async Task InstallOrUpdate_StructuredOutcome_ControlsRetryAvailability(string outcomeKind, bool expectedFailed, bool expectedCanRetry)
+    {
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(StateSnapshot(LauncherRuntimeState.UpdateAvailable, "target"));
+        ctx.Backend.InstallResult = outcomeKind switch
+        {
+            "Stopped" => new GameDownloadResult.Stopped(GameOperation.InstallOrUpdate),
+            "AccessDenied" => new GameDownloadResult.AccessDenied(GameOperation.InstallOrUpdate, "target"),
+            "UnexpectedFailure" => new GameDownloadResult.UnexpectedFailure(GameOperation.InstallOrUpdate, "boom"),
+            "PathMissing" => new GameDownloadResult.PathMissing(GameOperation.InstallOrUpdate),
+            "CdnConfigurationIncomplete" => new GameDownloadResult.CdnConfigurationIncomplete(GameOperation.InstallOrUpdate),
+            "RemoteConfigurationIncomplete" => new GameDownloadResult.RemoteConfigurationIncomplete(GameOperation.InstallOrUpdate),
+            "Rejected" => new GameDownloadResult.Rejected(GameOperation.InstallOrUpdate),
+            _ => throw new ArgumentOutOfRangeException(nameof(outcomeKind))
+        };
+
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+
+        Assert.Equal(expectedFailed, ctx.ViewModel.IsTaskFailed);
+        Assert.Equal(expectedCanRetry, ctx.ViewModel.CanRetryTask);
+    }
+
+    [Fact]
     public async Task AutomaticResume_ShowsOnlyPanelProgressAndDoesNotReopenOnCompletion()
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
         ctx.Backend.ResumeProgress = new GameOperationProgress { OperationKind = GameOperationKind.Repair, Stage = GameOperationStage.RepairCheck, Progress = 25 };
-        var completion = new TaskCompletionSource<GameOperationResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<GameDownloadResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
         ctx.Backend.ResumeCompletion = completion;
 
         var running = ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
@@ -330,7 +402,7 @@ public sealed partial class GameOperationsViewModelTests
         Assert.Equal(25, ctx.ViewModel.ProgressValue);
         Assert.True(ctx.ViewModel.IsTaskCardVisible);
 
-        completion.SetResult(new GameOperationResult { Success = true });
+        completion.SetResult(new GameDownloadResult.Completed(GameOperation.Repair, 1));
         await running;
         Assert.True(ctx.ViewModel.HasTaskResult);
         Assert.False(ctx.ViewModel.IsTaskDialogVisible);
@@ -343,18 +415,18 @@ public sealed partial class GameOperationsViewModelTests
         var notices = SubscribeToasts(ctx);
         ctx.ViewModel.SetTaskSurfaceVisibility(true, false);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        ctx.Backend.ResumeResult = new GameOperationResult { ErrorCode = GameOperationErrorCode.Network, Message = "old" };
+        ctx.Backend.ResumeResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "old");
         await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
         var oldAction = Assert.Single(notices).PrimaryAction!;
 
-        ctx.Backend.ResumeResult = new GameOperationResult { Success = true, Message = "new" };
+        ctx.Backend.ResumeResult = new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1);
         await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
         var reveals = 0;
         ctx.ViewModel.TaskSurfaceRequested += () => reveals++;
         await oldAction.ExecuteAsync(CancellationToken.None);
         Assert.False(ctx.ViewModel.IsTaskDialogVisible);
         Assert.Equal(0, reveals);
-        Assert.Equal("new", ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.InstallUpdateCompleted), ctx.ViewModel.TaskMessage);
     }
 
     [Theory]
@@ -365,7 +437,7 @@ public sealed partial class GameOperationsViewModelTests
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        ctx.Backend.RepairResult = new GameOperationResult { Success = true, Message = "repaired" };
+        ctx.Backend.RepairResult = new GameDownloadResult.Completed(GameOperation.Repair, 1);
         await ctx.ViewModel.RepairAsync();
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.RepairCompleted), ctx.ViewModel.TaskTitle);
 
@@ -381,7 +453,7 @@ public sealed partial class GameOperationsViewModelTests
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        ctx.Backend.RepairResult = new GameOperationResult { Success = true, Message = "repaired" };
+        ctx.Backend.RepairResult = new GameDownloadResult.Completed(GameOperation.Repair, 1);
         await ctx.ViewModel.RepairAsync();
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.Corrupted));
 
@@ -392,17 +464,26 @@ public sealed partial class GameOperationsViewModelTests
     }
 
     [Fact]
-    public async Task FailedResult_WhenStateLaterChanges_KeepsTaskContextOnPrimaryAction()
+    public async Task PrimaryAction_WhenFailedResultIsRetained_RevealsItEvenWhileBusy()
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        ctx.Backend.RepairResult = new GameOperationResult { ErrorCode = GameOperationErrorCode.Network, Message = "offline" };
+        ctx.Backend.RepairResult = new GameDownloadResult.NetworkFailed(GameOperation.Repair, "offline");
         await ctx.ViewModel.RepairAsync();
         var failureTitle = ctx.ViewModel.TaskTitle;
 
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.Corrupted));
+        ctx.Shell.IsBusy = true;
+        var reveals = 0;
+        ctx.ViewModel.TaskSurfaceRequested += () => reveals++;
+
         Assert.Equal(failureTitle, ctx.ViewModel.PrimaryActionText);
+        Assert.Equal("AlertCircleOutline", ctx.ViewModel.PrimaryActionIcon);
+        Assert.True(ctx.ViewModel.CanUsePrimaryAction);
         Assert.True(ctx.ViewModel.IsTaskResultOnPrimary);
+        await ctx.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.Equal(1, reveals);
+        Assert.False(ctx.Dialogs.RepairConfirm.IsVisible);
     }
 
     [Fact]
@@ -549,8 +630,8 @@ public sealed partial class GameOperationsViewModelTests
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(StateSnapshot(LauncherRuntimeState.NotInstalled, "target"));
-        ctx.Backend.InstallResult = new GameOperationResult { Success = true, Message = "installed" };
-        ctx.Backend.LaunchResult = new GameLaunchResult { Success = true, Message = "launched" };
+        ctx.Backend.InstallResult = new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1);
+        ctx.Backend.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
         ctx.ViewModel.RefreshRequested += _ => { ctx.ViewModel.ApplySnapshot(ReadySnapshot("target")); return Task.CompletedTask; };
 
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
@@ -568,22 +649,42 @@ public sealed partial class GameOperationsViewModelTests
     }
 
     [Fact]
-    public async Task PrimaryAction_HandlesNullSnapshotBusyReadyAndUpdateAvailable()
+    public async Task PrimaryAction_ReflectsSnapshotAndBusyStateInPresentationAndExecution()
     {
         var ctx = CreateContext();
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.InstallGame), ctx.ViewModel.PrimaryActionText);
+        Assert.Equal("Download", ctx.ViewModel.PrimaryActionIcon);
+        Assert.True(ctx.ViewModel.CanUsePrimaryAction);
         await ctx.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
         Assert.Equal((0, 0), (ctx.Backend.LaunchCallCount, ctx.Backend.InstallCallCount));
+        Assert.False(ctx.ViewModel.IsInstallPreparing);
+
+        ctx.ViewModel.ApplySnapshot(StateSnapshot(LauncherRuntimeState.NotInstalled, "target"));
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.InstallGame), ctx.ViewModel.PrimaryActionText);
+        Assert.Equal("Download", ctx.ViewModel.PrimaryActionIcon);
+        Assert.True(ctx.ViewModel.CanUsePrimaryAction);
+        await ctx.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.True(ctx.ViewModel.IsInstallPreparing);
+        Assert.Equal(0, ctx.Backend.InstallCallCount);
+        ctx.ViewModel.CloseTaskCommand.Execute(null);
 
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
         ctx.Shell.IsBusy = true;
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.StartGame), ctx.ViewModel.PrimaryActionText);
+        Assert.Equal("PlayCircle", ctx.ViewModel.PrimaryActionIcon);
+        Assert.False(ctx.ViewModel.CanUsePrimaryAction);
         await ctx.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
         Assert.Equal(0, ctx.Backend.LaunchCallCount);
 
         ctx.Shell.IsBusy = false;
+        Assert.True(ctx.ViewModel.CanUsePrimaryAction);
         await ctx.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
         Assert.Equal(1, ctx.Backend.LaunchCallCount);
 
         ctx.ViewModel.ApplySnapshot(StateSnapshot(LauncherRuntimeState.UpdateAvailable, "target"));
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UpdateGame), ctx.ViewModel.PrimaryActionText);
+        Assert.Equal("Update", ctx.ViewModel.PrimaryActionIcon);
+        Assert.True(ctx.ViewModel.CanUsePrimaryAction);
         await ctx.ViewModel.PrimaryActionCommand.ExecuteAsync(null);
         Assert.Equal(1, ctx.Backend.InstallCallCount);
     }
@@ -655,14 +756,14 @@ public sealed partial class GameOperationsViewModelTests
         var notices = SubscribeToasts(ctx);
         ctx.ViewModel.SetTaskSurfaceVisibility(windowPresenting: true, unobscured: false);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
-        var completion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<GameDownloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         ctx.Backend.RepairCompletion = completion;
 
         var running = ctx.ViewModel.RepairAsync();
         ctx.ViewModel.RequestStopCommand.Execute(null);
         Assert.True(ctx.Dialogs.StopConfirm.IsVisible);
 
-        completion.SetResult(new GameOperationResult { ErrorCode = GameOperationErrorCode.Stopped, Message = "cancelled" });
+        completion.SetResult(new GameDownloadResult.Stopped(GameOperation.Repair));
         await running;
         Assert.False(ctx.Dialogs.StopConfirm.IsVisible);
         Assert.Equal(ToastSeverity.Warning, Assert.Single(notices).Severity);

@@ -1,3 +1,4 @@
+using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.Tests;
@@ -7,7 +8,7 @@ public sealed class RunningGameGateTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task FindFailureAsync_WhenRealScannerFails_PreservesFailOpenPolicy(bool linux)
+    public async Task FindBlockAsync_WhenRealScannerFails_PreservesFailOpenPolicy(bool linux)
     {
         using var directory = TestDirectory.Create();
         var tracker = new GameProcessTracker((query, token) => Task.FromResult(linux
@@ -15,14 +16,13 @@ public sealed class RunningGameGateTests
             : ProcessSnapshotTestHelpers.FindNames(query.KnownExeNames,
                 () => throw new System.ComponentModel.Win32Exception(5), token)));
 
-        var result = await RunningGameGate.FindFailureAsync(tracker, new LocalizationService(),
-            LocalizationKeys.GameExecutableRunning, Query, CancellationToken.None);
+        var result = await BoundedProcessScan.FindBlockAsync(tracker, Query, CancellationToken.None);
 
         Assert.Null(result);
     }
 
     [Fact]
-    public async Task FindFailureAsync_WhenTheScanNeverAnswers_RefusesInsteadOfHangingForever()
+    public async Task FindBlockAsync_WhenTheScanNeverAnswers_RefusesInsteadOfHangingForever()
     {
         // 游戏在跑时反作弊可能把进程枚举挂住：扫描正文是同步枚举，令牌拦不住它。
         // 没有限时就会把会话停在首个进度之前（界面停在「正在生成文件列表」，取消也
@@ -31,22 +31,21 @@ public sealed class RunningGameGateTests
         var tracker = new GameProcessTracker((_, _) =>
             new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously).Task);
 
-        var result = await RunningGameGate.FindFailureAsync(
+        var block = await BoundedProcessScan.FindBlockAsync(
             tracker,
-            localizer,
-            LocalizationKeys.GameExecutableRunning,
             Query,
             CancellationToken.None,
             TimeSpan.FromMilliseconds(50));
 
-        Assert.NotNull(result);
-        Assert.False(result!.Success);
+        Assert.IsType<GameProcessBlock.ScanUnavailable>(block);
+        var result = RunningGameGate.FormatFailure(block, localizer, LocalizationKeys.GameExecutableRunning);
+        Assert.False(result.Success);
         Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
         Assert.Equal(localizer.T(LocalizationKeys.GameProcessScanUnavailable), result.Message);
     }
 
     [Fact]
-    public async Task FindFailureAsync_WhenTheUserStopsWhileTheScanIsRunning_StopsInsteadOfWaitingForTheScan()
+    public async Task FindBlockAsync_WhenTheUserStopsWhileTheScanIsRunning_StopsInsteadOfWaitingForTheScan()
     {
         // 取消必须能穿透这道闸门：扫描不返回时，用户停止要从限时等待那一侧立即浮出，
         // 而不是被等成一个错误结果。替身只在令牌取消时才结束。
@@ -57,10 +56,8 @@ public sealed class RunningGameGateTests
             return [];
         });
 
-        var pending = RunningGameGate.FindFailureAsync(
+        var pending = BoundedProcessScan.FindBlockAsync(
             tracker,
-            new LocalizationService(),
-            LocalizationKeys.GameExecutableRunning,
             Query,
             stopSource.Token,
             TimeSpan.FromSeconds(30));
@@ -70,23 +67,22 @@ public sealed class RunningGameGateTests
     }
 
     [Fact]
-    public async Task FindFailureAsync_WhenTheScanAnswersWithinTheTimeout_NamesTheRunningFamily()
+    public async Task FindBlockAsync_WhenTheScanAnswersWithinTheTimeout_NamesTheRunningFamily()
     {
         // 快速回答的扫描不受限时影响：赛跑判定的方向不能颠倒，超时分支不能吃掉正常命中。
         // 限时放宽到 2 秒：要证明的是「先到的回答不被误判」，不是赛跑贴线——整机并行跑
         // 测试时线程池可能挤占片刻，50 毫秒在这种负载下会偶发翻车。
         var tracker = new GameProcessTracker((_, _) => Task.FromResult<IReadOnlyList<string>>(["BlueArchive"]));
 
-        var result = await RunningGameGate.FindFailureAsync(
+        var block = await BoundedProcessScan.FindBlockAsync(
             tracker,
-            new LocalizationService(),
-            LocalizationKeys.GameExecutableRunning,
             Query,
             CancellationToken.None,
             TimeSpan.FromSeconds(2));
 
-        Assert.NotNull(result);
-        Assert.False(result!.Success);
+        Assert.IsType<GameProcessBlock.Running>(block);
+        var result = RunningGameGate.FormatFailure(block, new LocalizationService(), LocalizationKeys.GameExecutableRunning);
+        Assert.False(result.Success);
         Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
         Assert.Contains("BlueArchive.exe", result.Message, StringComparison.Ordinal);
     }

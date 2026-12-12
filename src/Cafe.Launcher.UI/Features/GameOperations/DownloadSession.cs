@@ -7,10 +7,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Models;
@@ -35,10 +32,9 @@ internal sealed class DownloadSession : IDisposable
     private readonly IGameInstallationPath installationPath;
     private readonly IDiskSpaceService diskSpaceService;
     private readonly ILauncherDiagnostics diagnostics;
-    private readonly LocalizationService localizer;
     private readonly ManifestDiffCalculator diffCalculator;
     private readonly DownloadExecutor downloadExecutor;
-    private readonly DownloadCheckpointStore checkpointStore;
+    private readonly IDownloadCheckpointStore checkpointStore;
     private readonly IGameProcessTracker gameProcessTracker;
     private readonly LauncherStatusSnapshot snapshot;
     private readonly DownloadOperationProfile profile;
@@ -82,7 +78,6 @@ internal sealed class DownloadSession : IDisposable
         settingsService = context.SettingsService;
         diskSpaceService = context.IDiskSpaceService;
         diagnostics = context.Diagnostics;
-        localizer = context.Localizer;
         checkpointStore = context.CheckpointStore;
         gameProcessTracker = context.GameProcessTracker;
         this.snapshot = snapshot;
@@ -109,7 +104,7 @@ internal sealed class DownloadSession : IDisposable
     /// 续传。去留判定依据停止原因而非异常类型——在飞操作可能以任意异常浮出，
     /// 若在逐个 catch 里清查，二者一旦分叉就会静默丢掉可续传状态。
     /// </remarks>
-    public async Task<GameOperationResult> RunAsync()
+    public async Task<GameDownloadResult> RunAsync()
     {
         var activeToken = CancellationTokenSource.Token;
         var operationKind = profile.Kind;
@@ -129,14 +124,9 @@ internal sealed class DownloadSession : IDisposable
                 operationKind,
                 value => gamePath = value,
                 activeToken).ConfigureAwait(false);
-            if (preparation.Failure is not null)
+            if (preparation.TerminalResult is { } terminal)
             {
-                return preparation.Failure;
-            }
-
-            if (preparation.CompletedResult is not null)
-            {
-                return preparation.CompletedResult;
+                return terminal;
             }
 
             return await RunDownloadVerifyLoopAsync(
@@ -148,27 +138,27 @@ internal sealed class DownloadSession : IDisposable
         catch (OperationCanceledException) when (activeToken.IsCancellationRequested)
         {
             progress(GameOperationProgressFactory.CreateProgress(operationKind, GameOperationStage.Stopped, 0));
-            return GameOperationOutcomes.Failed(localizer.T(LocalizationKeys.OperationStopped), GameOperationErrorCode.Stopped);
+            return new GameDownloadResult.Stopped(profile.Operation);
         }
         catch (IOException exception) when (exception.HResult == unchecked((int)0x80070070))
         {
             await diagnostics.ErrorAsync("GameDownload", exception, CancellationToken.None).ConfigureAwait(false);
-            return GameOperationOutcomes.Failed(localizer.T(LocalizationKeys.DiskSpaceInsufficient), GameOperationErrorCode.InsufficientDiskSpace);
+            return new GameDownloadResult.InsufficientDiskSpace(profile.Operation);
         }
         catch (UnauthorizedAccessException exception)
         {
             await diagnostics.ErrorAsync("GameDownload", exception, CancellationToken.None).ConfigureAwait(false);
-            return GameOperationOutcomes.Failed(localizer.F(LocalizationKeys.FileAccessDenied, gamePath), GameOperationErrorCode.System);
+            return new GameDownloadResult.AccessDenied(profile.Operation, gamePath);
         }
         catch (IOException exception)
         {
             await diagnostics.ErrorAsync("GameDownload", exception, CancellationToken.None).ConfigureAwait(false);
-            return GameOperationOutcomes.Failed(localizer.F(LocalizationKeys.FileOperationFailed, exception.Message), GameOperationErrorCode.System);
+            return new GameDownloadResult.FileOperationFailed(profile.Operation, exception.Message);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {
             await diagnostics.ErrorAsync("GameDownload", exception, CancellationToken.None).ConfigureAwait(false);
-            return GameOperationOutcomes.Failed(localizer.F(LocalizationKeys.NetworkErrorDetail, exception.Message), GameOperationErrorCode.Network);
+            return new GameDownloadResult.NetworkFailed(profile.Operation, exception.Message);
         }
         catch (Exception exception)
         {
@@ -176,7 +166,7 @@ internal sealed class DownloadSession : IDisposable
                 "GameDownload",
                 exception,
                 CancellationToken.None);
-            return GameOperationOutcomes.Failed(localizer.F(LocalizationKeys.UnexpectedError, exception.Message), GameOperationErrorCode.System);
+            return new GameDownloadResult.UnexpectedFailure(profile.Operation, exception.Message);
         }
         finally
         {
@@ -188,18 +178,17 @@ internal sealed class DownloadSession : IDisposable
     }
 
 
-    /// <summary>下载计划准备阶段的产物；Failure/CompletedResult 任一非 null 即终止。</summary>
+    /// <summary>下载计划准备阶段的产物。预检失败或零差异时直接返回终态。</summary>
     private sealed record DownloadPlanPreparation(
         string? GamePath,
         DownloadPlan? Plan,
         CdnConfigResponse? CdnConfig,
         int SpeedLimitBytesPerSec,
         RunningGameQuery RunningQuery,
-        GameOperationResult? Failure,
-        GameOperationResult? CompletedResult)
+        GameDownloadResult? TerminalResult)
     {
-        public static DownloadPlanPreparation Stop(GameOperationResult result) =>
-            new(null, null, null, 0, new RunningGameQuery([]), result, null);
+        public static DownloadPlanPreparation Finish(GameDownloadResult result) =>
+            new(null, null, null, 0, new RunningGameQuery([]), result);
     }
 
     /// <summary>
@@ -217,17 +206,13 @@ internal sealed class DownloadSession : IDisposable
             || string.IsNullOrWhiteSpace(gameConfig.GameLatestFilePath)
             || string.IsNullOrWhiteSpace(gameConfig.GameStartExeName))
         {
-            return DownloadPlanPreparation.Stop(GameOperationOutcomes.Failed(
-                localizer.T(LocalizationKeys.DownloadRemoteConfigIncomplete),
-                GameOperationErrorCode.RemoteConfiguration));
+            return DownloadPlanPreparation.Finish(new GameDownloadResult.RemoteConfigurationIncomplete(profile.Operation));
         }
 
         var speedLimitBytesPerSec = DownloadSpeedLimits.ToBytesPerSecond(settings.DownloadSpeedLimit);
         if (string.IsNullOrWhiteSpace(settings.GamePath))
         {
-            return DownloadPlanPreparation.Stop(GameOperationOutcomes.Failed(
-                localizer.T(LocalizationKeys.GameInstallPathNotConfigured),
-                GameOperationErrorCode.PathMissing));
+            return DownloadPlanPreparation.Finish(new GameDownloadResult.PathMissing(profile.Operation));
         }
 
         var gamePath = installationPath.NormalizeGamePath(settings.GamePath);
@@ -236,11 +221,11 @@ internal sealed class DownloadSession : IDisposable
         Directory.CreateDirectory(gamePath);
 
         var localGame = await localInstallationStateStore.ReadAsync(gamePath, activeToken).ConfigureAwait(false);
-        var runningQuery = RunningGameGate.ResolveQuery(localGame.GameConfig, gameConfig, gamePath);
+        var runningQuery = RunningGameQuery.FromInstallation(localGame.GameConfig, gameConfig, gamePath);
         var gameRunning = await FindRunningGameFailureAsync(runningQuery, activeToken).ConfigureAwait(false);
         if (gameRunning is not null)
         {
-            return DownloadPlanPreparation.Stop(gameRunning);
+            return DownloadPlanPreparation.Finish(gameRunning);
         }
 
         await checkpointStore.SaveAsync(new DownloadTaskState
@@ -264,9 +249,7 @@ internal sealed class DownloadSession : IDisposable
                 activeToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(cdnConfig.PrimaryCdn) || string.IsNullOrWhiteSpace(cdnConfig.BackUpCdn))
         {
-            return DownloadPlanPreparation.Stop(GameOperationOutcomes.Failed(
-                localizer.T(LocalizationKeys.CdnConfigIncomplete),
-                GameOperationErrorCode.CdnConfiguration));
+            return DownloadPlanPreparation.Finish(new GameDownloadResult.CdnConfigurationIncomplete(profile.Operation));
         }
 
         var downloadPlan = await profile.BuildPlanAsync(
@@ -283,11 +266,7 @@ internal sealed class DownloadSession : IDisposable
             await diagnostics.MessageAsync(
                 "GameDownload",
                 "Manifest diff: 0 files changed (already current)", CancellationToken.None).ConfigureAwait(false);
-            var alreadyCurrentResult = new GameOperationResult
-            {
-                Success = true,
-                Message = localizer.T(profile.NoChangesKey)
-            };
+            var alreadyCurrentResult = new GameDownloadResult.NoChanges(profile.Operation);
 
             // 现有安装状态与将要提交的内容完全一致时，提交是纯粹的重写；
             // 跳过它让 Program Files 等只读位置下的“仅检查更新”安静通过。
@@ -297,21 +276,14 @@ internal sealed class DownloadSession : IDisposable
                 gameConfig,
                 downloadPlan.ManifestFiles))
             {
-                return new DownloadPlanPreparation(
-                    gamePath,
-                    downloadPlan,
-                    cdnConfig,
-                    speedLimitBytesPerSec,
-                    runningQuery,
-                    Failure: null,
-                    CompletedResult: alreadyCurrentResult);
+                return DownloadPlanPreparation.Finish(alreadyCurrentResult);
             }
 
             // 确需提交时探测目录可写性，与下载路径的闸口保持一致，
             // 给出本地化的权限指引而非裸 I/O 异常。
             if (!DirectoryWriteProbe.CanWrite(gamePath))
             {
-                return await StopForWriteDeniedAsync(gamePath, affectedCount: null, activeToken).ConfigureAwait(false);
+                return await StopForWriteDeniedAsync(gamePath, affectedCount: 0, activeToken).ConfigureAwait(false);
             }
 
             // 这条提交同样往安装目录里写两个状态文件（game-launcher-config.json 与
@@ -322,7 +294,7 @@ internal sealed class DownloadSession : IDisposable
                 runningQuery, activeToken).ConfigureAwait(false);
             if (runningBeforeCommit is not null)
             {
-                return DownloadPlanPreparation.Stop(runningBeforeCommit);
+                return DownloadPlanPreparation.Finish(runningBeforeCommit);
             }
 
             await CommitInstallationStateAsync(
@@ -330,14 +302,7 @@ internal sealed class DownloadSession : IDisposable
                 gameConfig,
                 downloadPlan.ManifestFiles,
                 activeToken).ConfigureAwait(false);
-            return new DownloadPlanPreparation(
-                gamePath,
-                downloadPlan,
-                cdnConfig,
-                speedLimitBytesPerSec,
-                runningQuery,
-                Failure: null,
-                CompletedResult: alreadyCurrentResult);
+            return DownloadPlanPreparation.Finish(alreadyCurrentResult);
         }
 
         // 这两条是「安装/更新到底干了多少」的唯一书面凭据，因此走 Info 而不是 Debug
@@ -376,13 +341,8 @@ internal sealed class DownloadSession : IDisposable
                 "GameDownload",
                 $"path: {gamePath}{Environment.NewLine}required: {FileSizeFormatter.Format(diskCheck.RequiredBytes)}{Environment.NewLine}available: {(diskCheck.AvailableBytes.HasValue ? FileSizeFormatter.Format(diskCheck.AvailableBytes.Value) : "--")}",
                 activeToken);
-            return DownloadPlanPreparation.Stop(GameOperationOutcomes.Failed(
-                localizer.F(
-                    LocalizationKeys.DiskSpaceInsufficientDetail,
-                    FileSizeFormatter.Format(diskCheck.RequiredBytes),
-                    diskCheck.AvailableBytes.HasValue ? FileSizeFormatter.Format(diskCheck.AvailableBytes.Value) : "--"),
-                GameOperationErrorCode.InsufficientDiskSpace,
-                affectedCount));
+            return DownloadPlanPreparation.Finish(
+                new GameDownloadResult.InsufficientDiskSpace(profile.Operation, diskCheck, affectedCount));
         }
 
         // 下载前探测目录可写性：权限不足时立即失败并给出明确指引，
@@ -398,23 +358,17 @@ internal sealed class DownloadSession : IDisposable
             cdnConfig,
             speedLimitBytesPerSec,
             runningQuery,
-            Failure: null,
-            CompletedResult: null);
+            TerminalResult: null);
     }
 
-    /// <summary>
-    /// 「游戏是不是在跑」这道闸门（ADR-032）在本会话的入口：计划阶段与写入边界复查共用它，
-    /// 正文在 <see cref="RunningGameGate"/>，与卸载侧的判据、报法不会分叉。返回 null 表示放行。
-    /// </summary>
-    private Task<GameOperationResult?> FindRunningGameFailureAsync(
+    /// <summary>计划阶段与写入边界共用同一进程复查，扫描超时也拒绝写入（ADR-032）。</summary>
+    private async Task<GameDownloadResult?> FindRunningGameFailureAsync(
         RunningGameQuery query,
-        CancellationToken activeToken) =>
-        RunningGameGate.FindFailureAsync(
-            gameProcessTracker,
-            localizer,
-            LocalizationKeys.GameExecutableRunning,
-            query,
-            activeToken);
+        CancellationToken activeToken)
+    {
+        var block = await BoundedProcessScan.FindBlockAsync(gameProcessTracker, query, activeToken).ConfigureAwait(false);
+        return block is null ? null : new GameDownloadResult.ProcessBlocked(profile.Operation, block);
+    }
 
     /// <summary>
     /// 写探测失败时的统一收尾：记日志并以本地化 FileAccessDenied 停止。
@@ -422,25 +376,18 @@ internal sealed class DownloadSession : IDisposable
     /// </summary>
     private async Task<DownloadPlanPreparation> StopForWriteDeniedAsync(
         string gamePath,
-        int? affectedCount,
+        int affectedCount,
         CancellationToken activeToken)
     {
         await diagnostics.MessageAsync(
             "GameDownload",
             $"Write probe failed: {gamePath}",
             activeToken).ConfigureAwait(false);
-        return DownloadPlanPreparation.Stop(affectedCount.HasValue
-            ? GameOperationOutcomes.Failed(
-                localizer.F(LocalizationKeys.FileAccessDenied, gamePath),
-                GameOperationErrorCode.System,
-                affectedCount.Value)
-            : GameOperationOutcomes.Failed(
-                localizer.F(LocalizationKeys.FileAccessDenied, gamePath),
-                GameOperationErrorCode.System));
+        return DownloadPlanPreparation.Finish(new GameDownloadResult.AccessDenied(profile.Operation, gamePath, affectedCount));
     }
 
     /// <summary>执行「下载 → 安装 → 校验」重试循环，直至全部通过或验证预算耗尽。</summary>
-    private async Task<GameOperationResult> RunDownloadVerifyLoopAsync(
+    private async Task<GameDownloadResult> RunDownloadVerifyLoopAsync(
         DownloadPlanPreparation preparation,
         string proxyMode,
         GameOperationKind operationKind,
@@ -516,12 +463,7 @@ internal sealed class DownloadSession : IDisposable
                     profile.LogCategory,
                     $"path: {gamePath}{Environment.NewLine}version: {snapshot.Remote.GameConfig?.GameLatestVersion}",
                     activeToken);
-                return new GameOperationResult
-                {
-                    Success = true,
-                    Message = localizer.T(profile.CompletedKey),
-                    AffectedFileCount = affectedCount
-                };
+                return new GameDownloadResult.Completed(profile.Operation, affectedCount);
             }
 
             if (retry < MaxInstallVerificationRetry)
@@ -554,11 +496,7 @@ internal sealed class DownloadSession : IDisposable
             IsRunning = true,
             CanStop = true
         });
-        return GameOperationOutcomes.Failed(
-            localizer.F(LocalizationKeys.VerificationFailed, currentDownloadList.Count),
-            GameOperationErrorCode.Network,
-            affectedCount,
-            currentDownloadList.Count);
+        return new GameDownloadResult.VerificationFailed(profile.Operation, affectedCount, currentDownloadList.Count);
     }
 
     /// <summary>Pauses the session until <see cref="Resume"/> releases the pause gate.</summary>

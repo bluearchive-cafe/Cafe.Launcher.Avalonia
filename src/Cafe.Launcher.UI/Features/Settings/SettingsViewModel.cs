@@ -248,13 +248,15 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         GameRuntime.RefreshLocalizedText();
     }
 
-    /// <summary>Loads a persisted settings snapshot into the active edit session.</summary>
+    /// <summary>Applies refreshed settings while preserving any active draft and its appearance controls.</summary>
     public void ApplyLauncherSettings(LauncherSettings settings)
     {
-        editor.ApplySnapshot(settings);
-        var snapshot = editor.GetSnapshot();
-        Appearance.Load(snapshot);
-        ApplyLogLevel(snapshot.LogLevel);
+        if (editor.TryRefreshSnapshot(settings))
+        {
+            Appearance.Load(settings);
+        }
+
+        ApplyLogLevel(settings.LogLevel);
     }
 
     // ── Commands ──────────────────────────────────────────────────────────

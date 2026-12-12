@@ -14,9 +14,9 @@ namespace Cafe.Launcher.UI.Features.GameOperations;
 /// control behind one seam so the journey and its tests cross a single interface.
 /// </summary>
 internal sealed class GameOperationExecutor(
-    GameLaunchService launchService,
+    IGameLaunchService launchService,
     GameDownloadService downloadService,
-    GameUninstallService uninstallService,
+    IGameUninstallService uninstallService,
     IGameProcessTracker gameProcessTracker) : IGameOperationExecutor
 {
     public bool IsDownloadRunning => downloadService.IsRunning;
@@ -37,34 +37,48 @@ internal sealed class GameOperationExecutor(
     public Task<long?> GetInstallDownloadSizeAsync(LauncherStatusSnapshot snapshot, CancellationToken cancellationToken) =>
         downloadService.GetInstallDownloadSizeAsync(snapshot, cancellationToken);
 
-    public Task<GameOperationResult> InstallOrUpdateAsync(
+    public Task<GameDownloadResult> InstallOrUpdateAsync(
         GameOperationAttempt attempt,
         Action<GameOperationProgress> progress,
         CancellationToken cancellationToken = default) =>
         downloadService.InstallOrUpdateAsync(attempt, progress, cancellationToken);
 
-    public Task<GameOperationResult> RepairAsync(
+    public Task<GameDownloadResult> RepairAsync(
         GameOperationAttempt attempt,
         Action<GameOperationProgress> progress) =>
         downloadService.RepairAsync(attempt, progress);
 
-    public Task<GameOperationResult?> ResumePersistedAsync(
+    public Task<GameDownloadResult?> ResumePersistedAsync(
         LauncherStatusSnapshot snapshot,
         Action<GameOperationProgress> progress,
         CancellationToken cancellationToken) =>
         downloadService.ResumePersistedAsync(snapshot, progress, cancellationToken);
 
-    public Task<GameOperationResult> ValidateUninstallAsync(string gamePath) =>
+    public Task<GameUninstallResult> ValidateUninstallAsync(string gamePath) =>
         uninstallService.ValidateAsync(gamePath);
 
     public Task<UninstallFootprint> MeasureUninstallFootprintAsync(LauncherStatusSnapshot snapshot) =>
         uninstallService.MeasureFootprintAsync(snapshot);
 
-    public Task<GameOperationResult> UninstallAsync(
+    public Task<GameUninstallResult> UninstallAsync(
         GameOperationAttempt attempt,
         UninstallScope scope,
         Action<GameOperationProgress> progress) =>
-        uninstallService.UninstallAsync(attempt, scope, progress);
+        uninstallService.UninstallAsync(attempt, scope, update => progress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Uninstall,
+            Stage = update.Stage switch
+            {
+                UninstallStage.Scanning => GameOperationStage.UninstallScanning,
+                UninstallStage.Deleting => GameOperationStage.Uninstalling,
+                UninstallStage.Cleanup => GameOperationStage.UninstallCleanup,
+                _ => throw new ArgumentOutOfRangeException(nameof(update))
+            },
+            Progress = update.Progress,
+            ProcessedEntryCount = update.ProcessedEntryCount,
+            TotalEntryCount = update.TotalEntryCount,
+            IsRunning = true
+        }));
 
     public void Stop(DownloadStopReason reason) => downloadService.Stop(reason);
 
@@ -76,7 +90,7 @@ internal sealed class GameOperationExecutor(
         LauncherStatusSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {
-        var query = RunningGameGate.ResolveQuery(
+        var query = RunningGameQuery.FromInstallation(
             snapshot.LocalGame.GameConfig,
             snapshot.Remote.GameConfig,
             snapshot.LocalGame.GamePath);
@@ -87,7 +101,7 @@ internal sealed class GameOperationExecutor(
 
         return BoundedProcessScan.RunAsync(
             token => gameProcessTracker.FindRunningGameProcessesAsync(query, token),
-            RunningGameGate.DefaultScanTimeout,
+            BoundedProcessScan.DefaultScanTimeout,
             cancellationToken);
     }
 
@@ -95,7 +109,7 @@ internal sealed class GameOperationExecutor(
         LauncherStatusSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {
-        var query = RunningGameGate.ResolveQuery(
+        var query = RunningGameQuery.FromInstallation(
             snapshot.LocalGame.GameConfig,
             snapshot.Remote.GameConfig,
             snapshot.LocalGame.GamePath);
@@ -109,7 +123,7 @@ internal sealed class GameOperationExecutor(
 
         return BoundedProcessScan.RunAsync(
             token => gameProcessTracker.TerminateGameProcessesAsync(query, token),
-            RunningGameGate.DefaultScanTimeout,
+            BoundedProcessScan.DefaultScanTimeout,
             cancellationToken);
     }
 }

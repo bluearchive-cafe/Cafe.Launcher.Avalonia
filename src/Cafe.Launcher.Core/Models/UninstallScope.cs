@@ -1,4 +1,4 @@
-namespace Cafe.Launcher.UI.Features.GameOperations;
+namespace Cafe.Launcher.Core.Models;
 
 /// <summary>
 /// 卸载始终删除整个游戏目录；额外选择决定是否删除受管兼容环境（ADR-046）。

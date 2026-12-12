@@ -1,3 +1,4 @@
+using Cafe.Launcher.Core.Helpers;
 namespace Cafe.Launcher.Tests;
 
 public sealed class PercentProgressGateTests

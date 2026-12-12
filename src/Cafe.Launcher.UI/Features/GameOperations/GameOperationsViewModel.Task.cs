@@ -73,10 +73,9 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     public bool IsGameSessionActive => sessionMonitor.State is GameSessionState.Starting or GameSessionState.Running;
     public bool CanTerminateGame => CanManageGame && currentSnapshot is not null;
     public bool CanRepairGame => CanManageGame && currentSnapshot is { } snapshot
-        && GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Repair, snapshot).Decision == GameOperationDecision.Allowed;
+        && GameOperationAttempt.Evaluate(GameOperation.Repair, snapshot).Decision == GameOperationDecision.Allowed;
     public bool CanUninstallGame => CanManageGame && currentSnapshot is { } snapshot
-        && GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Uninstall, snapshot).Decision == GameOperationDecision.Allowed;
-    public bool CanUsePrimaryAction => IsTaskExecuting || IsTaskResultOnPrimary || CanManageGame;
+        && GameOperationAttempt.Evaluate(GameOperation.Uninstall, snapshot).Decision == GameOperationDecision.Allowed;
     public bool CanLaunchTaskResult => IsTaskResultVisible && taskResult?.Success == true
         && !IsGameSessionActive
         && currentSnapshot?.RuntimeState == LauncherRuntimeState.Ready && CanManageGame;
@@ -105,27 +104,58 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     public string TaskMessage => taskResult?.Message ?? "";
     public string TaskPath => IsInstallPreparing ? InstallPathDraft : taskPath;
     public string TaskCloseText => localizer.T(IsTaskExecuting ? LocalizationKeys.TaskHide : LocalizationKeys.Close);
-    public string PrimaryActionText => IsTaskExecuting ? TaskActionText
-        : CanLaunchTaskResult ? localizer.T(LocalizationKeys.StartGame)
-        : IsTaskResultOnPrimary ? TaskTitle
-        : IsGameSessionActive ? localizer.T(LocalizationKeys.TerminateGame)
-        : currentSnapshot?.RuntimeState == LauncherRuntimeState.Ready ? localizer.T(LocalizationKeys.StartGame) : InstallButtonText;
-    public string PrimaryActionIcon => IsTaskExecuting ? TaskIcon
-        : CanLaunchTaskResult ? "PlayCircle" : IsTaskResultOnPrimary ? TaskIcon
-        : IsGameSessionActive ? "StopCircleOutline"
-        : currentSnapshot?.RuntimeState == LauncherRuntimeState.Ready ? "PlayCircle" : InstallButtonIconKind;
+
+    public string PrimaryActionText => ResolvePrimaryAction().Text;
+    public string PrimaryActionIcon => ResolvePrimaryAction().Icon;
+    public bool CanUsePrimaryAction => ResolvePrimaryAction().IsEnabled;
+
+    private enum PrimaryActionKind
+    {
+        ShowTask,
+        LaunchTaskResult,
+        TerminateGame,
+        StartGame,
+        OpenInstallPreparation,
+        InstallOrUpdate
+    }
+
+    private (PrimaryActionKind Kind, string Text, string Icon, bool IsEnabled) ResolvePrimaryAction()
+    {
+        if (IsTaskExecuting)
+            return (PrimaryActionKind.ShowTask, TaskActionText, TaskIcon, true);
+
+        if (CanLaunchTaskResult)
+            return (PrimaryActionKind.LaunchTaskResult, localizer.T(LocalizationKeys.StartGame), "PlayCircle", true);
+
+        if (IsTaskResultOnPrimary)
+            return (PrimaryActionKind.ShowTask, TaskTitle, TaskIcon, true);
+
+        var canManageGame = CanManageGame;
+        if (IsGameSessionActive)
+            return (PrimaryActionKind.TerminateGame, localizer.T(LocalizationKeys.TerminateGame), "StopCircleOutline", canManageGame);
+
+        return currentSnapshot?.RuntimeState switch
+        {
+            LauncherRuntimeState.Ready => (PrimaryActionKind.StartGame, localizer.T(LocalizationKeys.StartGame), "PlayCircle", canManageGame),
+            LauncherRuntimeState.NotInstalled => (PrimaryActionKind.OpenInstallPreparation, InstallButtonText, InstallButtonIconKind, canManageGame),
+            _ => (PrimaryActionKind.InstallOrUpdate, InstallButtonText, InstallButtonIconKind, canManageGame)
+        };
+    }
+
     [RelayCommand]
     private async Task PrimaryActionAsync()
     {
-        if (CanLaunchTaskResult) { await LaunchTaskResultAsync(); return; }
-        if (IsTaskExecuting || IsTaskResultOnPrimary) { ShowTask(); return; }
-        if (!CanManageGame || currentSnapshot is null) return;
-        if (IsGameSessionActive) { await RequestTerminateGameAsync(); return; }
-        switch (currentSnapshot.RuntimeState)
+        var action = ResolvePrimaryAction();
+        if (!action.IsEnabled) return;
+
+        switch (action.Kind)
         {
-            case LauncherRuntimeState.Ready: await StartGameAsync(); break;
-            case LauncherRuntimeState.NotInstalled: await OpenInstallPreparationAsync(); break;
-            default: await InstallOrUpdateAsync(); break;
+            case PrimaryActionKind.ShowTask: ShowTask(); break;
+            case PrimaryActionKind.LaunchTaskResult: await LaunchTaskResultAsync(); break;
+            case PrimaryActionKind.TerminateGame: await RequestTerminateGameAsync(); break;
+            case PrimaryActionKind.StartGame: await StartGameAsync(); break;
+            case PrimaryActionKind.OpenInstallPreparation: await OpenInstallPreparationAsync(); break;
+            case PrimaryActionKind.InstallOrUpdate: await InstallOrUpdateAsync(); break;
         }
     }
 

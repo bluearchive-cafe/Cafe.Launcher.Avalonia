@@ -1,13 +1,12 @@
 using System.Text.Json.Serialization;
-using Cafe.Launcher.Core.Models;
 
-namespace Cafe.Launcher.UI.Models;
+namespace Cafe.Launcher.Core.Models;
 
 /// <summary>
 /// Serializable state of an in-progress game download for resume after restart.
 /// Mirrors the original Electron launcher's localStorage "download-task" key.
 /// </summary>
-internal sealed class DownloadTaskState
+public sealed class DownloadTaskState
 {
     [JsonPropertyName("version")]
     public string Version { get; set; } = "";

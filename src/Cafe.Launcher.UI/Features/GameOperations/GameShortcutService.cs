@@ -9,29 +9,12 @@ using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.UI.Features.GameOperations;
 
-/// <summary>Terminal outcome of a desktop shortcut creation or removal attempt.</summary>
-internal enum GameShortcutStatus
-{
-    Created,
-    UnsupportedPlatform,
-    GameNotResolved,
-    Failed,
-
-    /// <summary>桌面快捷方式已删除（卸载的一部分，ADR-030）。</summary>
-    Deleted,
-
-    /// <summary>桌面本来就没有这个快捷方式——不算失败。</summary>
-    NotFound
-}
-
-/// <summary>Result of a desktop shortcut creation attempt, with failure detail when applicable.</summary>
-internal sealed record GameShortcutResult(GameShortcutStatus Status, string Detail = "");
-
 /// <summary>Desktop-level integrations for the installed game: shortcuts and folder access.</summary>
-internal interface IGameShortcutService
+internal interface IGameShortcutService : IGameShortcutCleanup
 {
     /// <summary>
     /// Creates a desktop shortcut that starts the installed game. The file name is the
@@ -39,13 +22,6 @@ internal interface IGameShortcutService
     /// the entry (AUD-GAME-002).
     /// </summary>
     Task<GameShortcutResult> CreateDesktopShortcutAsync(LauncherStatusSnapshot snapshot);
-
-    /// <summary>
-    /// 删除桌面快捷方式。卸载的一部分（标准路径与彻底清除都删，ADR-030）：删除稳定文件名，
-    /// 并清理旧版本按任一支持语言生成的本地化入口，因此切换界面语言后卸载也不会残留；
-    /// 不依赖游戏文件是否还在，找不到不算失败（AUD-GAME-002）。
-    /// </summary>
-    Task<GameShortcutResult> DeleteDesktopShortcutAsync(LauncherStatusSnapshot snapshot);
 
     /// <summary>Opens the installed game folder in the platform file manager.</summary>
     bool TryOpenGameFolder(LauncherStatusSnapshot snapshot);

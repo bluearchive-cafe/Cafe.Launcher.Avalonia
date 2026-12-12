@@ -59,6 +59,18 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISettingsDraftOwn
 
     public LauncherSettings GetSavedSnapshot() => snapshot.DeepClone();
 
+    /// <summary>Adopts a refreshed snapshot when there is no edit or preview to preserve.</summary>
+    public bool TryRefreshSnapshot(LauncherSettings settings)
+    {
+        if (isDirty)
+        {
+            return false;
+        }
+
+        ApplySnapshot(settings);
+        return true;
+    }
+
     public void ApplySnapshot(LauncherSettings settings)
     {
         DetachCurrentListeners();

@@ -1,3 +1,4 @@
+using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Tests;
@@ -32,6 +33,27 @@ public sealed class DownloadCheckpointStoreTests
         Assert.Equal(state.StartedAt, actual.StartedAt);
         Assert.False(File.Exists(path + ".tmp"));
         directory.Dispose();
+    }
+
+    [Fact]
+    public async Task LoadAsync_ExistingUiCheckpoint_RoundTripsWithTheSamePropertyNames()
+    {
+        using var directory = TestDirectory.Create();
+        const string json = """
+            {"version":"1.0.0","basis":"manifest.json","path":"game","repair":true,"patchUrlGroup":"official","startedAt":"2026-07-13T00:00:00Z"}
+            """;
+        await File.WriteAllTextAsync(directory.DataRoot.DownloadStatePath, json);
+        var store = new DownloadCheckpointStore(directory.DataRoot);
+
+        var state = await store.LoadAsync();
+        Assert.NotNull(state);
+        Assert.Equal("game", state.GamePath);
+        Assert.True(state.IsRepair);
+        await store.SaveAsync(state);
+
+        var saved = await File.ReadAllTextAsync(directory.DataRoot.DownloadStatePath);
+        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(
+            System.Text.Json.Nodes.JsonNode.Parse(json), System.Text.Json.Nodes.JsonNode.Parse(saved)));
     }
 
     [Fact]

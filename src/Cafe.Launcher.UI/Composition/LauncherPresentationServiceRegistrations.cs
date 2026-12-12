@@ -78,7 +78,6 @@ public static class LauncherPresentationServiceRegistrations
             services.AddSingleton<IFatalCrashService, FatalCrashService>();
         }
         services.AddSingleton<SetupWizardViewModel>();
-        services.AddSingleton<RemoteManifestService>();
         services.AddSingleton<ResourcePanelService>();
 
         services.AddSingleton<WindowFilePickerService>();
@@ -90,7 +89,6 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<WindowMetricsService>());
 
         // ── Services with dependencies ────────────────────────────────────
-        services.AddSingleton<ManifestValidationService>();
         services.AddSingleton(sp => new ResourcePanelUidService(
             sp.GetRequiredService<YostarGameProfile>(),
             sp.GetRequiredService<IBestHttpCookieLibraryReader>(),
@@ -117,16 +115,12 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton<IGameSessionMonitor>(sp => new GameSessionMonitor(
             sp.GetRequiredService<IGameProcessTracker>(),
             sp.GetRequiredService<ILauncherDiagnostics>()));
-        // 持久化检查点存储全库单例：下载服务写入/清除，卸载服务清除——
-        // 同一文件只允许一个所有者实例。
-        services.AddSingleton(_ => new DownloadCheckpointStore(dataRoot));
-        services.AddSingleton<GameLaunchService>();
-        services.AddSingleton<GameUninstallService>();
         services.AddSingleton<IGameShortcutService, GameShortcutService>();
+        services.AddSingleton<IGameShortcutCleanup>(sp => sp.GetRequiredService<IGameShortcutService>());
         services.AddSingleton<IGameOperationExecutor>(sp => new GameOperationExecutor(
-            sp.GetRequiredService<GameLaunchService>(),
+            sp.GetRequiredService<IGameLaunchService>(),
             sp.GetRequiredService<GameDownloadService>(),
-            sp.GetRequiredService<GameUninstallService>(),
+            sp.GetRequiredService<IGameUninstallService>(),
             sp.GetRequiredService<IGameProcessTracker>()));
 
         services.AddSingleton<IErrorHandlingService, ErrorHandlingService>();
@@ -140,7 +134,7 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton(sp => new GameDownloadService(
             sp.GetRequiredService<YostarGameProfile>(),
             sp.GetRequiredService<ILauncherApiClient>(),
-            sp.GetRequiredService<RemoteManifestService>(),
+            sp.GetRequiredService<IRemoteManifestService>(),
             sp.GetRequiredService<IFileDownloadService>(),
             sp.GetRequiredService<ILocalInstallationStateStore>(),
             sp.GetRequiredService<ILauncherSettingsService>(),
@@ -148,10 +142,9 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<ICrc64Service>(),
             sp.GetRequiredService<IDiskSpaceService>(),
             sp.GetRequiredService<ILauncherDiagnostics>(),
-            sp.GetRequiredService<LocalizationService>(),
             sp.GetRequiredService<IGameInstallationPath>(),
             sp.GetRequiredService<IGameProcessTracker>(),
-            sp.GetRequiredService<DownloadCheckpointStore>()));
+            sp.GetRequiredService<IDownloadCheckpointStore>()));
 
         // ── ViewModels (all singleton — single-window desktop app) ─────────
         services.AddSingleton<SettingsViewModel>();

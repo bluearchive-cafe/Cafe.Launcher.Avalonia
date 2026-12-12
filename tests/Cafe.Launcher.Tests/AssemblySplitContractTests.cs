@@ -3,6 +3,7 @@ using Cafe.Launcher.Core.Composition;
 using Microsoft.Extensions.DependencyInjection;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Auth;
+using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Constants;
 
 namespace Cafe.Launcher.Tests;
@@ -110,6 +111,7 @@ public sealed class AssemblySplitContractTests
         [
             typeof(IBestHttpCookieLibraryReader), typeof(INoticeStateStore), typeof(ISystemAnimationSettingsProvider),
             typeof(IFileDownloadService), typeof(IDownloadTransportSource),
+            typeof(IGameLaunchService), typeof(IGameUninstallService), typeof(IDownloadCheckpointStore), typeof(IRemoteManifestService),
             typeof(Cafe.Launcher.Core.Services.GameRuntime.IProtonBuildDiscovery),
             typeof(Cafe.Launcher.Core.Services.GameRuntime.IGameProcessTracker),
             typeof(Cafe.Launcher.Core.Services.Diagnostics.IGraphicsInfoProbe)
@@ -154,12 +156,13 @@ public sealed class AssemblySplitContractTests
     {
         string[] declared =
         [
-            "AtomicJsonFileStore", "CrashOriginExtensions", "DirectoryDeletionPlan", "DirectorySizeProbe",
+            // 进程限时查询供会话看护和维护操作共用，百分比门控供下载和卸载共用。
+            "AtomicJsonFileStore", "BoundedProcessScan", "CrashOriginExtensions", "DirectoryDeletionPlan", "DirectorySizeProbe",
             "DirectoryTreeDeleter", "DirectoryWriteProbe", "FileSizeFormatter", "GameCompatibilityPaths",
             "GamePathValidator", "GameProcessNames", "HttpClientLease", "LauncherAgreement",
             "LauncherConstants", "LauncherCoreServiceCollectionExtensions", "LauncherDataRoot", "LauncherLog",
             "LauncherPaths", "LauncherProfiles", "LauncherUpdateCheckResult", "LinuxProcessScanner",
-            "LinuxProcessSnapshot", "LogEntryReader", "ProcessService", "RemoteHttpRequestService",
+            "LinuxProcessSnapshot", "LogEntryReader", "PercentProgressGate", "ProcessService", "RemoteHttpRequestService",
             "ShellFolderOpener", "StorageFailure", "UnifiedLogger"
         ];
         var modelsSegment = $"{Path.DirectorySeparatorChar}Models{Path.DirectorySeparatorChar}";
@@ -182,7 +185,7 @@ public sealed class AssemblySplitContractTests
             "LocalizationFailureEventArgs", "LanguageFontFamilyService", "SystemCultureSnapshot",
             "CriticalErrorInfo", "DownloadStopReason", "ErrorHandlingOptions", "GameOperationKind",
             "GameOperationStage", "LanguageOption", "ModalKind", "SelectableOption",
-            "ToastDuration", "ToastSeverity", "UninstallScope"
+            "ToastDuration", "ToastSeverity"
         ];
         var actual = FindDeclaredNames(
             SourceFiles(TestRepository.PresentationPath),

@@ -25,7 +25,7 @@ internal interface IGameOperationExecutor
     /// <summary>Raised when the underlying download workflow starts or stops running.</summary>
     event Action? IsRunningChanged;
 
-    /// <summary>Starts the game after applying launcher validation rules.</summary>
+    /// <summary>Starts the game and returns validation and runtime evidence for the journey to present.</summary>
     Task<GameLaunchResult> LaunchAsync(
         GameOperationAttempt attempt,
         CancellationToken cancellationToken = default);
@@ -34,13 +34,13 @@ internal interface IGameOperationExecutor
     Task<long?> GetInstallDownloadSizeAsync(LauncherStatusSnapshot snapshot, CancellationToken cancellationToken);
 
     /// <summary>Installs or updates the game using the supplied status snapshot.</summary>
-    Task<GameOperationResult> InstallOrUpdateAsync(
+    Task<GameDownloadResult> InstallOrUpdateAsync(
         GameOperationAttempt attempt,
         Action<GameOperationProgress> progress,
         CancellationToken cancellationToken = default);
 
     /// <summary>Runs a confirmed repair for the supplied status snapshot.</summary>
-    Task<GameOperationResult> RepairAsync(
+    Task<GameDownloadResult> RepairAsync(
         GameOperationAttempt attempt,
         Action<GameOperationProgress> progress);
 
@@ -48,13 +48,13 @@ internal interface IGameOperationExecutor
     /// Attempts to resume persisted work while respecting cancellation. A matching session reports
     /// its operation kind before preflight I/O, preserving its identity even when preparation fails.
     /// </summary>
-    Task<GameOperationResult?> ResumePersistedAsync(
+    Task<GameDownloadResult?> ResumePersistedAsync(
         LauncherStatusSnapshot snapshot,
         Action<GameOperationProgress> progress,
         CancellationToken cancellationToken);
 
     /// <summary>Validates uninstall eligibility for the supplied game path.</summary>
-    Task<GameOperationResult> ValidateUninstallAsync(string gamePath);
+    Task<GameUninstallResult> ValidateUninstallAsync(string gamePath);
 
     /// <summary>
     /// 游戏目录与可选受管兼容环境的实测大小（ADR-046）。展示用；与删除共用目标计算。
@@ -62,7 +62,7 @@ internal interface IGameOperationExecutor
     Task<UninstallFootprint> MeasureUninstallFootprintAsync(LauncherStatusSnapshot snapshot);
 
     /// <summary>Runs a confirmed uninstall for the supplied status snapshot.</summary>
-    Task<GameOperationResult> UninstallAsync(
+    Task<GameUninstallResult> UninstallAsync(
         GameOperationAttempt attempt,
         UninstallScope scope,
         Action<GameOperationProgress> progress);

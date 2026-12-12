@@ -135,25 +135,25 @@ public sealed partial class MainWindowHeadlessTests
             GameOperationAttempt attempt,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
-        public Task<GameOperationResult> InstallOrUpdateAsync(
+        public Task<GameDownloadResult> InstallOrUpdateAsync(
             GameOperationAttempt attempt,
             Action<GameOperationProgress> progress,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
-        public Task<GameOperationResult> RepairAsync(
+        public Task<GameDownloadResult> RepairAsync(
             GameOperationAttempt attempt,
             Action<GameOperationProgress> progress) =>
             throw new NotSupportedException();
-        public Task<GameOperationResult?> ResumePersistedAsync(
+        public Task<GameDownloadResult?> ResumePersistedAsync(
             LauncherStatusSnapshot snapshot,
             Action<GameOperationProgress> progress,
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
-        public Task<GameOperationResult> ValidateUninstallAsync(string gamePath) =>
+        public Task<GameUninstallResult> ValidateUninstallAsync(string gamePath) =>
             throw new NotSupportedException();
         public Task<UninstallFootprint> MeasureUninstallFootprintAsync(LauncherStatusSnapshot snapshot) =>
             throw new NotSupportedException();
-        public Task<GameOperationResult> UninstallAsync(
+        public Task<GameUninstallResult> UninstallAsync(
             GameOperationAttempt attempt,
             UninstallScope scope,
             Action<GameOperationProgress> progress) =>

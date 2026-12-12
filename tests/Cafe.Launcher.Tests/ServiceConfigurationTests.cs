@@ -3,6 +3,7 @@ using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.Composition;
 using Cafe.Launcher.UI.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.Core.Services.GameRuntime;
 using Microsoft.Extensions.DependencyInjection;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
@@ -47,6 +48,128 @@ public sealed class ServiceConfigurationTests : IDisposable
 
         Assert.True(viewModel.Dialogs.RepairConfirm.IsVisible);
         Assert.False(string.IsNullOrWhiteSpace(viewModel.Dialogs.RepairConfirm.Message));
+    }
+
+    [Fact]
+    public async Task MainWindowViewModel_StartGame_PresentsCoreManifestDamageAsRepairConfirmation()
+    {
+        var gamePath = tempDir.Sub("game");
+        Directory.CreateDirectory(gamePath);
+        await File.WriteAllTextAsync(Path.Combine(gamePath, "BlueArchive.exe"), "");
+        await using var provider = CreateServices().BuildServiceProvider();
+        using var viewModel = provider.GetRequiredService<MainWindowViewModel>();
+        viewModel.Shell.IsBusy = false;
+        viewModel.Operations.ApplySnapshot(new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.Ready,
+            Settings = new LauncherSettings { LaunchCheckMode = LaunchCheckModes.LocalManifest },
+            LocalGame = new LocalInstallationState
+            {
+                Kind = LocalInstallationStateKind.Valid,
+                GamePath = gamePath,
+                GameConfig = new GameLauncherConfig { Name = "BlueArchive" },
+                Manifest = new LocalManifest { Files = [new ManifestFile { Path = "missing.bin", Size = "4" }] }
+            }
+        });
+
+        await viewModel.Operations.StartGameCommand.ExecuteAsync(null);
+
+        var localizer = provider.GetRequiredService<LocalizationService>();
+        Assert.Equal(localizer.F(LocalizationKeys.ManifestValidationFailed, 1, 0), viewModel.Shell.LaunchCheckValueText);
+        Assert.True(viewModel.Dialogs.RepairConfirm.IsVisible);
+        Assert.Equal(localizer.T(LocalizationKeys.LaunchDamageRepairPrompt), viewModel.Dialogs.RepairConfirm.Message);
+        Assert.False(viewModel.Shell.IsBusy);
+    }
+
+    [Fact]
+    public async Task GameOperationExecutor_WhenGameStartsDuringUninstallScan_ProtectsBothTargetsAndCleanup()
+    {
+        var profile = LauncherProfiles.BlueArchiveJapan;
+        var gamePath = Path.Combine(tempDir, profile.RootFolderName, profile.GameFolderName);
+        Directory.CreateDirectory(gamePath);
+        var prefix = new GameCompatibilityPaths(tempDir.DataRoot).GetDefaultGameCompatibilityRoot(profile.RuntimeId);
+        Directory.CreateDirectory(prefix);
+        var marker = Path.Combine(prefix, "prefix-marker");
+        await File.WriteAllTextAsync(marker, "keep");
+        var shortcut = new TestGameShortcutService();
+        var scanning = false;
+        var services = new ServiceCollection();
+        services.AddLauncherServices(launcherDataRoot: tempDir.DataRoot);
+        services.AddSingleton<IGameShortcutService>(shortcut);
+        services.AddSingleton<IGameProcessTracker>(new GameProcessTracker((_, _) =>
+            Task.FromResult<IReadOnlyList<string>>(scanning ? ["BlueArchive"] : [])));
+        await using var provider = services.BuildServiceProvider();
+        var store = provider.GetRequiredService<ILocalInstallationStateStore>();
+        var local = await store.CommitAsync(gamePath, new LocalInstallationStateCommit(
+            "1.0.0", "manifest.json", "BlueArchive", [], []));
+        Assert.Equal(LocalInstallationStateKind.Valid, local.Kind);
+        var executor = provider.GetRequiredService<IGameOperationExecutor>();
+        Assert.IsType<GameUninstallResult.Validated>(await executor.ValidateUninstallAsync(gamePath));
+        var snapshot = new LauncherStatusSnapshot { RuntimeState = LauncherRuntimeState.Ready, LocalGame = local };
+        var attempt = GameOperationAttempt.Evaluate(GameOperation.Uninstall, snapshot).Attempt;
+        Assert.NotNull(attempt);
+
+        var result = await executor.UninstallAsync(attempt, UninstallScope.GameDirectoryAndManagedCompatibility,
+            update => scanning |= update.Stage == GameOperationStage.UninstallScanning);
+
+        var blocked = Assert.IsType<GameUninstallResult.ProcessBlocked>(result);
+        Assert.Equal("BlueArchive", Assert.Single(Assert.IsType<GameProcessBlock.Running>(blocked.Block).Names));
+        Assert.Equal(LocalInstallationStateKind.Valid, (await store.ReadAsync(gamePath)).Kind);
+        Assert.True(File.Exists(marker));
+        Assert.Equal(0, shortcut.DeleteCallCount);
+    }
+
+    [Fact]
+    public async Task GameOperationExecutor_WhenNewContentPreventsDirectoryRemoval_PreservesLeftoversAndWaitsForDesktopCleanup()
+    {
+        var profile = LauncherProfiles.BlueArchiveJapan;
+        var gamePath = Path.Combine(tempDir, profile.RootFolderName, profile.GameFolderName);
+        Directory.CreateDirectory(gamePath);
+        var shortcut = new TestGameShortcutService { DeletionResult = new(GameShortcutStatus.Failed, "access denied") };
+        var services = new ServiceCollection();
+        services.AddLauncherServices(launcherDataRoot: tempDir.DataRoot);
+        services.AddSingleton<IGameShortcutService>(shortcut);
+        services.AddSingleton<IGameProcessTracker>(TestGameProcessTracker.None());
+        await using var provider = services.BuildServiceProvider();
+        var store = provider.GetRequiredService<ILocalInstallationStateStore>();
+        var local = await store.CommitAsync(gamePath, new LocalInstallationStateCommit(
+            "1.0.0", "manifest.json", "BlueArchive", [], []));
+        var snapshot = new LauncherStatusSnapshot { RuntimeState = LauncherRuntimeState.Ready, LocalGame = local };
+        var executor = provider.GetRequiredService<IGameOperationExecutor>();
+        var footprint = await executor.MeasureUninstallFootprintAsync(snapshot);
+        var attempt = GameOperationAttempt.Evaluate(GameOperation.Uninstall, snapshot).Attempt;
+        Assert.NotNull(attempt);
+        var updates = new List<GameOperationProgress>();
+        var addedAfterScan = Path.Combine(gamePath, "late-file");
+
+        var outcome = await executor.UninstallAsync(attempt, UninstallScope.GameDirectory, update =>
+        {
+            updates.Add(update);
+            if (update.Stage == GameOperationStage.Uninstalling && update.ProcessedEntryCount == 0)
+            {
+                File.WriteAllText(addedAfterScan, "keep");
+            }
+            if (update.Progress == 100) Assert.Equal(1, shortcut.DeleteCallCount);
+        });
+
+        var completed = Assert.IsType<GameUninstallResult.Completed>(outcome);
+        Assert.Equal(gamePath, Assert.Single(completed.Removal.Leftovers));
+        Assert.Equal(footprint.InstallDirectoryBytes, completed.Removal.RemovedBytes);
+        Assert.True(File.Exists(addedAfterScan));
+        Assert.Same(snapshot, shortcut.LastSnapshot);
+        Assert.Equal(1, shortcut.DeleteCallCount);
+        Assert.All(updates, update =>
+        {
+            Assert.Equal(GameOperationKind.Uninstall, update.OperationKind);
+            Assert.True(update.IsRunning);
+            Assert.False(update.CanPause);
+            Assert.False(update.CanStop);
+        });
+        Assert.Equal(GameOperationStage.UninstallScanning, updates[0].Stage);
+        Assert.Contains(updates, update => update.Stage == GameOperationStage.Uninstalling && update.Progress == 95);
+        Assert.Equal(GameOperationStage.UninstallCleanup, updates[^1].Stage);
+        Assert.Equal(100, updates[^1].Progress);
+        Assert.Equal(updates[^1].TotalEntryCount, updates[^1].ProcessedEntryCount);
     }
 
     [Fact]
@@ -226,7 +349,7 @@ public sealed class ServiceConfigurationTests : IDisposable
         provider.GetRequiredService<RemoteImageStore>();
         Assert.True(Directory.Exists(dataRoot.ImageCacheDirectory));
 
-        await provider.GetRequiredService<DownloadCheckpointStore>().SaveAsync(new DownloadTaskState
+        await provider.GetRequiredService<IDownloadCheckpointStore>().SaveAsync(new DownloadTaskState
         {
             Version = "1.0.0",
             Basis = "manifest.json",

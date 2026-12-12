@@ -1,10 +1,13 @@
 using System.Diagnostics;
+using Cafe.Launcher.Core;
+using Cafe.Launcher.Core.Composition;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Auth;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.GameRuntime;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.Tests;
 
@@ -18,14 +21,13 @@ public sealed class InstallationOperationStateTests : IDisposable
             new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan),
             new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
 
-    private static GameLaunchService CreateLaunchService(LocalizationService localizer, IGameRuntime? runtime = null)
+    private static GameLaunchService CreateLaunchService(IGameRuntime? runtime = null)
     {
         var apiClient = CreateApiClient();
         return new GameLaunchService(LauncherProfiles.BlueArchiveJapan,
-            new ManifestValidationService(apiClient, new RemoteManifestService(apiClient), localizer),
+            new ManifestValidationService(new RemoteManifestService(apiClient)),
             runtime ?? new GameRuntime([GameRunnerDefinition.Native], new DefaultProcessLauncher(),
-                TestGameProcessTracker.None(), new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess())),
-            localizer);
+                TestGameProcessTracker.None(), new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess())));
     }
 
     private static GameRunnerDefinition UmuDef() =>
@@ -43,19 +45,17 @@ public sealed class InstallationOperationStateTests : IDisposable
             probeVersion: (_, _, _, _) => Task.FromResult(RuntimeProbeResult.Success(version, 0, "", "")));
 
     private GameUninstallService CreateUninstallService(
-        LocalizationService? localizer = null,
         LocalInstallationStateStore? store = null,
         IGameProcessTracker? tracker = null,
         LauncherDataRoot? dataRoot = null) =>
         new(LauncherProfiles.BlueArchiveJapan,
             store ?? new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
             new LocalDiagnostics(),
-            localizer ?? new LocalizationService(),
             new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
             new DownloadCheckpointStore(dataRoot ?? tempDir.DataRoot),
             tracker ?? TestGameProcessTracker.None(),
-            new TestGameShortcutService(),
-            new GameCompatibilityPaths(dataRoot ?? tempDir.DataRoot));
+            new GameCompatibilityPaths(dataRoot ?? tempDir.DataRoot),
+            new TestGameShortcutService());
 
     private string CreateGameDir(string folder = "BlueArchive_JP", bool createExe = false)
     {
@@ -65,14 +65,16 @@ public sealed class InstallationOperationStateTests : IDisposable
         return gamePath;
     }
 
-    private static LauncherStatusSnapshot ReadySnapshot(string gamePath, string exeName = "BlueArchive", GameRuntimeSettings? runtimeSettings = null) => new()
+    private static LauncherStatusSnapshot ReadySnapshot(
+        string gamePath, string exeName = "BlueArchive", GameRuntimeSettings? runtimeSettings = null, LocalManifest? manifest = null) => new()
     {
         RuntimeState = LauncherRuntimeState.Ready,
         LocalGame = new LocalInstallationState
         {
             Kind = LocalInstallationStateKind.Valid,
             GamePath = gamePath,
-            GameConfig = new GameLauncherConfig { Name = exeName, Version = "1.0.0" }
+            GameConfig = new GameLauncherConfig { Name = exeName, Version = "1.0.0" },
+            Manifest = manifest
         },
         Settings = new LauncherSettings
         {
@@ -82,29 +84,85 @@ public sealed class InstallationOperationStateTests : IDisposable
     };
 
     [Theory]
+    [InlineData(LaunchCheckModes.LocalManifest, false, ManifestValidationStatus.Passed)]
+    [InlineData(LaunchCheckModes.LocalManifest, true, ManifestValidationStatus.FilesDamaged)]
+    [InlineData(LaunchCheckModes.RemoteManifest, true, ManifestValidationStatus.RemoteUnavailable)]
+    public async Task StartAsync_WithOnlyCoreRegistrations_VerifiesBeforeInvokingTheRuntime(
+        string launchCheckMode, bool fileMissing, ManifestValidationStatus expectedCheck)
+    {
+        var gamePath = CreateGameDir(createExe: true);
+        var snapshot = ReadySnapshot(gamePath, manifest: new LocalManifest
+        {
+            Version = "1.0.0",
+            Basis = "manifest.json",
+            Files = [new ManifestFile { Path = "data.bin", Size = "4" }]
+        });
+        snapshot.Settings.LaunchCheckMode = launchCheckMode;
+        snapshot.LocalGame.GameConfig!.Params = [@"""C:\Game\BlueArchiveClient.exe"""];
+        if (!fileMissing)
+        {
+            await File.WriteAllTextAsync(Path.Combine(gamePath, "data.bin"), "1234");
+        }
+
+        GameLaunchRequest? launchedRequest = null;
+        var services = new ServiceCollection();
+        services.AddSingleton<IGameRuntime>(new StubLaunchRuntime(request =>
+        {
+            launchedRequest = request;
+            return new GameRuntimeLaunchResult(true, "native", null,
+                new GameRuntimeDiagnosticSnapshot("native", null, null, null, null,
+                    request.GameId, request.ExecutablePath, request.WorkingDirectory), []);
+        }));
+        services.AddSingleton<IRemoteHttpTransport>(new StubRemoteHttpTransport(_ => new HttpRequestException("offline")));
+        services.AddLauncherCore(new LauncherBuildIdentity("1.0.0", "test", "", "Debug"), tempDir.DataRoot,
+            LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe);
+        using var provider = services.BuildServiceProvider();
+
+        var admission = GameOperationAttempt.Evaluate(GameOperation.Launch, snapshot);
+        var result = await provider.GetRequiredService<IGameLaunchService>().StartAsync(admission.Attempt!);
+
+        if (expectedCheck == ManifestValidationStatus.FilesDamaged)
+        {
+            var failure = Assert.IsType<GameLaunchResult.ValidationFailed>(result);
+            Assert.Equal(expectedCheck, failure.Validation.Status);
+            Assert.Equal(1, failure.Validation.MissingFileCount);
+            Assert.Null(launchedRequest);
+            return;
+        }
+
+        var launch = Assert.IsType<GameLaunchResult.RuntimeCompleted>(result);
+        Assert.Equal(expectedCheck, launch.Validation.Status);
+        Assert.True(launch.Success);
+        Assert.Equal(Path.Combine(gamePath, "BlueArchive.exe"), launchedRequest?.ExecutablePath);
+        Assert.Equal(gamePath, launchedRequest?.WorkingDirectory);
+        Assert.Equal(["BlueArchive", "BlueArchiveClient"], launch.KnownExeNames);
+    }
+
+    [Theory]
     [InlineData(nameof(LauncherRuntimeState.Corrupted), LocalizationKeys.GameCorruptedInstallationState)]
     [InlineData(nameof(LauncherRuntimeState.BelowLowestVersion), LocalizationKeys.GameBelowLowestVersion)]
     [InlineData(nameof(LauncherRuntimeState.IoFailure), LocalizationKeys.GameInstallationStateReadFailed)]
     [InlineData(nameof(LauncherRuntimeState.RemoteUnavailable), LocalizationKeys.GameRemoteStateUnavailable)]
     [InlineData(nameof(LauncherRuntimeState.UpdateAvailable), LocalizationKeys.UpdateAvailable)]
-    public async Task StartAsync_WhenRuntimeStateBlocksLaunch_ReturnsLocalizedFailure(string stateName, LocalizationKeys expectedKey)
+    public async Task StartAsync_WhenRuntimeStateBlocksLaunch_ReturnsRejectedStateForPresentation(string stateName, LocalizationKeys expectedKey)
     {
         var state = Enum.Parse<LauncherRuntimeState>(stateName);
         var localizer = new LocalizationService();
-        var result = await CreateLaunchService(localizer).StartAsync(new LauncherStatusSnapshot { RuntimeState = state });
+        var result = await CreateLaunchService().StartAsync(new LauncherStatusSnapshot { RuntimeState = state });
 
         Assert.False(result.Success);
-        Assert.Equal(localizer.T(expectedKey), result.Message);
-        if (state == LauncherRuntimeState.Corrupted) Assert.False(result.Validation.HasDamagedFiles);
+        Assert.Equal(state, Assert.IsType<GameLaunchResult.Rejected>(result).State);
+        Assert.Equal(localizer.T(expectedKey), new GameLaunchResultFormatter(localizer).Format(result).Message);
     }
 
     [Fact]
     public async Task StartAsync_WhenExecutableNameContainsPathSeparator_BlocksLaunch()
     {
         var localizer = new LocalizationService();
-        var result = await CreateLaunchService(localizer).StartAsync(ReadySnapshot(CreateGameDir(), "folder\\BlueArchive"));
+        var result = await CreateLaunchService().StartAsync(ReadySnapshot(CreateGameDir(), "folder\\BlueArchive"));
         Assert.False(result.Success);
-        Assert.Equal(localizer.T(LocalizationKeys.GameExecutableNameInvalid), result.Message);
+        Assert.Equal(GameLaunchTargetStatus.ExecutableNameInvalid, Assert.IsType<GameLaunchResult.TargetUnavailable>(result).Status);
+        Assert.Equal(localizer.T(LocalizationKeys.GameExecutableNameInvalid), new GameLaunchResultFormatter(localizer).Format(result).Message);
     }
 
     [Fact]
@@ -112,21 +170,26 @@ public sealed class InstallationOperationStateTests : IDisposable
     {
         var gamePath = CreateGameDir();
         var localizer = new LocalizationService();
-        var result = await CreateLaunchService(localizer).StartAsync(ReadySnapshot(gamePath));
+        var result = await CreateLaunchService().StartAsync(ReadySnapshot(gamePath));
         Assert.False(result.Success);
-        Assert.Equal(localizer.F(LocalizationKeys.GameExecutableMissing, Path.Combine(gamePath, "BlueArchive.exe")), result.Message);
+        var target = Assert.IsType<GameLaunchResult.TargetUnavailable>(result);
+        Assert.Equal(GameLaunchTargetStatus.ExecutableMissing, target.Status);
+        Assert.Equal(Path.Combine(gamePath, "BlueArchive.exe"), target.ExpectedExecutablePath);
+        Assert.Equal(localizer.F(LocalizationKeys.GameExecutableMissing, target.ExpectedExecutablePath),
+            new GameLaunchResultFormatter(localizer).Format(result).Message);
     }
 
     [Fact]
     public async Task StartAsync_WhenNoRunnerIsAvailable_IncludesAvailabilityReasonsInFailure()
     {
         var localizer = new LocalizationService();
-        var result = await CreateLaunchService(localizer, CreateRuntime([UmuDef()])).StartAsync(ReadySnapshot(CreateGameDir(createExe: true)));
+        var result = await CreateLaunchService(CreateRuntime([UmuDef()])).StartAsync(ReadySnapshot(CreateGameDir(createExe: true)));
 
         Assert.False(result.Success);
+        var feedback = new GameLaunchResultFormatter(localizer).Format(result);
         Assert.Equal(localizer.F(LocalizationKeys.GameRuntimeNoRunnerAvailable,
-            localizer.T(LocalizationKeys.GameRuntimeRunnerUmu), localizer.T(LocalizationKeys.GameRuntimeStatusNotFound)), result.Message);
-        Assert.Contains("umu-run was not found on PATH.", result.DiagnosticMessage, StringComparison.Ordinal);
+            localizer.T(LocalizationKeys.GameRuntimeRunnerUmu), localizer.T(LocalizationKeys.GameRuntimeStatusNotFound)), feedback.Message);
+        Assert.Contains("umu-run was not found on PATH.", feedback.Diagnostic, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -134,47 +197,70 @@ public sealed class InstallationOperationStateTests : IDisposable
     {
         var unsupportedNative = new GameRunnerDefinition("native", false, "Windows", "Native execution", null, "", GameRuntimeEnvironmentStyle.Native);
         var localizer = new LocalizationService();
-        var result = await CreateLaunchService(localizer, CreateRuntime([unsupportedNative])).StartAsync(ReadySnapshot(CreateGameDir(createExe: true)));
+        var result = await CreateLaunchService(CreateRuntime([unsupportedNative])).StartAsync(ReadySnapshot(CreateGameDir(createExe: true)));
 
         Assert.False(result.Success);
+        var feedback = new GameLaunchResultFormatter(localizer).Format(result);
         Assert.Equal(localizer.F(LocalizationKeys.GameRuntimeNoRunnerAvailable,
-            localizer.T(LocalizationKeys.GameRuntimeRunnerNative), localizer.T(LocalizationKeys.GameRuntimeStatusUnsupported)), result.Message);
-        Assert.Contains("Native execution requires Windows.", result.DiagnosticMessage, StringComparison.Ordinal);
+            localizer.T(LocalizationKeys.GameRuntimeRunnerNative), localizer.T(LocalizationKeys.GameRuntimeStatusUnsupported)), feedback.Message);
+        Assert.Contains("Native execution requires Windows.", feedback.Diagnostic, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task StartAsync_WhenPreferredRunnerIsUnknown_NamesTheConfiguredRunnerAsUnknown()
     {
         var localizer = new LocalizationService();
-        var result = await CreateLaunchService(localizer, CreateRuntime([UmuDef()])).StartAsync(
+        var result = await CreateLaunchService(CreateRuntime([UmuDef()])).StartAsync(
             ReadySnapshot(CreateGameDir(createExe: true), runtimeSettings: new GameRuntimeSettings { Runner = "mystery-runner" }));
 
         Assert.False(result.Success);
-        Assert.Equal(localizer.F(LocalizationKeys.GameRuntimeNoRunnerAvailable, "mystery-runner", localizer.T(LocalizationKeys.Unknown)), result.Message);
+        var feedback = new GameLaunchResultFormatter(localizer).Format(result);
+        Assert.Equal(localizer.F(LocalizationKeys.GameRuntimeNoRunnerAvailable, "mystery-runner", localizer.T(LocalizationKeys.Unknown)), feedback.Message);
     }
 
     [Fact]
-    public async Task StartAsync_WhenRunnerStartFails_ThrowsWithLaunchContextAndDiagnosticSnapshot()
+    public async Task StartAsync_WhenRunnerStartFails_ReturnsLaunchContextAndDiagnosticSnapshot()
     {
         var gamePath = CreateGameDir(createExe: true);
         var executablePath = Path.Combine(gamePath, "BlueArchive.exe");
         var localizer = new LocalizationService();
         var runtime = CreateRuntime([UmuDef()], new FailingProcessLauncher(), (_, _) => "/usr/bin/umu-run", version: "1.4.4");
 
-        var result = await CreateLaunchService(localizer, runtime).StartAsync(ReadySnapshot(gamePath));
+        var result = await CreateLaunchService(runtime).StartAsync(ReadySnapshot(gamePath));
 
         Assert.False(result.Success);
-        Assert.Contains($"{localizer.T(LocalizationKeys.GameRuntimeRunner)}: umu", result.DiagnosticMessage, StringComparison.Ordinal);
-        Assert.Contains(executablePath, result.DiagnosticMessage, StringComparison.Ordinal);
-        Assert.Contains(gamePath, result.DiagnosticMessage, StringComparison.Ordinal);
-        Assert.IsType<InvalidOperationException>(result.DiagnosticException);
-        Assert.Contains("[GameRuntime]", result.DiagnosticMessage, StringComparison.Ordinal);
-        Assert.Contains("Runner: umu", result.DiagnosticMessage, StringComparison.Ordinal);
-        Assert.Contains($"GameId: {LauncherProfiles.BlueArchiveJapan.RuntimeId}", result.DiagnosticMessage, StringComparison.Ordinal);
-        Assert.Contains("Proton: auto", result.DiagnosticMessage, StringComparison.Ordinal);
+        var completed = Assert.IsType<GameLaunchResult.RuntimeCompleted>(result);
+        Assert.Equal(GameRuntimeLaunchFailure.StartFailed, completed.Outcome.Failure);
+        var feedback = new GameLaunchResultFormatter(localizer).Format(result);
+        Assert.Contains($"{localizer.T(LocalizationKeys.GameRuntimeRunner)}: umu", feedback.Diagnostic, StringComparison.Ordinal);
+        Assert.Contains(executablePath, feedback.Diagnostic, StringComparison.Ordinal);
+        Assert.Contains(gamePath, feedback.Diagnostic, StringComparison.Ordinal);
+        Assert.IsType<InvalidOperationException>(feedback.DiagnosticException);
+        Assert.Contains("[GameRuntime]", feedback.Diagnostic, StringComparison.Ordinal);
+        Assert.Contains("Runner: umu", feedback.Diagnostic, StringComparison.Ordinal);
+        Assert.Contains($"GameId: {LauncherProfiles.BlueArchiveJapan.RuntimeId}", feedback.Diagnostic, StringComparison.Ordinal);
+        Assert.Contains("Proton: auto", feedback.Diagnostic, StringComparison.Ordinal);
         Assert.Contains(
             new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess()).GetDefaultPrefixPath(LauncherProfiles.BlueArchiveJapan.RuntimeId, "umu"),
-            result.DiagnosticMessage, StringComparison.Ordinal);
+            feedback.Diagnostic, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenRuntimeThrows_ReturnsOriginalExceptionAndLaunchEvidence()
+    {
+        var gamePath = CreateGameDir(createExe: true);
+        var exception = new InvalidOperationException("runtime unavailable");
+        var service = CreateLaunchService(new StubLaunchRuntime(_ => throw exception));
+
+        var result = await service.StartAsync(ReadySnapshot(gamePath,
+            runtimeSettings: new GameRuntimeSettings { Runner = "umu" }));
+
+        var failure = Assert.IsType<GameLaunchResult.RuntimeThrew>(result);
+        Assert.Same(exception, failure.Exception);
+        Assert.Equal("umu", failure.PreferredRunnerId);
+        Assert.Equal(Path.Combine(gamePath, "BlueArchive.exe"), failure.Request.ExecutablePath);
+        Assert.Equal(gamePath, failure.Request.WorkingDirectory);
+        Assert.Equal(ManifestValidationStatus.Skipped, failure.Validation.Status);
     }
 
     [Fact]
@@ -182,11 +268,19 @@ public sealed class InstallationOperationStateTests : IDisposable
     {
         var localizer = new LocalizationService();
         const string prefix = "/home/user/pfx";
-        var service = CreateLaunchService(localizer, new EnvironmentFailureRuntime(new GameEnvironmentFailure(CompatibilityFindingCode.PrefixNotWritable, prefix)));
+        var failure = new GameEnvironmentFailure(CompatibilityFindingCode.PrefixNotWritable, prefix);
+        var service = CreateLaunchService(new StubLaunchRuntime(request => new GameRuntimeLaunchResult(
+            false, "umu", null,
+            new GameRuntimeDiagnosticSnapshot("umu", "1.0.0", "/usr/bin/umu-run", prefix, "auto", request.GameId, request.ExecutablePath, request.WorkingDirectory),
+            [], Failure: GameRuntimeLaunchFailure.EnvironmentPrecheckFailed, EnvironmentFailures: [failure])));
 
         var result = await service.StartAsync(ReadySnapshot(CreateGameDir(createExe: true)));
         Assert.False(result.Success);
-        Assert.Equal(localizer.F(LocalizationKeys.GameRuntimeEnvironmentPrefixNotWritable, prefix), result.Message);
+        var completed = Assert.IsType<GameLaunchResult.RuntimeCompleted>(result);
+        Assert.Equal(failure, Assert.Single(completed.Outcome.EnvironmentFailures!));
+        var feedback = new GameLaunchResultFormatter(localizer).Format(result);
+        Assert.Equal(localizer.F(LocalizationKeys.GameRuntimeEnvironmentPrefixNotWritable, prefix), feedback.Message);
+        Assert.Equal(feedback.Message, feedback.LaunchCheck);
     }
 
     [Fact]
@@ -202,7 +296,7 @@ public sealed class InstallationOperationStateTests : IDisposable
             gamePath, new LocalInstallationStateCommit("1.0.0", "manifest.json", executableName, ["/c", "exit", "0"], []));
         Assert.Equal(LocalInstallationStateKind.Valid, localGame.Kind);
 
-        var result = await CreateLaunchService(new LocalizationService()).StartAsync(new LauncherStatusSnapshot
+        var result = await CreateLaunchService().StartAsync(new LauncherStatusSnapshot
         {
             RuntimeState = LauncherRuntimeState.Ready,
             LocalGame = localGame,
@@ -212,7 +306,7 @@ public sealed class InstallationOperationStateTests : IDisposable
             using (process) await process.WaitForExitAsync();
 
         Assert.True(result.Success);
-        Assert.True(result.Validation.Success);
+        Assert.Equal(ManifestValidationStatus.Skipped, Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Validation.Status);
     }
 
     [Fact]
@@ -221,23 +315,19 @@ public sealed class InstallationOperationStateTests : IDisposable
         var gamePath = CreateGameDir();
         await File.WriteAllTextAsync(Path.Combine(gamePath, "manifest.json"), "{}");
         var result = await CreateUninstallService().ValidateAsync(gamePath);
-        Assert.True(result.Success);
-        Assert.Equal(GameOperationErrorCode.None, result.ErrorCode);
+        Assert.IsType<GameUninstallResult.Validated>(result);
     }
 
     [Fact]
     public async Task ValidateAsync_WhenGamePathIsProtectedOrDriveRoot_BlocksUninstall()
     {
-        var localizer = new LocalizationService();
-        var service = CreateUninstallService(localizer);
+        var service = CreateUninstallService();
 
         foreach (var path in new[] { Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetPathRoot(Path.GetTempPath()) })
         {
             Assert.False(string.IsNullOrWhiteSpace(path));
             var result = await service.ValidateAsync(path!);
-            Assert.False(result.Success);
-            Assert.Equal(localizer.F(LocalizationKeys.GamePathProtected, path!), result.Message);
-            Assert.Equal(GameOperationErrorCode.Uninstall, result.ErrorCode);
+            Assert.Equal(new GameUninstallResult.PathProtected(path!), result);
         }
     }
 
@@ -248,33 +338,25 @@ public sealed class InstallationOperationStateTests : IDisposable
         var localGame = await new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan).CommitAsync(
             gamePath, new LocalInstallationStateCommit("1.0.0", "manifest.json", "BlueArchive", [], []));
         Assert.Equal(LocalInstallationStateKind.Valid, localGame.Kind);
-        var localizer = new LocalizationService();
-        var result = await CreateUninstallService(localizer, tracker: TestGameProcessTracker.Running("BlueArchive")).ValidateAsync(gamePath);
+        var result = await CreateUninstallService(tracker: TestGameProcessTracker.Running("BlueArchive")).ValidateAsync(gamePath);
 
-        Assert.False(result.Success);
-        Assert.Equal(localizer.F(LocalizationKeys.GameIsRunning, "BlueArchive.exe"), result.Message);
-        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
+        var blocked = Assert.IsType<GameUninstallResult.ProcessBlocked>(result);
+        Assert.Equal("BlueArchive", Assert.Single(Assert.IsType<GameProcessBlock.Running>(blocked.Block).Names));
     }
 
     [Fact]
     public async Task ValidateAsync_WhenGamePathDoesNotExist_BlocksUninstall()
     {
-        var localizer = new LocalizationService();
         var missingPath = Path.Combine(tempDir, "YostarGames", "BlueArchive_JP");
-        var result = await CreateUninstallService(localizer).ValidateAsync(missingPath);
-        Assert.False(result.Success);
-        Assert.Equal(localizer.F(LocalizationKeys.GamePathMissing, missingPath), result.Message);
-        Assert.Equal(GameOperationErrorCode.Uninstall, result.ErrorCode);
+        var result = await CreateUninstallService().ValidateAsync(missingPath);
+        Assert.Equal(new GameUninstallResult.PathMissing(missingPath), result);
     }
 
     [Fact]
     public async Task ValidateAsync_WhenGameDirectoryNameIsInvalid_BlocksUninstall()
     {
-        var localizer = new LocalizationService();
-        var result = await CreateUninstallService(localizer).ValidateAsync(CreateGameDir("WrongFolder"));
-        Assert.False(result.Success);
-        Assert.Equal(localizer.F(LocalizationKeys.GameDirectoryNameInvalid, "BlueArchive_JP"), result.Message);
-        Assert.Equal(GameOperationErrorCode.Uninstall, result.ErrorCode);
+        var result = await CreateUninstallService().ValidateAsync(CreateGameDir("WrongFolder"));
+        Assert.Equal(new GameUninstallResult.InvalidDirectoryName("BlueArchive_JP"), result);
     }
 
     [Fact]
@@ -287,8 +369,60 @@ public sealed class InstallationOperationStateTests : IDisposable
             """{"name":"bluearchivejp","version":"1.0.0","basis":"manifest.json","files":[],"vc":"0"}""");
 
         var result = await CreateUninstallService().ValidateAsync(gamePath);
-        Assert.True(result.Success);
-        Assert.Equal(GameOperationErrorCode.None, result.ErrorCode);
+        Assert.IsType<GameUninstallResult.Validated>(result);
+    }
+
+    [Theory]
+    [InlineData(UninstallScope.GameDirectory)]
+    [InlineData(UninstallScope.GameDirectoryAndManagedCompatibility)]
+    public async Task UninstallAsync_WithOnlyCoreRegistrations_RemovesConfirmedTargetsAndResumeMarkers(UninstallScope scope)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IGameProcessTracker>(TestGameProcessTracker.None());
+        services.AddLauncherCore(new LauncherBuildIdentity("1.0.0", "test", "", "Debug"), tempDir.DataRoot,
+            LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe);
+        await using var provider = services.BuildServiceProvider();
+        var gamePath = CreateGameDir();
+        var store = provider.GetRequiredService<ILocalInstallationStateStore>();
+        var local = await store.CommitAsync(gamePath, new LocalInstallationStateCommit(
+            "1.0.0", "manifest.json", "BlueArchive", [], []));
+        Assert.Equal(LocalInstallationStateKind.Valid, local.Kind);
+        await File.WriteAllTextAsync(Path.Combine(gamePath, "user-file.bin"), "game data");
+        var paths = provider.GetRequiredService<GameCompatibilityPaths>();
+        var managed = paths.GetDefaultGameCompatibilityRoot(LauncherProfiles.BlueArchiveJapan.RuntimeId);
+        Directory.CreateDirectory(managed);
+        await File.WriteAllTextAsync(Path.Combine(managed, "prefix.bin"), "wine");
+        var custom = Directory.CreateDirectory(tempDir.Sub("custom-prefix")).FullName;
+        var snapshot = ReadySnapshot(gamePath, runtimeSettings: new GameRuntimeSettings { PrefixPath = custom });
+        var checkpoint = provider.GetRequiredService<IDownloadCheckpointStore>();
+        await checkpoint.SaveAsync(new DownloadTaskState { GamePath = gamePath, Version = "1.0.0" });
+        await File.WriteAllTextAsync(tempDir.DataRoot.DownloadStatePath + ".tmp", "{}");
+
+        var uninstall = provider.GetRequiredService<IGameUninstallService>();
+        Assert.IsType<GameUninstallResult.Validated>(await uninstall.ValidateAsync(gamePath));
+        var footprint = await uninstall.MeasureFootprintAsync(snapshot);
+        Assert.Equal(4, footprint.PrefixBytes);
+        Assert.Equal(custom, footprint.KeptPrefixPath);
+        Assert.Equal(custom, footprint.KeptPrefixWithCompatibilityPath);
+        var attempt = GameOperationAttempt.Evaluate(GameOperation.Uninstall, snapshot).Attempt;
+        Assert.NotNull(attempt);
+        var updates = new List<UninstallProgress>();
+
+        var result = await uninstall.UninstallAsync(attempt, scope, updates.Add);
+
+        var completed = Assert.IsType<GameUninstallResult.Completed>(result);
+        Assert.Equal(footprint.InstallDirectoryBytes + (scope == UninstallScope.GameDirectory ? 0 : 4),
+            completed.Removal.RemovedBytes);
+        Assert.Empty(completed.Removal.Leftovers);
+        Assert.Equal(custom, completed.KeptPrefixPath);
+        Assert.True(Directory.Exists(custom));
+        Assert.False(Directory.Exists(gamePath));
+        Assert.Equal(scope == UninstallScope.GameDirectory, Directory.Exists(managed));
+        Assert.False(File.Exists(tempDir.DataRoot.DownloadStatePath));
+        Assert.False(File.Exists(tempDir.DataRoot.DownloadStatePath + ".tmp"));
+        Assert.Equal(UninstallStage.Scanning, updates[0].Stage);
+        Assert.Equal(UninstallStage.Cleanup, updates[^1].Stage);
+        Assert.Equal(100, updates[^1].Progress);
     }
 
     [Fact]
@@ -328,13 +462,13 @@ public sealed class InstallationOperationStateTests : IDisposable
             new LauncherSettingsService(tempDir.DataRoot),
             new LeaseBackedDownloadTransportSource(new HttpClientFactory(new ProxySettingsService()),
                 RemoteHttpUrlValidator.CreateForTesting(), LeaseBackedDownloadTransportSource.DefaultHeaderTimeout),
-            new Crc64Service(), new DiskSpaceService(), new LocalDiagnostics(), new LocalizationService(),
+            new Crc64Service(), new DiskSpaceService(), new LocalDiagnostics(),
             new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), TestGameProcessTracker.None(),
             new DownloadCheckpointStore(tempDir.DataRoot));
 
         var result = await service.RepairAsync(new LauncherStatusSnapshot { RuntimeState = LauncherRuntimeState.NotInstalled }, _ => { });
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.InvalidState, result.ErrorCode);
+        Assert.Equal(new GameDownloadResult.Rejected(GameOperation.Repair), result);
     }
 
     [Fact]
@@ -343,19 +477,15 @@ public sealed class InstallationOperationStateTests : IDisposable
         var result = await CreateUninstallService().UninstallAsync(
             new LauncherStatusSnapshot { RuntimeState = LauncherRuntimeState.NotInstalled },
             UninstallScope.GameDirectory, _ => { });
-        Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.InvalidState, result.ErrorCode);
+        Assert.IsType<GameUninstallResult.Rejected>(result);
     }
 
     public void Dispose() => tempDir.Dispose();
 
-    private sealed class EnvironmentFailureRuntime(GameEnvironmentFailure failure) : IGameRuntime
+    private sealed class StubLaunchRuntime(Func<GameLaunchRequest, GameRuntimeLaunchResult> launch) : IGameRuntime
     {
         public Task<GameRuntimeLaunchResult> LaunchAsync(GameLaunchRequest request, GameRuntimeConfiguration configuration, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new GameRuntimeLaunchResult(
-                false, "umu", null,
-                new GameRuntimeDiagnosticSnapshot("umu", "1.0.0", "/usr/bin/umu-run", failure.Path, "auto", request.GameId, request.ExecutablePath, request.WorkingDirectory),
-                [], Failure: GameRuntimeLaunchFailure.EnvironmentPrecheckFailed, EnvironmentFailures: [failure]));
+            Task.FromResult(launch(request));
 
         public Task<IReadOnlyList<GameRuntimeStatusEntry>> GetStatusesAsync(GameRuntimeConfiguration configuration, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<GameRuntimeStatusEntry>>([]);

@@ -4,53 +4,38 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Helpers;
 
-namespace Cafe.Launcher.UI.Features.GameOperations;
+namespace Cafe.Launcher.Core.Services.GameRuntime;
 
-internal sealed class GameUninstallService
+internal sealed class GameUninstallService : IGameUninstallService
 {
-    /// <summary>
-    /// 完成文案里最多点名几个删不掉的项目。实际只会是个位数（反作弊留下的目录项），
-    /// 上限只是防止病态情况把提示撑爆；完整清单始终留在日志里。
-    /// </summary>
-    private const int MaxReportedLeftovers = 5;
-
     private readonly YostarGameProfile gameProfile;
     private readonly ILocalInstallationStateStore localInstallationStateStore;
     private readonly IGameInstallationPath installationPath;
     private readonly ILauncherDiagnostics diagnostics;
-    private readonly LocalizationService localizer;
-    private readonly DownloadCheckpointStore checkpointStore;
+    private readonly IDownloadCheckpointStore checkpointStore;
     private readonly IGameProcessTracker gameProcessTracker;
-    private readonly IGameShortcutService shortcutService;
+    private readonly IGameShortcutCleanup? shortcutService;
     private readonly GameCompatibilityPaths compatibilityPaths;
 
     public GameUninstallService(
         YostarGameProfile gameProfile,
         ILocalInstallationStateStore localInstallationStateStore,
         ILauncherDiagnostics diagnostics,
-        LocalizationService localizer,
         IGameInstallationPath installationPath,
-        DownloadCheckpointStore checkpointStore,
+        IDownloadCheckpointStore checkpointStore,
         IGameProcessTracker gameProcessTracker,
-        IGameShortcutService shortcutService,
-        GameCompatibilityPaths compatibilityPaths)
+        GameCompatibilityPaths compatibilityPaths,
+        IGameShortcutCleanup? shortcutService = null)
     {
         this.gameProfile = gameProfile;
         this.localInstallationStateStore = localInstallationStateStore;
         this.installationPath = installationPath;
         this.diagnostics = diagnostics;
-        this.localizer = localizer;
         this.checkpointStore = checkpointStore;
         this.gameProcessTracker = gameProcessTracker;
         this.shortcutService = shortcutService;
@@ -72,23 +57,23 @@ internal sealed class GameUninstallService
     }
 
     /// <summary>删除整个游戏目录，可额外清除受管兼容环境；进度覆盖清单外资源及目录项。</summary>
-    public async Task<GameOperationResult> UninstallAsync(
+    public async Task<GameUninstallResult> UninstallAsync(
         LauncherStatusSnapshot snapshot,
         UninstallScope scope,
-        Action<GameOperationProgress> progress,
+        Action<UninstallProgress> progress,
         CancellationToken cancellationToken = default)
     {
-        var admission = GameOperationAttempt.Evaluate(GameOperationPolicy.Operation.Uninstall, snapshot);
+        var admission = GameOperationAttempt.Evaluate(GameOperation.Uninstall, snapshot);
         return admission.Attempt is { } attempt
             ? await UninstallAsync(attempt, scope, progress, cancellationToken).ConfigureAwait(false)
-            : GameOperationRejections.UnavailableResult(localizer);
+            : new GameUninstallResult.Rejected();
     }
 
-    internal async Task<GameOperationResult> UninstallAsync(
-        GameOperationAttempt attempt, UninstallScope scope, Action<GameOperationProgress> progress,
+    public async Task<GameUninstallResult> UninstallAsync(
+        GameOperationAttempt attempt, UninstallScope scope, Action<UninstallProgress> progress,
         CancellationToken cancellationToken = default)
     {
-        var snapshot = attempt.SnapshotFor(GameOperationPolicy.Operation.Uninstall);
+        var snapshot = attempt.SnapshotFor(GameOperation.Uninstall);
         var gamePath = installationPath.NormalizeGamePath(snapshot.LocalGame.GamePath ?? "");
         try
         {
@@ -106,8 +91,7 @@ internal sealed class GameUninstallService
                 DirectoryTreeDeleter.EnsureDeletable(target.Path, target.AllowedRoot);
             }
 
-            progress(GameOperationProgressFactory.CreateProgress(
-                GameOperationKind.Uninstall, GameOperationStage.UninstallScanning, 0));
+            progress(new UninstallProgress(UninstallStage.Scanning, 0));
             var plan = await Task.Run(
                 () => DirectoryTreeDeleter.CreatePlan(targets, cancellationToken), cancellationToken).ConfigureAwait(false);
 
@@ -126,23 +110,14 @@ internal sealed class GameUninstallService
                 var percent = update.TotalEntries == 0 ? 95 : (int)(update.ProcessedEntries * 95L / update.TotalEntries);
                 if (gate.ShouldDeliver(percent))
                 {
-                    progress(new GameOperationProgress
-                    {
-                        OperationKind = GameOperationKind.Uninstall,
-                        Stage = GameOperationStage.Uninstalling,
-                        Progress = percent,
-                        ProcessedEntryCount = update.ProcessedEntries,
-                        TotalEntryCount = update.TotalEntries,
-                        IsRunning = true
-                    });
+                    progress(new UninstallProgress(UninstallStage.Deleting, percent, update.ProcessedEntries, update.TotalEntries));
                 }
             }
 
             // 扫描与逐项删除均在线程池执行，不占用 UI 线程；删除时复查属性，不跟随链接。
             var removal = await Task.Run(() => plan.Delete(ReportDeletion, cancellationToken), cancellationToken)
                 .ConfigureAwait(false);
-            progress(GameOperationProgressFactory.CreateProgress(
-                GameOperationKind.Uninstall, GameOperationStage.UninstallCleanup, 95));
+            progress(new UninstallProgress(UninstallStage.Cleanup, 95));
             try
             {
                 checkpointStore.Clear();
@@ -169,38 +144,21 @@ internal sealed class GameUninstallService
                 + $"{Environment.NewLine}entries processed: {plan.TotalEntries}"
                 + $"{Environment.NewLine}files removed: {removal.RemovedFiles} ({removal.RemovedBytes} bytes)"
                 + $"{Environment.NewLine}leftovers: {removal.Leftovers.Count}", CancellationToken.None).ConfigureAwait(false);
-            progress(new GameOperationProgress
-            {
-                OperationKind = GameOperationKind.Uninstall,
-                Stage = GameOperationStage.UninstallCleanup,
-                Progress = 100,
-                ProcessedEntryCount = plan.TotalEntries,
-                TotalEntryCount = plan.TotalEntries,
-                IsRunning = true
-            });
-            return new GameOperationResult
-            {
-                Success = true,
-                Message = BuildCompletionMessage(localizer, removal.Leftovers, keptPrefixPath),
-                AffectedFileCount = removal.RemovedFiles,
-                AffectedBytes = removal.RemovedBytes,
-                UninstallDetails = new UninstallResultDetails(removal.Leftovers.ToArray(), keptPrefixPath)
-            };
+            progress(new UninstallProgress(UninstallStage.Cleanup, 100, plan.TotalEntries, plan.TotalEntries));
+            return new GameUninstallResult.Completed(removal, keptPrefixPath);
         }
         catch (InvalidOperationException exception)
         {
             await diagnostics.ErrorAsync("GameUninstall", "Cleanup was refused by the path guards.",
                 exception, CancellationToken.None).ConfigureAwait(false);
-            return GameOperationOutcomes.Failed(
-                localizer.F(LocalizationKeys.UninstallRefusedByPathGuard, gamePath), GameOperationErrorCode.System);
+            return new GameUninstallResult.PathGuardRefused(gamePath);
         }
         catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
         {
             // 异常文本（英文）只进日志：它是仓库自己的措辞，不该出现在本地化界面上。
             await diagnostics.ErrorAsync("GameUninstall", "Uninstalling the game failed.",
                 exception, CancellationToken.None).ConfigureAwait(false);
-            return GameOperationOutcomes.Failed(
-                localizer.T(LocalizationKeys.UninstallFailureGeneric), GameOperationErrorCode.System);
+            return new GameUninstallResult.StorageFailed();
         }
     }
 
@@ -235,25 +193,14 @@ internal sealed class GameUninstallService
             && DirectoryTreeDeleter.IsUnder(prefixPath, managedPrefixRoot) ? null : prefixPath;
     }
 
-    /// <summary>完成结果分别说明无法删除的项目与主动保留的自定义 Prefix；全部路径进日志。</summary>
-    internal static string BuildCompletionMessage(
-        LocalizationService localizer, IReadOnlyList<string> leftovers, string? keptPrefixPath)
-    {
-        if (leftovers.Count > 0)
-        {
-            var listed = string.Join(Environment.NewLine, leftovers.Take(MaxReportedLeftovers));
-            return keptPrefixPath is null
-                ? localizer.F(LocalizationKeys.UninstallCompletedWithLeftovers, listed)
-                : localizer.F(LocalizationKeys.UninstallCompletedWithLeftoversKeptPrefix, listed, keptPrefixPath);
-        }
-
-        return keptPrefixPath is null
-            ? localizer.T(LocalizationKeys.UninstallCompleted)
-            : localizer.F(LocalizationKeys.UninstallCompletedKeptPrefix, keptPrefixPath);
-    }
-
     private async Task DeleteDesktopShortcutAsync(LauncherStatusSnapshot snapshot)
     {
+        // 只有桌面宿主能识别由旧版本本地化资源生成的快捷方式名。
+        if (shortcutService is null)
+        {
+            return;
+        }
+
         try
         {
             var result = await shortcutService.DeleteDesktopShortcutAsync(snapshot).ConfigureAwait(false);
@@ -279,7 +226,7 @@ internal sealed class GameUninstallService
     }
 
     /// <summary>卸载的本地预检；损坏的元数据不会指导删除，整目录范围由确认框明确告知。</summary>
-    public async Task<GameOperationResult> ValidateAsync(string gamePath, CancellationToken cancellationToken = default)
+    public async Task<GameUninstallResult> ValidateAsync(string gamePath, CancellationToken cancellationToken = default)
     {
         var (failure, state) = await ValidateLocalInstallationAsync(gamePath, cancellationToken).ConfigureAwait(false);
         if (failure is not null)
@@ -289,21 +236,21 @@ internal sealed class GameUninstallService
 
         var gameRunning = await FindRunningGameFailureAsync(state!.GameConfig, gamePath, cancellationToken)
             .ConfigureAwait(false);
-        return gameRunning ?? new GameOperationResult { Success = true };
+        return gameRunning ?? new GameUninstallResult.Validated();
     }
 
-    private async Task<(GameOperationResult? Failure, LocalInstallationState? LocalGame)> ValidateLocalInstallationAsync(
+    private async Task<(GameUninstallResult? Failure, LocalInstallationState? LocalGame)> ValidateLocalInstallationAsync(
         string gamePath,
         CancellationToken cancellationToken = default)
     {
         if (!Directory.Exists(gamePath))
         {
-            return (GameOperationOutcomes.Failed(localizer.F(LocalizationKeys.GamePathMissing, gamePath), GameOperationErrorCode.Uninstall), null);
+            return (new GameUninstallResult.PathMissing(gamePath), null);
         }
 
         if (IsSystemProtectPath(gamePath))
         {
-            return (GameOperationOutcomes.Failed(localizer.F(LocalizationKeys.GamePathProtected, gamePath), GameOperationErrorCode.Uninstall), null);
+            return (new GameUninstallResult.PathProtected(gamePath), null);
         }
 
         try
@@ -312,17 +259,13 @@ internal sealed class GameUninstallService
         }
         catch (InvalidOperationException)
         {
-            return (GameOperationOutcomes.Failed(localizer.F(LocalizationKeys.GameDirectoryNameInvalid, gameProfile.GameFolderName), GameOperationErrorCode.Uninstall), null);
+            return (new GameUninstallResult.InvalidDirectoryName(gameProfile.GameFolderName), null);
         }
 
         var localGame = await localInstallationStateStore.ReadAsync(gamePath, cancellationToken).ConfigureAwait(false);
         if (localGame.Kind == LocalInstallationStateKind.IoFailure)
         {
-            // 与启动路径同一口径（GameLaunchService）：状态读不出来时说本地化的原因，
-            // localGame.Error 里的 IO 异常原文只进日志。
-            return (GameOperationOutcomes.Failed(
-                localizer.T(LocalizationKeys.GameInstallationStateReadFailed),
-                GameOperationErrorCode.System), null);
+            return (new GameUninstallResult.StateReadFailed(), null);
         }
 
         if (localGame.Kind == LocalInstallationStateKind.Corrupted)
@@ -330,14 +273,11 @@ internal sealed class GameUninstallService
             return (null, localGame);
         }
 
-        if (localGame.Kind != LocalInstallationStateKind.Valid)
+        if (localGame.Kind != LocalInstallationStateKind.Valid
+            || string.IsNullOrWhiteSpace(localGame.GameConfig?.Version)
+            || string.IsNullOrWhiteSpace(localGame.GameConfig?.Name))
         {
-            return (GameOperationOutcomes.Failed(localizer.F(LocalizationKeys.GameConfigMetadataMissing, LauncherPaths.GameConfigFileName), GameOperationErrorCode.Uninstall), null);
-        }
-
-        if (string.IsNullOrWhiteSpace(localGame.GameConfig?.Version) || string.IsNullOrWhiteSpace(localGame.GameConfig?.Name))
-        {
-            return (GameOperationOutcomes.Failed(localizer.F(LocalizationKeys.GameConfigMetadataMissing, LauncherPaths.GameConfigFileName), GameOperationErrorCode.Uninstall), null);
+            return (new GameUninstallResult.MetadataMissing(LauncherPaths.GameConfigFileName), null);
         }
 
         return (null, localGame);
@@ -345,10 +285,10 @@ internal sealed class GameUninstallService
 
     /// <summary>
     /// 「游戏是不是在跑」这道闸门（ADR-032）在本类的入口：预检与删除前的复查共用它，正文在
-    /// <see cref="RunningGameGate"/>，与下载／安装／修复侧的判据、报法不会分叉。返回 null 表示
+    /// <see cref="BoundedProcessScan"/>，与下载／安装／修复侧的判据、报法不会分叉。返回 null 表示
     /// 放行；本地配置不可用时从游戏档案取得已知家族，不依赖联网也不跳过检查。
     /// </summary>
-    private async Task<GameOperationResult?> FindRunningGameFailureAsync(
+    private async Task<GameUninstallResult?> FindRunningGameFailureAsync(
         GameLauncherConfig? gameConfig,
         string installDirectory,
         CancellationToken cancellationToken)
@@ -362,13 +302,9 @@ internal sealed class GameUninstallService
                 Params = [gameProfile.GameExecutableFileName]
             }
             : gameConfig;
-        var query = RunningGameGate.ResolveQuery(launchConfig, null, installDirectory);
-        return await RunningGameGate.FindFailureAsync(
-            gameProcessTracker,
-            localizer,
-            LocalizationKeys.GameIsRunning,
-            query,
-            cancellationToken).ConfigureAwait(false);
+        var query = RunningGameQuery.FromInstallation(launchConfig, null, installDirectory);
+        var block = await BoundedProcessScan.FindBlockAsync(gameProcessTracker, query, cancellationToken).ConfigureAwait(false);
+        return block is null ? null : new GameUninstallResult.ProcessBlocked(block);
     }
 
     private static bool IsSystemProtectPath(string path)

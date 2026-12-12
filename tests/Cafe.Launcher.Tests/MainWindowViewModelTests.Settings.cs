@@ -65,6 +65,66 @@ public partial class MainWindowViewModelTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BackgroundRefresh_WhenSettingsAreEdited_PreservesDraftAndAppearancePreview(bool editDuringRefresh)
+    {
+        var snapshot = CreateSnapshot();
+        snapshot.Settings.EnableHttp2 = false;
+        var saved = await SeedSettingsAsync(snapshot.Settings);
+        var videoPath = Path.Combine(tempDir, "draft-background.mp4");
+        await File.WriteAllBytesAsync(videoPath, []);
+        var picker = new StubFilePickerService { BackgroundFilePicker = (_, _) => Task.FromResult<string?>(videoPath) };
+        var coreService = new BlockingSecondLoadCoreService(snapshot);
+        using var vm = await CreateViewModelAsync(coreService, saved, filePickerService: picker);
+        await vm.InitializeAsync();
+        vm.WindowChrome.ToggleSettingsCommand.Execute(null);
+
+        async Task EditDraftAsync()
+        {
+            vm.Settings.Editor.Current.EnableHttp2 = true;
+            await vm.Settings.ChooseBackgroundFileCommand.ExecuteAsync(null);
+            vm.Settings.Editor.Current.BackgroundVideoVolume = 35;
+            await vm.Settings.PendingAppearancePreview.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(videoPath, vm.Background.BackgroundVideoPath);
+            Assert.Equal(35, vm.Background.BackgroundVideoVolume);
+        }
+
+        if (!editDuringRefresh)
+            await EditDraftAsync();
+
+        var refresh = vm.HandleOperationsRefreshRequestedAsync(GameOperationsRefreshMode.SkipPersistedResume);
+        try
+        {
+            await coreService.SecondLoadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            if (editDuringRefresh)
+                await EditDraftAsync();
+            Assert.True(vm.Settings.CanSaveSettings);
+        }
+        finally
+        {
+            coreService.ReleaseSecondLoad.TrySetResult();
+            await refresh.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+
+        Assert.Equal(2, coreService.LoadCount);
+        Assert.True(vm.WindowChrome.IsSettingsVisible);
+        Assert.True(vm.Settings.CanSaveSettings);
+        Assert.True(vm.Settings.Editor.Current.EnableHttp2);
+        Assert.Equal(videoPath, vm.Settings.Editor.Current.CustomBackgroundPath);
+        Assert.Equal(videoPath, vm.Background.BackgroundVideoPath);
+        Assert.Equal(35, vm.Background.BackgroundVideoVolume);
+        Assert.False(vm.Settings.Editor.GetSavedSnapshot().EnableHttp2);
+        Assert.False((await saved.SettingsService.ReadAsync()).EnableHttp2);
+
+        await vm.WindowChrome.DiscardSettingsChangesCommand.ExecuteAsync(null);
+        Assert.False(vm.Settings.IsSettingsDirty);
+        Assert.False(vm.Settings.Editor.Current.EnableHttp2);
+        Assert.Null(vm.Background.BackgroundVideoPath);
+        Assert.Equal(0, vm.Background.BackgroundVideoVolume);
+    }
+
+    [Theory]
     [InlineData(LauncherRuntimeState.Ready)]
     [InlineData(LauncherRuntimeState.UpdateAvailable)]
     public async Task SaveSettingsAsync_WhenPatchUrlGroupChangesForInstalledGame_ShowsRepairPrompt(LauncherRuntimeState state)

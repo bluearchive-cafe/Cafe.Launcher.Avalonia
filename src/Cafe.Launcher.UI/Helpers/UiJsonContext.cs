@@ -11,7 +11,6 @@ internal sealed partial class ResourcePanelJsonContext : JsonSerializerContext;
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(LauncherSettings))]
-[JsonSerializable(typeof(DownloadTaskState))]
 [JsonSerializable(typeof(CrashReport))]
 internal sealed partial class UiStorageJsonContext : JsonSerializerContext;
 

@@ -1,19 +1,14 @@
 ﻿using System;
 using System.IO;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Helpers;
+using Cafe.Launcher.Core.Models;
 
-namespace Cafe.Launcher.UI.Features.GameOperations;
+namespace Cafe.Launcher.Core.Services;
 
 /// <summary>Persists and clears resumable game download state atomically.</summary>
-internal sealed class DownloadCheckpointStore
+internal sealed class DownloadCheckpointStore : IDownloadCheckpointStore
 {
     private readonly string filePath;
     private readonly string temporaryFilePath;
@@ -37,7 +32,7 @@ internal sealed class DownloadCheckpointStore
         {
             return await AtomicJsonFileStore.ReadAsync<DownloadTaskState>(
                 filePath,
-                UiStorageJsonContext.Default.DownloadTaskState,
+                CoreStorageJsonContext.Default.DownloadTaskState,
                 cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -56,7 +51,7 @@ internal sealed class DownloadCheckpointStore
         await AtomicJsonFileStore.WriteAsync(
             filePath,
             state,
-            UiStorageJsonContext.Default.DownloadTaskState,
+            CoreStorageJsonContext.Default.DownloadTaskState,
             cancellationToken).ConfigureAwait(false);
     }
 

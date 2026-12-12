@@ -36,7 +36,7 @@ public sealed class GameUninstallServiceTests : IDisposable
         for (var i = 0; i < 200; i++) await WriteGameFileAsync(gamePath, $"resources/{i}.bin");
         var store = await CreateCommittedStoreAsync(gamePath, "managed.bin");
         var shortcut = new TestGameShortcutService();
-        var updates = new List<GameOperationProgress>();
+        var updates = new List<UninstallProgress>();
         var sawPartialDeletion = false;
 
         var result = await CreateService(store, shortcutService: shortcut).UninstallAsync(Snapshot(await store.ReadAsync(gamePath)), UninstallScope.GameDirectory, u =>
@@ -47,7 +47,7 @@ public sealed class GameUninstallServiceTests : IDisposable
                 Assert.False(Directory.Exists(gamePath));
                 Assert.Equal(1, shortcut.DeleteCallCount);
             }
-            else if (u.Stage == GameOperationStage.Uninstalling && u.Progress > 0 && Directory.Exists(gamePath))
+            else if (u.Stage == UninstallStage.Deleting && u.Progress > 0 && Directory.Exists(gamePath))
             {
                 var remaining = Directory.EnumerateFiles(gamePath, "*", SearchOption.AllDirectories).Count();
                 sawPartialDeletion |= remaining > 0 && remaining < 203;
@@ -56,16 +56,15 @@ public sealed class GameUninstallServiceTests : IDisposable
 
         Assert.True(result.Success);
         Assert.True(sawPartialDeletion);
-        Assert.Equal(GameOperationStage.UninstallScanning, updates[0].Stage);
+        Assert.Equal(UninstallStage.Scanning, updates[0].Stage);
         Assert.Equal(100, updates[^1].Progress);
         Assert.Equal(205, updates[^1].TotalEntryCount);
         Assert.Equal(205, updates[^1].ProcessedEntryCount);
-        Assert.Equal(203, result.AffectedFileCount);
+        var removal = Assert.IsType<GameUninstallResult.Completed>(result).Removal;
+        Assert.Equal(203, removal.RemovedFiles);
         Assert.InRange(updates.Count, 4, 99);
-        Assert.Equal(GameOperationStage.UninstallCleanup, updates[^1].Stage);
-        Assert.NotNull(result.UninstallDetails);
-        Assert.Empty(result.UninstallDetails.Leftovers);
-        Assert.All(updates, u => Assert.False(u.CanStop));
+        Assert.Equal(UninstallStage.Cleanup, updates[^1].Stage);
+        Assert.Empty(removal.Leftovers);
         Assert.Equal(updates.Select(u => u.Progress).Order(), updates.Select(u => u.Progress));
         Assert.All(updates.Skip(1).SkipLast(1), u => Assert.InRange(u.Progress, 0, 95));
     }
@@ -78,10 +77,10 @@ public sealed class GameUninstallServiceTests : IDisposable
         var gameStarted = false;
         var service = CreateService(store, processTracker: new GameProcessTracker((_, _) => Task.FromResult<IReadOnlyList<string>>(gameStarted ? ["BlueArchive"] : [])));
 
-        var result = await service.UninstallAsync(snapshot, UninstallScope.GameDirectory, u => { if (u.Stage == GameOperationStage.UninstallScanning) gameStarted = true; });
+        var result = await service.UninstallAsync(snapshot, UninstallScope.GameDirectory, u => { if (u.Stage == UninstallStage.Scanning) gameStarted = true; });
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
+        Assert.Equal("BlueArchive", Assert.Single(RunningNames(result)));
         Assert.True(File.Exists(keep));
         Assert.Equal(LocalInstallationStateKind.Valid, (await store.ReadAsync(gamePath)).Kind);
     }
@@ -97,7 +96,7 @@ public sealed class GameUninstallServiceTests : IDisposable
 
         var result = await CreateService(store, shortcutService: shortcut).UninstallAsync(snapshot, UninstallScope.GameDirectory, _ => { });
 
-        Assert.True(result.Success, result.Message);
+        Assert.IsType<GameUninstallResult.Completed>(result);
         Assert.False(File.Exists(readOnlyPath));
         Assert.False(File.Exists(afterPath));
         Assert.Equal(1, shortcut.DeleteCallCount);
@@ -116,7 +115,7 @@ public sealed class GameUninstallServiceTests : IDisposable
 
         var result = await CreateService(store).UninstallAsync(snapshot, UninstallScope.GameDirectory, _ => { });
 
-        Assert.True(result.Success, result.Message);
+        Assert.IsType<GameUninstallResult.Completed>(result);
         Assert.False(File.Exists(Path.Combine(gamePath, "data", "managed.bin")));
         Assert.Equal(LocalInstallationStateKind.NotInstalled, (await store.ReadAsync(gamePath)).Kind);
     }
@@ -132,15 +131,14 @@ public sealed class GameUninstallServiceTests : IDisposable
         snapshot.RuntimeState = LauncherRuntimeState.Corrupted;
         var service = CreateService(store);
         Assert.True((await service.ValidateAsync(gamePath)).Success);
-        var progress = new List<GameOperationProgress>();
+        var progress = new List<UninstallProgress>();
 
         var result = await service.UninstallAsync(snapshot, UninstallScope.GameDirectory, progress.Add);
 
-        Assert.True(result.Success, result.Message);
+        Assert.IsType<GameUninstallResult.Completed>(result);
         Assert.False(Directory.Exists(gamePath));
-        Assert.Equal(GameOperationStage.UninstallScanning, progress[0].Stage);
+        Assert.Equal(UninstallStage.Scanning, progress[0].Stage);
         Assert.Equal(100, progress[^1].Progress);
-        Assert.All(progress, item => Assert.False(item.CanStop));
     }
 
     [Fact]
@@ -153,7 +151,7 @@ public sealed class GameUninstallServiceTests : IDisposable
 
         var result = await service.UninstallAsync(snapshot, UninstallScope.GameDirectory, _ => { });
 
-        Assert.True(result.Success, result.Message);
+        Assert.IsType<GameUninstallResult.Completed>(result);
         Assert.False(Directory.Exists(gamePath));
     }
 
@@ -179,9 +177,9 @@ public sealed class GameUninstallServiceTests : IDisposable
         var result = await service.UninstallAsync(snapshot, UninstallScope.GameDirectoryAndManagedCompatibility, _ => { });
 
         Assert.False(validation.Success);
-        Assert.Equal(GameOperationErrorCode.GameRunning, validation.ErrorCode);
+        Assert.Equal(runningName, Assert.Single(RunningNames(validation)));
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
+        Assert.Equal(runningName, Assert.Single(RunningNames(result)));
         Assert.Equal(2, scans);
         Assert.True(File.Exists(Path.Combine(gamePath, "data", "managed.bin")));
     }
@@ -199,9 +197,9 @@ public sealed class GameUninstallServiceTests : IDisposable
         var result = await service.UninstallAsync(snapshot, UninstallScope.GameDirectoryAndManagedCompatibility, _ => { });
 
         Assert.False(validation.Success);
-        Assert.Equal(GameOperationErrorCode.System, validation.ErrorCode);
+        Assert.IsType<GameUninstallResult.StateReadFailed>(validation);
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.System, result.ErrorCode);
+        Assert.IsType<GameUninstallResult.StateReadFailed>(result);
         Assert.True(File.Exists(Path.Combine(gamePath, "data", "managed.bin")));
     }
 
@@ -212,13 +210,12 @@ public sealed class GameUninstallServiceTests : IDisposable
         var (gamePath, store, snapshot) = await SetupInstalledGameAsync("data/before.bin", "data/locked.bin", "data/after.bin");
         var lockedPath = Path.Combine(gamePath, "data", "locked.bin");
         var shortcut = new TestGameShortcutService();
-        var progress = new List<GameOperationProgress>();
+        var progress = new List<UninstallProgress>();
         using var handle = File.Open(lockedPath, FileMode.Open, FileAccess.Read, FileShare.Read);
 
         var result = await CreateService(store, shortcutService: shortcut).UninstallAsync(snapshot, UninstallScope.GameDirectory, progress.Add);
 
-        Assert.True(result.Success, result.Message);
-        Assert.Contains(lockedPath, result.Message, StringComparison.Ordinal);
+        Assert.Contains(lockedPath, Assert.IsType<GameUninstallResult.Completed>(result).Removal.Leftovers);
         Assert.False(File.Exists(Path.Combine(gamePath, "data", "before.bin")));
         Assert.True(File.Exists(lockedPath));
         Assert.False(File.Exists(Path.Combine(gamePath, "data", "after.bin")));
@@ -232,15 +229,13 @@ public sealed class GameUninstallServiceTests : IDisposable
     public async Task UninstallAsync_WhenGameDirectoryDoesNotExist_ReturnsGuardFailureWithoutSideEffects()
     {
         var gamePath = Path.Combine(tempDir, "YostarGames", "BlueArchive_JP");
-        var localizer = new LocalizationService();
         var progressInvoked = false;
 
-        var result = await CreateService(new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan), localizer)
+        var result = await CreateService(new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan))
             .UninstallAsync(Snapshot(new LocalInstallationState { GamePath = gamePath }), UninstallScope.GameDirectory, _ => progressInvoked = true);
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.Uninstall, result.ErrorCode);
-        Assert.Equal(localizer.F(LocalizationKeys.GamePathMissing, gamePath), result.Message);
+        Assert.Equal(new GameUninstallResult.PathMissing(gamePath), result);
         Assert.False(progressInvoked);
     }
 
@@ -252,13 +247,11 @@ public sealed class GameUninstallServiceTests : IDisposable
         await WriteGameFileAsync(gamePath, "user-notes.txt");
         await WriteGameFileAsync(gamePath, "download.tmp");
         Directory.CreateDirectory(Path.Combine(gamePath, "empty-folder"));
-        var localizer = new LocalizationService();
 
-        var result = await CreateService(store, localizer).UninstallAsync(snapshot, UninstallScope.GameDirectory, _ => { });
+        var result = await CreateService(store).UninstallAsync(snapshot, UninstallScope.GameDirectory, _ => { });
 
-        Assert.True(result.Success, result.Message);
+        Assert.Empty(Assert.IsType<GameUninstallResult.Completed>(result).Removal.Leftovers);
         Assert.False(Directory.Exists(gamePath));
-        Assert.Equal(localizer.T(LocalizationKeys.UninstallCompleted), result.Message);
     }
 
     [Fact]
@@ -266,9 +259,8 @@ public sealed class GameUninstallServiceTests : IDisposable
     {
         var (gamePath, store, snapshot) = await SetupInstalledGameAsync();
         var result = await CreateService(store).UninstallAsync(snapshot, UninstallScope.GameDirectoryAndManagedCompatibility, _ => { });
-        Assert.True(result.Success);
+        Assert.Null(Assert.IsType<GameUninstallResult.Completed>(result).KeptPrefixPath);
         Assert.False(Directory.Exists(gamePath));
-        Assert.DoesNotContain(gamePath, result.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -281,9 +273,9 @@ public sealed class GameUninstallServiceTests : IDisposable
 
         var result = await CreateService(store, diagnostics: diagnostics).UninstallAsync(snapshot, UninstallScope.GameDirectory, _ => { });
 
-        Assert.True(result.Success, result.Message);
-        Assert.Equal(4, result.AffectedFileCount);
-        Assert.Equal(expectedBytes, result.AffectedBytes);
+        var removal = Assert.IsType<GameUninstallResult.Completed>(result).Removal;
+        Assert.Equal(4, removal.RemovedFiles);
+        Assert.Equal(expectedBytes, removal.RemovedBytes);
         var completion = Assert.Single(diagnostics.Messages, m => m.Contains("Game uninstall completed", StringComparison.Ordinal));
         Assert.Contains("scope: GameDirectory", completion, StringComparison.Ordinal);
         Assert.Contains($"files removed: 4 ({expectedBytes} bytes)", completion, StringComparison.Ordinal);
@@ -297,7 +289,7 @@ public sealed class GameUninstallServiceTests : IDisposable
     {
         var (gamePath, store, _) = await SetupInstalledGameAsync();
         var validation = await CreateService(store).ValidateAsync(gamePath);
-        Assert.True(validation.Success, validation.Message);
+        Assert.IsType<GameUninstallResult.Validated>(validation);
         Assert.True(File.Exists(Path.Combine(gamePath, "data", "managed.bin")));
         Assert.True(File.Exists(Path.Combine(gamePath, LauncherPaths.GameConfigFileName)));
     }
@@ -314,7 +306,7 @@ public sealed class GameUninstallServiceTests : IDisposable
 
         Assert.True(first.Success);
         Assert.False(second.Success);
-        Assert.Equal(GameOperationErrorCode.Uninstall, second.ErrorCode);
+        Assert.Equal(new GameUninstallResult.PathMissing(gamePath), second);
         Assert.False(File.Exists(Path.Combine(gamePath, "data", "managed.bin")));
         Assert.False(File.Exists(unknownPath));
         Assert.Equal(LocalInstallationStateKind.NotInstalled, (await store.ReadAsync(gamePath)).Kind);
@@ -389,7 +381,7 @@ public sealed class GameUninstallServiceTests : IDisposable
 
         Assert.True(result.Success);
         Assert.True(Directory.Exists(customPrefix));
-        Assert.Contains(customPrefix, result.Message, StringComparison.Ordinal);
+        Assert.Equal(customPrefix, Assert.IsType<GameUninstallResult.Completed>(result).KeptPrefixPath);
     }
 
     [Fact]
@@ -398,50 +390,15 @@ public sealed class GameUninstallServiceTests : IDisposable
         var (gamePath, store, _) = await SetupInstalledGameAsync();
         var embeddedPrefix = Directory.CreateDirectory(Path.Combine(gamePath, "wine-prefix")).FullName;
         await File.WriteAllTextAsync(Path.Combine(embeddedPrefix, "user.reg"), "reg");
-        var localizer = new LocalizationService();
 
-        var result = await CreateService(store, localizer).UninstallAsync(
+        var result = await CreateService(store).UninstallAsync(
             Snapshot(await store.ReadAsync(gamePath), embeddedPrefix), UninstallScope.GameDirectoryAndManagedCompatibility, _ => { });
 
         Assert.True(result.Success);
         Assert.False(Directory.Exists(gamePath));
-        Assert.DoesNotContain(embeddedPrefix, result.Message, StringComparison.Ordinal);
-        Assert.Equal(localizer.T(LocalizationKeys.UninstallCompleted), result.Message);
-    }
-
-    [Fact]
-    public void BuildCompletionMessage_WithLeftoversAndKeptPrefix_StatesBoth()
-    {
-        var message = GameUninstallService.BuildCompletionMessage(new LocalizationService(),
-            [@"C:\game\StreamingAssets\Xigncode:{GUID}"], @"D:\shared-wine-prefix");
-        Assert.Contains("Xigncode:{GUID}", message, StringComparison.Ordinal);
-        Assert.Contains(@"D:\shared-wine-prefix", message, StringComparison.Ordinal);
-        Assert.DoesNotContain("{0}", message, StringComparison.Ordinal);
-        Assert.DoesNotContain("{1}", message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void BuildCompletionMessage_ForEveryCombination_ReportsOnlyWhatHappened()
-    {
-        var localizer = new LocalizationService();
-        string[] leftovers = [@"C:\game\stuck.bin"];
-        const string prefix = @"D:\shared-wine-prefix";
-
-        Assert.Equal(localizer.T(LocalizationKeys.UninstallCompleted), GameUninstallService.BuildCompletionMessage(localizer, [], null));
-        Assert.Equal(localizer.F(LocalizationKeys.UninstallCompletedKeptPrefix, prefix), GameUninstallService.BuildCompletionMessage(localizer, [], prefix));
-        Assert.Equal(localizer.F(LocalizationKeys.UninstallCompletedWithLeftovers, leftovers[0]), GameUninstallService.BuildCompletionMessage(localizer, leftovers, null));
-        Assert.Equal(localizer.F(LocalizationKeys.UninstallCompletedWithLeftoversKeptPrefix, leftovers[0], prefix), GameUninstallService.BuildCompletionMessage(localizer, leftovers, prefix));
-        Assert.DoesNotContain(prefix, GameUninstallService.BuildCompletionMessage(localizer, leftovers, null), StringComparison.Ordinal);
-        Assert.DoesNotContain(leftovers[0], GameUninstallService.BuildCompletionMessage(localizer, [], prefix), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void BuildCompletionMessage_WithMoreLeftoversThanTheCap_NamesOnlyTheFirstFew()
-    {
-        var leftovers = Enumerable.Range(0, 6).Select(i => $@"C:\game\leftover-{i}.bin").ToArray();
-        var message = GameUninstallService.BuildCompletionMessage(new LocalizationService(), leftovers, null);
-        Assert.Contains("leftover-4.bin", message, StringComparison.Ordinal);
-        Assert.DoesNotContain("leftover-5.bin", message, StringComparison.Ordinal);
+        var completed = Assert.IsType<GameUninstallResult.Completed>(result);
+        Assert.Null(completed.KeptPrefixPath);
+        Assert.Empty(completed.Removal.Leftovers);
     }
 
     [Fact]
@@ -456,7 +413,7 @@ public sealed class GameUninstallServiceTests : IDisposable
         var result = await CreateService(store).UninstallAsync(snapshot, UninstallScope.GameDirectoryAndManagedCompatibility, _ => { });
 
         Assert.True(result.Success);
-        Assert.Contains(lockedPath, result.Message, StringComparison.Ordinal);
+        Assert.Contains(lockedPath, Assert.IsType<GameUninstallResult.Completed>(result).Removal.Leftovers);
         Assert.True(File.Exists(lockedPath));
     }
 
@@ -477,8 +434,7 @@ public sealed class GameUninstallServiceTests : IDisposable
         var result = await service.UninstallAsync(Snapshot(await store.ReadAsync(gamePath)), UninstallScope.GameDirectoryAndManagedCompatibility, _ => { });
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
-        Assert.Contains(AntiCheatSiblingName, result.Message, StringComparison.Ordinal);
+        Assert.Equal(AntiCheatSiblingName, Assert.Single(RunningNames(result)));
         Assert.True(Directory.Exists(gamePath));
         Assert.NotEmpty(asked);
         Assert.All(asked, names =>
@@ -502,8 +458,7 @@ public sealed class GameUninstallServiceTests : IDisposable
         var result = await service.UninstallAsync(snapshot, UninstallScope.GameDirectoryAndManagedCompatibility, _ => { });
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
-        Assert.Contains("BlueArchive.exe", result.Message, StringComparison.Ordinal);
+        Assert.Equal("BlueArchive", Assert.Single(RunningNames(result)));
         Assert.True(File.Exists(Path.Combine(gamePath, "data", "managed.bin")));
         Assert.True(Directory.Exists(gamePath));
         Assert.Equal(LocalInstallationStateKind.Valid, (await store.ReadAsync(gamePath)).Kind);
@@ -551,10 +506,7 @@ public sealed class GameUninstallServiceTests : IDisposable
         var result = await CreateService(store).UninstallAsync(Snapshot(linkedGame), UninstallScope.GameDirectoryAndManagedCompatibility, _ => { });
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.System, result.ErrorCode);
-        Assert.Equal(new LocalizationService().F(LocalizationKeys.UninstallRefusedByPathGuard, linkedGamePath), result.Message);
-        Assert.DoesNotContain("reparse", result.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Refusing", result.Message, StringComparison.Ordinal);
+        Assert.Equal(new GameUninstallResult.PathGuardRefused(linkedGamePath), result);
         Assert.True(File.Exists(managedPath));
         Assert.True(File.Exists(Path.Combine(realGamePath, "manifest.json")));
         Assert.True(Directory.Exists(linkedGamePath));
@@ -569,7 +521,8 @@ public sealed class GameUninstallServiceTests : IDisposable
         {
             var result = await CreateService(store).UninstallAsync(Snapshot(new LocalInstallationState { GamePath = gamePath }), UninstallScope.GameDirectory, _ => { });
             Assert.False(result.Success);
-            message = result.Message;
+            Assert.IsType<GameUninstallResult.StateReadFailed>(result);
+            message = new GameUninstallResultFormatter(new LocalizationService()).Format(result).Message;
         }
 
         Assert.Equal(new LocalizationService().T(LocalizationKeys.GameInstallationStateReadFailed), message);
@@ -608,18 +561,22 @@ public sealed class GameUninstallServiceTests : IDisposable
         return store;
     }
 
+    private static IReadOnlyList<string> RunningNames(GameUninstallResult result)
+    {
+        var blocked = Assert.IsType<GameUninstallResult.ProcessBlocked>(result);
+        return Assert.IsType<GameProcessBlock.Running>(blocked.Block).Names;
+    }
+
     private GameUninstallService CreateService(
         LocalInstallationStateStore store,
-        LocalizationService? localizer = null,
         TestGameShortcutService? shortcutService = null,
         IGameProcessTracker? processTracker = null,
         ILauncherDiagnostics? diagnostics = null) => new(
         LauncherProfiles.BlueArchiveJapan, store,
         diagnostics ?? new LocalDiagnostics(),
-        localizer ?? new LocalizationService(),
         new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
         new DownloadCheckpointStore(tempDir.DataRoot),
         processTracker ?? TestGameProcessTracker.None(),
-        shortcutService ?? new TestGameShortcutService(),
-        new GameCompatibilityPaths(tempDir.DataRoot));
+        new GameCompatibilityPaths(tempDir.DataRoot),
+        shortcutService ?? new TestGameShortcutService());
 }

@@ -367,7 +367,8 @@ public sealed class GameDownloadServiceTests : IDisposable
         var result = await service.InstallOrUpdateAsync(CreateSnapshot(gamePath), _ => { });
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
+        var blocked = Assert.IsType<GameDownloadResult.ProcessBlocked>(result);
+        Assert.Equal("BlueArchive", Assert.Single(Assert.IsType<GameProcessBlock.Running>(blocked.Block).Names));
         Assert.Equal(2, probes);
         Assert.Equal(manifestBefore, await File.ReadAllTextAsync(manifestPath));
         Assert.False(File.Exists(DefaultStatePath));
@@ -404,7 +405,7 @@ public sealed class GameDownloadServiceTests : IDisposable
         {
             var result = await service.InstallOrUpdateAsync(CreateSnapshot(gamePath), _ => { });
             Assert.False(result.Success);
-            Assert.Equal(new LocalizationService().F(LocalizationKeys.FileAccessDenied, gamePath), result.Message);
+            Assert.Equal(gamePath, Assert.IsType<GameDownloadResult.AccessDenied>(result).GamePath);
             Assert.False(File.Exists(DefaultStatePath));
         }
         finally { SetDenyCreateFiles(gamePath, deny: false); }
@@ -436,7 +437,7 @@ public sealed class GameDownloadServiceTests : IDisposable
         var installationState = await new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan).ReadAsync(gamePath);
 
         Assert.True(result.Success);
-        Assert.Equal(1, result.AffectedFileCount);
+        Assert.Equal(1, Assert.IsType<GameDownloadResult.Completed>(result).AffectedFileCount);
         Assert.Equal(fileBytes, await File.ReadAllBytesAsync(Path.Combine(gamePath, "data", "file.bin")));
         Assert.Equal(LocalInstallationStateKind.Valid, installationState.Kind);
         Assert.Equal("1.0.0", installationState.Manifest?.Version);
@@ -494,7 +495,7 @@ public sealed class GameDownloadServiceTests : IDisposable
         var result = await operation.WaitAsync(TimeSpan.FromSeconds(2));
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.Stopped, result.ErrorCode);
+        Assert.Equal(new GameDownloadResult.Stopped(GameOperation.InstallOrUpdate), result);
         Assert.False(service.IsRunning);
         Assert.False(service.IsPaused);
         Assert.Equal([true, false], runningStates);
@@ -539,8 +540,7 @@ public sealed class GameDownloadServiceTests : IDisposable
         var result = await service.InstallOrUpdateAsync(CreateSnapshot(gamePath, LauncherRuntimeState.NotInstalled), _ => { });
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.InsufficientDiskSpace, result.ErrorCode);
-        Assert.Equal(1, result.AffectedFileCount);
+        Assert.Equal(1, Assert.IsType<GameDownloadResult.InsufficientDiskSpace>(result).AffectedFileCount);
         Assert.Equal(0, downloader.InvocationCount);
     }
 
@@ -591,7 +591,7 @@ public sealed class GameDownloadServiceTests : IDisposable
         }
         else
         {
-            Assert.Equal(GameOperationErrorCode.InsufficientDiskSpace, result.ErrorCode);
+            Assert.IsType<GameDownloadResult.InsufficientDiskSpace>(result);
             Assert.Equal(0, downloader.InvocationCount);
             Assert.Equal(existingBytes, new FileInfo(Path.Combine(dataPath, "pending.bin.tmp")).Length);
         }
@@ -637,7 +637,7 @@ public sealed class GameDownloadServiceTests : IDisposable
         var result = await service.InstallOrUpdateAsync(CreateSnapshot(gamePath, LauncherRuntimeState.NotInstalled, decompressionSize: "18.5GB"), progress.Add);
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.InsufficientDiskSpace, result.ErrorCode);
+        Assert.IsType<GameDownloadResult.InsufficientDiskSpace>(result);
         Assert.Equal(0, downloader.InvocationCount);
         Assert.Contains(progress, p => p.Stage == GameOperationStage.DiskCheck && p.RequiredDiskBytes == decompressionBytes && p.AvailableDiskBytes == availableBytes);
     }
@@ -688,7 +688,7 @@ public sealed class GameDownloadServiceTests : IDisposable
 
         var result = await service.RepairAsync(CreateSnapshot(gamePath, LauncherRuntimeState.Ready, decompressionSize: "20B"), progress.Add);
 
-        Assert.True(result.Success);
+        Assert.Equal(new GameDownloadResult.Completed(GameOperation.Repair, 1), result);
         Assert.Equal(fileBytes, await File.ReadAllBytesAsync(Path.Combine(gamePath, "data", "repair.bin")));
         Assert.Contains(progress, p => p.Stage == GameOperationStage.DiskCheck && p.RequiredDiskBytes == 10 && p.AvailableDiskBytes == 15);
     }
@@ -726,8 +726,8 @@ public sealed class GameDownloadServiceTests : IDisposable
         Assert.Contains(progress, p => p.Stage == GameOperationStage.DiskCheck && p.RequiredDiskBytes == 10 && p.AvailableDiskBytes == availableBytes);
         if (!expectedSuccess)
         {
-            Assert.Contains(FileSizeFormatter.Format(10), result.Message, StringComparison.Ordinal);
-            Assert.Contains(availableBytes.HasValue ? FileSizeFormatter.Format(availableBytes.Value) : "--", result.Message, StringComparison.Ordinal);
+            var disk = Assert.IsType<GameDownloadResult.InsufficientDiskSpace>(result);
+            Assert.Equal(new DiskSpaceCheckResult(10, availableBytes), disk.Check);
         }
     }
 
@@ -959,8 +959,9 @@ public sealed class GameDownloadServiceTests : IDisposable
         var result = await service.InstallOrUpdateAsync(CreateSnapshot(gamePath, LauncherRuntimeState.NotInstalled), progress.Add);
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.Network, result.ErrorCode);
-        Assert.Equal(1, result.FailedFileCount);
+        var failure = Assert.IsType<GameDownloadResult.VerificationFailed>(result);
+        Assert.Equal(1, failure.FailedFileCount);
+        Assert.Equal(1, failure.AffectedFileCount);
         Assert.Equal(4, downloader.InvocationCount);
         Assert.Equal(
             [(1, 3, 1), (2, 3, 1), (3, 3, 1)],
@@ -982,8 +983,8 @@ public sealed class GameDownloadServiceTests : IDisposable
         var result = await service.InstallOrUpdateAsync(CreateSnapshot(gamePath, LauncherRuntimeState.NotInstalled), _ => { });
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
-        Assert.Contains("BlueArchive.exe", result.Message, StringComparison.Ordinal);
+        var blocked = Assert.IsType<GameDownloadResult.ProcessBlocked>(result);
+        Assert.Equal("BlueArchive", Assert.Single(Assert.IsType<GameProcessBlock.Running>(blocked.Block).Names));
         Assert.False(File.Exists(Path.Combine(gamePath, "data", "file.bin")));
         Assert.False(File.Exists(Path.Combine(gamePath, "manifest.json")));
         Assert.False(File.Exists(DefaultStatePath));
@@ -1010,7 +1011,8 @@ public sealed class GameDownloadServiceTests : IDisposable
         var result = await service.InstallOrUpdateAsync(snapshot, _ => { });
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
+        var blocked = Assert.IsType<GameDownloadResult.ProcessBlocked>(result);
+        Assert.Equal("BlueArchive", Assert.Single(Assert.IsType<GameProcessBlock.Running>(blocked.Block).Names));
         var requested = Assert.Single(asked);
         Assert.Contains("xldr_BlueArchiveOnline_JP_loader_x64", requested, StringComparer.Ordinal);
         Assert.Contains("BlueArchive", requested, StringComparer.Ordinal);
@@ -1031,10 +1033,37 @@ public sealed class GameDownloadServiceTests : IDisposable
         var result = await service.InstallOrUpdateAsync(CreateSnapshot(gamePath, LauncherRuntimeState.NotInstalled), _ => { });
 
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.GameRunning, result.ErrorCode);
-        Assert.Contains("BlueArchive.exe", result.Message, StringComparison.Ordinal);
+        var blocked = Assert.IsType<GameDownloadResult.ProcessBlocked>(result);
+        Assert.Equal("BlueArchive", Assert.Single(Assert.IsType<GameProcessBlock.Running>(blocked.Block).Names));
         Assert.False(File.Exists(Path.Combine(gamePath, "data", "file.bin")));
         Assert.True(File.Exists(Path.Combine(gamePath, "data", "file.bin.tmp")), $"probeCalls={probeCalls}");
+    }
+
+    [Theory]
+    [InlineData(false, GameOperation.InstallOrUpdate)]
+    [InlineData(true, GameOperation.Repair)]
+    public async Task ResumePersistedAsync_WhenAlreadyCurrent_ReturnsCheckpointOperationAndClearsState(
+        bool repair, GameOperation expected)
+    {
+        var (gamePath, settings) = await SetupGameWorkspaceAsync(writeLocalFiles: true);
+        var snapshot = CreateSnapshot(gamePath, LauncherRuntimeState.Ready);
+        await new DownloadCheckpointStore(tempDir.DataRoot).SaveAsync(new DownloadTaskState
+        {
+            GamePath = gamePath,
+            Version = "1.0.0",
+            Basis = "manifest.json",
+            IsRepair = repair,
+            PatchUrlGroup = snapshot.Settings.PatchUrlGroup
+        });
+        var downloader = new StubFileDownloadService();
+        using var service = CreateService(CreateManifestApiClient(), settings, DefaultStatePath, downloader);
+
+        var result = await service.ResumePersistedAsync(snapshot, _ => { });
+
+        Assert.Equal(new GameDownloadResult.NoChanges(expected), result);
+        Assert.Equal(0, downloader.InvocationCount);
+        Assert.False(File.Exists(DefaultStatePath));
+        Assert.False(service.IsRunning);
     }
 
     [Theory]
@@ -1062,7 +1091,8 @@ public sealed class GameDownloadServiceTests : IDisposable
 
         Assert.NotNull(result);
         Assert.False(result.Success);
-        Assert.Equal(GameOperationErrorCode.System, result.ErrorCode);
+        Assert.IsType<GameDownloadResult.FileOperationFailed>(result);
+        Assert.Equal(isRepair ? GameOperation.Repair : GameOperation.InstallOrUpdate, result.Operation);
         Assert.NotEmpty(progress);
         Assert.All(progress, u => Assert.Equal(expectedKind, u.OperationKind));
         Assert.DoesNotContain(progress, u => u.Stage is GameOperationStage.UpdateCheck or GameOperationStage.RepairCheck);
@@ -1179,10 +1209,9 @@ public sealed class GameDownloadServiceTests : IDisposable
             new Crc64Service(),
             diskSpaceService ?? new DiskSpaceService(),
             diagnostics,
-            new LocalizationService(),
             new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
             processTracker ?? TestGameProcessTracker.None(),
-            TestDataRoot.ForFile(downloadStateFilePath));
+            new DownloadCheckpointStore(TestDataRoot.ForFile(downloadStateFilePath)));
     }
 
     private static StubFileDownloadService CreateWritingFileDownloadService(byte[] content, bool useRealExistingSize = false)

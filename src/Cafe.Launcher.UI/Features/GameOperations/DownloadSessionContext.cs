@@ -1,8 +1,6 @@
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.UI.Features.GameOperations;
@@ -16,7 +14,7 @@ namespace Cafe.Launcher.UI.Features.GameOperations;
 internal sealed record DownloadSessionContext(
     YostarGameProfile GameProfile,
     ILauncherApiClient ApiClient,
-    RemoteManifestService RemoteManifestService,
+    IRemoteManifestService RemoteManifestService,
     IFileDownloadService FileDownloadService,
     IDownloadTransportSource TransportSource,
     ICrc64Service ICrc64Service,
@@ -24,7 +22,6 @@ internal sealed record DownloadSessionContext(
     ILauncherSettingsService SettingsService,
     IDiskSpaceService IDiskSpaceService,
     ILauncherDiagnostics Diagnostics,
-    LocalizationService Localizer,
     IGameInstallationPath InstallationPath,
-    DownloadCheckpointStore CheckpointStore,
+    IDownloadCheckpointStore CheckpointStore,
     IGameProcessTracker GameProcessTracker);

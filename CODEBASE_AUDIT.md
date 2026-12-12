@@ -11,20 +11,12 @@
 | 本次源码版本 | 审查基线为 `884c067b`；其后第一批修复与去重收口已提交（至 `43f4a05a`），第二批三项 Medium 与第三批七项 Low（含 1 项测量后接受）在工作区上未提交。2026-11-11 的只读审查覆盖了相对 `9242a55b` 新增的 9 个提交：设置向导 ADR-058／ADR-059 系列、视频窗口失焦暂停与解码缓存收敛、v1.4.0-beta.1 复核收口等。2026-11-02 记录的基线 `d6339742` 在历史重写后已不可解析，历史专项证据仅解释当时状态。 |
 | 范围 | 分模块审查：宿主与进程生命周期、Core 网络／下载／游戏运行时／设置更新、UI Shell／GameOperations／Settings／SetupWizard／Diagnostics／ResourcePanel、设计系统与本地化、测试／CI／安装打包／依赖供应链（每模块至少一个子代理），随后逐条复核并修复 16 项发现、合并重复实现并规范命名，再关闭 3 项 Medium 与 7 项 Low 并运行完整 `verify.ps1`。真实安装、真实网络下载与 Linux／macOS 桌面运行仍未覆盖（修复规划耗时已在真实安装上实测）。 |
 | 项目画像 | .NET 10 / Avalonia 12 桌面游戏启动器，含独立 Windows 自更新 helper；Windows 为支持平台，macOS/Linux 构建为实验性 |
-| 健康度 | 未发现 Critical／High。第一批修复关闭 11 项 Medium、5 项 Low（含 1 项以架构决策关闭），第二批关闭 3 项 Medium，第三批关闭 7 项 Low（其中 1 项测量后登记为接受风险）；剩余 4 项开放（2 项 Medium、2 项 Low 且均维持 `deferred`）。既有分层、关闭契约、下载续传与 CRC 校验、进程闸门、模态与注入防护、供应链钉住总体保持；2026-11-12 的完整验证通过（Unit 2866、Headless 600、Release 资源契约 8，覆盖率高于棘轮）。 |
-| 当前待处理 | 4 项（2 项 Medium、2 项 Low；`AUD-ARCH-017` 与 `AUD-UI-002` 维持原 `deferred`） |
+| 健康度（2026-11-12） | 未发现 Critical／High。第一批修复关闭 11 项 Medium、5 项 Low（含 1 项以架构决策关闭），第二批关闭 3 项 Medium，第三批关闭 7 项 Low（其中 1 项测量后登记为接受风险）。既有分层、关闭契约、下载续传与 CRC 校验、进程闸门、模态与注入防护、供应链钉住总体保持；2026-11-12 的完整验证通过（Unit 2866、Headless 600、Release 资源契约 8，覆盖率高于棘轮）。 |
+| 当前待处理 | 3 项（1 项 Medium、2 项 Low；`AUD-ARCH-017` 与 `AUD-UI-002` 维持原 `deferred`） |
 | 已接受风险 | 13 项（1 项 Medium、12 项 Low） |
-| 当前优先级 | 先处理 Medium：`AUD-SET-002`、`AUD-PKG-002`。`AUD-ARCH-017` 仍在扩展辅助宿主前重新裁决，`AUD-UI-002` 维持维护性观察。视频逐帧内存保留继续按 `AUD-PERF-009` 的接受边界执行；修复规划耗时按 `AUD-PERF-012` 的实测边界接受。 |
+| 当前优先级 | 先处理剩余 Medium 项 `AUD-PKG-002`。`AUD-ARCH-017` 仍在扩展辅助宿主前重新裁决，`AUD-UI-002` 维持维护性观察。视频逐帧内存保留继续按 `AUD-PERF-009` 的接受边界执行；修复规划耗时按 `AUD-PERF-012` 的实测边界接受。 |
 
 ## 开放发现
-
-### AUD-SET-002 — 后台刷新覆盖未保存的设置草稿
-
-- 严重度：Medium；置信度：80；状态：`open`；处置：Architecture Decision。
-- 证据：`src/Cafe.Launcher.UI/Services/SettingsEditor.cs:62-71` 的 `ApplySnapshot` 无条件替换 `current`、同步 `snapshot` 并把 `isDirty` 置 false；`src/Cafe.Launcher.UI/Features/Shell/ShellLifecycle.cs:303-305` 在每次 `LoadHostStateAsync` 中调用；刷新协调器只串行化刷新，不检查设置页可见性或脏态。代码直证，触发路径依赖刷新与设置页同时存在。
-- 影响与边界：下载完成、操作收尾或托盘动作触发的刷新会把打开中的设置页改回磁盘值，且不弹放弃确认；用户下一次保存会覆盖自己的预期。未发现数据损坏。
-- 建议：为编辑器增加「保留草稿」同步模式，或在刷新前检测 `IsSettingsVisible && IsDirty` 并要求确认；同步更新 `CONTEXT.md` 的草稿语义。
-- 建议验证：完成条件为设置页打开且脏时注入刷新，草稿保留或出现确认；设置页关闭时仍能正常应用磁盘快照。
 
 ### AUD-PKG-002 — 发布物未签名、macOS 未公证
 
@@ -82,7 +74,7 @@
 
 - Core 的 `Models/` 外顶层公开 class 从 47 个收缩至 27 个，保留项逐条说明跨程序集调用理由；Cookie、公告状态、系统动效、显卡探测、Proton 发现、文件下载、下载传输及进程跟踪均经接口登记，生产调用方不能直接引用 internal 实现。纯 Core 的单例解析、重复登记及公开面契约通过；未开放生产 `InternalsVisibleTo`。HTTP 响应处理、重试、路径查找与 JSON 转换等私有辅助也已收回。
 - 2026-10-31 复核：宿主 → UI → Core → Updater.Core 的工程依赖与 ADR-042 一致；Core 生产引用只有 DI 与 Serilog 家族，不引用 Avalonia。宿主经 `LauncherPresentationSession` 进入 UI；独立 updater 只引用 Updater.Core。两套既有测试、程序集声明集和公开面守卫均通过。
-- 后端复用分为两个层次：HTTP／协议、底层文件下载、安装状态、游戏运行器和自更新已经在 Core；完整安装／修复／卸载／启动工作流仍在 UI 的 `Features/GameOperations`，清单协议聚合仍在 UI 的 `Services/RemoteManifestService`。`DownloadSession`、`GameLaunchService`、`GameUninstallService` 直接依赖 `LocalizationService`；`IGameOperationExecutor` 和带 `Message` 的 `GameOperationResult` 也属 UI。这与当前渐进分层决策相容，但仅引用 Core 的新宿主不能直接复用完整工作流。
+- Core 提供 HTTP／协议、远程清单读取、底层文件下载、下载检查点、安装状态、游戏启动与校验、卸载、游戏运行器和自更新。UI 的 `IGameOperationExecutor` 将启动与卸载交给 Core。UI 呈现结构化结果，处理提示与窗口动作，并提供桌面快捷方式清理。安装、修复管线仍在 UI 的 `Features/GameOperations`，`DownloadSession` 仍直接依赖 `LocalizationService`。
 - 已保存设置是已知的运行时反向接缝：除 `AUD-ARCH-017` 的网络偏好外，Core 的 `SavedSettingsWriter` 构造器也需要由 UI 实现的 `ISettingsDraftOwner`。类型依赖方向正确不等于独立宿主已具备完整初始化与写入闭包；这属于复用契约需要演进的同一背景，不另登记主程序设置失效问题。
 - 架构以垂直 `Features/` 和共享 `Services/Helpers/Models` 为主；未发现新的非 Shell feature 具体类型越界。该结论针对 `Features/` 之间的互引；功能消费根 `ViewModels/` 窗口级契约（Shell、Dialogs）已于 2026-11-11 裁决为声明例外，见 `PROJECT_CONVENTIONS.md` §2.3（原 `AUD-ARCH-018`）。
 - 2026-10-20 专项未将 Shell 的聚合职责、`IGameOperationExecutor` 的转发接缝、`DownloadSession` 的体积判为应拆分的问题，本次维持这一判断：前者是规范声明的聚合边界，后两者受 ADR-021／ADR-022 的测试接缝与会话封装决策保护。文件安全、更新校验和确认后状态复查位于不同信任／时间边界，不因重复出现就视为过度防御。

@@ -239,7 +239,6 @@ public sealed class DownloadSessionTests
             new LauncherSettingsService(TestDataRoot.ForCurrentProcess()),
             new DiskSpaceService(),
             diagnostics,
-            new LocalizationService(),
             new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
             new DownloadCheckpointStore(TestDataRoot.ForCurrentProcess()),
             new GameProcessTracker());

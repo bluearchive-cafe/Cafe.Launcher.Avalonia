@@ -19,12 +19,12 @@ namespace Cafe.Launcher.UI.Features.GameOperations;
 /// </summary>
 internal sealed class ManifestDiffCalculator
 {
-    private readonly RemoteManifestService remoteManifestService;
+    private readonly IRemoteManifestService remoteManifestService;
     private readonly ILocalInstallationStateStore localInstallationStateStore;
     private readonly ICrc64Service crc64Service;
 
     internal ManifestDiffCalculator(
-        RemoteManifestService remoteManifestService,
+        IRemoteManifestService remoteManifestService,
         ILocalInstallationStateStore localInstallationStateStore,
         ICrc64Service crc64Service)
     {

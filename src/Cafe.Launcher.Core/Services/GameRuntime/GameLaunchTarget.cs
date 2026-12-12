@@ -1,30 +1,21 @@
+using System.Collections.Generic;
 using System.IO;
-using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core.Models;
 
-namespace Cafe.Launcher.UI.Features.GameOperations;
-
-/// <summary>Structured reason a game launch target could not be resolved.</summary>
-internal enum GameLaunchTargetStatus
-{
-    Resolved,
-    ExecutableNameEmpty,
-    ExecutableNameInvalid,
-    ExecutableMissing
-}
+namespace Cafe.Launcher.Core.Services.GameRuntime;
 
 /// <summary>
 /// The start target shared by game launch and shortcut creation: a locally named
 /// executable that exists on disk, its working directory, and its arguments.
 /// </summary>
-internal sealed record GameLaunchTarget(
+public sealed record GameLaunchTarget(
     string ExecutableName,
     string ExecutablePath,
     string WorkingDirectory,
-    System.Collections.Generic.IReadOnlyList<string> Arguments);
+    IReadOnlyList<string> Arguments);
 
 /// <summary>Outcome of resolving the game launch target from a status snapshot.</summary>
-internal sealed record GameLaunchTargetResolution(
+public sealed record GameLaunchTargetResolution(
     GameLaunchTargetStatus Status,
     GameLaunchTarget? Target = null,
     string ExpectedExecutablePath = "")

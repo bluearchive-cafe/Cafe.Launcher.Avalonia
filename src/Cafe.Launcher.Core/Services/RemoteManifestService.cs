@@ -3,23 +3,14 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Core.Services;
 
-namespace Cafe.Launcher.UI.Services;
+namespace Cafe.Launcher.Core.Services;
 
 /// <summary>
-/// Deep module that owns the two-phase remote manifest protocol:
-///   1. Get manifest URL from server (metadata → URL)
-///   2. Download manifest from URL (URL → RemoteManifest)
-///
-/// Eliminates duplicate protocol interpretation across GameDownloadService
-/// and ManifestValidationService, each of which re-implemented the same
-/// two-phase fetch with different failure semantics.
+/// Resolves manifest URLs and retrieves the corresponding manifests for launch verification and downloads.
 /// </summary>
-internal sealed class RemoteManifestService
+internal sealed class RemoteManifestService : IRemoteManifestService
 {
     private readonly ILauncherApiClient apiClient;
 
@@ -28,12 +19,7 @@ internal sealed class RemoteManifestService
         this.apiClient = apiClient;
     }
 
-    /// <summary>
-    /// Fetch a remote manifest that the caller MUST have (e.g. latest version
-    /// for download/repair). Throws if the manifest URL is empty — the caller
-    /// cannot proceed without this manifest.
-    /// Cancellation propagates as <see cref="OperationCanceledException"/>.
-    /// </summary>
+    /// <inheritdoc />
     public async Task<RemoteManifest> GetRequiredManifestAsync(
         string version,
         string basis,
@@ -57,12 +43,7 @@ internal sealed class RemoteManifestService
             cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Fetch a remote manifest as a best-effort. Returns null on empty URL
-    /// or non-critical network/protocol failures. The caller can fall back
-    /// to local data.
-    /// Cancellation always propagates.
-    /// </summary>
+    /// <inheritdoc />
     public async Task<RemoteManifest?> GetOptionalManifestAsync(
         string version,
         string basis,

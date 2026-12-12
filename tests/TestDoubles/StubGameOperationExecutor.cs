@@ -91,60 +91,71 @@ internal sealed class StubGameOperationExecutor : IGameOperationExecutor
     /// <summary>Gets 最近一次 Stop 收到的停止原因；尚未调用过 Stop 时为 null。</summary>
     public DownloadStopReason? LastStopReason { get; private set; }
 
-    /// <summary>Launch 的返回结果；Validation 有默认实例，无需额外初始化。</summary>
-    public GameLaunchResult LaunchResult { get; set; } = new();
+    /// <summary>Launch 的返回结果，默认模拟目标不可用。</summary>
+    public GameLaunchResult LaunchResult { get; set; } = new GameLaunchResult.TargetUnavailable(GameLaunchTargetStatus.ExecutableNameEmpty, "");
 
     /// <summary>设置后 Launch 同步抛出该异常，用于验证旅程的错误处理路径。</summary>
     public Exception? LaunchException { get; set; }
 
-    public GameOperationResult InstallResult { get; set; } = new();
+    public GameDownloadResult InstallResult { get; set; } = new GameDownloadResult.Rejected(GameOperation.InstallOrUpdate);
 
     /// <summary>设置后 InstallOrUpdate 同步抛出该异常（与原 GameOperationsViewModel fake 一致）。</summary>
     public Exception? InstallException { get; set; }
 
     /// <summary>设置后 InstallOrUpdate 返回其 Task，用于把操作挂起在下载阶段。</summary>
-    public TaskCompletionSource<GameOperationResult>? InstallCompletion { get; set; }
+    public TaskCompletionSource<GameDownloadResult>? InstallCompletion { get; set; }
 
-    public GameOperationResult RepairResult { get; set; } = new();
+    public GameDownloadResult RepairResult { get; set; } = new GameDownloadResult.Rejected(GameOperation.Repair);
 
     /// <summary>修复的可控完成门，用于验证取消请求与实际收尾的区别。</summary>
-    public TaskCompletionSource<GameOperationResult>? RepairCompletion { get; set; }
+    public TaskCompletionSource<GameDownloadResult>? RepairCompletion { get; set; }
 
-    public GameOperationResult ValidateUninstallResult { get; set; } = new();
+    public GameUninstallResult ValidateUninstallResult { get; set; } = new GameUninstallResult.Rejected();
 
-    public GameOperationResult UninstallResult { get; set; } = new();
+    public GameUninstallResult UninstallResult { get; set; } = new GameUninstallResult.StorageFailed();
 
     /// <summary>设置后 Uninstall 同步抛出该异常，用于验证旅程的抛出路径。</summary>
     public Exception? UninstallException { get; set; }
 
     /// <summary>设置后 Uninstall 返回其 Task，用于把操作挂起在卸载阶段。</summary>
-    public TaskCompletionSource<GameOperationResult>? UninstallCompletion { get; set; }
+    public TaskCompletionSource<GameUninstallResult>? UninstallCompletion { get; set; }
 
     /// <summary>Resume 的返回结果；null 表示无可恢复的持久化工作。</summary>
-    public GameOperationResult? ResumeResult { get; set; }
+    public GameDownloadResult? ResumeResult { get; set; }
 
     /// <summary>Optional first progress report for testing automatic resume presentation.</summary>
     public GameOperationProgress? ResumeProgress { get; set; }
 
     /// <summary>续传的可控完成门。</summary>
-    public TaskCompletionSource<GameOperationResult?>? ResumeCompletion { get; set; }
+    public TaskCompletionSource<GameDownloadResult?>? ResumeCompletion { get; set; }
 
     /// <summary>创建所有操作默认成功（并带典型成功消息）的替身，供直接走成功路径的旅程测试使用。</summary>
     public static StubGameOperationExecutor Succeeding() => new()
     {
-        LaunchResult = new GameLaunchResult { Success = true, Message = "launched" },
-        InstallResult = new GameOperationResult { Success = true, Message = "done" },
-        RepairResult = new GameOperationResult { Success = true, Message = "repaired" },
-        ValidateUninstallResult = new GameOperationResult { Success = true, Message = "ok" },
-        UninstallResult = new GameOperationResult { Success = true, Message = "uninstalled" }
+        LaunchResult = SuccessfulLaunch(),
+        InstallResult = new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1),
+        RepairResult = new GameDownloadResult.Completed(GameOperation.Repair, 1),
+        ValidateUninstallResult = new GameUninstallResult.Validated(),
+        UninstallResult = new GameUninstallResult.Completed(new(0, 0, []), null)
     };
+
+    public static GameLaunchResult.RuntimeCompleted SuccessfulLaunch(
+        string runnerId = "",
+        IReadOnlyList<string>? knownExeNames = null,
+        ManifestValidationStatus checkStatus = ManifestValidationStatus.Passed) => new(
+            new ManifestValidationResult(checkStatus),
+            new GameLaunchRequest("BlueArchive", "BlueArchive.exe", "", []),
+            null,
+            new GameRuntimeLaunchResult(true, runnerId, null,
+                new GameRuntimeDiagnosticSnapshot(runnerId, null, null, null, null, "BlueArchive", "BlueArchive.exe", ""), []),
+            knownExeNames ?? []);
 
     /// <inheritdoc />
     public Task<GameLaunchResult> LaunchAsync(
         GameOperationAttempt attempt,
         CancellationToken cancellationToken = default)
     {
-        var snapshot = attempt.SnapshotFor(GameOperationPolicy.Operation.Launch);
+        var snapshot = attempt.SnapshotFor(GameOperation.Launch);
         LaunchCallCount++;
         if (LaunchException is not null)
         {
@@ -155,12 +166,12 @@ internal sealed class StubGameOperationExecutor : IGameOperationExecutor
     }
 
     /// <inheritdoc />
-    public Task<GameOperationResult> InstallOrUpdateAsync(
+    public Task<GameDownloadResult> InstallOrUpdateAsync(
         GameOperationAttempt attempt,
         Action<GameOperationProgress> progress,
         CancellationToken cancellationToken = default)
     {
-        var snapshot = attempt.SnapshotFor(GameOperationPolicy.Operation.InstallOrUpdate);
+        var snapshot = attempt.SnapshotFor(GameOperation.InstallOrUpdate);
         LastInstallSnapshot = snapshot;
         InstallCallCount++;
         if (InstallException is not null)
@@ -172,17 +183,17 @@ internal sealed class StubGameOperationExecutor : IGameOperationExecutor
     }
 
     /// <inheritdoc />
-    public Task<GameOperationResult> RepairAsync(
+    public Task<GameDownloadResult> RepairAsync(
         GameOperationAttempt attempt,
         Action<GameOperationProgress> progress)
     {
-        var snapshot = attempt.SnapshotFor(GameOperationPolicy.Operation.Repair);
+        var snapshot = attempt.SnapshotFor(GameOperation.Repair);
         RepairCallCount++;
         return RepairCompletion?.Task ?? Task.FromResult(RepairResult);
     }
 
     /// <inheritdoc />
-    public Task<GameOperationResult?> ResumePersistedAsync(
+    public Task<GameDownloadResult?> ResumePersistedAsync(
         LauncherStatusSnapshot snapshot,
         Action<GameOperationProgress> progress,
         CancellationToken cancellationToken)
@@ -193,7 +204,7 @@ internal sealed class StubGameOperationExecutor : IGameOperationExecutor
     }
 
     /// <inheritdoc />
-    public Task<GameOperationResult> ValidateUninstallAsync(string gamePath)
+    public Task<GameUninstallResult> ValidateUninstallAsync(string gamePath)
     {
         ValidateUninstallCallCount++;
         return Task.FromResult(ValidateUninstallResult);
@@ -216,12 +227,12 @@ internal sealed class StubGameOperationExecutor : IGameOperationExecutor
     }
 
     /// <inheritdoc />
-    public Task<GameOperationResult> UninstallAsync(
+    public Task<GameUninstallResult> UninstallAsync(
         GameOperationAttempt attempt,
         UninstallScope scope,
         Action<GameOperationProgress> progress)
     {
-        var snapshot = attempt.SnapshotFor(GameOperationPolicy.Operation.Uninstall);
+        var snapshot = attempt.SnapshotFor(GameOperation.Uninstall);
         UninstallCallCount++;
         LastUninstallScope = scope;
         LastUninstallGamePath = snapshot.LocalGame.GamePath;

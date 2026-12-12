@@ -173,8 +173,9 @@ public partial class MainWindowViewModelTests
         var backend = new StubGameOperationExecutor();
         using var vm = await CreateViewModelAsync(new CountingCoreService(snapshot), gameOperationsBackend: backend);
         await vm.InitializeAsync();
-        var completion = new TaskCompletionSource<GameOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var resumeCompletion = new TaskCompletionSource<GameOperationResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopped = new GameDownloadResult.Stopped(kind == "repair" ? GameOperation.Repair : GameOperation.InstallOrUpdate);
+        var completion = new TaskCompletionSource<GameDownloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resumeCompletion = new TaskCompletionSource<GameDownloadResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
         (backend.InstallCompletion, backend.RepairCompletion, backend.ResumeCompletion) = (completion, completion, resumeCompletion);
         int TotalCalls() => backend.InstallCallCount + backend.RepairCallCount + backend.ResumeCallCount;
         var initialCalls = TotalCalls();
@@ -191,7 +192,7 @@ public partial class MainWindowViewModelTests
             var shutdown = vm.PrepareForShutdownAsync();
             Assert.False(shutdown.IsCompleted);
             Assert.Equal(DownloadStopReason.ApplicationExit, backend.LastStopReason);
-            completion.TrySetResult(new GameOperationResult { ErrorCode = GameOperationErrorCode.Stopped });
+            completion.TrySetResult(stopped);
             resumeCompletion.TrySetResult(null);
             await operation.WaitAsync(TimeSpan.FromSeconds(5));
             await shutdown.WaitAsync(TimeSpan.FromSeconds(5));
@@ -205,7 +206,7 @@ public partial class MainWindowViewModelTests
         }
         finally
         {
-            completion.TrySetResult(new GameOperationResult());
+            completion.TrySetResult(stopped);
             resumeCompletion.TrySetResult(null);
             await operation.WaitAsync(TimeSpan.FromSeconds(5));
         }

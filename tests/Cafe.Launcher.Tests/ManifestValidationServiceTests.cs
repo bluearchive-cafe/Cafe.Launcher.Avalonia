@@ -1,11 +1,11 @@
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Auth;
+using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Constants;
 
 namespace Cafe.Launcher.Tests;
 
-[Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed class ManifestValidationServiceTests : IDisposable
 {
     private readonly TestDirectory tempDir = TestDirectory.Create();
@@ -23,7 +23,7 @@ public sealed class ManifestValidationServiceTests : IDisposable
             PatchUrlGroups.Official);
 
         Assert.True(result.Success);
-        Assert.Equal(new LocalizationService().T(LocalizationKeys.LaunchCheckSkipped), result.Message);
+        Assert.Equal(ManifestValidationStatus.Skipped, result.Status);
     }
 
     [Fact]
@@ -61,6 +61,7 @@ public sealed class ManifestValidationServiceTests : IDisposable
             PatchUrlGroups.Official);
 
         Assert.False(result.Success);
+        Assert.Equal(ManifestValidationStatus.FilesDamaged, result.Status);
         Assert.Equal(2, result.DamagedFileCount);
         Assert.Equal(1, result.MissingFileCount);
         Assert.Equal(1, result.SizeMismatchFileCount);
@@ -84,6 +85,8 @@ public sealed class ManifestValidationServiceTests : IDisposable
             PatchUrlGroups.Official);
 
         Assert.False(result.Success);
+        Assert.Equal(ManifestValidationStatus.LocalManifestMissing, result.Status);
+        Assert.Equal(Path.Combine(tempDir, "manifest.json"), result.ManifestPath);
     }
 
     [Fact]
@@ -103,6 +106,8 @@ public sealed class ManifestValidationServiceTests : IDisposable
             PatchUrlGroups.Official);
 
         Assert.False(result.Success);
+        Assert.Equal(ManifestValidationStatus.LocalManifestUnreadable, result.Status);
+        Assert.Equal(Path.Combine(tempDir, "manifest.json"), result.ManifestPath);
     }
 
     [Fact]
@@ -118,6 +123,7 @@ public sealed class ManifestValidationServiceTests : IDisposable
             PatchUrlGroups.Official);
 
         Assert.False(result.Success);
+        Assert.Equal(ManifestValidationStatus.LocalMetadataMissing, result.Status);
     }
 
     [Fact]
@@ -157,7 +163,7 @@ public sealed class ManifestValidationServiceTests : IDisposable
             PatchUrlGroups.Official);
 
         Assert.True(result.Success);
-        Assert.Equal(new LocalizationService().T(LocalizationKeys.LaunchCheckRemoteUnavailable), result.Message);
+        Assert.Equal(ManifestValidationStatus.RemoteUnavailable, result.Status);
         Assert.False(result.HasDamagedFiles);
     }
 
@@ -176,7 +182,7 @@ public sealed class ManifestValidationServiceTests : IDisposable
             PatchUrlGroups.Official);
 
         Assert.True(result.Success);
-        Assert.Equal(new LocalizationService().T(LocalizationKeys.LaunchCheckRemoteUnavailable), result.Message);
+        Assert.Equal(ManifestValidationStatus.RemoteUnavailable, result.Status);
     }
 
     private static LocalInstallationState CreateLocalState(params ManifestFile[] files) =>
@@ -200,14 +206,8 @@ public sealed class ManifestValidationServiceTests : IDisposable
     private static LauncherApiClient CreateApiClient(IRemoteHttpTransport transport) =>
         new(LauncherProfiles.BlueArchiveJapan, transport, new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan), new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
 
-    private static ManifestValidationService CreateService(LauncherApiClient apiClient)
-    {
-        var localizer = new LocalizationService();
-        return new ManifestValidationService(
-            apiClient,
-            new RemoteManifestService(apiClient),
-            localizer);
-    }
+    private static ManifestValidationService CreateService(LauncherApiClient apiClient) =>
+        new(new RemoteManifestService(apiClient));
 
     public void Dispose()
     {

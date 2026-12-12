@@ -2,32 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Helpers;
 
-namespace Cafe.Launcher.UI.Services;
+namespace Cafe.Launcher.Core.Services.GameRuntime;
 
 internal sealed class ManifestValidationService
 {
-    private readonly ILauncherApiClient apiClient;
-    private readonly RemoteManifestService remoteManifestService;
-    private readonly LocalizationService localizer;
+    private readonly IRemoteManifestService remoteManifestService;
 
-    public ManifestValidationService(
-        ILauncherApiClient apiClient,
-        RemoteManifestService remoteManifestService,
-        LocalizationService localizer)
+    public ManifestValidationService(IRemoteManifestService remoteManifestService)
     {
-        this.apiClient = apiClient;
         this.remoteManifestService = remoteManifestService;
-        this.localizer = localizer;
     }
 
     public async Task<ManifestValidationResult> ValidateAsync(
@@ -39,11 +27,7 @@ internal sealed class ManifestValidationService
     {
         if (launchCheckMode == LaunchCheckModes.None)
         {
-            return new ManifestValidationResult
-            {
-                Success = true,
-                Message = localizer.T(LocalizationKeys.LaunchCheckSkipped)
-            };
+            return new ManifestValidationResult(ManifestValidationStatus.Skipped);
         }
 
         if (launchCheckMode == LaunchCheckModes.RemoteManifest)
@@ -52,7 +36,7 @@ internal sealed class ManifestValidationService
             var basis = localGame.Manifest?.Basis;
             if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(basis))
             {
-                return Failed(localizer.T(LocalizationKeys.LocalManifestMetadataMissing));
+                return new ManifestValidationResult(ManifestValidationStatus.LocalMetadataMissing);
             }
 
             try
@@ -73,44 +57,28 @@ internal sealed class ManifestValidationService
                 // launch instead of blocking it. Blocking here would otherwise produce an
                 // unfixable "launch blocked / nothing to repair" loop, because repair targets
                 // the latest manifest while this check targets the local-basis manifest.
-                return new ManifestValidationResult
-                {
-                    Success = true,
-                    Message = localizer.T(LocalizationKeys.LaunchCheckRemoteUnavailable)
-                };
+                return new ManifestValidationResult(ManifestValidationStatus.RemoteUnavailable);
             }
         }
 
         if (localGame.Kind == LocalInstallationStateKind.NotInstalled)
         {
-            return Failed(localizer.F(LocalizationKeys.LocalManifestMissing, localGame.ManifestPath));
+            return new ManifestValidationResult(ManifestValidationStatus.LocalManifestMissing, localGame.ManifestPath);
         }
 
         if (localGame.Manifest is null)
         {
-            return Failed(localizer.F(LocalizationKeys.LocalManifestUnreadable, localGame.ManifestPath));
+            return new ManifestValidationResult(ManifestValidationStatus.LocalManifestUnreadable, localGame.ManifestPath);
         }
 
         return await Task.Run(() => ValidateFiles(gamePath, localGame.Manifest.Files)).ConfigureAwait(false);
     }
 
-    private ManifestValidationResult ValidateFiles(string gamePath, IReadOnlyList<ManifestFile> files)
+    private static ManifestValidationResult ValidateFiles(string gamePath, IReadOnlyList<ManifestFile> files)
     {
-        var fileCounts = CountDamagedFiles(gamePath, files);
-        var damagedCount = fileCounts.MissingFileCount + fileCounts.SizeMismatchFileCount;
-        return new ManifestValidationResult
-        {
-            Success = damagedCount == 0,
-            DamagedFileCount = damagedCount,
-            MissingFileCount = fileCounts.MissingFileCount,
-            SizeMismatchFileCount = fileCounts.SizeMismatchFileCount,
-            Message = damagedCount == 0
-                ? localizer.T(LocalizationKeys.ManifestValidationPassed)
-                : localizer.F(
-                    LocalizationKeys.ManifestValidationFailed,
-                    fileCounts.MissingFileCount,
-                    fileCounts.SizeMismatchFileCount)
-        };
+        var (missing, wrongSize) = CountDamagedFiles(gamePath, files);
+        var status = missing + wrongSize == 0 ? ManifestValidationStatus.Passed : ManifestValidationStatus.FilesDamaged;
+        return new ManifestValidationResult(status, MissingFileCount: missing, SizeMismatchFileCount: wrongSize);
     }
 
     private static (int MissingFileCount, int SizeMismatchFileCount) CountDamagedFiles(
@@ -137,14 +105,5 @@ internal sealed class ManifestValidationService
         }
 
         return (missingFileCount, sizeMismatchFileCount);
-    }
-
-    private static ManifestValidationResult Failed(string message)
-    {
-        return new ManifestValidationResult
-        {
-            Success = false,
-            Message = message
-        };
     }
 }

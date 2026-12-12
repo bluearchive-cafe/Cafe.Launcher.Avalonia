@@ -66,7 +66,8 @@ public sealed class SystemTrayIntegrationTests
     public async Task Start_Clicked_UsesExistingLaunchFlowAndRestoresWindow(bool succeeds)
     {
         using var context = new TrayContext();
-        context.Executor.LaunchResult = new GameLaunchResult { Success = succeeds };
+        if (succeeds)
+            context.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
         context.Ready();
         context.Window.Show();
         context.Tray.HideWindow();
