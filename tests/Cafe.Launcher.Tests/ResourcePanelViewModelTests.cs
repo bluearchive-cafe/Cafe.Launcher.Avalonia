@@ -373,6 +373,92 @@ public sealed class ResourcePanelViewModelTests
         Assert.All(ctx.ViewModel.ResourcePanelItems, item => Assert.Equal(ResourcePanelItemStatus.Failed, item.Status));
     }
 
+    [Theory]
+    [InlineData("ABC")]
+    [InlineData("ABCDEFGHI")]
+    [InlineData("abcdefgh")]
+    [InlineData("ABCD1234")]
+    [InlineData("ABCD-EFG")]
+    public async Task SaveManualResourcePanelUid_WhenFormatInvalid_ShowsErrorAndSkipsApi(string invalidUid)
+    {
+        using var ctx = await CreateContextAsync(applyCafeSettings: true);
+        ctx.ViewModel.ManualResourcePanelUid = invalidUid;
+
+        await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+
+        Assert.True(ctx.ViewModel.IsResourcePanelMessageError);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelUidInvalidFormat), ctx.ViewModel.ResourcePanelMessage);
+        Assert.Empty(ctx.Transport.RequestedUris);
+        Assert.Equal("", ctx.ViewModel.ResourcePanelUid);
+    }
+
+    [Fact]
+    public async Task SaveManualResourcePanelUid_WhenUidHasSurroundingWhitespace_TrimsAndPersists()
+    {
+        using var ctx = await CreateContextAsync(applyCafeSettings: true);
+        ctx.ViewModel.ManualResourcePanelUid = "  ABCDEFGH  ";
+
+        await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+
+        Assert.Equal("ABCDEFGH", ctx.ViewModel.ResourcePanelUid);
+        Assert.Equal("ABCDEFGH", ctx.ViewModel.ManualResourcePanelUid);
+        Assert.Equal(ResourcePanelUidSources.Custom, ctx.ViewModel.SelectedResourcePanelUidSource);
+        Assert.Equal(1, ctx.Transport.StatusListCount);
+        Assert.Equal(1, ctx.Transport.ConfigGetCount);
+    }
+
+    [Fact]
+    public async Task SaveResourcePanel_WhenUidMissing_PromptsForManualUidWithoutCallingApi()
+    {
+        using var ctx = await CreateContextAsync(applyCafeSettings: true);
+
+        await ctx.ViewModel.SaveResourcePanelCommand.ExecuteAsync(null);
+
+        Assert.True(ctx.ViewModel.IsResourcePanelUidMissing);
+        Assert.Empty(ctx.Transport.RequestedUris);
+        Assert.StartsWith(LocalizedPrefix(ctx.Localizer, LocalizationKeys.ResourcePanelUidMissing), ctx.ViewModel.ResourcePanelMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BeginAndCancelEditResourcePanelUid_WhenModified_ExitsEditingWithoutUnsavedWarning()
+    {
+        using var ctx = await CreateContextAsync(cookieUid: "ABCDEFGH", applyCafeSettings: true);
+        await ctx.ViewModel.OpenResourcePanelCommand.ExecuteAsync(null);
+
+        ctx.ViewModel.BeginEditResourcePanelUidCommand.Execute(null);
+        Assert.True(ctx.ViewModel.IsResourcePanelUidEditing);
+        ctx.ViewModel.ManualResourcePanelUid = "ZZZZZZZZ";
+        Assert.True(ctx.ViewModel.HasUnsavedChanges);
+
+        ctx.ViewModel.CancelEditResourcePanelUidCommand.Execute(null);
+
+        Assert.False(ctx.ViewModel.IsResourcePanelUidEditing);
+        Assert.False(ctx.ViewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task Commands_WhenBusy_DisableRefreshSourceSwitchAndManualUidSave()
+    {
+        using var ctx = await CreateContextAsync(
+            cookieUid: "ABCDEFGH",
+            configure: t => t.GateStatus = true,
+            applyCafeSettings: true);
+
+        var openTask = ctx.ViewModel.OpenResourcePanelCommand.ExecuteAsync(null);
+        await WaitUntilAsync(() => ctx.ViewModel.IsResourcePanelBusy);
+
+        Assert.False(ctx.ViewModel.RefreshResourcePanelCommand.CanExecute(null));
+        Assert.False(ctx.ViewModel.SetUidSourceCommand.CanExecute(ResourcePanelUidSources.Custom));
+        Assert.False(ctx.ViewModel.SaveManualResourcePanelUidCommand.CanExecute(null));
+
+        ctx.Transport.ReleaseStatus();
+        await openTask;
+
+        Assert.True(ctx.ViewModel.RefreshResourcePanelCommand.CanExecute(null));
+        Assert.True(ctx.ViewModel.SetUidSourceCommand.CanExecute(ResourcePanelUidSources.Custom));
+        Assert.True(ctx.ViewModel.SaveManualResourcePanelUidCommand.CanExecute(null));
+    }
+
     private static ResourcePanelItem GetItem(ResourcePanelViewModel vm, string code) => vm.ResourcePanelItems.First(i => i.Code == code);
 
     private static string LocalizedPrefix(LocalizationService localizer, LocalizationKeys key)

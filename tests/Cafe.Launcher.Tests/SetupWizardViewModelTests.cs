@@ -530,6 +530,101 @@ public sealed class SetupWizardViewModelTests
         Assert.Equal(localizer.F(LocalizationKeys.SettingsSaveFailed, "disk full"), handled.Options?.ToastMessage);
     }
 
+    [Fact]
+    public async Task NavigationCommands_AtFirstAndLastStep_StayWithinBounds()
+    {
+        using var vm = CreateViewModel();
+        Assert.Equal(0, vm.Step);
+        Assert.False(vm.CanGoPrevious);
+
+        vm.PreviousCommand.Execute(null);
+        Assert.Equal(0, vm.Step);
+
+        vm.GamePath = TempNewPath();
+        await AdvanceToLastStep(vm);
+        var lastStep = vm.Step;
+
+        vm.NextCommand.Execute(null);
+
+        Assert.Equal(lastStep, vm.Step);
+        Assert.True(vm.IsLastStep);
+    }
+
+    [Fact]
+    public void GoToStepCommand_WhenTargetOutOfRangeOrForward_IgnoresRequest()
+    {
+        using var vm = CreateViewModel();
+        vm.NextCommand.Execute(null); // Step 1
+        Assert.Equal(1, vm.Step);
+
+        vm.GoToStepCommand.Execute(-1);
+        Assert.Equal(1, vm.Step);
+
+        vm.GoToStepCommand.Execute(2);
+        Assert.Equal(1, vm.Step);
+
+        vm.GoToStepCommand.Execute(99);
+        Assert.Equal(1, vm.Step);
+
+        vm.GoToStepCommand.Execute(0);
+        Assert.Equal(0, vm.Step);
+    }
+
+    [Fact]
+    public void GoToStepCommand_InConsentUpdateMode_IgnoresBackwardJump()
+    {
+        using var vm = CreateViewModel();
+        vm.PrepareForAgreementUpdate(new LauncherSettings());
+        var agreementStep = vm.Step;
+
+        vm.GoToStepCommand.Execute(0);
+        vm.PreviousCommand.Execute(null);
+        vm.NextCommand.Execute(null);
+
+        Assert.Equal(agreementStep, vm.Step);
+    }
+
+    [Fact]
+    public void IsAgreementAccepted_WhenUncheckedAfterAccepting_ReLocksNextAndSkip()
+    {
+        using var vm = CreateViewModel();
+        vm.NextCommand.Execute(null); // Step 1
+        vm.NextCommand.Execute(null); // Step 2 (Agreement)
+        Assert.True(vm.IsAgreementStep);
+
+        vm.MarkAgreementRead();
+        vm.IsAgreementAccepted = true;
+        Assert.True(vm.CanGoNext);
+        Assert.True(vm.CanSkip);
+
+        vm.IsAgreementAccepted = false;
+
+        Assert.False(vm.CanGoNext);
+        Assert.False(vm.CanSkip);
+        vm.NextCommand.Execute(null);
+        Assert.True(vm.IsAgreementStep);
+    }
+
+    [Fact]
+    public async Task GamePathStep_WhenPathIsWhitespaceOnly_BlocksNext()
+    {
+        using var vm = CreateViewModel();
+        vm.GamePath = "   ";
+        vm.MarkAgreementRead();
+        vm.IsAgreementAccepted = true;
+        vm.NextCommand.Execute(null); // Step 1
+        vm.NextCommand.Execute(null); // Step 2 (Agreement)
+        vm.NextCommand.Execute(null); // Step 3 (GamePath)
+
+        vm.GamePath = "   \t  ";
+        await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.NotSelected);
+
+        Assert.True(vm.IsGamePathEmpty);
+        Assert.False(vm.CanGoNext);
+        vm.NextCommand.Execute(null);
+        Assert.Equal(3, vm.Step);
+    }
+
     private static async Task WaitForGamePathStatusAsync(SetupWizardViewModel vm, SetupWizardGamePathStatus expected)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

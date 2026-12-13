@@ -7,6 +7,7 @@ using Cafe.Launcher.Core.Services.Update;
 using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Constants;
+using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Tests;
 
@@ -212,11 +213,154 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(@"D:\Games\YostarGames\BlueArchive_JP", settings.GamePathDisplay);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("nonexistent-category")]
+    public void SelectedCategory_WhenUnknownOrBlank_FallsBackToGeneral(string? input)
+    {
+        var localizer = new LocalizationService();
+        using var settings = CreateSettingsViewModel(localizer, new StubRemoteHttpTransport());
+        settings.SelectedCategory = SettingsCategoryCodes.Appearance;
+        Assert.True(settings.IsAppearanceCategorySelected);
+
+        settings.SelectedCategory = input!;
+
+        Assert.Equal(SettingsCategoryCodes.General, settings.SelectedCategory);
+        Assert.True(settings.IsGeneralCategorySelected);
+        Assert.False(settings.IsAppearanceCategorySelected);
+    }
+
+    [Fact]
+    public void HasGamePathChanges_WhenDraftEditedAndReverted_TogglesAndClears()
+    {
+        var localizer = new LocalizationService();
+        var editor = new SettingsEditor();
+        editor.ApplySnapshot(new LauncherSettings { GamePath = @"C:\Games\YostarGames\BlueArchive_JP" });
+        using var settings = CreateSettingsViewModel(
+            localizer,
+            new StubRemoteHttpTransport(),
+            editor: editor);
+
+        Assert.False(settings.HasGamePathChanges);
+
+        editor.Current.GamePath = @"D:\Games\YostarGames\BlueArchive_JP";
+        Assert.True(settings.HasGamePathChanges);
+
+        editor.Current.GamePath = @"C:\Games\YostarGames\BlueArchive_JP";
+        Assert.False(settings.HasGamePathChanges);
+    }
+
+    [Fact]
+    public void SaveSettingsCommand_WhenCleanOrSaving_CannotExecute()
+    {
+        var localizer = new LocalizationService();
+        var editor = new SettingsEditor();
+        editor.ApplySnapshot(new LauncherSettings { Language = LauncherLanguages.Auto });
+        using var settings = CreateSettingsViewModel(
+            localizer,
+            new StubRemoteHttpTransport(),
+            editor: editor);
+
+        Assert.False(settings.SaveSettingsCommand.CanExecute(null));
+        Assert.Equal(string.Empty, settings.SaveStatusText);
+
+        editor.Current.Language = LauncherLanguages.Japanese;
+        Assert.True(settings.SaveSettingsCommand.CanExecute(null));
+        Assert.Equal(localizer.T(LocalizationKeys.UnsavedChanges), settings.SaveStatusText);
+
+        settings.IsSaving = true;
+        Assert.False(settings.SaveSettingsCommand.CanExecute(null));
+        Assert.Equal(localizer.T(LocalizationKeys.SettingsSaving), settings.SaveStatusText);
+        Assert.Equal(localizer.T(LocalizationKeys.SettingsSaving), settings.SaveButtonText);
+
+        settings.IsSaving = false;
+        Assert.True(settings.SaveSettingsCommand.CanExecute(null));
+
+        editor.Current.Language = LauncherLanguages.Auto;
+        Assert.False(settings.SaveSettingsCommand.CanExecute(null));
+        Assert.Equal(string.Empty, settings.SaveStatusText);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ChooseGamePathCommand_WhenFolderPickerReturnsBlankOrNull_PreservesDraft(string? picked)
+    {
+        var localizer = new LocalizationService();
+        var editor = new SettingsEditor();
+        var originalPath = @"C:\Games\YostarGames\BlueArchive_JP";
+        editor.ApplySnapshot(new LauncherSettings { GamePath = originalPath });
+        var filePicker = new StubFilePickerService { FolderPicker = (_, _) => Task.FromResult(picked) };
+        using var settings = CreateSettingsViewModel(
+            localizer,
+            new StubRemoteHttpTransport(),
+            editor: editor,
+            filePicker: filePicker);
+
+        await settings.ChooseGamePathCommand.ExecuteAsync(null);
+
+        Assert.Equal(originalPath, editor.Current.GamePath);
+        Assert.False(settings.IsSettingsDirty);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ChooseBackgroundFolderCommand_WhenFolderPickerReturnsBlankOrNull_PreservesDraft(string? picked)
+    {
+        var localizer = new LocalizationService();
+        var editor = new SettingsEditor();
+        editor.ApplySnapshot(new LauncherSettings
+        {
+            BackgroundSource = BackgroundSources.Bundled,
+            CustomBackgroundPath = ""
+        });
+        var filePicker = new StubFilePickerService { FolderPicker = (_, _) => Task.FromResult(picked) };
+        using var settings = CreateSettingsViewModel(
+            localizer,
+            new StubRemoteHttpTransport(),
+            editor: editor,
+            filePicker: filePicker);
+
+        await settings.ChooseBackgroundFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal(BackgroundSources.Bundled, editor.Current.BackgroundSource);
+        Assert.Equal("", editor.Current.CustomBackgroundPath);
+        Assert.False(settings.IsSettingsDirty);
+    }
+
+    [Fact]
+    public void ClearBackgroundCommand_WhenCustomBackgroundSet_ResetsToBundledAndMarksDirty()
+    {
+        var localizer = new LocalizationService();
+        var editor = new SettingsEditor();
+        editor.ApplySnapshot(new LauncherSettings
+        {
+            BackgroundSource = BackgroundSources.Custom,
+            CustomBackgroundPath = @"C:\Wallpapers\bg.png"
+        });
+        using var settings = CreateSettingsViewModel(
+            localizer,
+            new StubRemoteHttpTransport(),
+            editor: editor);
+
+        settings.ClearBackgroundCommand.Execute(null);
+
+        Assert.Equal(BackgroundSources.Bundled, editor.Current.BackgroundSource);
+        Assert.Equal("", editor.Current.CustomBackgroundPath);
+        Assert.True(settings.IsSettingsDirty);
+    }
+
     private SettingsViewModel CreateSettingsViewModel(
         LocalizationService localizer,
         StubRemoteHttpTransport transport,
         DialogsViewModel? dialogs = null,
-        SettingsEditor? editor = null)
+        SettingsEditor? editor = null,
+        StubFilePickerService? filePicker = null)
     {
         var dialogsViewModel = dialogs ?? CreateDialogsViewModel();
         var selfUpdateService = new LauncherSelfUpdateService(
@@ -229,7 +373,7 @@ public sealed class SettingsViewModelTests : IDisposable
             LauncherProfiles.Cafe, transport, buildIdentity: BuildInfo.Identity);
         var settingsEditor = editor ?? new SettingsEditor();
         var options = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
-        var filePicker = new StubFilePickerService();
+        var resolvedFilePicker = filePicker ?? new StubFilePickerService();
         return new(
             null!,
             localizer,
@@ -239,13 +383,13 @@ public sealed class SettingsViewModelTests : IDisposable
                 localizer, toastService, dialogsViewModel, selfUpdateService, updateService, BuildInfo.Identity),
             dialogsViewModel,
             null!,
-            null!,
+            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
             options,
             new SettingsAppearanceViewModel(settingsEditor, new ThemeApplier()),
             new SettingsGameRuntimeViewModel(
-                settingsEditor, options, localizer, new StubGameRuntime(), filePicker, new ProtonBuildDiscovery([])),
+                settingsEditor, options, localizer, new StubGameRuntime(), resolvedFilePicker, new ProtonBuildDiscovery([])),
             new RecordingErrorHandlingService(),
-            filePicker);
+            resolvedFilePicker);
     }
 
     private string NextDataRoot() => tempDir.Sub(Guid.NewGuid().ToString("N"));

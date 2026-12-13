@@ -278,6 +278,56 @@ public sealed class WindowChromeViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ToggleSettingsCommand_WhenSettingsOpenAndSaving_DoesNotCloseOrPrompt()
+    {
+        using var context = CreateContext();
+        context.Settings.ApplyLauncherSettings(new LauncherSettings());
+        context.ViewModel.ToggleSettingsCommand.Execute(null);
+        context.Settings.Editor.Current.Language = LauncherLanguages.Japanese;
+        context.Settings.IsSaving = true;
+
+        context.ViewModel.ToggleSettingsCommand.Execute(null);
+
+        Assert.True(context.ViewModel.IsSettingsVisible);
+        Assert.False(context.Settings.IsUnsavedChangesVisible);
+    }
+
+    [Fact]
+    public void CloseAndShutdownRequests_WhenUninstallIsExecuting_RefuseWithoutRaisingEvents()
+    {
+        using var context = CreateContext();
+        context.Settings.Editor.ApplySnapshot(new LauncherSettings { CloseBehavior = CloseBehaviors.Exit });
+        context.Backend.IsDownloadRunning = true;
+        context.Operations.Uninstall.Open(new LauncherStatusSnapshot());
+        context.Operations.Uninstall.BeginExecution();
+        var closed = false;
+        var shutdown = false;
+        context.ViewModel.CloseRequested += () => closed = true;
+        context.ViewModel.ShutdownRequested += () => shutdown = true;
+
+        context.ViewModel.CloseCommand.Execute(null);
+        context.ViewModel.RequestClose();
+        context.ViewModel.RequestShutdown();
+
+        Assert.False(closed);
+        Assert.False(shutdown);
+        Assert.False(context.Dialogs.DownloadRunningCloseConfirm.IsVisible);
+    }
+
+    [Fact]
+    public void ExecuteRestoreWindow_WhenNoBannerItems_RestoresWithoutStartingCarousel()
+    {
+        using var context = CreateContext();
+        var restored = false;
+        context.ViewModel.RestoreRequested += () => restored = true;
+
+        context.ViewModel.ExecuteRestoreWindowCommand.Execute(null);
+
+        Assert.True(restored);
+        Assert.False(context.RemoteContent.IsCarouselTimerRunning);
+    }
+
+    [Fact]
     public void ExecuteRestoreWindow_WhenMotionReduced_DoesNotStartCarousel()
     {
         using var context = CreateContext();

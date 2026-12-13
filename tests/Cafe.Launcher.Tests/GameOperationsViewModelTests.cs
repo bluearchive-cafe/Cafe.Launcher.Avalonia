@@ -1103,6 +1103,167 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         Assert.Empty(notifications);
     }
 
+    [Fact]
+    public async Task Commands_WhenSnapshotIsNull_NoOpWithoutInvokingBackend()
+    {
+        var ctx = CreateContext();
+        var notifications = SubscribeToasts(ctx);
+
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
+        await ctx.ViewModel.CheckForGameUpdateCommand.ExecuteAsync(null);
+        await ctx.ViewModel.CreateGameShortcutCommand.ExecuteAsync(null);
+        ctx.ViewModel.OpenGameFolderCommand.Execute(null);
+        await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RequestRepairCommand.ExecuteAsync(null);
+        await ctx.ViewModel.RepairAsync();
+        await ctx.ViewModel.RequestTerminateGameCommand.ExecuteAsync(null);
+        await ctx.ViewModel.TerminateGameAsync();
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
+
+        Assert.Equal(0, ctx.Backend.LaunchCallCount);
+        Assert.Equal(0, ctx.Backend.InstallCallCount);
+        Assert.Equal(0, ctx.Backend.RepairCallCount);
+        Assert.Equal(0, ctx.Backend.UninstallCallCount);
+        Assert.Equal(0, ctx.Backend.ResumeCallCount);
+        Assert.Empty(notifications);
+    }
+
+    [Fact]
+    public async Task PauseResumeCommand_WhenTaskIsStopping_DoesNothing()
+    {
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Downloading,
+            Progress = 42,
+            CanPause = true,
+            IsRunning = true
+        });
+        await ctx.ViewModel.PerformStop();
+
+        ctx.ViewModel.PauseResumeCommand.Execute(null);
+
+        Assert.False(ctx.Backend.IsPaused);
+        Assert.False(ctx.ViewModel.IsPaused);
+        Assert.False(ctx.ViewModel.CanPauseOperation);
+    }
+
+    [Fact]
+    public async Task RequestStopCommand_WhenAlreadyStopping_DoesNotReopenStopConfirmation()
+    {
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Downloading,
+            Progress = 42,
+            CanPause = true,
+            IsRunning = true
+        });
+        await ctx.ViewModel.PerformStop();
+
+        ctx.ViewModel.RequestStopCommand.Execute(null);
+
+        Assert.False(ctx.Dialogs.StopConfirm.IsVisible);
+    }
+
+    [Fact]
+    public void ApplyProgress_WhenPercentageOutOfRange_ClampsToZeroAndHundred()
+    {
+        var ctx = CreateContext();
+
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Downloading,
+            Progress = -15,
+            IsRunning = true
+        });
+
+        Assert.Equal(0, ctx.ViewModel.ProgressValue);
+        Assert.True(ctx.ViewModel.IsProgressIndeterminate);
+
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Downloading,
+            Progress = 150,
+            IsRunning = true
+        });
+
+        Assert.Equal(100, ctx.ViewModel.ProgressValue);
+        Assert.False(ctx.ViewModel.IsProgressIndeterminate);
+    }
+
+    [Fact]
+    public async Task ApplyProgress_WhenTaskIsStopping_IgnoresLateProgressUpdates()
+    {
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Downloading,
+            Progress = 35,
+            CanPause = true,
+            IsRunning = true
+        });
+        await ctx.ViewModel.PerformStop();
+
+        ctx.ViewModel.ApplyProgress(new GameOperationProgress
+        {
+            OperationKind = GameOperationKind.Download,
+            Stage = GameOperationStage.Downloading,
+            Progress = 80,
+            CanPause = true,
+            IsRunning = true
+        });
+
+        Assert.Equal(35, ctx.ViewModel.ProgressValue);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.TaskStopping), ctx.ViewModel.ProgressDetail);
+        Assert.False(ctx.ViewModel.CanPauseOperation);
+    }
+
+    [Fact]
+    public async Task RequestUninstallCommand_WhenShellBusyOrDialogAlreadyVisible_SkipsDuplicateRequest()
+    {
+        var ctx = CreateContext();
+        var gamePath = tempDir.Sub("game-busy");
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot(gamePath: gamePath));
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
+
+        ctx.Shell.IsBusy = true;
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        Assert.False(ctx.ViewModel.Uninstall.IsVisible);
+        Assert.Equal(0, ctx.Backend.ValidateUninstallCallCount);
+
+        ctx.Shell.IsBusy = false;
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        Assert.True(ctx.ViewModel.Uninstall.IsVisible);
+        Assert.Equal(1, ctx.Backend.ValidateUninstallCallCount);
+
+        await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        Assert.Equal(1, ctx.Backend.ValidateUninstallCallCount);
+    }
+
+    [Fact]
+    public async Task ConfirmUninstallAsync_WhenDialogNotInConfirmationState_DoesNotInvokeExecutor()
+    {
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot(gamePath: tempDir.Sub("game-confirm-guard")));
+
+        await ctx.ViewModel.ConfirmUninstallAsync();
+        Assert.Equal(0, ctx.Backend.UninstallCallCount);
+
+        ctx.ViewModel.Uninstall.Open(ReadySnapshot(gamePath: tempDir.Sub("game-confirm-guard")));
+        ctx.ViewModel.Uninstall.BeginExecution();
+        ctx.ViewModel.Uninstall.Complete(new GameOperationResult { Success = true });
+
+        await ctx.ViewModel.ConfirmUninstallAsync();
+        Assert.Equal(0, ctx.Backend.UninstallCallCount);
+    }
+
     private static GameOperationProgress UninstallProgress(
         GameOperationStage stage, int progress = 0, int processed = 0, int total = 0) => new()
     {

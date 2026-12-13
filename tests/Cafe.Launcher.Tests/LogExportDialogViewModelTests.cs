@@ -269,6 +269,42 @@ public sealed class LogExportDialogViewModelTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(tempDir, "disposed-export")));
     }
 
+    [Fact]
+    public async Task ExportCommand_WhileExportIsRunning_CannotStartDuplicateExport()
+    {
+        WriteLog("");
+        var pickerResult = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var viewModel = CreateViewModel(folderPicker: (_, _) => pickerResult.Task);
+        viewModel.OpenCommand.Execute(null);
+        await viewModel.PendingRangeProbeTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var exportTask = viewModel.ExportCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.IsExporting);
+        Assert.False(viewModel.CanExport);
+        Assert.False(viewModel.ExportCommand.CanExecute(null));
+
+        pickerResult.SetResult(null);
+        await exportTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(viewModel.IsExporting);
+        Assert.True(viewModel.CanExport);
+        Assert.True(viewModel.ExportCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void IncludeUserData_TogglesUserDataWarningVisibility()
+    {
+        using var viewModel = CreateViewModel();
+        Assert.False(viewModel.IsUserDataWarningVisible);
+
+        viewModel.IncludeUserData = true;
+        Assert.True(viewModel.IsUserDataWarningVisible);
+
+        viewModel.IncludeUserData = false;
+        Assert.False(viewModel.IsUserDataWarningVisible);
+    }
+
     /// <summary>
     /// Replaces the log with deterministic content: the sink is released first, so the file the
     /// export and the range probe read is exactly this text.

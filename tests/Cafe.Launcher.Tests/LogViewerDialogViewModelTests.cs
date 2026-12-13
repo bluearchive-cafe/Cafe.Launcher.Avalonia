@@ -273,6 +273,57 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
         Assert.Single(viewModel.FilteredEntries);
     }
 
+    [Fact]
+    public async Task FilterText_WhenWhitespaceOnly_ShowsAllLoadedEntries()
+    {
+        await File.WriteAllLinesAsync(
+            logger.LogFilePath,
+            [
+                "2026-06-22T00:27:57.4750472+08:00 [INF] First entry",
+                "2026-06-22T00:28:57.4750472+08:00 [WRN] Second entry"
+            ]);
+        using var viewModel = CreateViewModel();
+        await viewModel.OpenCommand.ExecuteAsync(null);
+
+        viewModel.FilterText = "   \t  ";
+        await viewModel.PendingFilterTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(2, viewModel.FilteredEntries.Count);
+        Assert.False(viewModel.IsEmpty);
+    }
+
+    [Fact]
+    public async Task FilterText_MatchesCaseInsensitivelyAcrossTitleAndDetails()
+    {
+        await File.WriteAllLinesAsync(
+            logger.LogFilePath,
+            [
+                "2026-06-22T00:27:57.4750472+08:00 [ERR] [Download] Timeout on MirrorAlpha",
+                "2026-06-22T00:28:57.4750472+08:00 [INF] [Startup] Normal startup"
+            ]);
+        using var viewModel = CreateViewModel();
+        await viewModel.OpenCommand.ExecuteAsync(null);
+
+        viewModel.FilterText = "mirroralpha";
+        await viewModel.PendingFilterTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var entry = Assert.Single(viewModel.FilteredEntries);
+        Assert.Contains("MirrorAlpha", entry.Title + entry.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LoadEarlierCommand_WhenAllEntriesAlreadyLoaded_CannotExecute()
+    {
+        await File.WriteAllLinesAsync(
+            logger.LogFilePath,
+            ["2026-06-22T00:27:57.4750472+08:00 [INF] Only entry"]);
+        using var viewModel = CreateViewModel();
+        await viewModel.OpenCommand.ExecuteAsync(null);
+
+        Assert.False(viewModel.HasEarlierEntries);
+        Assert.False(viewModel.LoadEarlierCommand.CanExecute(null));
+    }
+
     private LogViewerDialogViewModel CreateViewModel() =>
         new(logger, new ToastService(), new LocalizationService(), new LocalDiagnostics());
 
