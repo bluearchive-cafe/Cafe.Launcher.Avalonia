@@ -446,7 +446,20 @@ internal sealed class LogExportService
             if (!Directory.Exists(directory))
                 continue;
 
-            foreach (var file in Directory.EnumerateFiles(directory).OrderBy(path => path, StringComparer.Ordinal))
+            string[] files;
+            try
+            {
+                files = Directory.EnumerateFiles(directory)
+                    .OrderBy(path => path, StringComparer.Ordinal)
+                    .ToArray();
+            }
+            catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
+            {
+                manifest.Skipped.Add(new SkippedItem("crash-reports/", exception));
+                continue;
+            }
+
+            foreach (var file in files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!manifest.Window.ContainsFileWrittenAt(File.GetLastWriteTimeUtc(file)))

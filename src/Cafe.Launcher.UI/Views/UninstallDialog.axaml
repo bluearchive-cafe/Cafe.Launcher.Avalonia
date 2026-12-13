@@ -91,7 +91,7 @@
         </Style>
         <Style Selector="Border.dialog-alert.warning">
             <Setter Property="Background" Value="{DynamicResource Launcher.Color.Warning.Background}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Warning}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Warning}"/>
         </Style>
     </UserControl.Styles>
     <Grid Classes="dialog-overlay motion-overlay"

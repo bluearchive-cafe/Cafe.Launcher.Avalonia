@@ -173,6 +173,24 @@ public sealed class LocalInstallationStateStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task CommitAndDeleteAsync_WhenStateFilesAreReadOnly_Succeed()
+    {
+        await CommitValidStateAsync();
+        File.SetAttributes(InGame("manifest.json"), FileAttributes.ReadOnly);
+        File.SetAttributes(InGame("game-launcher-config.json"), FileAttributes.ReadOnly);
+
+        var updated = await store.CommitAsync(gamePath, CreateCommit("2.0.0"));
+        Assert.Equal(LocalInstallationStateKind.Valid, updated.Kind);
+
+        File.SetAttributes(InGame("manifest.json"), FileAttributes.ReadOnly);
+        File.SetAttributes(InGame("game-launcher-config.json"), FileAttributes.ReadOnly);
+
+        var deleted = await store.DeleteAsync(gamePath);
+        Assert.Equal(LocalInstallationStateKind.NotInstalled, deleted.Kind);
+        AssertNoStateFiles();
+    }
+
+    [Fact]
     public async Task CommitAsync_WhenResolvedPathsRepeat_ThrowsWithoutWritingState()
     {
         Directory.CreateDirectory(gamePath);

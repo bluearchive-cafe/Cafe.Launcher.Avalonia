@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$ResourcesDirectory = (Join-Path $PSScriptRoot '..\src\Cafe.Launcher.UI\Resources'),
     # 全生产程序集：Core/UI 拆分后 .cs 不再只属于宿主工程，漏扫一处就等于放弃那部分
     # 裸 key 字面量的守卫。
@@ -30,9 +30,9 @@ $hasErrors = $false
 $sourceFiles = @($SourceDirectories |
     ForEach-Object { Get-ChildItem -LiteralPath $_ -Recurse -Filter *.cs } |
     Where-Object {
-        ($_.FullName -notmatch '\\(bin|obj)\\') -and
-        ($_.FullName -notmatch '\\Constants\\LocalizationKeys\.cs$') -and
-        ($_.FullName -notmatch '\\Resources\\.+\.Designer\.cs$')
+        ($_.FullName -notmatch '[\\/](bin|obj)[\\/]') -and
+        ($_.FullName -notmatch '[\\/]Constants[\\/]LocalizationKeys\.cs$') -and
+        ($_.FullName -notmatch '[\\/]Resources[\\/].+\.Designer\.cs$')
     })
 
 # 反空转基线：根目录写错时上面的枚举会安静地返回零个文件，"没有裸 key" 与 "什么都没扫"

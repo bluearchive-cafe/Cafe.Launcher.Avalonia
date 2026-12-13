@@ -106,6 +106,7 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
 
     public void Load(LauncherSettings settings)
     {
+        themePaletteRefresh.Cancel();
         var previous = suppressEditorUpdates;
         suppressEditorUpdates = true;
         try

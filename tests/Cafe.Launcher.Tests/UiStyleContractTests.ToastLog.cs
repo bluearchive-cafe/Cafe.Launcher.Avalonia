@@ -98,7 +98,7 @@ public sealed partial class UiStyleContractTests
 
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         AssertStyleSetters(styles, "Button.filter-tab.log-filter", ("Height", "{StaticResource Launcher.Control.Height.Setting}"));
-        AssertStyleSetters(styles, "StackPanel.log-filter-bar", ("Margin", "{StaticResource Launcher.Component.LogViewer.FilterBar.Margin}"));
+        AssertStyleSetters(styles, "Grid.log-filter-bar", ("Margin", "{StaticResource Launcher.Component.LogViewer.FilterBar.Margin}"));
 
         var app = LoadHostXaml("App.axaml");
         var filterMargin = GetResourceValue(app, "Launcher.Component.LogViewer.FilterBar.Margin").Split(',');

@@ -141,6 +141,8 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
                 return tempState;
             }
 
+            ClearReadOnlyIfPresent(manifestPath);
+            ClearReadOnlyIfPresent(configPath);
             File.Move(tempManifestPath, manifestPath, overwrite: true);
             File.Move(tempConfigPath, configPath, overwrite: true);
             // tempState 已通过完整 JSON 架构、版本号与全量 MD5 Vc 校验，原子替换成功后直接
@@ -185,6 +187,8 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
 
         try
         {
+            ClearReadOnlyIfPresent(manifestPath);
+            ClearReadOnlyIfPresent(configPath);
             File.Delete(manifestPath);
             File.Delete(configPath);
             return CreateFailure(
@@ -556,6 +560,20 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
         {
             owner.ReleaseReference(gamePath, entry, releaseSemaphore: true);
             return ValueTask.CompletedTask;
+        }
+    }
+
+    private static void ClearReadOnlyIfPresent(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        var attributes = File.GetAttributes(path);
+        if ((attributes & FileAttributes.ReadOnly) != 0)
+        {
+            File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
         }
     }
 }

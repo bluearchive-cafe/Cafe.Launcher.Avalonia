@@ -24,7 +24,11 @@ public sealed class UiAccessibilityContractTests
         "DatePicker",
         "AutoCompleteBox",
         "ColorPicker",
-        "ColorView"
+        "ColorView",
+        "SplitButton",
+        "HyperlinkButton",
+        "ToggleButton",
+        "RepeatButton"
     };
 
     [Fact]

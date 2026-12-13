@@ -6,12 +6,12 @@
 
 | 项 | 当前值 |
 | --- | --- |
-| 审计日期 | 2026-12-13（7 个分模块只读子代理全面审查 + 主代理复核 + 全部 19 项已验证发现一次性修复与全量验证；未遗留新的 Critical／High／Medium／Low 项） |
-| 审计基线 | `f5f7de61`（工作区包含本轮 19 项修复与回归测试，待提交） |
-| 本次源码版本 | 审查基线为 `f5f7de61`（涵盖相对 `884c067b` 的 ADR-062 隔离崩溃报告、ADR-063 设置快照归属 Core、ADR-064 操作下沉 Core、样式拆分、进度展示简化、partial 拆分及三轮测试精简）。本轮发现的 2 High、12 Medium、5 Low 共 19 项已全部修复并通过 `verify.ps1` 与独立 Updater Release 构建。 |
-| 范围 | 7 个模块子代理覆盖：架构边界与宿主 DI、Core 网络/下载/安全、Core 运行时/设置/自更新、UI Shell/游戏操作/视频、UI 设置/向导/资源面板/诊断、XAML/设计系统/本地化、测试/CI/打包/供应链；随后逐条源码复核、一次性修复并补齐回归测试与契约守卫，最后执行完整 `verify.ps1` 与 `Cafe.Launcher.Updater` Release 构建。真实安装、真实网络下载、Linux 符号链接实机迁移与 Linux／macOS 桌面运行仍未覆盖。 |
+| 审计日期 | 2026-12-13（第二轮 7 个分模块只读子代理全面审查 + 主代理复核 + 全部 27 项已验证发现一次性修复与全量验证；未遗留新的 Critical／High／Medium／Low 项） |
+| 审计基线 | `f04dbd85`（工作区包含本轮 27 项修复与回归测试，待提交） |
+| 本次源码版本 | 审查基线为 `f04dbd85`。本轮发现的 2 High、13 Medium、12 Low 共 27 项已全部修复并通过 `verify.ps1` 与独立 Updater Release 构建。 |
+| 范围 | 7 个模块子代理覆盖：架构边界与宿主 DI／IPC／崩溃报告／自更新器、Core 网络/下载/安全、Core 运行时/设置/迁移/自更新、UI Shell/游戏操作/视频、UI 设置/向导/资源面板/诊断/控件、XAML/设计系统/本地化、测试/CI/打包/供应链；随后逐条源码复核、一次性修复并补齐回归测试与契约守卫，最后执行完整 `verify.ps1` 与 `Cafe.Launcher.Updater` Release 构建。真实安装、真实网络下载、Linux 符号链接实机迁移与 Linux／macOS 桌面运行仍未覆盖。 |
 | 项目画像 | .NET 10 / Avalonia 12 桌面游戏启动器，含独立 Windows 自更新 helper；Windows 为支持平台，macOS/Linux 构建为实验性 |
-| 健康度（2026-12-13） | 未遗留新的 Critical／High／Medium／Low 缺陷。既有分层、关闭契约、下载续传与 CRC 校验、进程闸门、模态与注入防护、供应链钉住总体保持；2026-12-13 的完整验证通过（Unit 3062、Headless 548、Release 资源契约 8，手写行覆盖率 89.02%、分支下限 82.55%，棘轮已收紧至 0.8880／0.8235）。 |
+| 健康度（2026-12-13） | 未遗留新的 Critical／High／Medium／Low 缺陷。既有分层、关闭契约、下载续传与 CRC 校验、进程闸门、模态与注入防护、供应链钉住总体保持；2026-12-13 第二轮完整验证通过（Unit 3069、Headless 548、Release 资源契约 8，手写行覆盖率 88.98%、分支下限 82.48%，相对棘轮 0.8880／0.8235 余量 +0.18pp／+0.13pp）。 |
 | 当前待处理 | 1 项（1 项 Medium：`AUD-PKG-002`；2026-12-13 架构精简已关闭 `AUD-ARCH-017` 与 `AUD-UI-002`） |
 | 已接受风险 | 13 项（1 项 Medium、12 项 Low） |
 | 当前优先级 | 剩余唯一开放项为 Medium `AUD-PKG-002`（发布物签名/公证产品决策）。视频逐帧内存保留继续按 `AUD-PERF-009` 的接受边界执行；修复规划耗时按 `AUD-PERF-012` 的实测边界接受。 |
@@ -109,7 +109,12 @@
 
 ## 验证边界
 
-### 当前验证（2026-12-13）
+### 当前验证（2026-12-13，第二轮）
+
+- **完整验证（2026-12-13，Windows x64，SDK 10.0.404）**：全部 27 项审查发现修复后运行 `pwsh ./verify.ps1`，退出码 0；本地化契约扫描通过；Debug／Release 构建均零警告、零错误；Unit 3069 项（3048 通过／21 项平台或权限跳过／0 失败），Headless 548 项全部通过（仅更新因英文术语对齐触发换行的 `setup-wizard.png` 基线并目视确认），Release 资源契约（`ResxResourceContractTests`）8 项全部通过。手写 C# 行覆盖率 88.98%（23852/26805）、分支覆盖率下限 82.48%（8345/10118），高于棘轮 0.8880／0.8235（余量 +0.18pp／+0.13pp）。独立 `Cafe.Launcher.Updater` Release 构建零警告、零错误；验证引入的 `packages.lock.json` RID 段副作用已还原。
+- **本轮修复范围（2026-12-13，2 High / 13 Medium / 12 Low 共 27 项）**：`release.yml` AppImage 工具链步骤显式声明 `shell: bash` 并补契约断言；`WindowChromeViewModel` 在「最小化到托盘」且下载中时免确认直隐托盘、`CloseAfterStoppingDownload` 与强制退出公告（`ShellPresentationWiring`）改走 `ShutdownRequested`；`ManifestValidationService` 收窄 `RemoteManifest` `try/catch` 至远端拉取、放开 `GamePathValidator` 路径安全异常并补齐 `JsonException` fail-open；`DownloadSessionFactory.TryCreateForResumeAsync` 坏检查点路径容错并统一 `GamePathValidator.PathComparison`；`FileDownloadService` 流式写盘按 `expectedSize` 设字节上限；`LocalInstallationStateStore` 替换/删除前清除 `ReadOnly`；`DirectoryTreeDeleter.IsUnder` 修复卷根双分隔符；`GameSessionMonitor` 释放后守卫 `BeginTermination`/`EndTermination`/`MarkExitedIfRunning`；`GameOperationsViewModel` 会话状态跨线程投递版本号去重；`SettingsAppearanceViewModel.Load` 取消在途壁纸取色；`ResourcePanelViewModel` 切换 UID 来源落盘后检取消直调 `LoadResourcePanelCoreAsync` 及保存手动 UID 失败补齐 `MarkItemsFailed()`；`LogExportService.AddCrashReports` 枚举异常降级跳过；`RemoteMarkdownView.ImageScope` 缓存 `lifetimeToken`；`App.axaml` `Launcher.Color.Warning` 迁入明暗 `ThemeDictionaries`（Dark `#FFFBBF24`）并补对比度测试、`UninstallDialog` 改 `DynamicResource`、`SetupWizardOverlay` 空路径改 `Danger.OnSoft` 且状态行改 `Grid` 折行、`MainWindowLogViewerOverlay` 工具栏改 `Grid + WrapPanel` 防裁剪、`Diagnostics.axaml` 筛选按钮预留 2 DIP 焦点边框、`CrashReportWindow` 与 `MainWindow` 令牌清理、英文 `.resx` 两处术语对齐；`UiStyleContractTests.Tokens` 补全 `Controls/*.axaml`、`UiAccessibilityContractTests` 补全 `SplitButton`/`HyperlinkButton`/`ToggleButton`/`RepeatButton`、`release.ps1` 修复 `-Force` 标签 `-f` 与正斜杠路径、`Test-LocalizationContract.ps1` 修复跨平台路径分隔符正则。
+
+### 前次验证（2026-12-13，首轮）
 
 - **完整验证（2026-12-13，Windows x64，SDK 10.0.404）**：全部 19 项审查发现修复后运行 `pwsh ./verify.ps1`，退出码 0；本地化契约扫描通过；Debug／Release 构建均零警告、零错误；Unit 3062 项（3041 通过／21 项平台或权限跳过／0 失败），Headless 548 项全部通过，Release 资源契约（`ResxResourceContractTests`）8 项全部通过。手写 C# 行覆盖率 89.02%（23799/26733）、分支覆盖率下限 82.55%（8323/10082），棘轮已收紧至 0.8880／0.8235（余量 +0.22pp／+0.20pp）。独立 `Cafe.Launcher.Updater` Release 构建零警告、零错误；验证引入的 `packages.lock.json` RID 段副作用已还原。
 - **本轮修复范围（2026-12-13）**：修复 2 High、12 Medium、5 Low 共 19 项并附回归测试与契约守卫——`DownloadSession` 冷快照提交携带已解析 `GameConfigResponse`（及检查点清理改用 `FileCleanup.TryDelete`）、`RemoteImageStore` 缓存键白名单与目录包含二次断言、`ManifestValidationService`／`GameRuntime` 取消透传、`LauncherDataRootMigration.CopyDirectory` 保留符号链接、`ProxySettingsService` 畸形代理 URL 降级、`GameSessionMonitor` 释放防重启轮询、`ShellRefreshCoordinator` 追踪全部在途 after-load 任务及 `ShellLifecycle` 一次性启动更新检查、`GameOperationJourney` 卸载预检忙态锁与确认前并发门禁、`SetupWizardViewModel` 落盘异常路由到 `IErrorHandlingService`、`ResourcePanelService` 显式 JSON `null` 分组容错、设置向导 Step 4/5 选项折行与协议复选框 `setting-checkbox` 样式、公告/向导/卸载文本 WCAG AA 对比度令牌对齐、三处水平 `StackPanel` 改 `Grid` 折行、简中/日文三处动态效果术语对齐、`UiStyleContractTests.Tokens` 补全 `Views/Styles/*.axaml` 扫描、`AssemblySplitContractTests` 修正 Core 负向工程名断言、`release.yml` `video-runtime-macos` 补齐 `env:`、`ShellSelfUpdateFlowTests` 更名并改用 `TestWait.UntilAsync`、`coverage.ps1` 棘轮收紧。

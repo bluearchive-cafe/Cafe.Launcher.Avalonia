@@ -98,8 +98,8 @@ internal sealed class ShellPresentationWiring : IDisposable
             () => dialogs.DownloadRunningCloseConfirm.Confirmed += family.WindowChrome.CloseAfterStoppingDownload,
             () => dialogs.DownloadRunningCloseConfirm.Confirmed -= family.WindowChrome.CloseAfterStoppingDownload);
         Attach(
-            () => dialogs.CloseRequested += family.WindowChrome.RequestClose,
-            () => dialogs.CloseRequested -= family.WindowChrome.RequestClose);
+            () => dialogs.CloseRequested += family.WindowChrome.RequestShutdown,
+            () => dialogs.CloseRequested -= family.WindowChrome.RequestShutdown);
         Attach(
             () => dialogs.SetupWizard.AgreementExitRequested += family.WindowChrome.RequestShutdown,
             () => dialogs.SetupWizard.AgreementExitRequested -= family.WindowChrome.RequestShutdown);

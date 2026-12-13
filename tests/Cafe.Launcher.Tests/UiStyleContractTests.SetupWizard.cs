@@ -297,21 +297,23 @@ public sealed partial class UiStyleContractTests
             .Single(e => e.Name.LocalName == "TextBox" && e.Attribute("Text")?.Value == "{Binding Dialogs.SetupWizard.GamePath, Mode=TwoWay}")
             .Ancestors().Single(e => e.Name.LocalName == "Border" && HasClass(e, "wizard-panel"));
 
-        var statusRow = Assert.Single(gamePathPanel.Descendants(), e => e.Name.LocalName == "StackPanel" && HasClass(e, "wizard-status-row"));
-        AssertAttributes(statusRow, ("IsVisible", "{Binding Dialogs.SetupWizard.IsGamePathEmpty, Converter={x:Static BoolConverters.Not}}"));
+        var statusRow = Assert.Single(gamePathPanel.Descendants(), e => e.Name.LocalName == "Grid" && HasClass(e, "wizard-status-row"));
+        AssertAttributes(statusRow,
+            ("ColumnDefinitions", "Auto,*"),
+            ("IsVisible", "{Binding Dialogs.SetupWizard.IsGamePathEmpty, Converter={x:Static BoolConverters.Not}}"));
 
         var status = statusRow.Elements().Single(e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Dialogs.SetupWizard.GamePathStatusText}");
         Assert.True(HasClass(status, "caption"));
         Assert.True(HasClass(status, "wizard-game-path-status"));
         AssertAttributes(status,
+            ("Grid.Column", "1"),
             ("AutomationProperties.Name", "{Binding Dialogs.SetupWizard.GamePathStatusText}"),
             ("Classes.checking", "{Binding Dialogs.SetupWizard.IsGamePathChecking}"),
             ("Classes.ready", "{Binding Dialogs.SetupWizard.IsGamePathReady}"),
             ("Classes.corrupted", "{Binding Dialogs.SetupWizard.IsGamePathCorruptedInstallation}"),
             ("Classes.inaccessible", "{Binding Dialogs.SetupWizard.IsGamePathInaccessible}"),
             ("Classes.notwritable", "{Binding Dialogs.SetupWizard.IsGamePathNotWritable}"),
-            ("TextTrimming", "CharacterEllipsis"),
-            ("MaxLines", "1"));
+            ("TextWrapping", "Wrap"));
 
         var icons = statusRow.Elements().Where(e => e.Name.LocalName == "MaterialIcon").ToArray();
         var expectedIcons = new (string Kind, string IsVisible, string Foreground)[]

@@ -202,6 +202,39 @@ public sealed class ManifestValidationServiceTests : IDisposable
             cts.Token));
     }
 
+    [Fact]
+    public async Task ValidateAsync_WhenRemoteManifestContainsEscapingPath_ThrowsInvalidOperationException()
+    {
+        var apiClient = CreateApiClient(new StubRemoteHttpTransport(uri =>
+            uri.AbsolutePath.Contains("/api/launcher/game/config/json", StringComparison.Ordinal)
+                ? """{"code":200,"data":{"url":"https://manifest.example.invalid/manifest.json"}}"""
+                : "{\"source\":\"\",\"file\":[{\"path\":\"../escape.bin\",\"size\":\"4\",\"hash\":\"0\"}]}"));
+        var service = CreateService(apiClient);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ValidateAsync(
+            tempDir,
+            CreateRemoteLocalState(),
+            LaunchCheckModes.RemoteManifest,
+            PatchUrlGroups.Official));
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenRemoteReturnsInvalidJson_AllowsLaunch()
+    {
+        var apiClient = CreateApiClient(new StubRemoteHttpTransport(
+            _ => new System.Text.Json.JsonException("unexpected html error page")));
+        var service = CreateService(apiClient);
+
+        var result = await service.ValidateAsync(
+            tempDir,
+            CreateRemoteLocalState(),
+            LaunchCheckModes.RemoteManifest,
+            PatchUrlGroups.Official);
+
+        Assert.True(result.Success);
+        Assert.Equal(ManifestValidationStatus.RemoteUnavailable, result.Status);
+    }
+
     private static LocalInstallationState CreateLocalState(params ManifestFile[] files) =>
         new()
         {

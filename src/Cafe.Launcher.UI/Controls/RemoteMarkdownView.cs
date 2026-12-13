@@ -163,13 +163,23 @@ internal sealed class RemoteMarkdownView : MarkdownViewer
         }
     }
 
-    private sealed class ImageScope(RemoteMarkdownView owner, Func<string, CancellationToken, Task<byte[]>>? loadBytes) : IImageLoader, IDisposable
+    private sealed class ImageScope : IImageLoader, IDisposable
     {
+        private readonly RemoteMarkdownView owner;
+        private readonly Func<string, CancellationToken, Task<byte[]>>? loadBytes;
         private readonly CancellationTokenSource lifetime = new();
+        private readonly CancellationToken lifetimeToken;
         private readonly List<Bitmap> bitmaps = [];
         private bool disposed;
         private int pendingImages;
         private bool hasFailedImages;
+
+        public ImageScope(RemoteMarkdownView owner, Func<string, CancellationToken, Task<byte[]>>? loadBytes)
+        {
+            this.owner = owner;
+            this.loadBytes = loadBytes;
+            lifetimeToken = lifetime.Token;
+        }
 
         private void ReportState()
         {
@@ -185,7 +195,7 @@ internal sealed class RemoteMarkdownView : MarkdownViewer
         {
             if (disposed || !CanLoad(url)) return null;
 
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetimeToken);
             Bitmap? bitmap = null;
             try
             {

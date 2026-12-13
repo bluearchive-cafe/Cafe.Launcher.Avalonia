@@ -140,7 +140,7 @@
         <Style Selector="Button.crash-subtle">
             <Setter Property="MinWidth" Value="{StaticResource Crash.Control.MinWidth.None}"/>
             <Setter Property="Foreground" Value="{DynamicResource Crash.Color.Accent}"/>
-            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Background" Value="{StaticResource Crash.Color.Transparent}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Crash.Color.Transparent}"/>
         </Style>
         <Style Selector="Button.crash-subtle:pointerover">

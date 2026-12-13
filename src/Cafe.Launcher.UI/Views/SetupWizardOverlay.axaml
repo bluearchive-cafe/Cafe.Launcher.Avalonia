@@ -361,36 +361,42 @@
                                         </Grid>
                                     </StackPanel>
                                     <!-- M3 状态行：图标 + 文本共同表达状态，色彩不作唯一信号。 -->
-                                    <StackPanel Classes="wizard-status-row"
-                                                Orientation="Horizontal"
-                                                Spacing="{StaticResource Launcher.Spacing.Sm}"
-                                                IsVisible="{Binding Dialogs.SetupWizard.IsGamePathEmpty, Converter={x:Static BoolConverters.Not}}">
+                                    <Grid Classes="wizard-status-row"
+                                          ColumnDefinitions="Auto,*"
+                                          ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
+                                          IsVisible="{Binding Dialogs.SetupWizard.IsGamePathEmpty, Converter={x:Static BoolConverters.Not}}">
                                         <materialIcons:MaterialIcon Kind="Sync"
                                                                    Width="{StaticResource Launcher.Icon.Sm}"
                                                                    Height="{StaticResource Launcher.Icon.Sm}"
+                                                                   VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource Launcher.Color.Primary}"
                                                                    IsVisible="{Binding Dialogs.SetupWizard.IsGamePathChecking}"/>
                                         <materialIcons:MaterialIcon Kind="CheckCircle"
                                                                    Width="{StaticResource Launcher.Icon.Sm}"
                                                                    Height="{StaticResource Launcher.Icon.Sm}"
+                                                                   VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource Launcher.Color.Success}"
                                                                    IsVisible="{Binding Dialogs.SetupWizard.IsGamePathReady}"/>
                                         <materialIcons:MaterialIcon Kind="AlertCircle"
                                                                    Width="{StaticResource Launcher.Icon.Sm}"
                                                                    Height="{StaticResource Launcher.Icon.Sm}"
+                                                                   VerticalAlignment="Center"
                                                                    Foreground="{StaticResource Launcher.Color.Danger}"
                                                                    IsVisible="{Binding Dialogs.SetupWizard.IsGamePathCorruptedInstallation}"/>
                                         <materialIcons:MaterialIcon Kind="AlertCircle"
                                                                    Width="{StaticResource Launcher.Icon.Sm}"
                                                                    Height="{StaticResource Launcher.Icon.Sm}"
+                                                                   VerticalAlignment="Center"
                                                                    Foreground="{StaticResource Launcher.Color.Danger}"
                                                                    IsVisible="{Binding Dialogs.SetupWizard.IsGamePathInaccessible}"/>
                                         <materialIcons:MaterialIcon Kind="Lock"
                                                                    Width="{StaticResource Launcher.Icon.Sm}"
                                                                    Height="{StaticResource Launcher.Icon.Sm}"
+                                                                   VerticalAlignment="Center"
                                                                    Foreground="{StaticResource Launcher.Color.Danger}"
                                                                    IsVisible="{Binding Dialogs.SetupWizard.IsGamePathNotWritable}"/>
-                                        <TextBlock Text="{Binding Dialogs.SetupWizard.GamePathStatusText}"
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Dialogs.SetupWizard.GamePathStatusText}"
                                                    AutomationProperties.Name="{Binding Dialogs.SetupWizard.GamePathStatusText}"
                                                    Classes="caption wizard-game-path-status"
                                                    Classes.checking="{Binding Dialogs.SetupWizard.IsGamePathChecking}"
@@ -399,12 +405,11 @@
                                                    Classes.inaccessible="{Binding Dialogs.SetupWizard.IsGamePathInaccessible}"
                                                    Classes.notwritable="{Binding Dialogs.SetupWizard.IsGamePathNotWritable}"
                                                    VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   MaxLines="1"/>
-                                    </StackPanel>
+                                                   TextWrapping="Wrap"/>
+                                    </Grid>
                                     <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathEmpty]}"
                                                Classes="caption"
-                                               Foreground="{StaticResource Launcher.Color.Danger}"
+                                               Foreground="{DynamicResource Launcher.Color.Danger.OnSoft}"
                                                TextWrapping="Wrap"
                                                IsVisible="{Binding Dialogs.SetupWizard.IsGamePathEmpty}"/>
                                     <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathRecheckHint]}"

@@ -27,8 +27,9 @@ public static class DirectoryTreeDeleter
     {
         var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(allowedRoot));
+        var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         return string.Equals(target, root, GamePathValidator.PathComparison)
-            || target.StartsWith(root + Path.DirectorySeparatorChar, GamePathValidator.PathComparison);
+            || target.StartsWith(rootPrefix, GamePathValidator.PathComparison);
     }
 
     /// <summary>

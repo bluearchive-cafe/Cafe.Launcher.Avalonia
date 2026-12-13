@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.Core.Models;
@@ -39,11 +40,12 @@ internal sealed class ManifestValidationService
                 return new ManifestValidationResult(ManifestValidationStatus.LocalMetadataMissing);
             }
 
+            IReadOnlyList<ManifestFile> remoteFiles;
             try
             {
                 var remoteManifest = await remoteManifestService.GetRequiredManifestAsync(
                     version, basis, patchUrlGroup, cancellationToken).ConfigureAwait(false);
-                return ValidateFiles(gamePath, remoteManifest.File);
+                remoteFiles = remoteManifest.File;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -52,17 +54,20 @@ internal sealed class ManifestValidationService
             catch (Exception exception)
                 when (exception is InvalidOperationException
                     or HttpRequestException
+                    or JsonException
                     or TaskCanceledException)
             {
                 // Fail open, matching the official launcher (its getCurrentManifestFiles
                 // returns [] on error, so checkStat passes). When the remote manifest for
                 // the locally recorded version/basis can't be obtained — empty URL, network
-                // failure, or the build was de-listed after a server re-pack — allow the
-                // launch instead of blocking it. Blocking here would otherwise produce an
+                // failure, non-JSON payload, or the build was de-listed after a server re-pack —
+                // allow the launch instead of blocking it. Blocking here would otherwise produce an
                 // unfixable "launch blocked / nothing to repair" loop, because repair targets
                 // the latest manifest while this check targets the local-basis manifest.
                 return new ManifestValidationResult(ManifestValidationStatus.RemoteUnavailable);
             }
+
+            return await Task.Run(() => ValidateFiles(gamePath, remoteFiles), cancellationToken).ConfigureAwait(false);
         }
 
         if (localGame.Kind == LocalInstallationStateKind.NotInstalled)

@@ -189,10 +189,22 @@ internal sealed class FileDownloadService : IFileDownloadService
                     restartProgressFromZero = false;
                 }
 
+                var maxBodyBytes = expectedSize > 0
+                    ? (fileMode == FileMode.Append ? expectedSize - existingLength : expectedSize)
+                    : -1;
+                if (maxBodyBytes >= 0
+                    && response.Content.Headers.ContentLength is { } declaredBodyLength
+                    && declaredBodyLength > maxBodyBytes)
+                {
+                    throw new InvalidDataException(
+                        $"Response Content-Length {declaredBodyLength} exceeds expected size {maxBodyBytes} for {filePath}.");
+                }
+
                 string crc64;
                 var computeIncrementalCrc = fileMode == FileMode.Create && crc64Service is Crc64Service;
                 var incrementalCrc = Crc64Service.InitialValue;
                 long writtenBytes = 0;
+                long receivedBytes = 0;
                 // Rented rather than allocated: the buffer sits inside the retry loop, so a fresh
                 // 256 KiB array per attempt (>85 KiB LOH threshold) would put every download into
                 // the large object heap up to RetryDomainOrder.Length times per file — same LOH
@@ -225,6 +237,12 @@ internal sealed class FileDownloadService : IFileDownloadService
                         ResponseBodyReader.EnsureLinkedCtsLive(ref idleReadCts, cancellationToken);
                         var read = await ReadResponseBodyAsync(responseStream, buffer, idleReadCts, cancellationToken).ConfigureAwait(false);
                         if (read == 0) break;
+                        if (maxBodyBytes >= 0 && receivedBytes + read > maxBodyBytes)
+                        {
+                            throw new InvalidDataException(
+                                $"Response body exceeded expected size {maxBodyBytes} for {filePath}.");
+                        }
+                        receivedBytes += read;
                         if (computeIncrementalCrc)
                         {
                             incrementalCrc = Crc64Service.Update(incrementalCrc, buffer.AsSpan(0, read));

@@ -320,7 +320,6 @@
                 <GradientStop Color="#99000000" Offset="0"/>
                 <GradientStop Color="#00000000" Offset="1"/>
             </LinearGradientBrush>
-            <SolidColorBrush x:Key="Launcher.Color.Warning" Color="#FFB45309"/>
             <SolidColorBrush x:Key="Launcher.Color.Info" Color="#FF2E7DF6"/>
             <!-- 三段 scrim：加深顶部并延长过渡，保证白字标题栏在任意壁纸上可读。 -->
             <LinearGradientBrush x:Key="Launcher.Color.TitleBar.Gradient" StartPoint="0%,0%" EndPoint="0%,100%">
@@ -396,6 +395,7 @@
                     <SolidColorBrush x:Key="Launcher.Color.SiteButton.Background" Color="#FFFFFFFF"/>
                     <SolidColorBrush x:Key="Launcher.Color.Toast.Background" Color="#FFFFFFFF"/>
                     <SolidColorBrush x:Key="Launcher.Text.Info" Color="#FF24415E"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Warning" Color="#FFB45309"/>
                     <SolidColorBrush x:Key="Launcher.Color.Success" Color="#FF15803D"/>
                     <!-- 状态 chip（Ready）的浅色底色；与 Success 前景成对（ADR-041）。 -->
                     <SolidColorBrush x:Key="Launcher.Color.Success.Soft" Color="#FFD9F4E9"/>
@@ -442,6 +442,7 @@
                     <SolidColorBrush x:Key="Launcher.Color.SiteButton.Background" Color="#FF192232"/>
                     <SolidColorBrush x:Key="Launcher.Color.Toast.Background" Color="#FF1C2533"/>
                     <SolidColorBrush x:Key="Launcher.Text.Info" Color="#FFD6E8FF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Warning" Color="#FFFBBF24"/>
                     <SolidColorBrush x:Key="Launcher.Color.Success" Color="#FF4ADE80"/>
                     <SolidColorBrush x:Key="Launcher.Color.Success.Soft" Color="#FF16302A"/>
                     <SolidColorBrush x:Key="Launcher.Color.Dialog.Section.Divider" Color="#FF2C3844"/>

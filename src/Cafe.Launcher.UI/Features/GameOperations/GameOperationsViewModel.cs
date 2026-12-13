@@ -40,6 +40,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     private readonly ShellViewModel shell;
     private LauncherStatusSnapshot? currentSnapshot;
     private long runningStateVersion;
+    private long sessionStateVersion;
     private bool disposed;
     private long uninstallRequestId;
     private long uninstallPresentationVersion;
@@ -695,6 +696,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
 
     private void OnGameSessionStateChanged()
     {
+        var version = Interlocked.Increment(ref sessionStateVersion);
         if (disposed)
         {
             return;
@@ -702,7 +704,17 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
 
         if (!Dispatcher.UIThread.CheckAccess() && Application.Current is not null)
         {
-            Dispatcher.UIThread.Post(OnGameSessionStateChanged);
+            Dispatcher.UIThread.Post(() => HandleGameSessionStateChanged(version));
+            return;
+        }
+
+        HandleGameSessionStateChanged(version);
+    }
+
+    private void HandleGameSessionStateChanged(long version)
+    {
+        if (disposed || version != Interlocked.Read(ref sessionStateVersion))
+        {
             return;
         }
 

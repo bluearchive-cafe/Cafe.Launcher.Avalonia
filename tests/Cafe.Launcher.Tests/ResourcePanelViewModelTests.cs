@@ -358,6 +358,21 @@ public sealed class ResourcePanelViewModelTests
             (ctx.ViewModel.IsResourcePanelVisible, ctx.ViewModel.IsResourcePanelBusy, ctx.ViewModel.ResourcePanelMessage, ctx.ViewModel.IsResourcePanelSaveEnabled));
     }
 
+    [Fact]
+    public async Task SaveManualUid_WhenDataLoadFails_MarksItemsFailed()
+    {
+        using var ctx = await CreateContextAsync(
+            configure: t => t.ConfigGetStatusCode = HttpStatusCode.InternalServerError,
+            applyCafeSettings: true);
+        ctx.ViewModel.ManualResourcePanelUid = "ABCDEFGH";
+
+        await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+
+        Assert.False(ctx.ViewModel.IsResourcePanelBusy);
+        Assert.True(ctx.ViewModel.IsResourcePanelMessageError);
+        Assert.All(ctx.ViewModel.ResourcePanelItems, item => Assert.Equal(ResourcePanelItemStatus.Failed, item.Status));
+    }
+
     private static ResourcePanelItem GetItem(ResourcePanelViewModel vm, string code) => vm.ResourcePanelItems.First(i => i.Code == code);
 
     private static string LocalizedPrefix(LocalizationService localizer, LocalizationKeys key)

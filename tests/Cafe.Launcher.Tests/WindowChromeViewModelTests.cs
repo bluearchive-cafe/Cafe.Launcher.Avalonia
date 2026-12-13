@@ -136,6 +136,10 @@ public sealed class WindowChromeViewModelTests : IDisposable
     public void CloseCommand_WhenDownloadIsRunning_ShowsConfirmation()
     {
         using var context = CreateContext();
+        context.Settings.Editor.ApplySnapshot(new LauncherSettings
+        {
+            CloseBehavior = CloseBehaviors.Exit
+        });
         context.Backend.IsDownloadRunning = true;
         var closed = false;
         context.ViewModel.CloseRequested += () => closed = true;
@@ -159,16 +163,37 @@ public sealed class WindowChromeViewModelTests : IDisposable
     }
 
     [Fact]
-    public void CloseAfterStoppingDownload_ClearsPersistedStateAndClosesWindow()
+    public void CloseCommand_WhenDownloadIsRunningAndCloseBehaviorIsMinimize_ClosesWithoutConfirm()
     {
         using var context = CreateContext();
+        context.Settings.Editor.ApplySnapshot(new LauncherSettings
+        {
+            CloseBehavior = CloseBehaviors.Minimize
+        });
+        context.Backend.IsDownloadRunning = true;
         var closed = false;
         context.ViewModel.CloseRequested += () => closed = true;
 
+        context.ViewModel.CloseCommand.Execute(null);
+
+        Assert.False(context.Dialogs.DownloadRunningCloseConfirm.IsVisible);
+        Assert.True(closed);
+    }
+
+    [Fact]
+    public void CloseAfterStoppingDownload_ClearsPersistedStateAndRequestsShutdown()
+    {
+        using var context = CreateContext();
+        var closed = false;
+        var shutdown = false;
+        context.ViewModel.CloseRequested += () => closed = true;
+        context.ViewModel.ShutdownRequested += () => shutdown = true;
+
         context.ViewModel.CloseAfterStoppingDownload();
 
-Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
-        Assert.True(closed);
+        Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
+        Assert.False(closed);
+        Assert.True(shutdown);
     }
 
     [Fact]

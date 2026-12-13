@@ -110,6 +110,13 @@ public sealed class DirectoryTreeDeleterTests : IDisposable
     }
 
     [Fact]
+    public void IsUnder_WhenAllowedRootIsVolumeRoot_ReturnsTrueForChildPath()
+    {
+        var volumeRoot = Path.GetPathRoot(tempDir.Path)!;
+        Assert.True(DirectoryTreeDeleter.IsUnder(tempDir.Path, volumeRoot));
+    }
+
+    [Fact]
     public void Delete_WhenTargetIsInsideAllowedRoot_RemovesTheWholeTree()
     {
         var root = Path.Combine(tempDir, "root");

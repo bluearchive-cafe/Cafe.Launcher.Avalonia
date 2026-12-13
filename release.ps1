@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Prepare a release: bump version, generate changelog, create tag, and push.
     The actual build and GitHub Release creation in both the source and
@@ -67,15 +67,15 @@ $ErrorActionPreference = 'Stop'
 
 # ── Paths ──────────────────────────────────────────────────────────────────
 $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
-$CsprojRelativePath = "src\Cafe.Launcher\Cafe.Launcher.csproj"
+$CsprojRelativePath = "src/Cafe.Launcher/Cafe.Launcher.csproj"
 $CsprojPath  = Join-Path $ScriptDir $CsprojRelativePath
 $CsprojName  = "Cafe.Launcher.csproj"
-$ArchPkgbuildRelativePath = "installer\linux\arch\PKGBUILD"
+$ArchPkgbuildRelativePath = "installer/linux/arch/PKGBUILD"
 $ArchPkgbuildPath = Join-Path $ScriptDir $ArchPkgbuildRelativePath
-$ArchSrcinfoRelativePath = "installer\linux\arch\.SRCINFO"
+$ArchSrcinfoRelativePath = "installer/linux/arch/.SRCINFO"
 $ArchSrcinfoPath = Join-Path $ScriptDir $ArchSrcinfoRelativePath
 $ChangelogFile = Join-Path $ScriptDir "CHANGELOG_RELEASE.md"
-$ChangelogScript = Join-Path $ScriptDir "scripts\New-ReleaseChangelog.ps1"
+$ChangelogScript = Join-Path $ScriptDir "scripts/New-ReleaseChangelog.ps1"
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
 function Write-Step([string]$message) {
@@ -375,7 +375,12 @@ $tagMsg = "$tagName"
 if ($isPrerelease) {
     $tagMsg = "$tagName (prerelease)"
 }
-Invoke-External "git" @("-C", $ScriptDir, "tag", "-a", $tagName, "-m", $tagMsg) "git tag $tagName" | Out-Null
+$tagArgs = @("-C", $ScriptDir, "tag")
+if ($Force) {
+    $tagArgs += "-f"
+}
+$tagArgs += @("-a", $tagName, "-m", $tagMsg)
+Invoke-External "git" $tagArgs "git tag $tagName" | Out-Null
 Write-OK "Tagged: $tagName"
 
 # ── Push ────────────────────────────────────────────────────────────────────

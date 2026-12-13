@@ -57,13 +57,16 @@ public sealed class DesignTokenContrastTests
         new("success status text", "Launcher.Color.Success", "Launcher.Color.Dialog.Background"),
         new("card success status text", "Launcher.Color.Success", "Launcher.Color.Card.Background"),
         new("card danger status text", "Launcher.Color.Danger.OnSoft", "Launcher.Color.Card.Background"),
-        new("dialog danger status text", "Launcher.Color.Danger.OnSoft", "Launcher.Color.Dialog.Background")
+        new("dialog danger status text", "Launcher.Color.Danger.OnSoft", "Launcher.Color.Dialog.Background"),
+        new("dialog warning text", "Launcher.Color.Warning", "Launcher.Color.Dialog.Background")
     ];
 
     private static readonly TokenPair[] UiPairs =
     [
         new("danger icon on card", "Launcher.Color.Danger", "Launcher.Color.Card.Background"),
         new("danger icon on dialog", "Launcher.Color.Danger", "Launcher.Color.Dialog.Background"),
+        new("warning icon on card", "Launcher.Color.Warning", "Launcher.Color.Card.Background"),
+        new("warning border on warning surface", "Launcher.Color.Warning", "Launcher.Color.Warning.Background"),
         new("toast success severity", "Launcher.Color.Success", "Launcher.Color.Toast.Background"),
         new("toast warning severity", "Launcher.Color.Warning", "Launcher.Color.Toast.Background"),
         new("toast error severity", "Launcher.Color.Danger", "Launcher.Color.Toast.Background"),

@@ -216,7 +216,7 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void Views_UseSemanticColorsAndTokenizedMaterialIconSizes()
     {
-        foreach (var path in ViewFiles.Concat(StyleFiles))
+        foreach (var path in ProjectMarkupFiles().Except(ExemptViewFiles, StringComparer.Ordinal))
         {
             var text = File.ReadAllText(TestRepository.FromPresentationRoot(path));
             var colorText = path.StartsWith("Views/Styles/", StringComparison.Ordinal) || path == "Views/MainWindow.Styles.axaml"
@@ -249,7 +249,7 @@ public sealed partial class UiStyleContractTests
     {
         HashSet<string> colorAttrs = new(StringComparer.Ordinal) { "Background", "Foreground", "BorderBrush", "Fill", "Stroke" };
         var files = StyleFiles
-            .Concat(FindXamlFiles("Controls", SearchOption.TopDirectoryOnly)).ToArray();
+            .Concat(FindXamlFiles("Controls", SearchOption.AllDirectories)).ToArray();
 
         foreach (var path in files)
         {
@@ -337,7 +337,7 @@ public sealed partial class UiStyleContractTests
             "{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"
         };
 
-        foreach (var path in ViewFiles.Concat(StyleFiles))
+        foreach (var path in ProjectMarkupFiles().Except(ExemptViewFiles, StringComparer.Ordinal))
         {
             var values = LoadPresentationXaml(path).Descendants().SelectMany(e => e.Attributes())
                 .Where(a => a.Name.LocalName == "CornerRadius" || (a.Parent?.Attribute("Property")?.Value == "CornerRadius" && a.Name.LocalName == "Value"))
@@ -363,7 +363,12 @@ public sealed partial class UiStyleContractTests
     public void LogFilterTabs_UseNoThemeBorderForAccentStates()
     {
         var styles = LoadPresentationXaml("Views/Styles/Diagnostics.axaml");
-        AssertStyleSetters(styles, "Button.filter-tab", ("BorderThickness", "{StaticResource Launcher.Spacing.Thickness.None}"));
+        AssertStyleSetters(styles, "Button.filter-tab",
+            ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"),
+            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
+        AssertStyleSetters(styles, "Button.filter-tab:focus-visible",
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
+            ("BorderThickness", null));
         AssertStyleSetters(styles, "Button.filter-tab.active", ("Background", "{DynamicResource Launcher.Color.Primary}"));
     }
 

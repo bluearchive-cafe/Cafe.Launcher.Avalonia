@@ -24,7 +24,7 @@
         WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="0"
-        Background="{DynamicResource Launcher.Color.Media.Placeholder}">
+        Background="{StaticResource Launcher.Color.Media.Placeholder}">
         <Grid x:Name="ShellRoot"
               KeyboardNavigation.TabNavigation="Cycle"
               Classes="motion-shell"

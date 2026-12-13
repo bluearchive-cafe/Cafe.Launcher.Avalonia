@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Core.Services.GameDownload;
@@ -41,12 +43,12 @@ internal static class DownloadSessionFactory
         }
 
         var gameConfig = snapshot.Remote.GameConfig;
-        var settingsPath = context.InstallationPath.NormalizeGamePath(snapshot.Settings.GamePath);
-        var statePath = context.InstallationPath.NormalizeGamePath(state.GamePath);
         if (gameConfig is null
+            || !TryNormalizePath(context.InstallationPath, snapshot.Settings.GamePath, out var settingsPath)
+            || !TryNormalizePath(context.InstallationPath, state.GamePath, out var statePath)
             || !string.Equals(state.Version, gameConfig.GameLatestVersion, StringComparison.Ordinal)
             || !string.Equals(state.Basis, gameConfig.GameLatestFilePath, StringComparison.Ordinal)
-            || !string.Equals(statePath, settingsPath, StringComparison.Ordinal)
+            || !string.Equals(statePath, settingsPath, GamePathValidator.PathComparison)
             || !string.Equals(state.PatchUrlGroup, snapshot.Settings.PatchUrlGroup, StringComparison.Ordinal))
         {
             checkpointStore.Clear();
@@ -54,5 +56,29 @@ internal static class DownloadSessionFactory
         }
 
         return Create(context, snapshot, DownloadOperationProfile.FromCheckpoint(state.IsRepair), progress, cancellationToken);
+    }
+
+    private static bool TryNormalizePath(
+        IGameInstallationPath installationPath,
+        string? rawPath,
+        out string normalizedPath)
+    {
+        if (string.IsNullOrWhiteSpace(rawPath))
+        {
+            normalizedPath = string.Empty;
+            return false;
+        }
+
+        try
+        {
+            normalizedPath = installationPath.NormalizeGamePath(rawPath);
+            return !string.IsNullOrWhiteSpace(normalizedPath);
+        }
+        catch (Exception exception)
+            when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            normalizedPath = string.Empty;
+            return false;
+        }
     }
 }

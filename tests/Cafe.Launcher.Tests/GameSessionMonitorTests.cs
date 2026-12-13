@@ -507,6 +507,29 @@ public sealed class GameSessionMonitorTests
         Assert.Equal(GameSessionState.Idle, monitor.State);
     }
 
+    [Fact]
+    public void EndTerminationAndMarkExited_AfterDispose_DoNotRestartPollingOrRaiseStateChanged()
+    {
+        var scanCalls = 0;
+        var stateChangedCalls = 0;
+        using var monitor = CreateMonitor(
+            new FakeTracker { HasLive = false },
+            Probe(() => { scanCalls++; return FamilyRuns(); }),
+            CountingDelay(1));
+        monitor.BeginSession(GameRuntimeRunners.Native, Family);
+        monitor.BeginTermination();
+        monitor.StateChanged += () => stateChangedCalls++;
+
+        monitor.Dispose();
+        var scansAtDispose = scanCalls;
+        monitor.EndTermination(terminated: false);
+        monitor.EndTermination(terminated: true);
+        monitor.MarkExitedIfRunning();
+
+        Assert.Equal(0, stateChangedCalls);
+        Assert.Equal(scansAtDispose, scanCalls);
+    }
+
     private static GameSessionMonitor CreateMonitor(
         FakeTracker tracker,
         Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyList<string>>> scan,

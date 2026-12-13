@@ -308,10 +308,11 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
         try
         {
             await resourcePanelService.SaveUidSourceAsync(source, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             isSettingUidSource = true;
             SelectedResourcePanelUidSource = source;
             isSettingUidSource = false;
-            await LoadResourcePanelAsync();
+            await LoadResourcePanelCoreAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -374,6 +375,7 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
         catch (Exception exception)
         {
             SetResourcePanelMessage(localizer.F(LocalizationKeys.ResourcePanelLoadFailed, exception.Message), isError: true);
+            MarkItemsFailed();
             await errorHandling.HandleErrorAsync("Resource panel manual UID save failed.", exception,
                 new ErrorHandlingOptions { ShowToast = false });
         }

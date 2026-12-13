@@ -281,13 +281,13 @@ public sealed class ShellLifecycleTests : IDisposable
     public async Task Unwire_AfterWired_StopsCrossFeatureEventFlow()
     {
         var fixture = CreateLifecycle(new ScriptedCoreService(CreateSnapshot()), uiInvoker: InvokeOnCallingThread);
-        var windowCloseCount = 0;
-        fixture.WindowChrome.CloseRequested += () => windowCloseCount++;
+        var windowShutdownCount = 0;
+        fixture.WindowChrome.ShutdownRequested += () => windowShutdownCount++;
 
         ShowExitNotice(fixture.Dialogs, "unwire-guard-before");
         fixture.Dialogs.DismissNoticeCommand.Execute(null);
         await ((IGameOperationJourneyHost)fixture.Operations).ShowLogViewerAsync().WaitAsync(TimeSpan.FromSeconds(2));
-        Assert.Equal((1, true), (windowCloseCount, fixture.LogViewer.IsVisible));
+        Assert.Equal((1, true), (windowShutdownCount, fixture.LogViewer.IsVisible));
 
         fixture.Lifecycle.Unwire();
         fixture.LogViewer.CloseCommand.Execute(null);
@@ -295,7 +295,7 @@ public sealed class ShellLifecycleTests : IDisposable
         ShowExitNotice(fixture.Dialogs, "unwire-guard-after");
         fixture.Dialogs.DismissNoticeCommand.Execute(null);
         await ((IGameOperationJourneyHost)fixture.Operations).ShowLogViewerAsync().WaitAsync(TimeSpan.FromSeconds(2));
-        Assert.Equal((1, false), (windowCloseCount, fixture.LogViewer.IsVisible));
+        Assert.Equal((1, false), (windowShutdownCount, fixture.LogViewer.IsVisible));
     }
 
     private static void ShowExitNotice(DialogsViewModel dialogs, string content) =>

@@ -134,6 +134,7 @@ public sealed class InstallerContractTests
                 "Build and validate Arch package with namcap", "makepkg --syncdeps --noconfirm",
                 "path: artifacts/distribution/*", "subject-path: artifacts/distribution/*",
                 "AppImage/appimagetool/releases/download/1.9.1/", "AppImage/type2-runtime/releases/download/20251108/",
+                "- name: Acquire pinned AppImage tools\n        shell: bash",
                 "AppImageRuntimePath = './runtime-x86_64'", "timeout --kill-after=5s 10s xvfb-run",
                 "$bannerPath = \"docs/assets/release-banners/$env:Release_Tag.png\"", "Test-Path $bannerPath -PathType Leaf",
                 "repository: bluearchive-cafe/Cafe.Launcher.Avalonia_Release", "secrets.RELEASE_REPOSITORY_TOKEN",

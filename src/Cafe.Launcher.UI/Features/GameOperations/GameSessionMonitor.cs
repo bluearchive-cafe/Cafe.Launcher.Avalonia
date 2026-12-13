@@ -184,7 +184,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     {
         lock (gate)
         {
-            if (state is not (GameSessionState.Starting or GameSessionState.Running))
+            if (disposed || state is not (GameSessionState.Starting or GameSessionState.Running))
             {
                 return;
             }
@@ -200,7 +200,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
         var shouldRaise = false;
         lock (gate)
         {
-            if (!isTerminating)
+            if (disposed || !isTerminating)
             {
                 return;
             }
@@ -239,7 +239,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     {
         lock (gate)
         {
-            if (isTerminating || state != GameSessionState.Running)
+            if (disposed || isTerminating || state != GameSessionState.Running)
             {
                 return;
             }
@@ -263,6 +263,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
             }
 
             disposed = true;
+            isTerminating = false;
             sessionVersion++;
             CancelWatchLocked();
         }

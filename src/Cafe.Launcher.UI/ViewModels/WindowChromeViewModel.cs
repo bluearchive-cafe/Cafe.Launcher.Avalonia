@@ -213,7 +213,8 @@ internal partial class WindowChromeViewModel : ObservableObject
         {
             return;
         }
-        if (operations.IsDownloadRunning)
+        if (operations.IsDownloadRunning
+            && !string.Equals(settings.Editor.GetSavedSnapshot().CloseBehavior, CloseBehaviors.Minimize, StringComparison.Ordinal))
         {
             dialogs.ShowDownloadRunningCloseConfirm();
             return;
@@ -225,7 +226,7 @@ internal partial class WindowChromeViewModel : ObservableObject
     public Task CloseAfterStoppingDownload()
     {
         operations.StopOperation(GameOperationStopIntent.UserStop);
-        CloseRequested?.Invoke();
+        ShutdownRequested?.Invoke();
         return Task.CompletedTask;
     }
 
