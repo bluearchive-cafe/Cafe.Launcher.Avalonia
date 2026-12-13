@@ -53,29 +53,6 @@ public sealed class UnixProcessRecordsTests
     }
 
     [Fact]
-    public void ParseMappedFiles_ExtractsDedupesAndDropsPseudoPaths()
-    {
-        var maps = Bytes(
-            "7f00-7f10 r-xp 00000000 08:01 123 /home/u/game/BlueArchive.exe\n"
-            + "7f10-7f20 rw-p 00000000 00:00 0 [heap]\n"
-            + "7f20-7f30 r--p 00000000 08:01 456 /usr/lib/libc.so.6\n"
-            + "7f30-7f40 r--p 00000000 08:01 123 /home/u/game/BlueArchive.exe\n");
-
-        Assert.Equal(
-            ["/home/u/game/BlueArchive.exe", "/usr/lib/libc.so.6"],
-            UnixProcessRecordParser.ParseMappedFiles(maps));
-    }
-
-    [Fact]
-    public void ParseMappedFiles_UnescapesSpaces()
-    {
-        Assert.Equal(
-            ["/home/u/My Games/BlueArchive.exe"],
-            UnixProcessRecordParser.ParseMappedFiles(
-                Bytes("7f00-7f10 r-xp 00000000 08:01 123 /home/u/My\\040Games/BlueArchive.exe\n")));
-    }
-
-    [Fact]
     public void Match_WhenOwnershipMarkerMatches_IdentifiesByMarkerAndShowsTheUntruncatedName()
     {
         var record = Record(

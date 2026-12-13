@@ -26,8 +26,7 @@ public sealed record UnixProcessRecord(
 /// <summary>
 /// 把 <c>/proc/&lt;pid&gt;</c> 的原始字节解析成 <see cref="UnixProcessRecord"/> 的各字段。这些格式
 /// 由内核 ABI 决定、与具体游戏无关，因此可以先于实机样本定稿；哪些字段参与判定见设计稿 §3 的
-/// 信号阶梯（那才是要靠样本收口的策略）。平台读取层（读文件、门控 <see cref="OperatingSystem.IsLinux"/>）
-/// 留待接线时补。
+/// 信号阶梯（那才是要靠样本收口的策略）。映射文件由 LinuxProcessScanner 流式读取。
 /// </summary>
 internal static class UnixProcessRecordParser
 {
@@ -58,34 +57,6 @@ internal static class UnixProcessRecordParser
     public static string ParseComm(ReadOnlySpan<byte> content) =>
         Encoding.UTF8.GetString(content).TrimEnd('\r', '\n');
 
-    /// <summary>
-    /// <c>/proc/&lt;pid&gt;/maps</c> 的映射文件名列（去重、保序、去掉 <c>[heap]</c> 这类伪路径）。
-    /// 路径里的空格等字符被内核转义成 <c>\040</c> 形式，这里还原。
-    /// </summary>
-    public static IReadOnlyList<string> ParseMappedFiles(ReadOnlySpan<byte> content)
-    {
-        var files = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var start = 0;
-        for (var index = 0; index <= content.Length; index++)
-        {
-            if (index < content.Length && content[index] != (byte)'\n')
-            {
-                continue;
-            }
-
-            var path = ExtractMappedPath(content[start..index]);
-            if (path.Length > 0 && seen.Add(path))
-            {
-                files.Add(path);
-            }
-
-            start = index + 1;
-        }
-
-        return files;
-    }
-
     private static IReadOnlyList<string> SplitNulTerminated(ReadOnlySpan<byte> content)
     {
         if (content.Length == 0)
@@ -114,70 +85,4 @@ internal static class UnixProcessRecordParser
 
         return entries;
     }
-
-    /// <summary>
-    /// maps 行是 <c>addr perms offset dev inode pathname</c>，pathname 可缺省（匿名映射）。跳过前五个
-    /// 空格分隔的字段后，其余就是 pathname（本身可含空格，内核以 <c>\040</c> 转义）。
-    /// </summary>
-    private static string ExtractMappedPath(ReadOnlySpan<byte> line)
-    {
-        var index = 0;
-        for (var field = 0; field < 5; field++)
-        {
-            while (index < line.Length && line[index] == (byte)' ')
-            {
-                index++;
-            }
-
-            while (index < line.Length && line[index] != (byte)' ')
-            {
-                index++;
-            }
-        }
-
-        while (index < line.Length && line[index] == (byte)' ')
-        {
-            index++;
-        }
-
-        if (index >= line.Length)
-        {
-            return "";
-        }
-
-        var path = Encoding.UTF8.GetString(line[index..]);
-        return path.StartsWith('[') ? "" : Unescape(path);
-    }
-
-    private static string Unescape(string path)
-    {
-        if (!path.Contains('\\', StringComparison.Ordinal))
-        {
-            return path;
-        }
-
-        var builder = new StringBuilder(path.Length);
-        for (var index = 0; index < path.Length; index++)
-        {
-            if (path[index] == '\\'
-                && index + 3 < path.Length
-                && IsOctal(path[index + 1])
-                && IsOctal(path[index + 2])
-                && IsOctal(path[index + 3]))
-            {
-                builder.Append((char)(((path[index + 1] - '0') * 64)
-                    + ((path[index + 2] - '0') * 8)
-                    + (path[index + 3] - '0')));
-                index += 3;
-            }
-            else
-            {
-                builder.Append(path[index]);
-            }
-        }
-
-        return builder.ToString();
-    }
-
-    private static bool IsOctal(char value) => value is >= '0' and <= '7';
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Cafe.Launcher.Updater.Core;
 
 namespace Cafe.Launcher.Core.Services.Update;
 
@@ -52,7 +53,7 @@ internal static class LauncherUpdateChecksumManifest
                 fileName = fileName[1..];
             }
 
-            if (!IsHexSha256(hash) || fileName.Length == 0)
+            if (!PackageIntegrity.IsHexSha256(hash) || fileName.Length == 0)
             {
                 return false;
             }
@@ -87,24 +88,5 @@ internal static class LauncherUpdateChecksumManifest
 
         hash = "";
         return false;
-    }
-
-    /// <summary>True when <paramref name="value"/> is exactly 64 hexadecimal characters.</summary>
-    public static bool IsHexSha256(string? value)
-    {
-        if (value is null || value.Length != 64)
-        {
-            return false;
-        }
-
-        foreach (var character in value)
-        {
-            if (!Uri.IsHexDigit(character))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

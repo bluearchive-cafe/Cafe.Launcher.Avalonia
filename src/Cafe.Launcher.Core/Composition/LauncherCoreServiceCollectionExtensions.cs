@@ -94,7 +94,7 @@ public static class LauncherCoreServiceCollectionExtensions
                 sp.GetRequiredService<IRemoteHttpClientLeaseSource>(),
                 sp.GetRequiredService<IRemoteHttpUrlValidator>(),
                 () => SavedSettingsSnapshot(sp).ProxyMode));
-        TryAddSingletonWithInterface<ILauncherApiClient, LauncherApiClient>(services);
+        services.TryAddSingleton<ILauncherApiClient, LauncherApiClient>();
         services.TryAddSingleton<IRemoteManifestService, RemoteManifestService>();
 
         TryAddSingletonWithInterface<ICrc64Service, Crc64Service>(services);
@@ -130,18 +130,18 @@ public static class LauncherCoreServiceCollectionExtensions
 
         // 自更新：检查、宿主信息、下载器、应用器与自更新服务。应用器先于自更新服务注册：
         // 可用性判定（本机是否带 helper）由应用器回答。
-        TryAddSingletonWithInterface<ILauncherUpdateService, LauncherUpdateService>(services);
+        services.TryAddSingleton<ILauncherUpdateService, LauncherUpdateService>();
         services.TryAddSingleton<ILauncherUpdateHostInfoProvider, LauncherUpdateHostInfoProvider>();
         services.TryAddSingleton<ILauncherUpdateDownloader, LauncherUpdateDownloader>();
         services.TryAddSingleton<ILauncherUpdateApplier, LauncherUpdateApplier>();
-        TryAddSingletonWithInterface<ILauncherSelfUpdateService, LauncherSelfUpdateService>(services);
+        services.TryAddSingleton<ILauncherSelfUpdateService, LauncherSelfUpdateService>();
         services.TryAddSingleton<IFileDownloadService, FileDownloadService>();
         services.TryAddSingleton<IDownloadTransportSource>(sp => new LeaseBackedDownloadTransportSource(
             sp.GetRequiredService<IRemoteHttpClientLeaseSource>(),
             sp.GetRequiredService<IRemoteHttpUrlValidator>(),
             LeaseBackedDownloadTransportSource.DefaultHeaderTimeout));
         // 游戏运行时：进程启动、跟踪、兼容预检、前缀元数据与会话运行器定义。
-        TryAddSingletonWithInterface<IGameInstallationPath, GameInstallationPath>(services);
+        services.TryAddSingleton<IGameInstallationPath, GameInstallationPath>();
         services.TryAddSingleton<IProcessLauncher, DefaultProcessLauncher>();
         services.TryAddSingleton<RunnerOutputCapture>();
         services.TryAddSingleton<CompatibilityEnvironmentPrecheck>();

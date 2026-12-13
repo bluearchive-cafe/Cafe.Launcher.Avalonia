@@ -1,4 +1,5 @@
 using Cafe.Launcher.Core.Services.Update;
+using Cafe.Launcher.Updater.Core;
 
 namespace Cafe.Launcher.Tests;
 
@@ -104,10 +105,10 @@ public sealed class LauncherUpdateChecksumManifestTests
     [Fact]
     public void IsHexSha256_ValidatesLengthAndCharacters()
     {
-        Assert.True(LauncherUpdateChecksumManifest.IsHexSha256(DigestA));
-        Assert.False(LauncherUpdateChecksumManifest.IsHexSha256(null));
-        Assert.False(LauncherUpdateChecksumManifest.IsHexSha256(DigestA[..63]));
-        Assert.False(LauncherUpdateChecksumManifest.IsHexSha256(DigestA + "0"));
-        Assert.False(LauncherUpdateChecksumManifest.IsHexSha256("g" + DigestA[1..]));
+        Assert.True(PackageIntegrity.IsHexSha256(DigestA));
+        Assert.False(PackageIntegrity.IsHexSha256(null));
+        Assert.False(PackageIntegrity.IsHexSha256(DigestA[..63]));
+        Assert.False(PackageIntegrity.IsHexSha256(DigestA + "0"));
+        Assert.False(PackageIntegrity.IsHexSha256("g" + DigestA[1..]));
     }
 }
