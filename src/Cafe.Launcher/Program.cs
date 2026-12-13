@@ -146,13 +146,10 @@ sealed class Program
         {
             // The isolated reporter bypasses this handshake above. Normal launches still
             // forward to the first instance instead of starting a duplicate process.
-            var instanceSuffix = "";
-#if DEBUG
-            // The opt-in renderer prototype runs alongside the installed launcher.
-            if (Environment.GetEnvironmentVariable("CAFE_VIDEO_PROTOTYPE") == "1")
-            {
-                instanceSuffix = "_VideoPrototype";
-            }
+#if VIDEO_RETENTION_TEST
+            const string instanceSuffix = "_VideoRetentionTest";
+#else
+            const string instanceSuffix = "";
 #endif
             using var launchBridge = new CrossProcessLaunchBridge(
                 LaunchGameSignalName + instanceSuffix, ShowWindowSignalName + instanceSuffix, LockSignalName + instanceSuffix, dataRoot);
@@ -414,23 +411,9 @@ sealed class Program
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.
-    public static AppBuilder BuildAvaloniaApp()
-    {
-        var builder = AppBuilder.Configure<App>()
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .LogToTrace();
-#if DEBUG
-        if (Environment.GetEnvironmentVariable("CAFE_VIDEO_PROTOTYPE") == "1"
-            && Environment.GetEnvironmentVariable("CAFE_VIDEO_PROTOTYPE_COMPOSITION") == "DirectComposition")
-        {
-            builder.With(new Win32PlatformOptions
-            {
-                CompositionMode = [Win32CompositionMode.DirectComposition, Win32CompositionMode.RedirectionSurface],
-            });
-        }
-#endif
-        return builder;
-    }
 
     internal static AppBuilder BuildCrashReportApp()
         => AppBuilder.Configure<CrashReportApp>()

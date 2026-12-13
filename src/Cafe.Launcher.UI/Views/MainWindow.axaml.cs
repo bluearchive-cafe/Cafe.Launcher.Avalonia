@@ -64,8 +64,8 @@ internal partial class MainWindow : Window
         Activated += OnActivated;
         Opened += PlayShellEntranceOnce;
         InitializeVideoBackground();
-#if DEBUG
-        InitializeVideoBackgroundPrototype();
+#if VIDEO_RETENTION_TEST
+        Opened += StartVideoRetentionTest;
 #endif
     }
 

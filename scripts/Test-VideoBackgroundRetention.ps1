@@ -2,99 +2,120 @@ param(
     [string]$OutputDirectory,
     [string]$LibMpvPath,
     [string]$VideoPath,
-    [ValidateSet('Video', 'Blank', 'Pattern', 'Finish', 'ReuseSurface', 'Production')]
-    [string]$ProbeMode = 'Video',
     [ValidateRange(6, 30)] [int]$Cycles = 8,
     [ValidateRange(0, 1800)] [int]$SteadySeconds = 180,
     [double]$MaxRetainedGrowthMB = 32,
     [double]$MaxRetainedGpuGrowthMB = 32,
-    [ValidateSet('Default', 'DirectComposition')]
-    [string]$CompositionMode = 'Default',
-    [switch]$CacheShell = $true,
     [switch]$ExerciseSettings,
-    [switch]$SteadyPaused,
-    [ValidateRange(0, 600)] [int]$RecycleSeconds = 0,
     [string]$HeapDumpToolPath,
-    [switch]$ContinueAfterMemoryFailure,
-    [switch]$SkipBuild
+    [switch]$ContinueAfterMemoryFailure
 )
 
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path $PSScriptRoot -Parent
-if ($ExerciseSettings -and $ProbeMode -ne 'Production') { throw 'ExerciseSettings requires Production mode.' }
+if (-not $IsWindows) { throw 'Requires Windows x64 and GPU process-memory counters.' }
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository '.artifacts/video-background/retention' }
-if (-not $LibMpvPath) { $LibMpvPath = Join-Path $repository '.artifacts/native/libmpv/win-x64/libmpv-2.dll' }
 if (-not $VideoPath) { $VideoPath = Join-Path $repository '.artifacts/video-background/test-1080p30.mp4' }
 $VideoPath = (Resolve-Path -LiteralPath $VideoPath).Path
-$OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
+$OutputDirectory = Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) ([Guid]::NewGuid().ToString('N'))
+$build = Join-Path $repository '.artifacts/video-retention-build'
+dotnet build "$repository/src/Cafe.Launcher/Cafe.Launcher.csproj" -c Debug -p:VideoRetentionTest=true --artifacts-path $build
+if ($LASTEXITCODE -ne 0) { throw 'Video retention test build failed.' }
+$app = Join-Path $build 'bin/Cafe.Launcher/debug'
+$runtime = Join-Path $app 'libmpv/win-x64/libmpv-2.dll'
+if ($LibMpvPath -and (Get-FileHash -LiteralPath $LibMpvPath).Hash -ne (Get-FileHash -LiteralPath $runtime).Hash) {
+    throw 'Bundled runtime differs from the requested runtime.'
+}
+$dataRoot = Join-Path $OutputDirectory 'userdata'
+New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
+Write-Host "Video test output: $OutputDirectory"
+# Seed an isolated fixture with the current version so the setup wizard does not cover the player.
+$agreement = Get-Content -LiteralPath "$repository/src/Cafe.Launcher.Core/Constants/LauncherAgreement.cs" -Raw
+if ($agreement -notmatch 'const string CurrentVersion = "([^"]+)"') { throw 'Missing test fixture agreement version.' }
+@{
+    acceptedAgreementVersion = $Matches[1]
+    language = 'en'; backgroundSource = 'custom'; customBackgroundPath = $VideoPath
+    motionMode = 'full'; enableStartupUpdateCheck = $false
+} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dataRoot 'settings.json') -Encoding utf8
+$start = [Diagnostics.ProcessStartInfo]::new((Join-Path $app 'Cafe.Launcher.exe'))
+$start.UseShellExecute = $false
+$start.Environment['CAFE_LAUNCHER_TEST_USER_DATA_DIRECTORY'] = $dataRoot
+$start.Environment['CAFE_VIDEO_TEST_OUTPUT'] = $OutputDirectory
+$start.Environment['CAFE_VIDEO_TEST_FILE'] = $VideoPath
 $sampleFile = Join-Path $OutputDirectory 'samples.csv'
 $commandFile = Join-Path $OutputDirectory 'samples.command'
 $ackFile = Join-Path $OutputDirectory 'samples.ack'
 $sequence = 0
-$prototypeProcess = $null
+$probeProcess = $null
 
 function Read-LatestSample {
     $rows = @(Import-Csv -LiteralPath $sampleFile)
-    if ($rows.Count -eq 0) { throw 'No prototype samples.' }
+    if ($rows.Count -eq 0) { throw 'No player samples.' }
     return $rows[-1]
 }
 
 function Send-ProbeCommand([string]$Command) {
     $script:sequence++
     $message = "$script:sequence|$Command"
-    [IO.File]::WriteAllText($commandFile, $message)
+    [IO.File]::WriteAllText("$commandFile.tmp", $message)
+    [IO.File]::Move("$commandFile.tmp", $commandFile)
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
     do {
-        if ($prototypeProcess.HasExited) {
-            if ($Command -eq 'close' -and $prototypeProcess.ExitCode -eq 0) { return }
-            throw "Prototype exited while executing $Command (exit code $($prototypeProcess.ExitCode))."
+        if ($probeProcess.HasExited) {
+            if ($Command -eq 'close' -and $probeProcess.ExitCode -eq 0) { return }
+            throw "Video test exited while executing $Command (exit code $($probeProcess.ExitCode))."
         }
-        if ((Test-Path -LiteralPath $ackFile) -and (Get-Content -LiteralPath $ackFile -Raw).Trim() -eq $message) { return }
+        if ((Test-Path -LiteralPath $ackFile) -and (Get-Content -LiteralPath $ackFile -Raw) -eq $message) { return }
         Start-Sleep -Milliseconds 200
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw "Prototype command timed out: $Command"
+    throw "Video test command timed out: $Command"
 }
 
-function Wait-ProbeSeconds([double]$Seconds) {
+function Wait-ProbeSeconds([double]$Seconds, [switch]$RequirePlayback) {
     $startSeconds = [double](Read-LatestSample).seconds
     $deadline = [DateTime]::UtcNow.AddSeconds($Seconds + 15)
     do {
-        if ($prototypeProcess.HasExited) { throw 'Prototype exited during sampling.' }
+        if ($probeProcess.HasExited) { throw 'Video test exited during sampling.' }
         $latest = Read-LatestSample
-        if ([double]$latest.seconds -ge $startSeconds + $Seconds) { return $latest }
+        # A delayed UI tick can leave a single empty sample even during playback.
+        if ([double]$latest.seconds -ge $startSeconds + $Seconds -and
+            (-not $RequirePlayback -or ([int]$latest.player_live -eq 1 -and
+                [int]$latest.renderer_live -eq 1 -and $latest.playback_paused -eq 'False' -and
+                [double]$latest.frames_per_second -gt 0))) {
+            return $latest
+        }
         Start-Sleep -Milliseconds 250
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw 'Prototype sample clock stopped.'
+    if ($RequirePlayback) {
+        throw "No active playback after $($released.Count) releases. Window active: $($latest.window_active), paused: $($latest.playback_paused)."
+    }
+    throw 'Video test sample clock stopped.'
+}
+
+function Assert-Released($Sample) {
+    if ([int]$Sample.player_live -ne 0 -or [int]$Sample.renderer_live -ne 0 -or [int]$Sample.arena_blocks -ne 0) {
+        throw 'Video release left owned native resources alive.'
+    }
 }
 
 try {
-    & "$PSScriptRoot/Start-VideoBackgroundPrototype.ps1" -OutputDirectory $OutputDirectory `
-        -VideoPath $VideoPath `
-        -LibMpvPath $LibMpvPath `
-        -SkipBuild:$SkipBuild -CacheShell:$CacheShell -CompositionMode $CompositionMode -ProbeMode $ProbeMode
-    $prototypeProcess = Get-Process -Id ([int](Get-Content (Join-Path $OutputDirectory 'process-id.txt')))
-    # 保留进程句柄，确保这个非子进程的 ExitCode 在退出后仍可读取。
-    $null = $prototypeProcess.Handle
+    $probeProcess = [Diagnostics.Process]::Start($start)
     $readyDeadline = [DateTime]::UtcNow.AddSeconds(30)
     while (-not (Test-Path -LiteralPath $sampleFile) -or @(Import-Csv -LiteralPath $sampleFile).Count -lt 2) {
-        if ($prototypeProcess.HasExited -or [DateTime]::UtcNow -gt $readyDeadline) { throw 'Prototype did not become ready.' }
+        if ($probeProcess.HasExited -or [DateTime]::UtcNow -gt $readyDeadline) { throw 'Video test did not become ready.' }
         Start-Sleep -Milliseconds 250
     }
     $null = Wait-ProbeSeconds 10
     $released = [Collections.Generic.List[object]]::new()
     for ($cycle = 1; $cycle -le $Cycles; $cycle++) {
         if ($cycle -gt 1) { Send-ProbeCommand 'recreate' }
-        $active = Wait-ProbeSeconds 4
-        if ($ProbeMode -notin @('Blank', 'Pattern') -and
-            ([int]$active.player_live -ne 1 -or [int]$active.renderer_live -ne 1 -or [double]$active.frames_per_second -le 0)) {
-            throw "Cycle $cycle did not render active video."
-        }
+        $null = Wait-ProbeSeconds 4 -RequirePlayback
         if ($ExerciseSettings -and $cycle % 2 -eq 0) { Send-ProbeCommand 'save' }
         Send-ProbeCommand 'release'
         if ($ExerciseSettings) {
             if ($cycle % 2 -eq 0) {
                 Send-ProbeCommand 'discard'
-                $null = Wait-ProbeSeconds 4
+                $null = Wait-ProbeSeconds 4 -RequirePlayback
                 Send-ProbeCommand 'release'
             }
             else { Send-ProbeCommand 'save' }
@@ -102,11 +123,9 @@ try {
         $null = Wait-ProbeSeconds 2
         Send-ProbeCommand 'gc'
         $row = Wait-ProbeSeconds 2
-        if ([int]$row.player_live -ne 0 -or [int]$row.renderer_live -ne 0 -or [int]$row.arena_blocks -ne 0) {
-            throw "Cycle $cycle left owned native resources alive."
-        }
+        Assert-Released $row
         $gpu = @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory |
-            Where-Object Name -like "pid_$($prototypeProcess.Id)_*")
+            Where-Object Name -like "pid_$($probeProcess.Id)_*")
         if ($gpu.Count -eq 0) { throw 'GPU process-memory counters are unavailable; retention is unverified.' }
         $entry = [pscustomobject]@{
             cycle = $cycle
@@ -120,11 +139,11 @@ try {
             arena_blocks = [int]$row.arena_blocks
         }
         $released.Add($entry)
-        $released | Export-Csv -LiteralPath (Join-Path $OutputDirectory 'released.csv') -NoTypeInformation -Encoding utf8
+        $released | Export-Csv -LiteralPath (Join-Path $OutputDirectory 'released.csv') -Encoding utf8
         Write-Host ($entry | ConvertTo-Json -Compress)
         if ($HeapDumpToolPath -and ($cycle -eq 2 -or $cycle -eq $Cycles)) {
             $dumpPath = Join-Path $OutputDirectory "cycle-$cycle.gcdump"
-            & $HeapDumpToolPath collect --process-id $prototypeProcess.Id --output $dumpPath --timeout 30
+            & $HeapDumpToolPath collect --process-id $probeProcess.Id --output $dumpPath --timeout 30
             if ($LASTEXITCODE -ne 0) { throw 'GC dump collection failed.' }
             & $HeapDumpToolPath report $dumpPath | Set-Content -LiteralPath "$dumpPath.txt" -Encoding utf8
             if ($LASTEXITCODE -ne 0) { throw 'GC dump report failed.' }
@@ -137,11 +156,8 @@ try {
     $gpuGrowth = ($stable | Select-Object -Last 2 | Measure-Object gpu_dedicated_mb -Average).Average `
         - ($stable | Select-Object -First 2 | Measure-Object gpu_dedicated_mb -Average).Average
     $result = [ordered]@{
-        ProbeMode = $ProbeMode
         ExerciseSettings = [bool]$ExerciseSettings
-        SteadyPaused = [bool]$SteadyPaused
-        RecycleSeconds = $RecycleSeconds
-        RuntimeSha256 = (Get-FileHash -LiteralPath $LibMpvPath -Algorithm SHA256).Hash
+        RuntimeSha256 = (Get-FileHash -LiteralPath $runtime -Algorithm SHA256).Hash
         Cycles = $Cycles
         RetainedPrivateGrowthMB = [Math]::Round($growth, 3)
         MaxRetainedGrowthMB = $MaxRetainedGrowthMB
@@ -158,40 +174,35 @@ try {
     if ($SteadySeconds -gt 0) {
         Send-ProbeCommand 'recreate'
         $null = Wait-ProbeSeconds 10
-        if ($SteadyPaused) { Send-ProbeCommand 'pause' }
         Send-ProbeCommand 'gc'
-        $steadyStart = Wait-ProbeSeconds 2
-        if ($RecycleSeconds -gt 0) {
-            $remaining = $SteadySeconds
-            while ($remaining -gt 0) {
-                $span = [Math]::Min($RecycleSeconds, $remaining)
-                $null = Wait-ProbeSeconds $span
-                $remaining -= $span
-                if ($remaining -gt 0) { Send-ProbeCommand 'recycle' }
-            }
+        $steadyStart = Wait-ProbeSeconds 2 -RequirePlayback
+        $null = Wait-ProbeSeconds $SteadySeconds
+        $interruptions = Import-Csv -LiteralPath $sampleFile | Where-Object {
+            [double]$_.seconds -ge [double]$steadyStart.seconds -and $_.playback_paused -ne 'False'
         }
-        else { $null = Wait-ProbeSeconds $SteadySeconds }
+        if ($interruptions) { throw 'Steady playback was interrupted. Keep the test window in the foreground.' }
         Send-ProbeCommand 'gc'
-        $steadyEnd = Wait-ProbeSeconds 2
+        $steadyEnd = Wait-ProbeSeconds 2 -RequirePlayback
         [ordered]@{ Start = $steadyStart; End = $steadyEnd } | ConvertTo-Json -Depth 4 |
             Set-Content -LiteralPath (Join-Path $OutputDirectory 'steady-result.json') -Encoding utf8
         Send-ProbeCommand 'release'
         $null = Wait-ProbeSeconds 2
         Send-ProbeCommand 'gc'
         $postSteady = Wait-ProbeSeconds 2
+        Assert-Released $postSteady
         $postSteady | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $OutputDirectory 'post-steady-release.json') -Encoding utf8
     }
     Send-ProbeCommand 'close'
-    if (-not $prototypeProcess.WaitForExit(15000)) { throw 'Prototype failed to close cleanly.' }
-    if ($prototypeProcess.ExitCode -ne 0) { throw "Prototype exited with code $($prototypeProcess.ExitCode)." }
-    $result.ExitCode = $prototypeProcess.ExitCode
+    if (-not $probeProcess.WaitForExit(15000)) { throw 'Video test failed to close cleanly.' }
+    if ($probeProcess.ExitCode -ne 0) { throw "Video test exited with code $($probeProcess.ExitCode)." }
+    $result.ExitCode = $probeProcess.ExitCode
     $result.Passed = $result.MemoryBoundsPassed
     $result | ConvertTo-Json | Tee-Object -FilePath (Join-Path $OutputDirectory 'retention-result.json')
     if (-not $result.Passed) { throw 'Memory bounds failed; post-failure observations were recorded without relaxing the gate.' }
 }
 finally {
-    if ($prototypeProcess) {
-        if (-not $prototypeProcess.HasExited) { $prototypeProcess.Kill(); $prototypeProcess.WaitForExit() }
-        $prototypeProcess.Dispose()
+    if ($probeProcess) {
+        if (-not $probeProcess.HasExited) { $probeProcess.Kill(); $probeProcess.WaitForExit() }
+        $probeProcess.Dispose()
     }
 }

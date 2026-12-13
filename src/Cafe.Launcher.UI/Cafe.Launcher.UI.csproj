@@ -62,4 +62,7 @@
           Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipLocalizationCatalogValidation)' != 'true'">
     <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/Generate-LocalizationCatalog.ps1&quot; -Check" />
   </Target>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug' and '$(VideoRetentionTest)' == 'true'">
+    <Compile Include="../../tests/VideoRetention/MainWindow.VideoRetention.cs" />
+  </ItemGroup>
 </Project>

@@ -136,6 +136,17 @@ public sealed class VideoBackgroundRuntimeTests
         Assert.Equal(new PixelSize(width, height), VideoBackgroundControl.GetFramebufferSize(new Size(1300, 754), scale));
 
     [Fact]
+    public void NativeRenderParameters_MatchCAbiAlignment()
+    {
+        // mpv_render_param is { enum, void* }; an incorrectly packed struct corrupts
+        // the parameter list before a managed exception can be raised.
+        Assert.Equal(IntPtr.Size == 8 ? 16 : 8, Marshal.SizeOf<MpvNative.Parameter>());
+        Assert.Equal(IntPtr.Size, Marshal.OffsetOf<MpvNative.Parameter>("Data").ToInt32());
+        Assert.Equal(16, Marshal.SizeOf<MpvNative.Framebuffer>());
+        Assert.Equal(IntPtr.Size * 2, Marshal.SizeOf<MpvNative.GlInit>());
+    }
+
+    [Fact]
     public void NativeRuntime_WhenExportIsMissing_ReleasesLibrary()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Uses a known Windows library without mpv exports.");
@@ -189,6 +200,8 @@ public sealed class VideoBackgroundRuntimeTests
             foreach (var (k, v) in new[] { ("pause", "yes"), ("volume", "35"), ("keepaspect", "yes"), ("panscan", "1") }) MpvNative.Check(native.SetProperty(player, k, v), k);
             VideoBackgroundControl.SetBackgroundColor(native, player, Colors.Black);
             Assert.Equal("yes", native.Read(player, "pause"));
+            MpvNative.Check(native.SetProperty(player, "pause", "no"), "resume");
+            Assert.Equal("no", native.Read(player, "pause"));
             Assert.Equal("unavailable", native.Read(player, "nonexistent-property"));
             Assert.Contains("mpv", native.Read(player, "mpv-version"), StringComparison.OrdinalIgnoreCase);
             if (library.StartsWith(Path.Combine(AppContext.BaseDirectory, "libmpv") + Path.DirectorySeparatorChar, StringComparison.Ordinal))

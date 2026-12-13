@@ -1,12 +1,16 @@
 # libmpv 视频背景原型
 
-日期：2026-10-31，2026-11-01 补充生命周期对照。本文记录 Windows x64 / Avalonia 12.1.4 / Debug 实验。生产实现已接入普通设置与 Release；当前产品行为见 [领域契约](../../CONTEXT.md#设置与操作)，运行库恢复和分发见 [开发指南](../DEVELOPMENT.md)。下面的「不分发运行库」仅指原型阶段；生产控件位于 `Controls/VideoBackground`，正常启动不创建 CSV 采样器。显式 `Production` 测量模式由独立采样器观察真实生产控件，不另外创建原型 GL 控件。
+日期：2026-10-31，2026-11-01 补充生命周期对照。本文记录 Windows x64 / Avalonia 12.1.4 / Debug 实验。生产实现已接入普通设置与 Release；当前产品行为见 [领域契约](../../CONTEXT.md#设置与操作)，运行库恢复和分发见 [开发指南](../DEVELOPMENT.md)。下面的「不分发运行库」仅指原型阶段。2026-12-13 移除原型与实验开关，保留真实播放器专项复测。
 
 ## 复测要求
 
 生产复测命令见[开发指南](../DEVELOPMENT.md#视频背景运行库与专项验证)。默认使用随包固定 LGPL DLL，脚本核对生产副本与指定 DLL 的 SHA-256。最少六轮，以保留两个互不重叠的热身后采样窗口。
 
-完整通过要求内存门槛、每轮媒体资源归零和正常退出；缺少 GPU 计数器不能算通过。`-ContinueAfterMemoryFailure` 仅保留后续观测，最终仍返回失败。`Video`、`Blank`、`Pattern`、`Finish`、`ReuseSurface` 分别用于旧分离、无 libmpv 空绘制、无 libmpv 变化像素、GPU 同步与承载面复用对照；`-VideoPath` 指定实测片段，`-SteadyPaused` 在持续播放窗口内暂停，`-RecycleSeconds` 在该窗口内周期发送 renderer 重建命令。可通过 `-HeapDumpToolPath` 指定另行准备的工具，在第二轮和最后一轮收集 GC 堆快照；脚本不自动安装工具。
+完整通过要求内存门槛、每轮媒体资源归零和正常退出。缺少 GPU 计数器不能算通过。`-ContinueAfterMemoryFailure` 仅保留后续观测，最终仍返回失败。用 `-VideoPath` 指定实测片段，可通过 `-HeapDumpToolPath` 指定另行准备的工具，在第二轮和最后一轮收集 GC 堆快照。
+
+## 2026 年原型实验参数（已移除）
+
+`Production` 测量模式通过独立采样器观察真实生产控件。`Video`、`Blank`、`Pattern`、`Finish`、`ReuseSurface` 分别用于旧分离、无 libmpv 空绘制、无 libmpv 变化像素、GPU 同步与承载面复用对照。`-SteadyPaused` 在持续播放窗口内暂停，`-RecycleSeconds` 在该窗口内周期发送 renderer 重建命令。
 
 原型控件另有仅用于隔离实验的环境变量，均不进入生产路径：`CAFE_VIDEO_PROTOTYPE_HWDEC` 覆盖硬解方式，`CAFE_VIDEO_PROTOTYPE_MPV_OPTIONS` 追加分号分隔的 mpv 选项，`CAFE_VIDEO_PROTOTYPE_GLFINISH_FRAMES` 按帧间隔调用 `glFinish`，`CAFE_VIDEO_PROTOTYPE_CONTINUOUS_REDRAW` 在暂停时也请求重绘，`CAFE_VIDEO_PROTOTYPE_SKIP_DRAW` 跳过 `mpv_render_context_render`。每次运行还在 `samples.gl.txt` 记录 `glGetString` 的 vendor／renderer／version。手动冒烟可在命令文件写入 `status` 把窗口激活与暂停状态写进 `samples.status.txt`，`activate` 重新激活窗口。
 

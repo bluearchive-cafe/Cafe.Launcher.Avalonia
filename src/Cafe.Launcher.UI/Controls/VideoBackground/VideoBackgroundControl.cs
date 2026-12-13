@@ -63,12 +63,10 @@ internal sealed class VideoBackgroundControl : OpenGlControlBase
     internal Stretch Stretch { get => GetValue(StretchProperty); set => SetValue(StretchProperty, value); }
     internal Color FillColor { get => GetValue(FillColorProperty); set => SetValue(FillColorProperty, value); }
 
-#if DEBUG
+#if VIDEO_RETENTION_TEST
     internal (int Players, int Renderers, int Allocations) NativeResourceCounts =>
         (player == 0 ? 0 : 1, renderer == 0 ? 0 : 1, native?.AllocationCount ?? 0);
     internal long DiagnosticFrames { get; private set; }
-    internal string ReadDiagnosticProperty(string name) =>
-        native is not null && player != 0 ? native.Read(player, name) : "unavailable";
 #endif
 
     /// <summary>首帧进入合成路径后通知窗口隐藏被完全遮挡的静态壁纸。</summary>
@@ -133,7 +131,7 @@ internal sealed class VideoBackgroundControl : OpenGlControlBase
             var size = GetFramebufferSize(Bounds.Size, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
             Marshal.StructureToPtr(new MpvNative.Framebuffer(fb, size.Width, size.Height), framebuffer, false);
             MpvNative.Check(native.Draw(renderer, renderParameters), "render");
-#if DEBUG
+#if VIDEO_RETENTION_TEST
             DiagnosticFrames++;
 #endif
             if (CanPresentFirstFrame(firstFrame, videoSizeKnown, PlaybackPaused, ShowStillFrame))

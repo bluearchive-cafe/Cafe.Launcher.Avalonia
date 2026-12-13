@@ -105,13 +105,15 @@ Windows 游戏快捷方式通过原生 Shell Link COM 接口写入 `.lnk`。验�
 
 Linux x64 的 AppImage 单独收录 Native AOT 更新助手 `usr/bin/Cafe.Launcher.Updater`；发布它需要 `clang` 和 zlib 开发包（Ubuntu 为 `zlib1g-dev`）。打包及发布 CI 冒烟测试助手的私有协议入口；tar.gz、DEB、RPM 和 Arch 包不携带该助手。DEB、RPM、Arch 自更新复用各包的 `/usr/bin/cafe-launcher` 包装器标记与安装路径，在交互终端调用 `sudo` 和相应包管理器，不依赖软件源中存在 Cafe Launcher；RPM 路径要求 Fedora 系的 DNF。传给 `/bin/sh` 的内嵌脚本必须先统一为 LF，不依赖 C# 源文件的检出行尾。
 
-涉及播放器生命周期时执行生产场景复测：
+涉及播放器生命周期时，在 Windows x64 上用真实窗口复测。需要 FFmpeg 生成本地测试片，也可以用 `-VideoPath` 指定现有的 1080p30 视频。复测期间保持窗口在前台，失焦会暂停播放。
 
 ```powershell
-pwsh ./scripts/Test-VideoBackgroundPrototypeRetention.ps1 -ProbeMode Production -ExerciseSettings -Cycles 8 -SteadySeconds 60
+New-Item -ItemType Directory -Force .artifacts/video-background
+ffmpeg -f lavfi -i 'testsrc2=size=1920x1080:rate=30' -t 20 -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -an -n .artifacts/video-background/test-1080p30.mp4
+pwsh ./scripts/Test-VideoBackgroundRetention.ps1 -ExerciseSettings -Cycles 8 -SteadySeconds 60
 ```
 
-2026-12-10 复核后保留 Debug 视频探针。生产复测通过它采集真实播放器的帧数和原生资源计数，并驱动背景释放、重建与设置保存。迁出原型前，需有能执行同一复测的替代入口。
+脚本通过 `VideoRetentionTest=true` 在 `.artifacts/video-retention-build` 单独构建 Debug 版本，使用隔离的测试数据目录和随包播放器。测试记录真实帧率、播放器和渲染器数量、原生分配、进程内存及 GPU 内存，逐轮检查释放、重建、设置保存和放弃。普通 Debug 与 Release 均不含复测入口。短时保留量检查不能证明长时间播放的内存有界。
 
 要求与实验边界见[视频背景验证记录](research/video-background-prototype.md#复测要求)，当前尚未关闭的风险以[审计台账](../CODEBASE_AUDIT.md)为准。
 
