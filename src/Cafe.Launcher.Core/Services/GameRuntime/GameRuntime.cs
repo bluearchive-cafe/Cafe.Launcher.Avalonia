@@ -125,6 +125,7 @@ internal sealed class GameRuntime : IGameRuntime
             }
 
             RecordPrefixMetadata(runner, request, runnerConfiguration, availability);
+            cancellationToken.ThrowIfCancellationRequested();
 
             GameProcess process;
             try

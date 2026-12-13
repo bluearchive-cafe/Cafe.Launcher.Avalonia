@@ -300,6 +300,7 @@
                                         <Grid RowDefinitions="Auto,Auto">
                                             <Border Classes="wizard-divider"/>
                                             <CheckBox Grid.Row="1"
+                                                      Classes="setting-checkbox"
                                                       Margin="{StaticResource Launcher.Component.Wizard.Agreement.Consent.Padding}"
                                                       IsChecked="{Binding Dialogs.SetupWizard.IsAgreementAccepted, Mode=TwoWay}"
                                                       IsEnabled="{Binding Dialogs.SetupWizard.HasReadAgreement}"

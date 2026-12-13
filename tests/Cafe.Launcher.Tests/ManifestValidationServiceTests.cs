@@ -185,6 +185,23 @@ public sealed class ManifestValidationServiceTests : IDisposable
         Assert.Equal(ManifestValidationStatus.RemoteUnavailable, result.Status);
     }
 
+    [Fact]
+    public async Task ValidateAsync_WhenCallerCancelsRemoteFetch_ThrowsOperationCanceledException()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var apiClient = CreateApiClient(new StubRemoteHttpTransport(
+            _ => new TaskCanceledException("cancelled", null, cts.Token)));
+        var service = CreateService(apiClient);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ValidateAsync(
+            tempDir,
+            CreateRemoteLocalState(),
+            LaunchCheckModes.RemoteManifest,
+            PatchUrlGroups.Official,
+            cts.Token));
+    }
+
     private static LocalInstallationState CreateLocalState(params ManifestFile[] files) =>
         new()
         {

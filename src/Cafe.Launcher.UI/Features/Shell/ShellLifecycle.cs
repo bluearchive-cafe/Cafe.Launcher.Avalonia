@@ -68,6 +68,7 @@ internal sealed class ShellLifecycle : IDisposable
     private bool isMotionReduced = true;
     private bool motionSettingsApplied;
     private bool settingsSnapshotInitialized;
+    private int startupUpdateCheckTriggered;
     private LauncherStatusSnapshot? currentSnapshot;
     private readonly ShellSelfUpdateFlow selfUpdateFlow;
 
@@ -296,7 +297,8 @@ internal sealed class ShellLifecycle : IDisposable
             await operations.ResumePersistedDownloadAsync(refreshToken);
         }
 
-        if (settings.Editor.GetSavedSnapshot().EnableStartupUpdateCheck)
+        if (settings.Editor.GetSavedSnapshot().EnableStartupUpdateCheck
+            && Interlocked.Exchange(ref startupUpdateCheckTriggered, 1) == 0)
         {
             return CheckForStartupUpdateAsync(refreshCoordinator.LifetimeToken);
         }

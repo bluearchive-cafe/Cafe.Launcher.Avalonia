@@ -223,6 +223,96 @@ public sealed class DownloadSessionTests
         return (state, gameConfig, files);
     }
 
+    [Fact]
+    public async Task RunAsync_WhenSnapshotHasNoRemoteGameConfig_ResolvesAndCommitsSuccessfully()
+    {
+        using var root = TestDirectory.Create();
+        var dataRoot = new LauncherDataRoot(root.Sub("data"));
+        var gamePath = root.Sub("game");
+        Directory.CreateDirectory(gamePath);
+
+        var fileBytes = "payload-bytes"u8.ToArray();
+        var crc = new Crc64Service();
+        var hashProbePath = root.Sub("probe.bin");
+        await File.WriteAllBytesAsync(hashProbePath, fileBytes);
+        var hash = await crc.ComputeFileAsync(hashProbePath);
+
+        var settingsService = new LauncherSettingsService(dataRoot);
+        var settings = LauncherSettings.CreateDefaults();
+        settings.GamePath = gamePath;
+        await settingsService.SaveAsync(settings);
+
+        var apiTransport = new StubRemoteHttpTransport(uri =>
+        {
+            if (uri.AbsolutePath.Contains("/api/launcher/game/config/json", StringComparison.Ordinal))
+            {
+                return """{"code":200,"data":{"url":"https://manifest.example.invalid/manifest.json"}}""";
+            }
+            if (uri.AbsolutePath.Contains("/api/launcher/game/config", StringComparison.Ordinal))
+            {
+                return """{"code":200,"data":{"game_latest_version":"1.72.0","game_latest_file_path":"basis-1","game_start_exe_name":"BlueArchiveOnline_JP","game_start_params":[]}}""";
+            }
+            if (uri.AbsolutePath.Contains("/api/launcher/advanced/game/download/cdn", StringComparison.Ordinal))
+            {
+                return """{"code":200,"data":{"primary_cdn":"https://cdn.example.invalid","back_up_cdn":"https://backup.example.invalid"}}""";
+            }
+            if (uri.Host.Equals("manifest.example.invalid", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"{{\"source\":\"files\",\"file\":[{{\"path\":\"bin/game.exe\",\"size\":\"{fileBytes.Length}\",\"hash\":\"{hash}\"}}]}}";
+            }
+            throw new InvalidOperationException($"Unexpected URI: {uri}");
+        });
+
+        var diagnostics = new RecordingDiagnostics();
+        var apiClient = new LauncherApiClient(
+            LauncherProfiles.BlueArchiveJapan,
+            apiTransport,
+            new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan),
+            new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
+        var fileDownloadService = new StubFileDownloadService(async (request, _, ct) =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(request.TargetTempPath)!);
+            await File.WriteAllBytesAsync(request.TargetTempPath, fileBytes, ct);
+        });
+        var installStore = new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan);
+        var context = new DownloadSessionContext(
+            LauncherProfiles.BlueArchiveJapan,
+            apiClient,
+            new RemoteManifestService(apiClient),
+            fileDownloadService,
+            new StubDownloadTransportSource(),
+            crc,
+            installStore,
+            settingsService,
+            new DiskSpaceService(),
+            diagnostics,
+            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
+            new DownloadCheckpointStore(dataRoot),
+            new GameProcessTracker());
+
+        // 模拟启动时远端拉取失败：snapshot.Remote.GameConfig 为 null。
+        var coldSnapshot = new LauncherStatusSnapshot
+        {
+            RuntimeState = LauncherRuntimeState.NotInstalled,
+            Remote = new LauncherRemoteState { GameConfig = null }
+        };
+        var session = new DownloadSession(
+            context,
+            coldSnapshot,
+            DownloadOperationProfile.ForDownload(),
+            _ => { },
+            CancellationToken.None);
+
+        var result = await session.RunAsync();
+
+        var completed = Assert.IsType<GameDownloadResult.Completed>(result);
+        Assert.Equal(1, completed.AffectedFileCount);
+        var resolvedPath = new GameInstallationPath(LauncherProfiles.BlueArchiveJapan).NormalizeGamePath(settings.GamePath);
+        var committed = await installStore.ReadAsync(resolvedPath);
+        Assert.Equal(LocalInstallationStateKind.Valid, committed.Kind);
+        Assert.Equal("1.72.0", committed.GameConfig?.Version);
+    }
+
     private static DownloadSession CreateSession()
     {
         var diagnostics = new LocalDiagnostics();

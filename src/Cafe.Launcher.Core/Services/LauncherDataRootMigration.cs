@@ -169,17 +169,34 @@ internal static class LauncherDataRootMigration
         }
     }
 
-    private static void CopyDirectory(string source, string destination)
+    internal static void CopyDirectory(string source, string destination)
     {
         Directory.CreateDirectory(destination);
         foreach (var file in Directory.EnumerateFiles(source))
         {
-            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+            var destinationPath = Path.Combine(destination, Path.GetFileName(file));
+            var fileInfo = new FileInfo(file);
+            if (fileInfo.LinkTarget is { } fileLinkTarget)
+            {
+                File.CreateSymbolicLink(destinationPath, fileLinkTarget);
+                continue;
+            }
+
+            File.Copy(file, destinationPath);
         }
 
         foreach (var directory in Directory.EnumerateDirectories(source))
         {
-            CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
+            var destinationPath = Path.Combine(destination, Path.GetFileName(directory));
+            var directoryInfo = new DirectoryInfo(directory);
+            if (directoryInfo.LinkTarget is { } directoryLinkTarget)
+            {
+                // 保留 Wine/Proton 兼容前缀中的符号链接（如 dosdevices/z: -> /），禁止解引用递归复制外部目录树。
+                Directory.CreateSymbolicLink(destinationPath, directoryLinkTarget);
+                continue;
+            }
+
+            CopyDirectory(directory, destinationPath);
         }
     }
 

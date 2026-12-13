@@ -51,8 +51,10 @@ public sealed partial class UiStyleContractTests
             ("Launcher.Typography.FontWeight.Strong", "SemiBold"),
             ("Launcher.Typography.FontFamily.Monospace", "Consolas"));
 
-        var typographySetters = LoadPresentationXaml("Views/MainWindow.Styles.axaml").Descendants()
-            .Where(e => e.Name.LocalName == "Setter" && e.Attribute("Property")?.Value is "FontSize" or "FontWeight").ToArray();
+        var typographySetters = StyleFiles
+            .SelectMany(path => LoadPresentationXaml(path).Descendants())
+            .Where(e => e.Name.LocalName == "Setter" && e.Attribute("Property")?.Value is "FontSize" or "FontWeight")
+            .ToArray();
         Assert.NotEmpty(typographySetters);
         Assert.All(typographySetters, s => Assert.StartsWith("{StaticResource Launcher.Typography", s.Attribute("Value")?.Value, StringComparison.Ordinal));
     }
@@ -70,7 +72,7 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void FontWeight_StrongIsLimitedToConfirmedEmphasisScenarios()
     {
-        var docs = new[] { "Views/MainWindow.Styles.axaml", "Views/Styles/Settings.axaml", "Views/Styles/Markdown.axaml" }
+        var docs = StyleFiles
             .Select(LoadPresentationXaml)
             .ToArray();
         var strongSelectors = docs.SelectMany(d => d.Descendants())
@@ -92,6 +94,11 @@ public sealed partial class UiStyleContractTests
             "TextBlock.group-title",
             "TextBlock.category-title",
             "TextBlock.about-product-name, Button.about-product-name",
+            "TextBlock.uid-value",
+            "TextBlock.status-chip-text",
+            "TextBlock.wizard-step-title",
+            "TextBlock.wizard-welcome-name",
+            "RadioButton.segment-option",
             "ListBox.settings-navigation > ListBoxItem:selected",
             "Button.primary-action",
             "Button.danger-action",
@@ -318,8 +325,10 @@ public sealed partial class UiStyleContractTests
             "{StaticResource Launcher.Radius.Md}",
             "{StaticResource Launcher.Radius.Lg}",
             "{StaticResource Launcher.Radius.Full}",
+            "{StaticResource Launcher.Component.Dialog.CornerRadius}",
             "{StaticResource Launcher.Component.Dialog.Alert.CornerRadius}",
             "{StaticResource Launcher.Component.Dialog.Badge.CornerRadius}",
+            "{StaticResource Launcher.Component.Banner.Indicator.CornerRadius}",
             "{StaticResource Launcher.Component.RemoteContent.JoinedUpper.CornerRadius}",
             "{StaticResource Launcher.Component.RemoteContent.JoinedLower.CornerRadius}",
             "{StaticResource Launcher.Component.About.CreditRow.CornerRadius}",
@@ -328,7 +337,7 @@ public sealed partial class UiStyleContractTests
             "{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"
         };
 
-        foreach (var path in ViewFiles.Append("Views/MainWindow.Styles.axaml"))
+        foreach (var path in ViewFiles.Concat(StyleFiles))
         {
             var values = LoadPresentationXaml(path).Descendants().SelectMany(e => e.Attributes())
                 .Where(a => a.Name.LocalName == "CornerRadius" || (a.Parent?.Attribute("Property")?.Value == "CornerRadius" && a.Name.LocalName == "Value"))

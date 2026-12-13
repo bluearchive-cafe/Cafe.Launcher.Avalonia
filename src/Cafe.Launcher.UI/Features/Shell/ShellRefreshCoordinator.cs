@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.UI.Helpers;
@@ -20,7 +21,7 @@ internal sealed class ShellRefreshCoordinator : IDisposable
     private readonly Func<CancellationToken, Task<bool>> loadHostStateAsync;
     private readonly Func<bool, CancellationToken, Task<Task>> afterLoadAsync;
 
-    private Task pendingAfterLoadWork = Task.CompletedTask;
+    private readonly List<Task> pendingAfterLoadTasks = [];
     private bool disposed;
 
     /// <summary>Initializes the coordinator with the host-state and after-load callbacks.</summary>
@@ -39,7 +40,13 @@ internal sealed class ShellRefreshCoordinator : IDisposable
         {
             lock (afterLoadLock)
             {
-                return pendingAfterLoadWork;
+                pendingAfterLoadTasks.RemoveAll(static task => task.IsCompleted);
+                return pendingAfterLoadTasks.Count switch
+                {
+                    0 => Task.CompletedTask,
+                    1 => pendingAfterLoadTasks[0],
+                    _ => Task.WhenAll(pendingAfterLoadTasks.ToArray())
+                };
             }
         }
     }
@@ -90,9 +97,13 @@ internal sealed class ShellRefreshCoordinator : IDisposable
             }
 
             var pending = await afterLoadAsync(resumePersistedDownload, refreshToken);
-            lock (afterLoadLock)
+            if (!pending.IsCompleted)
             {
-                pendingAfterLoadWork = pending;
+                lock (afterLoadLock)
+                {
+                    pendingAfterLoadTasks.RemoveAll(static task => task.IsCompleted);
+                    pendingAfterLoadTasks.Add(pending);
+                }
             }
         }
         catch (OperationCanceledException) when (refreshToken.IsCancellationRequested)

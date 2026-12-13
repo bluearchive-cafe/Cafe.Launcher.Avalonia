@@ -505,6 +505,31 @@ public sealed class SetupWizardViewModelTests
         Assert.True(store.ProbeToken.IsCancellationRequested);
     }
 
+    [Fact]
+    public async Task CompleteCommand_WhenSettingsAppliedThrows_RoutesFailureToErrorHandling()
+    {
+        var errorHandling = new RecordingErrorHandlingService();
+        var localizer = new LocalizationService();
+        var vm = new SetupWizardViewModel(
+            localizer,
+            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
+            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
+            new LocalDiagnostics(),
+            new StubFilePickerService(),
+            errorHandling: errorHandling);
+        vm.MarkAgreementRead();
+        vm.IsAgreementAccepted = true;
+        vm.GamePath = TempNewPath();
+        vm.SettingsApplied += _ => throw new IOException("disk full");
+
+        await vm.CompleteCommand.ExecuteAsync(null);
+
+        var handled = Assert.Single(errorHandling.Handled);
+        Assert.Equal("Setup wizard settings save failed.", handled.Context);
+        Assert.IsType<IOException>(handled.Exception);
+        Assert.Equal(localizer.F(LocalizationKeys.SettingsSaveFailed, "disk full"), handled.Options?.ToastMessage);
+    }
+
     private static async Task WaitForGamePathStatusAsync(SetupWizardViewModel vm, SetupWizardGamePathStatus expected)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

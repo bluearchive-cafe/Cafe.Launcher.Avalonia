@@ -443,6 +443,34 @@ public sealed class GameSessionMonitorTests
     }
 
     [Fact]
+    public async Task Dispose_WhileHostExitConfirmationScanInFlight_DoesNotRestartPollingOrRaiseStateChanged()
+    {
+        var scanStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseScan = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delayCalls = 0;
+        var tracker = new FakeTracker();
+        var monitor = CreateMonitor(
+            tracker,
+            (_, _) => { scanStarted.TrySetResult(); return releaseScan.Task; },
+            (_, _) => { Interlocked.Increment(ref delayCalls); return Task.CompletedTask; });
+        var states = new CallbackRecorder<GameSessionState>();
+
+        monitor.BeginSession(GameRuntimeRunners.Native, Family);
+        monitor.StateChanged += () => states.Add(monitor.State);
+        tracker.HasLive = false;
+        tracker.Exit = new GameLaunchExitInfo(0, TimeSpan.FromSeconds(5), DateTimeOffset.Now, GameRuntimeRunners.Native);
+        tracker.RaiseExited();
+        await scanStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        monitor.Dispose();
+        releaseScan.SetResult(FamilyRuns());
+        await TestWait.HoldsForAsync(TestWait.PollInterval * 5, () => Volatile.Read(ref delayCalls) == 0, "释放后在途核实扫描不得重启轮询");
+
+        Assert.Equal(0, Volatile.Read(ref delayCalls));
+        Assert.Empty(states);
+    }
+
+    [Fact]
     public void Termination_WhenRunningAndSucceeded_ImmediatelyTransitionsToExitedWithoutMissedPolls()
     {
         using var monitor = CreateMonitor(new FakeTracker(), Probe(FamilyRuns), CountingDelay(0));

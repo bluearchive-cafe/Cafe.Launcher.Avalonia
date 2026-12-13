@@ -68,22 +68,54 @@ internal sealed class RemoteImageStore : IRemoteImageStore
     }
 
     /// <summary>
-    /// 纵深防御：拒绝含路径分隔符或穿越序列的哈希——它会被拼进缓存文件名。
+    /// 纵深防御：只允许纯单段安全缓存键（ASCII 字母/数字/连字符/下划线），拒绝冒号、路径分隔符、
+    /// 穿越序列与任何根路径语法，并二次断言解析结果严格位于缓存目录下。
     /// 查询与写入两侧共用这一处判据，只有「怎么反应」不同（查不到即未命中，写入则拒绝入参）。
     /// </summary>
-    private static bool IsUnsafeCacheKey(string key) =>
-        key.Contains('/') || key.Contains('\\') || key.Contains("..");
+    private static bool IsUnsafeCacheKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key) || Path.IsPathRooted(key))
+        {
+            return true;
+        }
+
+        foreach (var ch in key)
+        {
+            var isSafe = char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_';
+            if (!isSafe)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool TryResolveCachePath(string crc64Hash, out string cachePath)
+    {
+        cachePath = string.Empty;
+        if (IsUnsafeCacheKey(crc64Hash))
+        {
+            return false;
+        }
+
+        var candidate = Path.Combine(cacheDir, $"{crc64Hash}.cache");
+        if (!DirectoryTreeDeleter.IsUnder(candidate, cacheDir))
+        {
+            return false;
+        }
+
+        cachePath = candidate;
+        return true;
+    }
 
     /// <summary>
     /// Returns the cached file path if a cached copy exists for the given CRC64 hash.
     /// </summary>
     public string? GetCachedPath(string crc64Hash)
     {
-        if (string.IsNullOrWhiteSpace(crc64Hash))
+        if (!TryResolveCachePath(crc64Hash, out var cachePath))
             return null;
-        if (IsUnsafeCacheKey(crc64Hash))
-            return null;
-        var cachePath = Path.Combine(cacheDir, $"{crc64Hash}.cache");
         return File.Exists(cachePath) ? cachePath : null;
     }
 
@@ -121,10 +153,9 @@ internal sealed class RemoteImageStore : IRemoteImageStore
         RemoteRequestOptions options,
         CancellationToken ct)
     {
-        if (IsUnsafeCacheKey(crc64Hash))
+        if (!TryResolveCachePath(crc64Hash, out var cachePath))
             throw new ArgumentException("CRC64 hash contains invalid characters.", nameof(crc64Hash));
 
-        var cachePath = Path.Combine(cacheDir, $"{crc64Hash}.cache");
         var cacheLock = cacheLocks.GetOrAdd(crc64Hash, static _ => new SemaphoreSlim(1, 1));
         await cacheLock.WaitAsync(ct).ConfigureAwait(false);
         try

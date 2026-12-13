@@ -39,6 +39,7 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
     private readonly ILocalInstallationStateStore localInstallationStateStore;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly IFilePickerService filePickerService;
+    private readonly IErrorHandlingService? errorHandling;
     private readonly LauncherBuildIdentity? buildIdentity;
     private readonly Func<AgreementDocuments.Content> loadAgreement;
     private bool hasInitializedGamePath;
@@ -63,13 +64,15 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
         ILauncherDiagnostics diagnostics,
         IFilePickerService filePickerService,
         LauncherBuildIdentity? buildIdentity = null,
-        Func<AgreementDocuments.Content>? agreementLoader = null)
+        Func<AgreementDocuments.Content>? agreementLoader = null,
+        IErrorHandlingService? errorHandling = null)
     {
         this.localizer = localizer;
         this.gameInstallationPath = gameInstallationPath;
         this.localInstallationStateStore = localInstallationStateStore;
         this.diagnostics = diagnostics;
         this.filePickerService = filePickerService;
+        this.errorHandling = errorHandling;
         this.buildIdentity = buildIdentity;
         loadAgreement = agreementLoader ?? AgreementDocuments.Load;
 
@@ -352,7 +355,7 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
             return;
         }
 
-        await AsyncEvent.InvokeSequentiallyAsync(SettingsApplied, BuildSettings());
+        await ApplySettingsAsync(BuildSettings());
     }
 
     [RelayCommand]
@@ -378,7 +381,32 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
 
         var settings = baselineSettings?.DeepClone() ?? LauncherSettings.CreateDefaults(buildIdentity);
         settings.AcceptedAgreementVersion = LauncherAgreement.CurrentVersion;
-        await AsyncEvent.InvokeSequentiallyAsync(SettingsApplied, settings);
+        await ApplySettingsAsync(settings);
+    }
+
+    private async Task ApplySettingsAsync(LauncherSettings settings)
+    {
+        try
+        {
+            await AsyncEvent.InvokeSequentiallyAsync(SettingsApplied, settings);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (errorHandling is not null)
+            {
+                await errorHandling.HandleErrorAsync(
+                    "Setup wizard settings save failed.",
+                    exception,
+                    new ErrorHandlingOptions
+                    {
+                        ToastMessage = localizer.F(LocalizationKeys.SettingsSaveFailed, exception.Message)
+                    });
+            }
+            else
+            {
+                await diagnostics.ErrorAsync("SetupWizard", exception, CancellationToken.None);
+            }
+        }
     }
 
     [RelayCommand]

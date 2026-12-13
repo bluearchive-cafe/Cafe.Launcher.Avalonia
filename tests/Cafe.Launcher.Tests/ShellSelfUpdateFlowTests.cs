@@ -10,7 +10,7 @@ using Cafe.Launcher.UI.ViewModels;
 namespace Cafe.Launcher.Tests;
 
 /// <summary>自更新流程状态机与呈现映射测试：验证代次隔离、取消、错误分支与应用幂等。</summary>
-public sealed class ShellSelfUpdateCoordinatorTests
+public sealed class ShellSelfUpdateFlowTests
 {
     [Theory]
     [InlineData(LauncherSelfUpdateFailureKind.UrlRejected, "Remote URL resolves to a blocked network address. Blocked: 127.0.0.1", LocalizationKeys.LauncherUpdateDownloadBlocked)]
@@ -242,19 +242,8 @@ public sealed class ShellSelfUpdateCoordinatorTests
 
     private static Task WaitAsync(Task task) => task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-    private static async Task SpinUntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (!condition())
-        {
-            if (DateTime.UtcNow >= deadline)
-            {
-                Assert.Fail("Timed out waiting for expected state.");
-            }
-
-            await Task.Delay(5, TestContext.Current.CancellationToken);
-        }
-    }
+    private static Task SpinUntilAsync(Func<bool> condition) =>
+        TestWait.UntilAsync(condition, TimeSpan.FromSeconds(5), "Timed out waiting for expected state.");
 
     private static TaskCompletionSource NewTcs() => new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static TaskCompletionSource<T> NewTcs<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);

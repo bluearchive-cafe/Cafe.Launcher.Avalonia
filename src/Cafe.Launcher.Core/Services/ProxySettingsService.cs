@@ -175,7 +175,12 @@ internal sealed class ProxySettingsService : IDisposable
         // could point ProxyServer at its own listener and collect the credential
         // response — but that already requires code execution as the user, so
         // this mirrors WinINet behavior instead of defending against it.
-        return new WebProxy(settings.ProxyUrl)
+        if (!Uri.TryCreate(settings.ProxyUrl, UriKind.Absolute, out var proxyUri))
+        {
+            return WebRequest.GetSystemWebProxy();
+        }
+
+        return new WebProxy(proxyUri)
         {
             UseDefaultCredentials = true,
             BypassProxyOnLocal = settings.NoProxy.Any(IsLocalBypassToken),

@@ -55,7 +55,9 @@ public sealed class DesignTokenContrastTests
         new("error action label (hover)", "Launcher.Color.OnError", "Launcher.Color.Error.Hover"),
         new("error action label (pressed)", "Launcher.Color.OnError", "Launcher.Color.Error.Pressed"),
         new("success status text", "Launcher.Color.Success", "Launcher.Color.Dialog.Background"),
-        new("card success status text", "Launcher.Color.Success", "Launcher.Color.Card.Background")
+        new("card success status text", "Launcher.Color.Success", "Launcher.Color.Card.Background"),
+        new("card danger status text", "Launcher.Color.Danger.OnSoft", "Launcher.Color.Card.Background"),
+        new("dialog danger status text", "Launcher.Color.Danger.OnSoft", "Launcher.Color.Dialog.Background")
     ];
 
     private static readonly TokenPair[] UiPairs =

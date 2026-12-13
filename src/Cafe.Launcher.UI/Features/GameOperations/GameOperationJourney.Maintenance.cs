@@ -218,7 +218,18 @@ internal sealed partial class GameOperationJourney
     {
         if (!PrepareShellOnly(snapshot)) return;
         var requestId = ++uninstallRequestId;
-        if (await ValidateUninstallAsync(snapshot) is null || IsShuttingDown) return;
+        host.Present(new GameOperationPresentation.Busy(true));
+        GameOperationResult? validated;
+        try
+        {
+            validated = await ValidateUninstallAsync(snapshot);
+        }
+        finally
+        {
+            host.Present(new GameOperationPresentation.Busy(false));
+        }
+
+        if (validated is null || IsShuttingDown || host.IsBusy) return;
         host.Present(new GameOperationPresentation.UninstallConfirmation(requestId, snapshot));
         var size = await MeasureUninstallFootprintAsync(snapshot);
         if (!IsShuttingDown)
@@ -228,6 +239,13 @@ internal sealed partial class GameOperationJourney
     /// <summary>Runs a confirmed uninstall and refreshes launcher state afterward.</summary>
     public async Task<GameOperationResult> ConfirmUninstallAsync(LauncherStatusSnapshot snapshot, UninstallScope scope)
     {
+        if (IsShuttingDown || host.IsBusy || IsDownloadRunning)
+        {
+            var rejected = uninstallResultFormatter.Format(new GameUninstallResult.Rejected());
+            host.Present(new GameOperationPresentation.UninstallCompleted(rejected));
+            return rejected;
+        }
+
         var admission = GameOperationAttempt.Evaluate(GameOperation.Uninstall, snapshot);
         if (admission.Attempt is not { } attempt)
         {

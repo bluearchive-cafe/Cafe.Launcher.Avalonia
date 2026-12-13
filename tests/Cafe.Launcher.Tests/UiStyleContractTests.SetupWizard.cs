@@ -391,9 +391,9 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Button.wizard-summary-edit:pointerover", ("Background", "{DynamicResource Launcher.Color.Content.Row.Hover}"));
         AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.checking", ("Foreground", "{DynamicResource Launcher.Color.Primary}"));
         AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.ready", ("Foreground", "{DynamicResource Launcher.Color.Success}"));
-        AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.corrupted", ("Foreground", "{StaticResource Launcher.Color.Danger}"));
-        AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.inaccessible", ("Foreground", "{StaticResource Launcher.Color.Danger}"));
-        AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.notwritable", ("Foreground", "{StaticResource Launcher.Color.Danger}"));
+        AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.corrupted", ("Foreground", "{DynamicResource Launcher.Color.Danger.OnSoft}"));
+        AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.inaccessible", ("Foreground", "{DynamicResource Launcher.Color.Danger.OnSoft}"));
+        AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.notwritable", ("Foreground", "{DynamicResource Launcher.Color.Danger.OnSoft}"));
         AssertStyleSetters(styles, "Button.wizard-action",
             ("Theme", "{StaticResource Launcher.Component.Button.Theme}"),
             ("MinWidth", "{StaticResource Launcher.Component.Wizard.Action.MinWidth}"),

@@ -580,6 +580,19 @@ public sealed class GameOperationJourneyTests
     }
 
     [Fact]
+    public async Task ConfirmUninstallAsync_WhenHostIsBusy_RejectsWithoutInvokingExecutor()
+    {
+        var ctx = CreateContext();
+        ctx.Host.Present(new GameOperationPresentation.Busy(true));
+
+        var result = await ctx.Journey.ConfirmUninstallAsync(CreateSnapshot(), UninstallScope.GameDirectory);
+
+        Assert.False(result.Success);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState), result.Message);
+        Assert.Equal(0, ctx.Executor.UninstallCallCount);
+    }
+
+    [Fact]
     public async Task PrepareForShutdownAsync_DuringRetry_WaitsAndRejectsLaterAttempts()
     {
         var ctx = CreateContext();

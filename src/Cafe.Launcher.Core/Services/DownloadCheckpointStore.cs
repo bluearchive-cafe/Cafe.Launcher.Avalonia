@@ -58,15 +58,7 @@ internal sealed class DownloadCheckpointStore
     /// <summary>Removes both the committed checkpoint and a leftover temporary checkpoint.</summary>
     public void Clear()
     {
-        DeleteIfPresent(filePath);
-        DeleteIfPresent(temporaryFilePath);
-    }
-
-    private static void DeleteIfPresent(string path)
-    {
-        if (File.Exists(path))
-        {
-            File.Delete(path);
-        }
+        FileCleanup.TryDelete(filePath);
+        FileCleanup.TryDelete(temporaryFilePath);
     }
 }

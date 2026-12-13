@@ -81,14 +81,14 @@
                 <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
                     <!-- ① 提示条（info 语调）：常驻说明行，无关闭钮（2026-09-28 用户裁决）。 -->
                     <Border Classes="info-strip">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Md}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                             <materialIcons:MaterialIcon Kind="InformationOutline"
                                                         Classes="info-strip-icon"
                                                         Width="{StaticResource Launcher.Icon.Sm}"
                                                         Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[resourcePanelUidGenerationHint]}" Classes="body"
+                            <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[resourcePanelUidGenerationHint]}" Classes="body"
                                        TextWrapping="Wrap" VerticalAlignment="Center"/>
-                        </StackPanel>
+                        </Grid>
                     </Border>
 
                     <!-- ② 消息条（中性 / 危险两语调；前导图标提供非颜色线索）。 -->

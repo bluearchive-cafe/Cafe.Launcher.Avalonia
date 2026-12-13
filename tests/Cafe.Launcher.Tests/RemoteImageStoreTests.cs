@@ -114,10 +114,14 @@ public sealed class RemoteImageStoreTests : IDisposable
     [InlineData("../hash")]
     [InlineData("folder/hash")]
     [InlineData("folder\\hash")]
+    [InlineData("C:evil")]
+    [InlineData("evil:stream")]
+    [InlineData("C:\\evil")]
     public async Task CacheImageAsync_WhenHashContainsPathSyntax_Throws(string hash)
     {
         using var service = CreateService(null);
 
+        Assert.Null(service.GetCachedPath(hash));
         await Assert.ThrowsAsync<ArgumentException>(
             () => service.CacheImageAsync("https://images.example.invalid/a.png", hash));
     }

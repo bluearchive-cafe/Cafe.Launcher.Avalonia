@@ -172,6 +172,36 @@ public sealed class LauncherDataRootMigrationTests : IDisposable
         Assert.Equal("data", File.ReadAllText(Path.Combine(legacy, "marker.txt")));
     }
 
+    [Fact]
+    public void CopyDirectory_PreservesSymlinksWithoutRecursingIntoTarget()
+    {
+        var externalTarget = tempDir.Sub("external-root");
+        Directory.CreateDirectory(externalTarget);
+        File.WriteAllText(Path.Combine(externalTarget, "outside.txt"), "do-not-copy");
+
+        var source = tempDir.Sub("source");
+        Directory.CreateDirectory(source);
+        var linkPath = Path.Combine(source, "z-drive");
+        try
+        {
+            Directory.CreateSymbolicLink(linkPath, externalTarget);
+        }
+        catch (Exception exception) when (
+            exception is IOException
+                or UnauthorizedAccessException
+                or PlatformNotSupportedException)
+        {
+            Assert.Skip($"Creating directory symbolic links is unavailable: {exception.Message}");
+        }
+
+        var destination = tempDir.Sub("destination");
+        LauncherDataRootMigration.CopyDirectory(source, destination);
+
+        var copiedLink = new DirectoryInfo(Path.Combine(destination, "z-drive"));
+        Assert.True(copiedLink.Exists);
+        Assert.Equal(externalTarget, copiedLink.LinkTarget);
+    }
+
     public void Dispose()
     {
         tempDir.Dispose();

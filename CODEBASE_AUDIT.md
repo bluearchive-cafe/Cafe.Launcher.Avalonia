@@ -6,12 +6,12 @@
 
 | 项 | 当前值 |
 | --- | --- |
-| 审计日期 | 2026-11-12（在 2026-11-11 的 13 个模块只读审查之上完成三批修复、去重收口与完整验证；未新增 Critical／High 发现） |
-| 审计基线 | `884c067bff10c1e228a04ebf70c5e0f507e2d1b1` |
-| 本次源码版本 | 审查基线为 `884c067b`；其后第一批修复与去重收口已提交（至 `43f4a05a`），第二批三项 Medium 与第三批七项 Low（含 1 项测量后接受）在工作区上未提交。2026-11-11 的只读审查覆盖了相对 `9242a55b` 新增的 9 个提交：设置向导 ADR-058／ADR-059 系列、视频窗口失焦暂停与解码缓存收敛、v1.4.0-beta.1 复核收口等。2026-11-02 记录的基线 `d6339742` 在历史重写后已不可解析，历史专项证据仅解释当时状态。 |
-| 范围 | 分模块审查：宿主与进程生命周期、Core 网络／下载／游戏运行时／设置更新、UI Shell／GameOperations／Settings／SetupWizard／Diagnostics／ResourcePanel、设计系统与本地化、测试／CI／安装打包／依赖供应链（每模块至少一个子代理），随后逐条复核并修复 16 项发现、合并重复实现并规范命名，再关闭 3 项 Medium 与 7 项 Low 并运行完整 `verify.ps1`。真实安装、真实网络下载与 Linux／macOS 桌面运行仍未覆盖（修复规划耗时已在真实安装上实测）。 |
+| 审计日期 | 2026-12-13（7 个分模块只读子代理全面审查 + 主代理复核 + 全部 19 项已验证发现一次性修复与全量验证；未遗留新的 Critical／High／Medium／Low 项） |
+| 审计基线 | `f5f7de61`（工作区包含本轮 19 项修复与回归测试，待提交） |
+| 本次源码版本 | 审查基线为 `f5f7de61`（涵盖相对 `884c067b` 的 ADR-062 隔离崩溃报告、ADR-063 设置快照归属 Core、ADR-064 操作下沉 Core、样式拆分、进度展示简化、partial 拆分及三轮测试精简）。本轮发现的 2 High、12 Medium、5 Low 共 19 项已全部修复并通过 `verify.ps1` 与独立 Updater Release 构建。 |
+| 范围 | 7 个模块子代理覆盖：架构边界与宿主 DI、Core 网络/下载/安全、Core 运行时/设置/自更新、UI Shell/游戏操作/视频、UI 设置/向导/资源面板/诊断、XAML/设计系统/本地化、测试/CI/打包/供应链；随后逐条源码复核、一次性修复并补齐回归测试与契约守卫，最后执行完整 `verify.ps1` 与 `Cafe.Launcher.Updater` Release 构建。真实安装、真实网络下载、Linux 符号链接实机迁移与 Linux／macOS 桌面运行仍未覆盖。 |
 | 项目画像 | .NET 10 / Avalonia 12 桌面游戏启动器，含独立 Windows 自更新 helper；Windows 为支持平台，macOS/Linux 构建为实验性 |
-| 健康度（2026-11-12） | 未发现 Critical／High。第一批修复关闭 11 项 Medium、5 项 Low（含 1 项以架构决策关闭），第二批关闭 3 项 Medium，第三批关闭 7 项 Low（其中 1 项测量后登记为接受风险）。既有分层、关闭契约、下载续传与 CRC 校验、进程闸门、模态与注入防护、供应链钉住总体保持；2026-11-12 的完整验证通过（Unit 2866、Headless 600、Release 资源契约 8，覆盖率高于棘轮）。 |
+| 健康度（2026-12-13） | 未遗留新的 Critical／High／Medium／Low 缺陷。既有分层、关闭契约、下载续传与 CRC 校验、进程闸门、模态与注入防护、供应链钉住总体保持；2026-12-13 的完整验证通过（Unit 3062、Headless 548、Release 资源契约 8，手写行覆盖率 89.02%、分支下限 82.55%，棘轮已收紧至 0.8880／0.8235）。 |
 | 当前待处理 | 1 项（1 项 Medium：`AUD-PKG-002`；2026-12-13 架构精简已关闭 `AUD-ARCH-017` 与 `AUD-UI-002`） |
 | 已接受风险 | 13 项（1 项 Medium、12 项 Low） |
 | 当前优先级 | 剩余唯一开放项为 Medium `AUD-PKG-002`（发布物签名/公证产品决策）。视频逐帧内存保留继续按 `AUD-PERF-009` 的接受边界执行；修复规划耗时按 `AUD-PERF-012` 的实测边界接受。 |
@@ -83,7 +83,7 @@
 2. **启动的可操作时间值得单独测量。** `LauncherCoreService.LoadAsync` 的 `Task.WhenAll` 同时等待游戏配置和运营／社交资源，Shell 在快照应用前保持忙碌。因而单个非关键资源迟缓也会拖住首次可操作时间，直至该项结束或远程预算取消；这是源码确定的等待依赖，不是本次测得的真实启动耗时。可评估先交付本地状态与关键游戏配置，再后台补充展示数据；需要更新快照、刷新及取消契约，避免旧结果覆盖新状态。先用受控延迟端点测量，再决定是否改变当前整批快照语义。
 3. **有界并发不等于有界任务数量。** `DownloadExecutor` 为整个文件列表创建异步任务，再由信号量限流；下载与验证的等待任务／结果数组随文件数增长。本次未证明当前清单规模存在内存瓶颈，不登记缺陷。若后续管理大型清单，再比较固定 worker 或有界队列的分配量、取消成本和吞吐，保留确定性失败列表与进度语义。
 4. **档案化支持换游戏构建，不代表多游戏并行。** `YostarGameProfile` 与 `LauncherProductProfile` 已集中身份信息，底层下载和路径处理可复用。但当前 DI 全单例、设置中的单一 `GamePath`、数据根中的单一续传文件、活动下载与游戏会话看护共同表达「单游戏、单会话」。多游戏产品还需要按游戏标识划分设置、检查点、操作互斥与生命周期；只增加档案会产生状态串用。没有该产品需求时继续保留现状。
-5. **Shell 的集中不是独立缺陷。** `ShellLifecycle` 负责跨功能接线、刷新、公告与自更新编排；已有 `ShellRefreshCoordinator`、`ShellSelfUpdateCoordinator` 和模态登记接缝。应按任务所有权与可独立验证的流程演进，而不是按文件行数拆出更多转发类型。既有大量源码／XAML 声明集守卫能保护约定；关键 DI 转交还需行为接线测试，不能由覆盖率替代。
+5. **Shell 的集中不是独立缺陷。** `ShellLifecycle` 负责跨功能接线、刷新、公告与自更新编排；已有 `ShellRefreshCoordinator`、`ShellSelfUpdateFlow` 和模态登记接缝。应按任务所有权与可独立验证的流程演进，而不是按文件行数拆出更多转发类型。既有大量源码／XAML 声明集守卫能保护约定；关键 DI 转交还需行为接线测试，不能由覆盖率替代。
 
 ### 架构演进可行性
 
@@ -109,7 +109,12 @@
 
 ## 验证边界
 
-### 当前验证（2026-11-12）
+### 当前验证（2026-12-13）
+
+- **完整验证（2026-12-13，Windows x64，SDK 10.0.404）**：全部 19 项审查发现修复后运行 `pwsh ./verify.ps1`，退出码 0；本地化契约扫描通过；Debug／Release 构建均零警告、零错误；Unit 3062 项（3041 通过／21 项平台或权限跳过／0 失败），Headless 548 项全部通过，Release 资源契约（`ResxResourceContractTests`）8 项全部通过。手写 C# 行覆盖率 89.02%（23799/26733）、分支覆盖率下限 82.55%（8323/10082），棘轮已收紧至 0.8880／0.8235（余量 +0.22pp／+0.20pp）。独立 `Cafe.Launcher.Updater` Release 构建零警告、零错误；验证引入的 `packages.lock.json` RID 段副作用已还原。
+- **本轮修复范围（2026-12-13）**：修复 2 High、12 Medium、5 Low 共 19 项并附回归测试与契约守卫——`DownloadSession` 冷快照提交携带已解析 `GameConfigResponse`（及检查点清理改用 `FileCleanup.TryDelete`）、`RemoteImageStore` 缓存键白名单与目录包含二次断言、`ManifestValidationService`／`GameRuntime` 取消透传、`LauncherDataRootMigration.CopyDirectory` 保留符号链接、`ProxySettingsService` 畸形代理 URL 降级、`GameSessionMonitor` 释放防重启轮询、`ShellRefreshCoordinator` 追踪全部在途 after-load 任务及 `ShellLifecycle` 一次性启动更新检查、`GameOperationJourney` 卸载预检忙态锁与确认前并发门禁、`SetupWizardViewModel` 落盘异常路由到 `IErrorHandlingService`、`ResourcePanelService` 显式 JSON `null` 分组容错、设置向导 Step 4/5 选项折行与协议复选框 `setting-checkbox` 样式、公告/向导/卸载文本 WCAG AA 对比度令牌对齐、三处水平 `StackPanel` 改 `Grid` 折行、简中/日文三处动态效果术语对齐、`UiStyleContractTests.Tokens` 补全 `Views/Styles/*.axaml` 扫描、`AssemblySplitContractTests` 修正 Core 负向工程名断言、`release.yml` `video-runtime-macos` 补齐 `env:`、`ShellSelfUpdateFlowTests` 更名并改用 `TestWait.UntilAsync`、`coverage.ps1` 棘轮收紧。
+
+### 前次验证（2026-11-12）
 
 - **完整验证（2026-11-12，Windows x64，SDK 10.0.403）**：第三批 Low 修复后运行 `pwsh ./verify.ps1`，退出码 0；本地化契约扫描通过；Debug／Release 构建均零警告、零错误；Unit 2866 项（2850 通过／16 项平台或原生运行库跳过／0 失败），Headless 600 项全部通过，Release 资源契约（`ResxResourceContractTests`）8 项全部通过。手写 C# 行覆盖率 87.59%（21801/24889）、分支覆盖率 92.66%（4180/4511），相对 0.8720／0.9240 棘轮基线的余量分别为 +0.39pp／+0.26pp；未降低阈值。验证引入的 `packages.lock.json` RID 段副作用已还原，仓库当前锁文件干净。
 - **第一批修复范围**：关闭 16 项已登记发现并各带回归用例，未修改阈值或增加休眠——`AUD-UPD-001`（自更新包名净化）、`AUD-SET-001`（settings.json 结构容错与坏文件备份）、`AUD-ARCH-019`（启动续体跟踪与关闭令牌生命周期）、`AUD-PERF-010`（跨进程监听器非阻塞停止）、`AUD-PERF-011`（会话看护异步限时扫描）、`AUD-DL-001`（本地 IO 失败移出网络重试域）、`AUD-DL-002`（`200-after-Range` 进度归零）、`AUD-NET-001`（确定性失败不再重试）、`AUD-LOG-001`（日志轮转后重开）、`AUD-LOG-002`（日志 title 契约覆盖插值字符串）、`AUD-UI-004`（资源面板可取消）、`AUD-GAME-002`（快捷方式稳定名）、`AUD-LNX-002`（Unix 卷选择）、`AUD-CI-001`（CI 构建 installer）、`AUD-CI-002`（覆盖率棘轮对齐）、`AUD-RES-001`（以「2xx 即成功，dashboard 依赖 `response.ok`」的协议契约关闭）。

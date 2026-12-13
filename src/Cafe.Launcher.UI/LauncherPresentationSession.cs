@@ -20,13 +20,13 @@ namespace Cafe.Launcher.UI;
 
 /// <summary>
 /// 表现层的生命周期门面，也是宿主进入表现层的唯一入口。窗口、窗口 ViewModel 与托盘都由本类
-/// 自己组装（协作者经构造函数注入，见 <c>AddLauncherPresentation</c> 的登记工厂）；宿主只处理
-/// 它才知道的事——应用生命周期、进程间转发信号、崩溃窗口替换与关闭延迟。
+/// 自己组装（协作者经构造函数注入，见 <c>AddLauncherPresentationServices</c> 的登记入口）；宿主只处理
+/// 它才知道的事——应用生命周期、进程间转发信号、隔离崩溃上报与关闭延迟。
 /// </summary>
 /// <remarks>
 /// 构造函数是 <c>internal</c>：协作者里既有表现层内部类型，也只有 UI 程序集的登记入口能拼装本类。
-/// 逆序依赖：本类由 <c>AddLauncherPresentation</c> 登记，容器因此在本类之后释放它依赖的表现层
-/// 服务；<see cref="Dispose"/> 只负责它自己构造的窗口与托盘。
+/// 逆序依赖：本类由 <c>AddLauncherPresentationServices</c> 登记，容器按解析逆序在本类之后释放它依赖的
+/// 表现层服务；<see cref="Dispose"/> 只负责它自己构造的窗口与托盘。
 /// </remarks>
 public sealed class LauncherPresentationSession : IDisposable
 {

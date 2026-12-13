@@ -180,6 +180,7 @@ internal sealed class DownloadSession : IDisposable
     /// <summary>下载计划准备阶段的产物。预检失败或零差异时直接返回终态。</summary>
     private sealed record DownloadPlanPreparation(
         string? GamePath,
+        GameConfigResponse? GameConfig,
         DownloadPlan? Plan,
         CdnConfigResponse? CdnConfig,
         int SpeedLimitBytesPerSec,
@@ -187,7 +188,7 @@ internal sealed class DownloadSession : IDisposable
         GameDownloadResult? TerminalResult)
     {
         public static DownloadPlanPreparation Finish(GameDownloadResult result) =>
-            new(null, null, null, 0, new RunningGameQuery([]), result);
+            new(null, null, null, null, 0, new RunningGameQuery([]), result);
     }
 
     /// <summary>
@@ -353,6 +354,7 @@ internal sealed class DownloadSession : IDisposable
 
         return new DownloadPlanPreparation(
             gamePath,
+            gameConfig,
             downloadPlan,
             cdnConfig,
             speedLimitBytesPerSec,
@@ -448,10 +450,11 @@ internal sealed class DownloadSession : IDisposable
 
             if (failedFiles.Count == 0)
             {
+                var gameConfig = preparation.GameConfig
+                    ?? throw new InvalidOperationException("Game config was resolved during planning.");
                 await CommitInstallationStateAsync(
                     gamePath,
-                    snapshot.Remote.GameConfig
-                        ?? throw new InvalidOperationException("Game config was resolved during planning."),
+                    gameConfig,
                     downloadPlan.ManifestFiles,
                     activeToken).ConfigureAwait(false);
                 progress(GameOperationProgressFactory.CreateProgress(
@@ -460,7 +463,7 @@ internal sealed class DownloadSession : IDisposable
                     100));
                 await diagnostics.MessageAsync(
                     profile.LogCategory,
-                    $"path: {gamePath}{Environment.NewLine}version: {snapshot.Remote.GameConfig?.GameLatestVersion}",
+                    $"path: {gamePath}{Environment.NewLine}version: {gameConfig.GameLatestVersion}",
                     activeToken);
                 return new GameDownloadResult.Completed(profile.Operation, affectedCount);
             }

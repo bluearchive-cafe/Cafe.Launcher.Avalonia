@@ -80,7 +80,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
         </Style>
         <Style Selector="ContentControl.uninstall-step-badge.done TextBlock.uninstall-step-badge-text">
-            <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
             <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
         </Style>
         <!-- 执行中头部 ✕ 只「点了没反应」会像坏掉的控件：置灰并说明原因。
@@ -159,13 +159,13 @@
                             <TextBlock Grid.Column="1" Text="{Binding Operations.Uninstall.CompatibilitySizeText}" Classes="caption"
                                        VerticalAlignment="Top"/>
                         </Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
                             <materialIcons:MaterialIcon Kind="AlertOutline" Classes="uninstall-inline-icon danger"
                                                         Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
                                                         VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding Shell.I18n[uninstallIrreversible]}" Classes="caption" TextWrapping="Wrap"
-                                       Foreground="{StaticResource Launcher.Color.Danger}" VerticalAlignment="Center"/>
-                        </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[uninstallIrreversible]}" Classes="caption" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Launcher.Color.Danger.OnSoft}" VerticalAlignment="Center"/>
+                        </Grid>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding Operations.Uninstall.IsExecuting}" Spacing="{StaticResource Launcher.Spacing.Lg}">
                         <Grid ColumnDefinitions="*,Auto">
@@ -225,13 +225,13 @@
                                            Classes.active="{Binding Operations.Uninstall.IsCleanupActive}"/>
                             </Grid>
                         </Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
                             <materialIcons:MaterialIcon Kind="InformationOutline" Classes="uninstall-inline-icon"
                                                         Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
                                                         VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding Shell.I18n[uninstallKeepRunning]}" Classes="caption" TextWrapping="Wrap"
+                            <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[uninstallKeepRunning]}" Classes="caption" TextWrapping="Wrap"
                                        VerticalAlignment="Center"/>
-                        </StackPanel>
+                        </Grid>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding Operations.Uninstall.IsResult}" Spacing="{StaticResource Launcher.Spacing.Lg}">
                         <SelectableTextBlock Text="{Binding Operations.Uninstall.ResultMessage}" TextWrapping="Wrap"

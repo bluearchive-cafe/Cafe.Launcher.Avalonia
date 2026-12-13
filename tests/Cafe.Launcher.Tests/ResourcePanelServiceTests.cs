@@ -245,6 +245,24 @@ public sealed class ResourcePanelServiceTests : IDisposable
             () => service.SaveManualUidAsync("bad-uid"));
     }
 
+    [Fact]
+    public async Task LoadAsync_WhenStatusContainsNullGroups_DegradesToPlaceholders()
+    {
+        var transport = new StubRemoteHttpTransport(uri =>
+            uri.AbsolutePath.Contains("/status/list", StringComparison.Ordinal)
+                ? """{"text":null,"voice":null,"media":{"official":{"version":"1.2"},"localized":{"version":"1.2"}}}"""
+                : """{"text":"cn","voice":"jp","media":"cn"}""");
+        var service = await CreateServiceAsync(transport);
+
+        var result = await service.LoadDataAsync("TESTUID1");
+
+        Assert.Equal(3, result.Count);
+        Assert.Equal("--", result[0].OfficialVersion);
+        Assert.Equal("--", result[0].LocalizedVersion);
+        Assert.Equal("--", result[1].OfficialVersion);
+        Assert.Equal("1.2", result[2].OfficialVersion);
+    }
+
     private async Task<ResourcePanelService> CreateServiceAsync(
         StubRemoteHttpTransport transport,
         string? cookieUid = null,

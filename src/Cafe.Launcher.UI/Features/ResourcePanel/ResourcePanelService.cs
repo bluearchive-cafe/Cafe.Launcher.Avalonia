@@ -116,11 +116,11 @@ internal sealed class ResourcePanelService
     // ── Private mapping helpers ──────────────────────────────────────────
 
     private static ResourcePanelItemData MapItem(
-        ResourcePanelStatusGroup statusGroup,
+        ResourcePanelStatusGroup? statusGroup,
         string? configMode)
     {
-        var officialVersion = statusGroup.Official?.Version;
-        var localizedVersion = statusGroup.Localized?.Version;
+        var officialVersion = statusGroup?.Official?.Version;
+        var localizedVersion = statusGroup?.Localized?.Version;
         var officialDisplay = string.IsNullOrWhiteSpace(officialVersion) ? "--" : officialVersion;
         var localizedDisplay = string.IsNullOrWhiteSpace(localizedVersion) ? "--" : localizedVersion;
 

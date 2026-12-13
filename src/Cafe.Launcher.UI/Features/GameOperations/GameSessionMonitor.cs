@@ -41,12 +41,14 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     private readonly ILauncherDiagnostics? diagnostics;
     private readonly TimeSpan scanTimeout;
     private readonly object gate = new();
+    private readonly CancellationTokenSource disposeCancellation = new();
 
     private CancellationTokenSource? watchCancellation;
     private GameSessionState state = GameSessionState.Idle;
     private GameSessionState lastRaisedState = GameSessionState.Idle;
     private long sessionVersion;
     private bool isTerminating;
+    private bool disposed;
     private GameLaunchExitInfo? lastSessionExit;
     private RunningGameQuery sessionQuery = new([]);
 
@@ -148,6 +150,11 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
 
         lock (gate)
         {
+            if (disposed)
+            {
+                return;
+            }
+
             CancelWatchLocked();
             // 通知基准回到「本会话开始前」：上一局的终态不算本局已通知。
             lastRaisedState = state;
@@ -250,10 +257,19 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     {
         lock (gate)
         {
+            if (disposed)
+            {
+                return;
+            }
+
+            disposed = true;
+            sessionVersion++;
             CancelWatchLocked();
         }
 
         gameProcessTracker.TrackedProcessExited -= OnTrackedProcessExited;
+        disposeCancellation.Cancel();
+        disposeCancellation.Dispose();
     }
 
     /// <summary>
@@ -392,11 +408,12 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
         RunningGameQuery query;
         var exit = gameProcessTracker.LastExit;
         GameSessionState current;
+        CancellationToken disposeToken;
         lock (gate)
         {
-            if (isTerminating)
+            if (disposed || isTerminating)
             {
-                // 用户主动终止进行中：不把强杀导致的宿主退出误判为 StartFailed，等待 EndTermination 收口。
+                // 用户主动终止进行中或对象已释放：不把强杀导致的宿主退出误判为 StartFailed，也不在释放后启动扫描。
                 return;
             }
 
@@ -408,6 +425,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
                 return;
             }
 
+            disposeToken = disposeCancellation.Token;
             CancelWatchLocked();
             if (current == GameSessionState.Starting)
             {
@@ -420,7 +438,7 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
 
         if (current == GameSessionState.Running)
         {
-            _ = ConfirmExitAfterHostExitAsync(version, query, exit);
+            _ = ConfirmExitAfterHostExitAsync(version, query, exit, disposeToken);
             return;
         }
 
@@ -432,13 +450,17 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
     /// 参数里的另一个可执行文件，家族判据正是为它存在的（ADR-032）。还看得见就维持
     /// 运行中，看不见才报已退出；此后无句柄可订阅，「游戏是否在跑」由各闸门回答。
     /// </summary>
-    private async Task ConfirmExitAfterHostExitAsync(long version, RunningGameQuery query, GameLaunchExitInfo? exit)
+    private async Task ConfirmExitAfterHostExitAsync(
+        long version,
+        RunningGameQuery query,
+        GameLaunchExitInfo? exit,
+        CancellationToken disposeToken)
     {
         IReadOnlyList<string> running = [];
         var scanFailed = false;
         try
         {
-            var scan = await ScanAsync(query, CancellationToken.None).ConfigureAwait(false);
+            var scan = await ScanAsync(query, disposeToken).ConfigureAwait(false);
             if (scan is null)
             {
                 // 限时到了仍没有答案：与枚举失败同一取舍——不能据此结束会话。
@@ -449,6 +471,10 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
                 running = scan;
             }
         }
+        catch (OperationCanceledException) when (disposeToken.IsCancellationRequested)
+        {
+            return;
+        }
         catch (Exception)
         {
             // 宿主已退出不意味着游戏家族退出；未知状态留给后续成功扫描确认。
@@ -458,8 +484,8 @@ internal sealed class GameSessionMonitor : IGameSessionMonitor, IDisposable
         var familyStillVisible = ContainsFamilyMember(running, query.KnownExeNames);
         lock (gate)
         {
-            // 期间重新 BeginSession（version 变了）或已被带离 Running：这次核实过时，弃用。
-            if (version != sessionVersion || state != GameSessionState.Running)
+            // 已释放、期间重新 BeginSession（version 变了）或已被带离 Running：这次核实过时，弃用。
+            if (disposed || version != sessionVersion || state != GameSessionState.Running)
             {
                 return;
             }

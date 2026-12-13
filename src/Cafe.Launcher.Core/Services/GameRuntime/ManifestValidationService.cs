@@ -45,6 +45,10 @@ internal sealed class ManifestValidationService
                     version, basis, patchUrlGroup, cancellationToken).ConfigureAwait(false);
                 return ValidateFiles(gamePath, remoteManifest.File);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception exception)
                 when (exception is InvalidOperationException
                     or HttpRequestException
@@ -71,7 +75,7 @@ internal sealed class ManifestValidationService
             return new ManifestValidationResult(ManifestValidationStatus.LocalManifestUnreadable, localGame.ManifestPath);
         }
 
-        return await Task.Run(() => ValidateFiles(gamePath, localGame.Manifest.Files)).ConfigureAwait(false);
+        return await Task.Run(() => ValidateFiles(gamePath, localGame.Manifest.Files), cancellationToken).ConfigureAwait(false);
     }
 
     private static ManifestValidationResult ValidateFiles(string gamePath, IReadOnlyList<ManifestFile> files)

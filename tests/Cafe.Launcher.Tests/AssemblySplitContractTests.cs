@@ -136,7 +136,8 @@ public sealed class AssemblySplitContractTests
         Assert.Contains(coreRefs, r => r.EndsWith("Cafe.Launcher.Updater.Core\\Cafe.Launcher.Updater.Core.csproj", StringComparison.Ordinal));
         Assert.Contains(uiRefs, r => r.EndsWith("Cafe.Launcher.Core\\Cafe.Launcher.Core.csproj", StringComparison.Ordinal));
         Assert.Contains(hostRefs, r => r.EndsWith("Cafe.Launcher.UI\\Cafe.Launcher.UI.csproj", StringComparison.Ordinal));
-        Assert.DoesNotContain(coreRefs, r => r.Contains("Avalonia.UI", StringComparison.Ordinal));
+        Assert.DoesNotContain(coreRefs, r => r.EndsWith("Cafe.Launcher.UI.csproj", StringComparison.Ordinal));
+        Assert.DoesNotContain(coreRefs, r => r.EndsWith("Cafe.Launcher.csproj", StringComparison.Ordinal));
         Assert.DoesNotContain(uiRefs, r => r.EndsWith("Cafe.Launcher.csproj", StringComparison.Ordinal));
     }
 

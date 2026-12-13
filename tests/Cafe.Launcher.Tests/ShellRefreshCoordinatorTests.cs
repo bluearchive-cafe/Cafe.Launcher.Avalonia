@@ -165,6 +165,27 @@ public sealed class ShellRefreshCoordinatorTests
     }
 
     [Fact]
+    public async Task WaitForShutdownWorkAsync_WhenMultipleRefreshesSpawnAfterLoadWork_AwaitsAllInFlightTasks()
+    {
+        var first = CreateSignal();
+        var second = CreateSignal();
+        var call = 0;
+        using var coordinator = new ShellRefreshCoordinator(
+            _ => Task.FromResult(true),
+            (_, _) => Task.FromResult(++call == 1 ? first.Task : second.Task));
+
+        await coordinator.RefreshAsync(resumePersistedDownload: false);
+        await coordinator.RefreshAsync(resumePersistedDownload: false);
+
+        var shutdownWait = coordinator.WaitForShutdownWorkAsync(coordinator.BeginShutdown());
+        second.TrySetResult();
+        await TestWait.HoldsForAsync(TestWait.PollInterval * 3, () => !shutdownWait.IsCompleted, "首个 after-load 任务未结束前关窗等待不得提前完成");
+
+        first.TrySetResult();
+        await shutdownWait.WaitAsync(WaitTimeout);
+    }
+
+    [Fact]
     public async Task RefreshAsync_AfterDispose_CompletesWithoutRunningWork()
     {
         int loadCalls = 0;
