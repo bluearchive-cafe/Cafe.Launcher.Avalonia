@@ -55,12 +55,6 @@
           "Microsoft.IO.RecyclableMemoryStream": "3.0.1"
         }
       },
-      "CommunityToolkit.Mvvm": {
-        "type": "Direct",
-        "requested": "[8.4.2, )",
-        "resolved": "8.4.2",
-        "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
-      },
       "MarkView.Avalonia": {
         "type": "Direct",
         "requested": "[12.5.0, )",
@@ -89,36 +83,6 @@
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
         }
-      },
-      "Serilog": {
-        "type": "Direct",
-        "requested": "[4.4.2, )",
-        "resolved": "4.4.2",
-        "contentHash": "EHiwlKBDv4JwehMjA9PAFyWVLAuWaxQIwj22mDsBuNC4CQlSWNld7G4b/zI945Im/sgcW+IcBzljCGg8D9kkng=="
-      },
-      "Serilog.Sinks.Async": {
-        "type": "Direct",
-        "requested": "[2.2.0, )",
-        "resolved": "2.2.0",
-        "contentHash": "UrpqD3EA/+o958hGde85V5Nxc9O6d7RGwIPkq8Cemd2RNN9I4kB8ZJ9JnyjfLhwenPeA3I4fpCnZIOpaMkSakA==",
-        "dependencies": {
-          "Serilog": "4.4.2"
-        }
-      },
-      "Serilog.Sinks.File": {
-        "type": "Direct",
-        "requested": "[8.0.0, )",
-        "resolved": "8.0.0",
-        "contentHash": "qqLAP6BHLoOLsrwC/zsAFu/D60EyCUNyeYKtXkfF1nP6wVcJIlWRrE8hSZhpjeRrHgpL53lB+BSd1iKgITJ6AA==",
-        "dependencies": {
-          "Serilog": "4.4.2"
-        }
-      },
-      "Shirasagi0012.MaterialColorUtilities": {
-        "type": "Direct",
-        "requested": "[0.2.0, )",
-        "resolved": "0.2.0",
-        "contentHash": "oO7YaaVdViENB0AFT7sCEfdu3SfTht1NfQtMX4zhbT2hftoLzP9o6RLekYeEJA2vuar6TqSyWqAh6YJCw8TM/Q=="
       },
       "Avalonia.Angle.Windows.Natives": {
         "type": "Transitive",
@@ -323,6 +287,42 @@
       },
       "cafe.launcher.updater.core": {
         "type": "Project"
+      },
+      "CommunityToolkit.Mvvm": {
+        "type": "CentralTransitive",
+        "requested": "[8.4.2, )",
+        "resolved": "8.4.2",
+        "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
+      },
+      "Serilog": {
+        "type": "CentralTransitive",
+        "requested": "[4.4.2, )",
+        "resolved": "4.4.2",
+        "contentHash": "EHiwlKBDv4JwehMjA9PAFyWVLAuWaxQIwj22mDsBuNC4CQlSWNld7G4b/zI945Im/sgcW+IcBzljCGg8D9kkng=="
+      },
+      "Serilog.Sinks.Async": {
+        "type": "CentralTransitive",
+        "requested": "[2.2.0, )",
+        "resolved": "2.2.0",
+        "contentHash": "UrpqD3EA/+o958hGde85V5Nxc9O6d7RGwIPkq8Cemd2RNN9I4kB8ZJ9JnyjfLhwenPeA3I4fpCnZIOpaMkSakA==",
+        "dependencies": {
+          "Serilog": "4.4.2"
+        }
+      },
+      "Serilog.Sinks.File": {
+        "type": "CentralTransitive",
+        "requested": "[8.0.0, )",
+        "resolved": "8.0.0",
+        "contentHash": "qqLAP6BHLoOLsrwC/zsAFu/D60EyCUNyeYKtXkfF1nP6wVcJIlWRrE8hSZhpjeRrHgpL53lB+BSd1iKgITJ6AA==",
+        "dependencies": {
+          "Serilog": "4.4.2"
+        }
+      },
+      "Shirasagi0012.MaterialColorUtilities": {
+        "type": "CentralTransitive",
+        "requested": "[0.2.0, )",
+        "resolved": "0.2.0",
+        "contentHash": "oO7YaaVdViENB0AFT7sCEfdu3SfTht1NfQtMX4zhbT2hftoLzP9o6RLekYeEJA2vuar6TqSyWqAh6YJCw8TM/Q=="
       }
     }
   }
