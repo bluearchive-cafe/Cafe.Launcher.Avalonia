@@ -161,18 +161,6 @@ internal sealed class SettingsOptionsViewModel
         }
     }
 
-    public string ResolveLanguageDisplayName(string language) =>
-        Language.FirstOrDefault(option => option.Code == language)?.DisplayName
-        ?? Language.First(option => option.Code == LauncherLanguages.Auto).DisplayName;
-
-    public string ResolveThemeDisplayName(string themeMode) =>
-        themeMode switch
-        {
-            ThemeModes.Light => localizer.T(LocalizationKeys.ThemeLight),
-            ThemeModes.Dark => localizer.T(LocalizationKeys.ThemeDark),
-            _ => localizer.T(LocalizationKeys.ThemeSystem)
-        };
-
     public string ResolveLaunchCheckDisplayName(string launchCheckMode) =>
         launchCheckMode switch
         {

@@ -31,8 +31,7 @@ public static class LauncherPresentationServiceCollectionExtensions
             sp.GetRequiredService<ISavedSettingsWriter>(),
             sp.GetRequiredService<LocalizationService>(),
             sp.GetRequiredService<IErrorHandlingService>(),
-            sp.GetRequiredService<ISystemTrayActions>(),
-            sp.GetRequiredService<LauncherDataRoot>()));
+            sp.GetRequiredService<ISystemTrayActions>()));
         return services;
     }
 }

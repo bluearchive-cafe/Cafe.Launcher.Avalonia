@@ -42,7 +42,6 @@ public sealed class CrashReportTests : IDisposable
     [InlineData(CrashOrigin.AppDomainUnhandledException, "AppDomain.UnhandledException")]
     [InlineData(CrashOrigin.DispatcherUnhandledException, "Dispatcher.UnhandledException")]
     [InlineData(CrashOrigin.DiagnosticsInitialization, "DiagnosticsInitialization")]
-    [InlineData(CrashOrigin.DebugSimulation, "DebugPanel")]
     public void CrashOrigin_ToSourceLabel_UsesStableSnapshotLabels(CrashOrigin origin, string expected) =>
         Assert.Equal(expected, origin.ToSourceLabel());
 
@@ -76,7 +75,7 @@ public sealed class CrashReportTests : IDisposable
     }
 
     [Fact]
-    public void FatalCrashService_HandlesRepeatedFailuresSubscriberIsolationAndBlockedDirectories()
+    public void FatalCrashService_ReportsOnlyFirstFailureAndHandlesBlockedDirectories()
     {
         using var logger = new UnifiedLogger(tempDirectory);
 
@@ -89,16 +88,7 @@ public sealed class CrashReportTests : IDisposable
         Assert.Single(Directory.EnumerateFiles(reportsDir, "*.json"));
         Assert.Contains("second", File.ReadAllText(Assert.Single(Directory.EnumerateFiles(reportsDir, "*.additional.log"))), StringComparison.Ordinal);
 
-        var fatalService = CreateFatalService(logger, out var fatalLauncher);
-        var requested = new List<CrashReport>();
-        fatalService.FatalCrashRequested += requested.Add;
-        fatalService.HandleFatalCrash(CrashOrigin.DebugSimulation, new InvalidOperationException("fatal"));
-        fatalService.HandleFatalCrash(CrashOrigin.DebugSimulation, new InvalidOperationException("duplicate"));
-        Assert.Equal("DebugPanel", Assert.Single(requested).Source);
-        Assert.Empty(fatalLauncher.Paths);
-
         var isolatedService = CreateFatalService(logger, out var isolatedLauncher);
-        isolatedService.FatalCrashRequested += _ => throw new InvalidOperationException("The isolated path must not raise the in-process request.");
         isolatedService.HandleUnhandledCrash(CrashOrigin.DispatcherUnhandledException, new InvalidOperationException("boom"));
         Assert.Single(isolatedLauncher.Paths);
 
@@ -130,13 +120,6 @@ public sealed class CrashReportTests : IDisposable
 
         Assert.Equal(1, Program.RunCrashReporter(() => 0));
         Assert.Equal(1, Program.RunCrashReporter(() => throw new InvalidOperationException("reporter unavailable")));
-
-        foreach (var (requested, expectedCode) in new[] { (true, 1), (false, 0) })
-        {
-            Program.FatalCrashExitRequested = requested;
-            try { Assert.Equal(expectedCode, Program.ResolveSessionExitCode()); }
-            finally { Program.FatalCrashExitRequested = false; }
-        }
 
         Assert.Contains("materialIcons:MaterialIcon", File.ReadAllText(TestRepository.FromPresentationRoot("Views/CrashReportWindow.axaml")), StringComparison.Ordinal);
         Assert.Contains("materialIcons:MaterialIconStyles", File.ReadAllText(TestRepository.FromHostRoot("CrashReportApp.axaml")), StringComparison.Ordinal);

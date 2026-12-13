@@ -27,20 +27,16 @@ public static class LauncherPresentationServiceRegistrations
 {
     /// <summary>
     /// 登记表现层服务。调用顺序：宿主先 <c>AddLauncherCore</c>（Core 服务先入容器，
-    /// 逆序释放时 UI 先析构），再登记宿主自有服务（如崩溃报告进程拉起器），最后调用本方法。
+    /// 逆序释放时 UI 先析构），再调用本方法。
     /// </summary>
     /// <param name="launcherDataRoot">组合根解析一次的数据根。</param>
     /// <param name="buildIdentity">宿主注入的构建标识（版本/提交/构建时间/配置）。</param>
     /// <param name="existingLogger">pre-DI 阶段建立的日志器：整进程共用同一条 Serilog 管道。</param>
-    /// <param name="existingFatalCrashService">pre-DI 阶段的致命崩溃服务（测试与辅助宿主可传入）。</param>
-    /// <param name="showHiddenSettings">是否显示隐藏设置分区（宿主解析命令行后传入）。</param>
     public static IServiceCollection AddLauncherPresentationServices(
         this IServiceCollection services,
         LauncherDataRoot launcherDataRoot,
         LauncherBuildIdentity buildIdentity,
-        UnifiedLogger? existingLogger = null,
-        IFatalCrashService? existingFatalCrashService = null,
-        bool showHiddenSettings = false)
+        UnifiedLogger? existingLogger = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(launcherDataRoot);
@@ -69,14 +65,6 @@ public static class LauncherPresentationServiceRegistrations
             CrashReportStore.DefaultFallbackDirectory,
             buildIdentity));
         services.AddSingleton<ICrashReportLocator>(sp => sp.GetRequiredService<CrashReportStore>());
-        if (existingFatalCrashService is not null)
-        {
-            services.AddSingleton(existingFatalCrashService);
-        }
-        else
-        {
-            services.AddSingleton<IFatalCrashService, FatalCrashService>();
-        }
         services.AddSingleton<SetupWizardViewModel>();
         services.AddSingleton<ResourcePanelService>();
 
@@ -96,7 +84,6 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<ISavedSettingsWriter>(),
             sp.GetRequiredService<GameCompatibilityPaths>(),
             sp.GetRequiredService<ILauncherDiagnostics>()));
-        services.AddSingleton(new PresentationOptions(showHiddenSettings));
         services.AddSingleton<SettingsEditor>();
         // 设置草稿所有者：Core 的写入协调器只认这个窄接缝，不认识 SettingsEditor 本身
         // （UI 线程编排留在编辑器里）。
@@ -104,12 +91,7 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton<SettingsOptionsViewModel>();
         // 主题应用器登记在设置外观 VM 之前：容器按登记逆序释放，它的退订要晚于消费它的 VM。
         services.AddSingleton<ThemeApplier>();
-        services.AddSingleton(sp => new SettingsAppearanceViewModel(
-            sp.GetRequiredService<SettingsEditor>(),
-            sp.GetRequiredService<ThemeApplier>(),
-            sp.GetRequiredService<ILauncherDiagnostics>(),
-            showHiddenSettings,
-            sp.GetRequiredService<SettingsOptionsViewModel>()));
+        services.AddSingleton<SettingsAppearanceViewModel>();
         // 会话看护订阅进程跟踪器的退出事件：登记在跟踪器之后，容器逆序释放时看护先于
         // 跟踪器析构，退订不会落在已释放的订阅源上。诊断缝用来记录扫描超时（AUD-PERF-011）。
         services.AddSingleton<IGameSessionMonitor>(sp => new GameSessionMonitor(
@@ -170,7 +152,6 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<DialogsViewModel>(),
             sp.GetRequiredService<IErrorHandlingService>(),
             sp.GetRequiredService<PresentationEnvironment>().DelayBeforeWindowActionAsync));
-        services.AddSingleton<DebugViewModel>();
         services.AddSingleton<IGameOperationActivity>(sp =>
             sp.GetRequiredService<GameOperationsViewModel>());
         services.AddSingleton(sp => new ToastHostViewModel(
@@ -187,7 +168,6 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<RemoteContentViewModel>(),
             sp.GetRequiredService<DialogsViewModel>(),
             sp.GetRequiredService<IGameOperationActivity>(),
-            sp.GetRequiredService<DebugViewModel>(),
             sp.GetRequiredService<PresentationEnvironment>().OpenExternalUrl,
             sp.GetRequiredService<PresentationEnvironment>().OpenDirectory));
         services.AddSingleton<ModalHostViewModel>();

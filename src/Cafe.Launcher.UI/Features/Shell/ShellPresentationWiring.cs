@@ -60,7 +60,6 @@ internal sealed class ShellPresentationWiring : IDisposable
         var settings = family.Settings;
         var dialogs = family.Dialogs;
         var operations = family.Operations;
-        var debug = family.Debug;
 
         Attach(
             () => settings.Appearance.GetBackgroundBitmapAsync = family.Background.GetBackgroundBitmapAsync,
@@ -123,18 +122,6 @@ internal sealed class ShellPresentationWiring : IDisposable
             () => dialogs.ErrorViewLogRequested += OpenLogViewer,
             () => dialogs.ErrorViewLogRequested -= OpenLogViewer);
 
-        Attach(
-            () => debug.RefreshRequested += actions.RefreshFromDebugAsync,
-            () => debug.RefreshRequested -= actions.RefreshFromDebugAsync);
-        Attach(
-            () => debug.ResetSettingsRequested += actions.ResetSettingsToDefaultsAsync,
-            () => debug.ResetSettingsRequested -= actions.ResetSettingsToDefaultsAsync);
-        Attach(
-            () => debug.ResetSettingsConfirmationRequested += dialogs.DebugResetConfirm.Show,
-            () => debug.ResetSettingsConfirmationRequested -= dialogs.DebugResetConfirm.Show);
-        Attach(
-            () => dialogs.DebugResetConfirm.Confirmed += debug.ConfirmResetSettingsAsync,
-            () => dialogs.DebugResetConfirm.Confirmed -= debug.ConfirmResetSettingsAsync);
         Attach(
             () => dialogs.SettingsResetConfirm.Confirmed += actions.ResetSettingsFromSettingsPageAsync,
             () => dialogs.SettingsResetConfirm.Confirmed -= actions.ResetSettingsFromSettingsPageAsync);
@@ -204,7 +191,7 @@ internal sealed class ShellPresentationWiring : IDisposable
         // Navigation closes ordinary overlays through their own commands. A draft confirmation,
         // executing uninstall or other decision remains in place until the user handles it.
         while (family.ModalHost.Top is { } top && top.Kind is ModalKind.Settings or ModalKind.ResourcePanel
-            or ModalKind.LogViewer or ModalKind.LogExport or ModalKind.Debug or ModalKind.DesignGallery)
+            or ModalKind.LogViewer or ModalKind.LogExport)
         {
             if (!modalRegistrar.TryDispatchEscape(top.Kind) || ReferenceEquals(top, family.ModalHost.Top)) break;
         }

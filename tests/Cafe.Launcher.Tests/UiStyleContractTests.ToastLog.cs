@@ -136,12 +136,9 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void ToastAndDebugOverlay_NewMeasurements_UseLauncherTokens()
+    public void ToastOverlay_NewMeasurements_UseLauncherTokens()
     {
-        var debugOverlay = File.ReadAllText(TestRepository.FromPresentationRoot("Views/MainWindowDebugOverlay.axaml"));
         var toastStyles = File.ReadAllText(TestRepository.FromPresentationRoot("Views/Styles/Toast.axaml"));
-        foreach (var raw in new[] { "Width=\"720\"", "Height=\"540\"", "MaxWidth=\"300\"", "MinWidth=\"110\"", "MaxHeight=\"160\"" })
-            Assert.DoesNotContain(raw, debugOverlay, StringComparison.Ordinal);
         Assert.DoesNotContain("MinHeight\" Value=\"30\"", toastStyles, StringComparison.Ordinal);
         Assert.DoesNotContain("Padding\" Value=\"12,8\"", toastStyles, StringComparison.Ordinal);
     }
@@ -192,12 +189,4 @@ public sealed partial class UiStyleContractTests
             ("MaxWidth", "{StaticResource Launcher.Component.Toast.Width}"));
     }
 
-    [Fact]
-    public void DebugPanel_ProvidesLocalizedActionToastEntry()
-    {
-        var button = LoadPresentationXaml("Views/MainWindowDebugOverlay.axaml").Descendants()
-            .Single(e => e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding Debug.TestActionToastCommand}");
-        AssertAttributes(button, ("AutomationProperties.Name", "{Binding Shell.I18n[debugTestActionToast]}"));
-        AssertAttributes(FindSingle(button, "TextBlock"), ("Text", "{Binding Shell.I18n[debugTestActionToast]}"));
-    }
 }

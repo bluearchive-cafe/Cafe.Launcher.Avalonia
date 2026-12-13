@@ -135,8 +135,6 @@ public sealed class ModalHostViewModelTests
         [ModalKind.ResourcePanel] = nameof(ModalHostViewModel.IsResourcePanelInteractive),
         [ModalKind.LogViewer] = nameof(ModalHostViewModel.IsLogViewerInteractive),
         [ModalKind.LogExport] = nameof(ModalHostViewModel.IsLogExportInteractive),
-        [ModalKind.Debug] = nameof(ModalHostViewModel.IsDebugInteractive),
-        [ModalKind.DesignGallery] = nameof(ModalHostViewModel.IsDesignGalleryInteractive),
         [ModalKind.SetupWizard] = nameof(ModalHostViewModel.IsSetupWizardInteractive),
     };
 
@@ -181,7 +179,6 @@ public sealed class ModalHostViewModelTests
 
     private static readonly IReadOnlyCollection<ModalKind> DialogKinds =
     [
-        ModalKind.DebugResetConfirmation,
         ModalKind.Notice,
         ModalKind.Update,
         ModalKind.Error,

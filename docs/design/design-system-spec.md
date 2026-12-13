@@ -78,7 +78,7 @@
 | Headline | 19 / 18 | SemiBold | Basic 对话框标题（19）、分类/设置窗口标题（18） |
 | Title | 17 / 16 | SemiBold | Panel 对话框标题（17）、`titlebar-brand`（16） |
 | Body | 15 / 14 / 13 | Normal/SemiBold | 进度标题（15）、正文/设置行标题（14）、说明（13） |
-| Label | 12（两个兼容角色键） | Normal/SemiBold | 状态 chip、卸载步骤编号、设计画廊列标题 |
+| Label | 12（两个兼容角色键） | Normal/SemiBold | 状态 chip、卸载步骤编号 |
 
 - 字体栈：`Noto Sans`（若系统可用/安装）→ `Segoe UI` → `Microsoft YaHei`（CJK 回退）→ `sans-serif`；等宽 `Consolas`。沿用 `Shell.FontFamily` 机制；**不内嵌字体文件**（Q14-a）。
 - 保留现有 10 个 `Typography.FontSize.*` 角色键；2026-10-24 将 `Label.Sm` 从 11 提至 12（与 `Label.Md` 同值，以兼容既有引用），范围为 12–22。普通设置页以 13/14/18 三档为主，优先使用字重与间距建立层级。
@@ -146,8 +146,8 @@
 ### 3.5 新组件、状态矩阵与批次
 
 - 新组件（Select、Chip、分页、滑块等）以 **ControlTheme + 新命名** 落地，token 走 `Launcher.Component.*`。
-- **状态矩阵**（画廊展示 + 走查清单共用）：normal / hover / pressed / disabled / focus-visible / invalid × 各组件；状态层按 `StateLayer.*` 不透明度。
-- **P2 组件执行决策**（详见 ADR）：四型历史规格 = ADR-004；当前跨功能基准 = ADR-050；批次 A→B→C = ADR-008；画廊矩阵范围 3×6 = ADR-007；状态层 Opacity 8/12/16/24% 见 `Launcher.StateLayer.*`。
+- **状态矩阵**（见走查清单）：normal / hover / pressed / disabled / focus-visible / invalid × 各组件；状态层按 `StateLayer.*` 不透明度。
+- **P2 组件执行决策**（详见 ADR）：四型历史规格 = ADR-004；当前跨功能基准 = ADR-050；批次 A→B→C = ADR-008；状态层 Opacity 8/12/16/24% 见 `Launcher.StateLayer.*`。
 
 ### 3.6 例外
 
@@ -183,7 +183,7 @@
 
 - **重设计蓝图（P3 表面执行；[ADR-013](adr/ADR-013-设置页重设计方向.md) + M3 审核定稿）**：标题栏拆分（「设置」并入导航列顶部 header；关闭 ✕ 并入内容区标题行右端）；导航列 = SecondaryContainer 激活填充 + leading icon（Material Symbols）+ 标签，无指示条；内容区 = 变体 B 纯列表 + 组间空档 + 行间 1 DIP 分隔线（以 `Color.Card.Border` 为分隔色）；覆盖层由 `DialogSurface` 统一承载 16 DIP 圆角 + 克制的双层 `Elevation.Shadow.Dialog` + `Dialog.Background`（Q13 表面中性；种子跟随时由 scheme neutral 覆盖，见 §2.4）；控件统一 `Field` 形态。**修正清单（随 P2/P3 落地）**：`Field.Border` 双档对比度（浅 `#8290A5`/深 `#7B89A0`，≥3:1）、hairline inset 规则、抽屉 leading icons。
 - **信息密度与几何（2026-10-24）**：
-  - 设置页保留分类标题和有实际分类价值的组标题；移除复述分类内容的副标题，以及语言、关闭行为、启动后行为、记住窗口位置/大小、主题和壁纸适配方式的重复行说明。下载源、启动校验、网络、风险和恢复说明保留；卸载范围细节使用可换行 caption，避免分类副标题样式移除后丢失换行；未删除任何资源键或设置项。
+  - 设置页保留分类标题和有实际分类价值的组标题；移除复述分类内容的副标题，以及语言、关闭行为、启动后行为、记住窗口位置/大小、主题和壁纸适配方式的重复行说明。下载源、启动校验、网络、风险和恢复说明保留；卸载范围细节使用可换行 caption，避免分类副标题样式移除后丢失换行。
   - 设置页两侧标题区统一采用 16 DIP 顶部内缩，标题槽最小高度复用关闭按钮的 36 DIP 命中区；「设置」、当前分类标题与关闭按钮按同一条水平中心线对齐，文字放大时标题槽自然增高。
   - `SettingRow` 最小行高 52 DIP，说明换行时自然增高；无说明不预留行。横排文案块与操作相对整行垂直居中，剩余高度上下平分，文案块保留上下 8 DIP 内缩。横排说明区目标最小宽度复用 220 DIP 控件宽度令牌，间距 12 DIP；容纳不了当前操作时改为竖排，不重建控件。竖排操作区底部复用 `Launcher.Component.Settings.Row.Content.Padding` 令牌的 8 DIP 内缩，与下一行分隔线保持间距；恢复横排时清除该内缩，保持原有行高与居中。仍由各页滚动区承载长内容。保存/取消按钮共享 40 DIP 最小高度，基类 filled 按钮也使用最小高度，避免继承的固定高度造成底栏按钮不齐。
   - 设置行分隔线和卡片描边遵循 [§2.6 描边、分隔线与像素对齐](#描边分隔线与像素对齐)。
@@ -290,12 +290,9 @@
 - **动效**：保留 System 默认值、完整动效与降动效语义，以及可中断的向导步骤过渡。
 - **内容自适应**：共享设置行按操作实际宽度为说明预留空间，不足时改为上下排列，保持控件实例/焦点/选中值；空说明折叠，提示文本为空或被 `IsHintVisible` 关闭时同样折叠（设置提示无需再显式开启）。对话框文本按钮使用 `MinHeight`，设置操作组、统一操作面板、安装准备对话框和任务悬浮卡片的元数据可换行。无头测试覆盖四语言、1300×754 / 1024×640、亮暗主题与 100%/125%/150% 文字放大。测试直接放大控件文字，不等价于 OS 文字大小偏好已自动接线，也不覆盖物理 DPI 的全部渲染差异。
 
-## 8. 设计画廊（Q11）
+## 8. 组件状态走查（Q11）
 
-- 位置：Debug 构建 `IsDebugFeaturesEnabled` 可见（与现有调试面板同门），`Views/` 新增 `DesignGalleryOverlay.axaml`。
-- **M4 状态（已实现）**：`Views/DesignGalleryOverlay.axaml` + `ViewModels/DesignGalleryViewModel.cs`（Debug 面板「打开设计画廊」按钮进入，`dialog-overlay` 层，ZIndex 200，关闭同调试面板）；数据源 = 运行时枚举 `/Application.Resources` 根字典和 Light/Dark `ThemeDictionaries` 中全部 `Launcher.*` 键 + `DesignTokenGrouping` 按 §2.2 十二家族分组（键段解析，零漂移；无法归类的键进「Other」），显示当前主题变体值（`TryGetResource` 当前变体）；色板 swatch + 键名 + 值文本；本地化标题/分组名（4 语言，`designGroup*` 键族）；`UiStyleContractTests` 已将画廊纳入 ViewFiles 规则扫描。**P2 扩展（已实现）**：组件状态矩阵 = 四型按钮（filled/outlined/text/error-filled）/ 卡片（Toast 卡）/ 设置行 × 6 态（normal/hover/pressed/disabled/focus-visible/invalid；invalid 仅设置行/输入类，按钮与卡片以空占位表达——ADR-007），状态列/行标签 4 语言（`designMatrix*`/`designState*` 键族）；矩阵同时是走查清单实物载体（见 `docs/design/design-walkthrough-checklist.md`）。底栏双原型对比区随 Q18 重新裁决再定。
-- 内容：P1 = token 总表（按 §2.2 家族分组：色板 swatch、字阶、间距/圆角/动效表）；P2 = 组件状态矩阵（3 组件 × 6 态，ADR-007）与底栏双原型对比区（Q18 仲裁）；组件状态矩阵同时是走查清单的实物载体。
-- 画廊文案走本地化契约（resx 4 语言）。
+按[走查清单](design-walkthrough-checklist.md)在实际界面验证组件状态。令牌和无障碍约束由契约测试覆盖。内置画廊已按 [ADR-062](adr/ADR-062-启动器仅保留隔离崩溃报告.md)移除。
 
 ## 9. 验收与流程（Q10）
 
@@ -309,7 +306,6 @@
 - OS 独立文字大小偏好的自动接线与全应用文字缩放矩阵；共享设置行和文本按钮的自适应及设置页 125–150% 文字放大验证已落地（§7），不再整体搁置。
 - Windows 高对比度主题变体（§5 已记录边界，接受风险 `AUD-UI-001`）。
 - 诊断/日志的视觉重设计（仅 token 兼容；资源面板已由 [ADR-041](adr/ADR-041-资源面板MD3结构级重设计.md) 完成）。
-- 独立“画廊预览窗口”（Q11-c 叠加项，暂不启用）。
 - 对外部设计工具（Figma 等）的同步链路。
 - 若 spike 判定 NuGet 包不可用 → **回退方案**：vendor `Shirasagi0012` 裁剪核心（Apache-2.0，砍 quantize/Score，HCT+palette+scheme+dynamic ≈4–5k 行，2–4 人日），已调研备档；同谱系 `MaterialColorUtilities`（albi005）源码仅作交叉参考，不进入产品依赖（其 API 为 2023 旧世代，差异量化表见 M0 产物）。
 
@@ -319,7 +315,7 @@
 
 | 范围 | 状态 | 依据 |
 | --- | --- | --- |
-| 底座 | M3 语义 + FluentTheme；`Launcher.*` 十二家族 token；AA 契约；动态色 `ApplyScheme`；黄金截图；Debug 门画廊 | §2、§7、§8 |
+| 底座 | M3 语义 + FluentTheme；`Launcher.*` 十二家族 token；AA 契约；动态色 `ApplyScheme`；黄金截图；组件状态走查 | §2、§7、§8 |
 | 设置页 | ADR-013 布局；ADR-056 提交式选项、维护目标、字重层级与折叠技术信息 | §4.2、ADR-013、ADR-056 |
 | 对话框 / Toast / 向导 | 已按 ADR-014/015/017/040 落地 | §3.1、§4.3、§4.4 |
 | 关于分区 | ADR-018 重设计；ADR-056 调整信息顺序与折叠技术信息 | §4.6、ADR-018、ADR-056 |
@@ -350,7 +346,7 @@ Q1–Q24 表保留最初决策脉络；后续变更以正文修订及 [ADR 索�
 | Q5 | **M3/Material You 为规范骨架**；FluentTheme 底座；不引入 Material.Avalonia | 本节全部后续分支 |
 | Q9 | WCAG AA 对比度自动化 + 键盘/焦点/覆盖层审计（硬契约） | §7 |
 | Q10 | 验收 = 契约测试扩展 + 文档走查清单 + headless 黄金截图（基建从零接，P1 小集） | §9 |
-| Q11 | Dev 模式"设计画廊"页：token 表 + 组件状态矩阵 + 原型对比区（支撑 Q18 仲裁） | §8 |
+| Q11 | 在实际界面检查组件状态，原设计画廊由 ADR-062 取代 | §8 |
 | Q12 | 表现级布局重构允许；单窗口 + 覆盖层架构、Z 序（100/200/500/1000）、功能分区不变 | §4 |
 | Q13 | 动态色 = **accent + container 双色阶**；表面中性（随主题模式）；**on-color 按亮度计算** | §2.4 |
 | Q14 | 系统字体 + M3 字阶角色映射；字体栈优先系统可用的 Noto Sans | §2.5 |

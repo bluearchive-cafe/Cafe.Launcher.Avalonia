@@ -280,16 +280,14 @@ public sealed class ShellLifecycleTests : IDisposable
     [Fact]
     public async Task Unwire_AfterWired_StopsCrossFeatureEventFlow()
     {
-        var core = new ScriptedCoreService(CreateSnapshot());
-        var fixture = CreateLifecycle(core, uiInvoker: InvokeOnCallingThread);
+        var fixture = CreateLifecycle(new ScriptedCoreService(CreateSnapshot()), uiInvoker: InvokeOnCallingThread);
         var windowCloseCount = 0;
         fixture.WindowChrome.CloseRequested += () => windowCloseCount++;
 
         ShowExitNotice(fixture.Dialogs, "unwire-guard-before");
         fixture.Dialogs.DismissNoticeCommand.Execute(null);
         await ((IGameOperationJourneyHost)fixture.Operations).ShowLogViewerAsync().WaitAsync(TimeSpan.FromSeconds(2));
-        await fixture.Debug.RefreshStateCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(2));
-        Assert.Equal((1, true, 1), (windowCloseCount, fixture.LogViewer.IsVisible, core.LoadCount));
+        Assert.Equal((1, true), (windowCloseCount, fixture.LogViewer.IsVisible));
 
         fixture.Lifecycle.Unwire();
         fixture.LogViewer.CloseCommand.Execute(null);
@@ -297,8 +295,7 @@ public sealed class ShellLifecycleTests : IDisposable
         ShowExitNotice(fixture.Dialogs, "unwire-guard-after");
         fixture.Dialogs.DismissNoticeCommand.Execute(null);
         await ((IGameOperationJourneyHost)fixture.Operations).ShowLogViewerAsync().WaitAsync(TimeSpan.FromSeconds(2));
-        await fixture.Debug.RefreshStateCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(2));
-        Assert.Equal((1, false, 1), (windowCloseCount, fixture.LogViewer.IsVisible, core.LoadCount));
+        Assert.Equal((1, false), (windowCloseCount, fixture.LogViewer.IsVisible));
     }
 
     private static void ShowExitNotice(DialogsViewModel dialogs, string content) =>
@@ -388,13 +385,13 @@ public sealed class ShellLifecycleTests : IDisposable
         graphs.Add(graph);
         var f = graph.Family;
         return new ShellFixture(graph.Lifecycle, f.Shell, f.RemoteContent, f.Dialogs, f.Settings, f.ResourcePanel,
-            operationsBackend, f.Operations, f.WindowChrome, f.LogViewer, f.Debug);
+            operationsBackend, f.Operations, f.WindowChrome, f.LogViewer);
     }
 
     private sealed record ShellFixture(
         ShellLifecycle Lifecycle, ShellViewModel Shell, RemoteContentViewModel RemoteContent, DialogsViewModel Dialogs,
         SettingsViewModel Settings, ResourcePanelViewModel ResourcePanel, StubGameOperationExecutor OperationsBackend,
-        GameOperationsViewModel Operations, WindowChromeViewModel WindowChrome, LogViewerDialogViewModel LogViewer, DebugViewModel Debug);
+        GameOperationsViewModel Operations, WindowChromeViewModel WindowChrome, LogViewerDialogViewModel LogViewer);
 
     private sealed class ScriptedCoreService(params object[] script) : ILauncherStatusSnapshotService
     {

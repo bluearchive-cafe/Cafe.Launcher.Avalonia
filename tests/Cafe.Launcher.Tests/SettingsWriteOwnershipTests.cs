@@ -25,15 +25,12 @@ public sealed class SettingsWriteOwnershipTests
     [
         "src/Cafe.Launcher.UI/Composition/LauncherPresentationServiceCollectionExtensions.cs",
         "src/Cafe.Launcher.UI/Composition/LauncherPresentationServiceRegistrations.cs",
-        "src/Cafe.Launcher.UI/Features/Diagnostics/DebugViewModel.cs",
         "src/Cafe.Launcher.UI/Features/GameOperations/DownloadSession.cs",
         "src/Cafe.Launcher.UI/Features/GameOperations/DownloadSessionContext.cs",
         "src/Cafe.Launcher.UI/Features/GameOperations/GameDownloadService.cs",
         "src/Cafe.Launcher.UI/Features/ResourcePanel/ResourcePanelUidService.cs",
-        "src/Cafe.Launcher.UI/Features/Settings/SettingsViewModel.cs",
         "src/Cafe.Launcher.UI/Features/Shell/ShellLifecycle.cs",
         "src/Cafe.Launcher.UI/LauncherPresentationSession.cs",
-        "src/Cafe.Launcher.UI/ViewModels/MainWindowViewModel.cs",
         "src/Cafe.Launcher.Core/Composition/LauncherCoreServiceCollectionExtensions.cs",
         "src/Cafe.Launcher.Core/Services/LauncherStatusSnapshotService.cs",
     ];

@@ -24,5 +24,4 @@ internal sealed record ShellPresentationFamily(
     ResourcePanelViewModel ResourcePanel,
     LogViewerDialogViewModel LogViewer,
     LogExportDialogViewModel LogExport,
-    DebugViewModel Debug,
     ModalHostViewModel ModalHost);

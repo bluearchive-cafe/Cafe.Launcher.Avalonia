@@ -91,7 +91,7 @@ public sealed partial class MainWindowHeadlessTests
         var choices = context.Window.GetVisualDescendants().OfType<RadioButton>()
             .Where(control => control.Classes.Contains("color-swatch-button")).ToArray();
         Assert.True(context.ViewModel.Settings.Appearance.ThemeColorPaletteItems.Count >= 2);
-        Assert.True(context.ViewModel.Settings.Appearance.IsThemeColorPaletteVisible);
+        Assert.True(context.ViewModel.Settings.Appearance.IsWallpaperThemeColorSelected);
         Assert.Equal(context.ViewModel.Settings.Appearance.ThemeColorPaletteItems.Count, choices.Length);
         Assert.True(choices[0].IsChecked);
         Assert.Equal(AutomationControlType.RadioButton, ControlAutomationPeer.CreatePeerForElement(choices[0])!.GetAutomationControlType());

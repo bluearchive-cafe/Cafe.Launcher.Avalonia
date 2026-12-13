@@ -40,7 +40,6 @@ public sealed class LauncherPresentationSession : IDisposable
     private readonly LocalizationService localization;
     private readonly IErrorHandlingService errorHandling;
     private readonly ISystemTrayActions trayActions;
-    private readonly LauncherDataRoot dataRoot;
 
     private MainWindow? mainWindow;
     private SystemTrayService? trayService;
@@ -58,8 +57,7 @@ public sealed class LauncherPresentationSession : IDisposable
         ISavedSettingsWriter settingsWriter,
         LocalizationService localization,
         IErrorHandlingService errorHandling,
-        ISystemTrayActions trayActions,
-        LauncherDataRoot dataRoot)
+        ISystemTrayActions trayActions)
     {
         this.productProfile = productProfile;
         this.viewModel = viewModel;
@@ -71,7 +69,6 @@ public sealed class LauncherPresentationSession : IDisposable
         this.localization = localization;
         this.errorHandling = errorHandling;
         this.trayActions = trayActions;
-        this.dataRoot = dataRoot;
     }
 
     /// <summary>正常退出是否允许；宿主必须在取消生命周期工作之前检查。</summary>
@@ -368,21 +365,6 @@ public sealed class LauncherPresentationSession : IDisposable
                 exception,
                 CancellationToken.None);
         }
-    }
-
-    /// <summary>宿主替换主窗口为崩溃报告窗口前，先把主窗口藏起来。</summary>
-    public void HideMainWindow()
-    {
-        ThrowIfDisposed();
-        mainWindow?.Hide();
-    }
-
-    /// <summary>构造独立崩溃报告窗口：窗口内容归表现层，替换 <c>desktop.MainWindow</c> 与退出码归宿主。</summary>
-    public Window CreateCrashReportWindow(CrashReport report)
-    {
-        ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(report);
-        return new CrashReportWindow(report, dataRoot);
     }
 
     public void Dispose()

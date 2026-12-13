@@ -2,8 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Cafe.Launcher.Core.Composition;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Constants;
-using Cafe.Launcher.Services.Diagnostics;
-using Cafe.Launcher.UI.Services.Diagnostics;
 using Cafe.Launcher.UI.Composition;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
@@ -11,7 +9,7 @@ using Cafe.Launcher.Core.Services.Diagnostics;
 namespace Cafe.Launcher.Composition;
 
 /// <summary>
-/// 宿主的服务登记入口：解析数据根、登记 Core 与宿主自有服务，然后把表现层
+/// 宿主的服务登记入口：解析数据根、登记 Core，然后把表现层
 /// 整体交给 UI 程序集（<c>AddLauncherPresentationServices</c> 与生命周期门面 <c>AddLauncherPresentation</c>）。
 /// 宿主不再逐个命名表现层类型。
 /// </summary>
@@ -28,7 +26,6 @@ public static class ServiceConfiguration
     public static IServiceCollection AddLauncherServices(
         this IServiceCollection services,
         UnifiedLogger? existingLogger = null,
-        IFatalCrashService? existingFatalCrashService = null,
         LauncherDataRoot? launcherDataRoot = null)
     {
         // 进程根在这里解析一次，其余登记项与所有消费方共用这一个实例——
@@ -46,17 +43,11 @@ public static class ServiceConfiguration
             LauncherProfiles.BlueArchiveJapan,
             LauncherProfiles.Cafe);
 
-        // 宿主自有：拉起独立崩溃报告进程要用本进程的可执行文件与崩溃参数，
-        // 是进程入口的知识。接口由 UI 声明（消费者在那边），实现在这里。
-        services.AddSingleton<ICrashReporterLauncher, CrashReporterLauncher>();
-
         // 表现层整体登记（含生命周期门面），参数只传宿主才知道的值。
         services.AddLauncherPresentationServices(
             dataRoot,
             buildIdentity,
-            existingLogger,
-            existingFatalCrashService,
-            Program.ShowHiddenSettings);
+            existingLogger);
 
         // 生命周期门面：宿主只通过它与表现层交互（窗口/VM/托盘由它自己构造）。
         services.AddLauncherPresentation();

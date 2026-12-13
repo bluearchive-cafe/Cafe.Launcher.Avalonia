@@ -103,19 +103,6 @@ public sealed class LocalizationTerminologyTests
     [InlineData("zh-Hans")]
     [InlineData("zh-Hant")]
     [InlineData("ja")]
-    public void LocaleFiles_RefreshTooltip_ExplainsUserVisibleScope(string fileName)
-    {
-        var locale = ReadLocale(fileName);
-
-        Assert.False(string.IsNullOrWhiteSpace(locale["refreshTooltip"]));
-        Assert.DoesNotContain("API", locale["refreshTooltip"], StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Theory]
-    [InlineData("en")]
-    [InlineData("zh-Hans")]
-    [InlineData("zh-Hant")]
-    [InlineData("ja")]
     public void LocaleFiles_ManifestModeLabels_AreConsistentAcrossSettingsAndStatus(string fileName)
     {
         var locale = ReadLocale(fileName);

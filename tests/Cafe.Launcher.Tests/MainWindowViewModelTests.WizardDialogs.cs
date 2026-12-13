@@ -51,7 +51,7 @@ public partial class MainWindowViewModelTests
     {
         using var viewModel = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()));
 
-        await OpenModalAsync(viewModel, kind);
+        OpenModal(viewModel, kind);
 
         Assert.Equal(kind, viewModel.ModalHost.Top?.Kind);
         Assert.True(viewModel.TryHandleEscape());
@@ -80,7 +80,7 @@ public partial class MainWindowViewModelTests
     /// fails the default branch, forcing this switch to be extended together with the
     /// Escape routing it guards.
     /// </summary>
-    private static async Task OpenModalAsync(MainWindowViewModel viewModel, ModalKind kind)
+    private static void OpenModal(MainWindowViewModel viewModel, ModalKind kind)
     {
         switch (kind)
         {
@@ -98,15 +98,6 @@ public partial class MainWindowViewModelTests
                 break;
             case ModalKind.LogExport:
                 viewModel.LogExport.OpenCommand.Execute(null);
-                break;
-            case ModalKind.Debug:
-                await viewModel.Debug.OpenCommand.ExecuteAsync(null);
-                break;
-            case ModalKind.DesignGallery:
-                viewModel.Dialogs.Gallery.OpenCommand.Execute(null);
-                break;
-            case ModalKind.DebugResetConfirmation:
-                viewModel.Dialogs.DebugResetConfirm.Show();
                 break;
             case ModalKind.Notice:
                 viewModel.Dialogs.IsNoticeDialogVisible = true;

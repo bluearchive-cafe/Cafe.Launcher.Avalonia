@@ -124,19 +124,6 @@ public sealed class UiAccessibilityContractTests
     }
 
     [Fact]
-    public void DesignGallery_StateSamples_DoNotEnterKeyboardTabOrder()
-    {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/DesignGalleryOverlay.axaml"));
-        var samples = document
-            .Descendants()
-            .Where(element => HasClass(element, "gallery-button") || HasClass(element, "gallery-select"))
-            .ToArray();
-
-        Assert.Equal(26, samples.Length);
-        Assert.All(samples, sample => Assert.Equal("False", sample.Attribute("IsTabStop")?.Value));
-    }
-
-    [Fact]
     public void ModalSurfaces_ExposeLocalizedAutomationNames()
     {
         // §8（2026-08-28 审计修复）：DialogSurface 表面名 = 标题文本；

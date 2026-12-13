@@ -218,7 +218,7 @@ public partial class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task SelectInstalledGameAsync_PersistsOnlyGamePathAndRefreshesShell()
+    public async Task CommitInstallationPathAsync_PersistsOnlyGamePathAndRefreshesShell()
     {
         var originalPath = Path.Combine(tempDir, "original", "YostarGames", "BlueArchive_JP");
         var selectedRoot = Directory.CreateDirectory(Path.Combine(tempDir, "selected")).FullName;
@@ -233,7 +233,10 @@ public partial class MainWindowViewModelTests
         await vm.InitializeAsync();
         vm.Settings.Editor.Current.ThemeMode = ThemeModes.Dark;
 
-        await vm.Settings.SelectInstalledGameCommand.ExecuteAsync(null);
+        var draft = await vm.Settings.PickInstallationDraftAsync(originalPath);
+        Assert.NotNull(draft);
+        Assert.Equal(expectedPath, draft);
+        Assert.True(await vm.Settings.CommitInstallationPathAsync(draft));
         var persisted = await saved.SettingsService.ReadAsync();
         Assert.Equal((expectedPath, ThemeModes.Light, expectedPath, expectedPath),
             (persisted.GamePath, persisted.ThemeMode, vm.Shell.PathText, vm.Settings.Editor.Current.GamePath));
@@ -453,7 +456,7 @@ public partial class MainWindowViewModelTests
         using var testLogger = new UnifiedLogger(tempDir);
         var updateService = new LauncherUpdateService(LauncherProfiles.Cafe, new StubRemoteHttpTransport());
         using var settings = new SettingsViewModel(
-            saved.SettingsService, saved.Writer, localizer, toastService, updateService,
+            saved.Writer, localizer, toastService, updateService,
             new LauncherUpdatePresenter(localizer, toastService, dialogs,
                 new LauncherSelfUpdateService(new LauncherUpdateDownloader(new StubRemoteHttpTransport()), new LauncherUpdateHostInfoProvider(),
                     new StubLauncherUpdateApplier(), TestDataRoot.ForDirectory(Path.Combine(tempDir, "update-root")), new LocalDiagnostics()), updateService),

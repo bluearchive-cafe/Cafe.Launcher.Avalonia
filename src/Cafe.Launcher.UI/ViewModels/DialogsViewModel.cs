@@ -41,8 +41,6 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
 
     public ConfirmationDialogViewModel ResourcePanelSourceConfirm { get; }
 
-    public ConfirmationDialogViewModel DebugResetConfirm { get; }
-
     public ConfirmationDialogViewModel SettingsResetConfirm { get; }
 
     public ConfirmationDialogViewModel SetupWizardExitConfirm { get; }
@@ -65,9 +63,6 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
     // ── Setup wizard ─────────────────────────────────────────────────────
 
     public SetupWizardViewModel SetupWizard { get; }
-
-    /// <summary>调试用设计画廊；归属对话框族以便经 ModalHost 栈管理（ADR-015）。</summary>
-    public DesignGalleryViewModel Gallery { get; }
 
     [ObservableProperty]
     private bool isSetupWizardVisible;
@@ -181,14 +176,12 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
         this.diagnostics = diagnostics;
         LanguageOptions = LocalizationService.GetLanguageOptions(localizer);
         SetupWizard = setupWizard;
-        Gallery = new DesignGalleryViewModel(localizer.T);
         LauncherUpdate = new LauncherUpdateDialogViewModel(productProfile, localizer);
         StopConfirm = new ConfirmationDialogViewModel(diagnostics, "Stop");
         DownloadRunningCloseConfirm = new ConfirmationDialogViewModel(diagnostics, "CloseWhileDownloading");
         RepairConfirm = new ConfirmationDialogViewModel(diagnostics, "Repair");
         TerminateGameConfirm = new ConfirmationDialogViewModel(diagnostics, "TerminateGame");
         ResourcePanelSourceConfirm = new ConfirmationDialogViewModel(diagnostics, "ResourceSourceSwitch");
-        DebugResetConfirm = new ConfirmationDialogViewModel(diagnostics, "DebugReset");
         SettingsResetConfirm = new ConfirmationDialogViewModel(diagnostics, "SettingsReset");
         SetupWizardExitConfirm = new ConfirmationDialogViewModel(diagnostics, "SetupWizardExit");
         SetupWizardExitConfirm.Confirmed += () => SetupWizard.SkipCommand.ExecuteAsync(null);

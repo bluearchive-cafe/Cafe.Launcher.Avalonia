@@ -59,7 +59,7 @@ public sealed partial class UiStyleContractTests
     {
         var doc = LoadPresentationXaml("Views/MainWindow.axaml");
         var all = doc.Descendants().ToList();
-        var overlays = new[] { "MainWindowSettingsOverlay", "MainWindowDebugOverlay", "MainWindowLogViewerOverlay", "MainWindowDialogsOverlay", "MainWindowToastOverlay" }
+        var overlays = new[] { "MainWindowSettingsOverlay", "MainWindowLogViewerOverlay", "MainWindowDialogsOverlay", "MainWindowToastOverlay" }
             .Select(name => FindSingle(doc, name))
             .ToArray();
 
@@ -67,8 +67,8 @@ public sealed partial class UiStyleContractTests
             Assert.True(all.IndexOf(overlays[i]) < all.IndexOf(overlays[i + 1]));
 
         AssertAttributes(overlays[0], ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexSettings}"));
-        AssertAttributes(overlays[3], ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexDialog}"));
-        AssertAttributes(overlays[4], ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexToast}"));
+        AssertAttributes(overlays[2], ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexDialog}"));
+        AssertAttributes(overlays[3], ("ZIndex", "{x:Static constants:LauncherConstants.ZIndexToast}"));
     }
 
     [Fact]
@@ -323,7 +323,7 @@ public sealed partial class UiStyleContractTests
         string[] deadProps = ["IconKind", "AlertTitle", "IsWarningAlert", "IsDangerAlert", "ConfirmIconKind", "CloseToolTip", "DialogMaxWidth", "Description"];
         var usages = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml")
             .Descendants().Where(e => e.Name.LocalName == "ConfirmDialog").ToArray();
-        Assert.Equal(10, usages.Length);
+        Assert.Equal(9, usages.Length);
 
         foreach (var usage in usages)
         {
@@ -512,8 +512,6 @@ public sealed partial class UiStyleContractTests
     [InlineData("Views/MainWindowLogExportOverlay.axaml")]
     [InlineData("Views/MainWindowLogViewerOverlay.axaml")]
     [InlineData("Views/ResourcePanelOverlay.axaml")]
-    [InlineData("Views/MainWindowDebugOverlay.axaml")]
-    [InlineData("Views/DesignGalleryOverlay.axaml")]
     public void DialogActionBands_PutDoItActionsBeforeSafeActions(string relativePath)
     {
         var bands = LoadPresentationXaml(relativePath).Descendants()

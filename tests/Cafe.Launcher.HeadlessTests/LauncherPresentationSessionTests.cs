@@ -49,15 +49,6 @@ public sealed class LauncherPresentationSessionTests
     }
 
     [AvaloniaFact]
-    public void Session_CreatesTheCrashReportWindow_WithoutThePrimaryWindow()
-    {
-        using var directory = TestDirectory.Create();
-        using var provider = HeadlessTestHost.CreateServiceProvider(directory);
-        var session = provider.GetRequiredService<LauncherPresentationSession>();
-        Assert.IsType<CrashReportWindow>(session.CreateCrashReportWindow(CreateCrashReport()));
-    }
-
-    [AvaloniaFact]
     public async Task Session_AfterDispose_RejectsEveryLifecycleCall()
     {
         using var directory = TestDirectory.Create();
@@ -68,7 +59,6 @@ public sealed class LauncherPresentationSessionTests
 
         Assert.Throws<ObjectDisposedException>(() => session.CreateMainWindow());
         Assert.Throws<ObjectDisposedException>(() => session.ShowWindow());
-        Assert.Throws<ObjectDisposedException>(() => session.HideMainWindow());
         await Assert.ThrowsAsync<ObjectDisposedException>(() => session.InitializeAsync());
         await Assert.ThrowsAsync<ObjectDisposedException>(() => session.LaunchGameAsync());
         await Assert.ThrowsAsync<ObjectDisposedException>(() => session.PrepareForShutdownAsync());
@@ -347,11 +337,4 @@ public sealed class LauncherPresentationSessionTests
             throw new OperationCanceledException(cancellationToken);
         }
     }
-
-    private static CrashReport CreateCrashReport() => new()
-    {
-        Id = "CR-TEST", OccurredAt = DateTimeOffset.UnixEpoch, Source = "test", AppVersion = "1.0.0",
-        BuildSha = "abc1234", OperatingSystem = "test", UiCulture = "en",
-        ExceptionType = nameof(InvalidOperationException), TechnicalDetails = "test"
-    };
 }

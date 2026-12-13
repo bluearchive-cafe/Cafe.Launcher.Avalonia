@@ -67,7 +67,6 @@ internal sealed class LauncherTestGraph : IDisposable
 
         var services = new ServiceCollection();
         services.AddLauncherServices(
-            existingFatalCrashService: options.FatalCrashService ?? new StubFatalCrashService(),
             launcherDataRoot: dataRoot);
         // Failure injection verifies that a missing production VM cannot be hidden by this fixture.
         alterProductionRegistrations?.Invoke(services);
@@ -166,7 +165,7 @@ internal sealed class LauncherTestGraph : IDisposable
             options.ResourcePanelUidService, options.ResourcePanelApiClient,
             options.LauncherUpdateService, options.LauncherSelfUpdateService,
             options.LauncherUpdateApplier, options.OperationExecutor,
-            options.AnimationSettingsProvider, options.FilePicker, options.FatalCrashService
+            options.AnimationSettingsProvider, options.FilePicker
         }.OfType<IDisposable>().DistinctBy(value => value, ReferenceEqualityComparer.Instance).ToArray();
         return new LauncherTestGraph(services.BuildServiceProvider(), externalResources);
     }
@@ -231,8 +230,6 @@ internal sealed record LauncherTestGraphOptions
     public Action<string?>? OpenExternalUrl { get; init; }
 
     public Action<string>? OpenDirectory { get; init; }
-
-    public IFatalCrashService? FatalCrashService { get; init; }
 
     public Func<DateTime>? GetLocalNow { get; init; }
 }

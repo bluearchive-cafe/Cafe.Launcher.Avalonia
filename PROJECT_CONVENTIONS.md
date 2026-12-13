@@ -91,7 +91,7 @@
 
 ### 4.2 控件、样式与无障碍
 
-- 每个交互控件都必须有绑定到本地化字符串的 `AutomationProperties.Name`；契约测试全量扫描 `Views/` 与 `Controls/` 下的 XAML（`IsTabStop="False"` 的设计画廊展示件除外）。
+- 每个交互控件都必须有绑定到本地化字符串的 `AutomationProperties.Name`；契约测试全量扫描 `Views/` 与 `Controls/` 下的 XAML。
 - 控件使用语义化 `Classes`，不写内联 Style。样式归档：窗口级共享样式（标题栏、内容面板、共享按钮/文本类、设置页）留在 `Views/MainWindow.Styles.axaml`；只服务单一覆盖层或功能、且类名已带组件限定的样式放 `Views/Styles/<Feature>.axaml`，由 `MainWindow.Styles.axaml` 末尾按固定顺序 `StyleInclude`（Diagnostics → RemoteContent → SetupWizard → Toast → DialogSurface → Segmented → ResourcePanel → GameTask）。同优先级选择器按包含顺序后者胜出，新增文件追加在末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。
 - Avalonia 使用编译绑定与显式绑定，没有反射式 view locator。
 - 崩溃窗口独立使用 `Crash.*` 令牌，就近定义在自身资源中；隔离报告进程没有 `App.axaml`，见 [ADR-020](docs/design/adr/ADR-020-崩溃窗口独立Fluent设计系统.md)。
@@ -135,7 +135,7 @@
 2. XAML 绑定 `{Binding Shell.I18n[newKey]}`；`Generate-LocalizationCatalog.ps1 -Check` 扫描全部生产 `.axaml`，未知键直接使普通构建失败。
 3. C# 使用生成的 `Constants/LocalizationKeys` 枚举，`T()`/`F()` 只接受类型化键；字符串仅用于 XAML 与测试资源源的适配。枚举数值不用于序列化或持久化。
 4. 四种语言都必须有文本（专有名词可回退英文，但不得留空）；译名以 [UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md) 为准。C# 用 `LocalizationService.T()`/`F()` 获取文案。
-5. 新增或重命名 key 后运行 `pwsh ./scripts/Generate-LocalizationCatalog.ps1`，一次生成枚举、资源目录与 ResourceManager，再运行 `scripts/Test-LocalizationContract.ps1`。旧的两个生成脚本仅保留为转发入口。构建检查生成产物、四语键集、空值、重复键、格式占位符与 XAML 引用；启动时再验证全部内嵌资源集，避免卫星程序集损坏被英文回退掩盖（[ADR-055](docs/design/adr/ADR-055-本地化资源目录统一生成与提前校验.md)）。
+5. 新增或重命名 key 后运行 `pwsh ./scripts/Generate-LocalizationCatalog.ps1`，一次生成枚举、资源目录与 ResourceManager，再运行 `scripts/Test-LocalizationContract.ps1`。构建检查生成产物、四语键集、空值、重复键、格式占位符与 XAML 引用；启动时再验证全部内嵌资源集，避免卫星程序集损坏被英文回退掩盖（[ADR-055](docs/design/adr/ADR-055-本地化资源目录统一生成与提前校验.md)）。
 6. 测试直接用 `new LocalizationService()` 读内嵌资源；需要自定义资源表时传 `new LocalizationTestSource(...)`；不要写死预期中文。生成器拒绝错误输入的行为由 `LocalizationCatalogGeneratorTests` 覆盖，`ResxResourceContractTests` 只守嵌入资源的运行时集成。
 
 ## 7. DI 与生命周期
@@ -149,7 +149,7 @@
 
 ### 7.2 组合根与关闭
 
-- 组合根解析 `LauncherDataRoot` 与 `BuildInfo.Identity` 一次，调用 `AddLauncherCore` 后登记宿主，再交给 `AddLauncherPresentationServices` 与 `AddLauncherPresentation()`。先解析 `LauncherPresentationSession`，由它拉入 Core 依赖；提前解析 Core 服务可能颠倒释放顺序，仅保持登记顺序不足以保证安全。
+- 组合根解析 `LauncherDataRoot` 与 `BuildInfo.Identity` 一次，调用 `AddLauncherCore` 后交给 `AddLauncherPresentationServices` 与 `AddLauncherPresentation()`。先解析 `LauncherPresentationSession`，由它拉入 Core 依赖；提前解析 Core 服务可能颠倒释放顺序，仅保持登记顺序不足以保证安全。
 - 组合完成后，宿主仅通过 `LauncherPresentationSession` 调用 UI 生命周期。pre-DI 崩溃路径为既定例外，可直接构造 crash-store、fatal-crash、bootstrap 和 crash-window，以便容器不可用时仍能报告启动失败。
 - 正常退出在释放窗口、容器与共享日志器前，必须异步等待 `LauncherPresentationSession.PrepareForShutdownAsync`。游戏操作旅程在关闭时拒绝新任务，并等待下载、修复、续传及 Toast 重试的完整收尾；不能用 `IsDownloadRunning=false` 或取消请求已经发出代替终结屏障，也不能同步阻塞 UI 调度线程。停止意图与收尾语义见 [CONTEXT.md「停止意图」](CONTEXT.md#设置与操作)。
 

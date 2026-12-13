@@ -17,10 +17,7 @@ public enum CrashOrigin
     DispatcherUnhandledException,
 
     /// <summary>Diagnostics initialization failed before the UI existed.</summary>
-    DiagnosticsInitialization,
-
-    /// <summary>The debug panel simulated an unrecoverable failure.</summary>
-    DebugSimulation
+    DiagnosticsInitialization
 }
 
 public static class CrashOriginExtensions
@@ -32,7 +29,6 @@ public static class CrashOriginExtensions
         CrashOrigin.AppDomainUnhandledException => "AppDomain.UnhandledException",
         CrashOrigin.DispatcherUnhandledException => "Dispatcher.UnhandledException",
         CrashOrigin.DiagnosticsInitialization => "DiagnosticsInitialization",
-        CrashOrigin.DebugSimulation => "DebugPanel",
         _ => "Unknown"
     };
 }

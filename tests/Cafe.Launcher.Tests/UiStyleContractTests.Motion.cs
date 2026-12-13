@@ -104,14 +104,14 @@ public sealed partial class UiStyleContractTests
         Assert.Equal(
             new[]
             {
-                "Views/DesignGalleryOverlay.axaml", "Views/GameTaskDialog.axaml",
-                "Views/MainWindowDebugOverlay.axaml", "Views/MainWindowDialogsOverlay.axaml",
+                "Views/GameTaskDialog.axaml",
+                "Views/MainWindowDialogsOverlay.axaml",
                 "Views/MainWindowLogExportOverlay.axaml", "Views/MainWindowLogViewerOverlay.axaml",
                 "Views/MainWindowSettingsOverlay.axaml", "Views/ResourcePanelOverlay.axaml",
                 "Views/SetupWizardOverlay.axaml", "Views/UninstallDialog.axaml"
             },
             overlays.Select(o => o.File).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
-        Assert.Equal(12, overlays.Count);
+        Assert.Equal(10, overlays.Count);
 
         Assert.All(overlays, overlay =>
         {

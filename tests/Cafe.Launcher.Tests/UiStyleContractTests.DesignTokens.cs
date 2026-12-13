@@ -43,8 +43,6 @@ public sealed partial class UiStyleContractTests
                      ["Launcher.Layout.SetupWizard.Height"] = "480",
                      ["Launcher.Layout.ResourcePanel.Width"] = "720",
                      ["Launcher.Layout.ResourcePanel.Height"] = "592",
-                     ["Launcher.Layout.DesignGallery.Width"] = "1000",
-                     ["Launcher.Layout.DesignGallery.Height"] = "680"
                  })
         {
             Assert.Equal(value, keyed[key].Value.Trim());

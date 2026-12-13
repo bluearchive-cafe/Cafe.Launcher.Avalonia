@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Features.Diagnostics;
 using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Features.ResourcePanel;
@@ -54,9 +53,6 @@ internal sealed class ShellLifecycle : IDisposable
 
     private readonly SettingsViewModel settings;
     private readonly ResourcePanelViewModel resourcePanel;
-    private readonly LogViewerDialogViewModel logViewer;
-    private readonly LogExportDialogViewModel logExport;
-    private readonly DebugViewModel debug;
 
     /// <summary>
     /// 语言变化时的刷新名单（D10）：呈现族里实现 <see cref="ILanguageAwarePresentation"/>
@@ -64,9 +60,7 @@ internal sealed class ShellLifecycle : IDisposable
     /// DialogsViewModel 一并刷新。
     /// </summary>
     private readonly IReadOnlyList<ILanguageAwarePresentation> languageAwarePresentations;
-    private readonly bool ownsPresentationCollaborators;
     private readonly ShellRefreshCoordinator refreshCoordinator;
-    private readonly IFilePickerService filePickerService;
     private readonly ShellStartup startup;
     private readonly SavedSettingsFollowThrough savedSettingsFollowThrough;
     private readonly ShellPresentationWiring presentationWiring;
@@ -96,54 +90,8 @@ internal sealed class ShellLifecycle : IDisposable
         IErrorHandlingService errorHandling,
         ISystemAnimationSettingsProvider systemAnimationSettingsProvider,
         ShellPresentationFamily family,
-        IFilePickerService filePickerService,
-        LauncherBuildIdentity? buildIdentity = null)
-        : this(
-            launcherStatusSnapshotService,
-            settingsService,
-            savedSettingsWriter,
-            localizer,
-            toastService,
-            launcherUpdateService,
-            updatePresenter,
-            launcherSelfUpdateService,
-            launcherUpdateApplier,
-            diagnostics,
-            errorHandling,
-            systemAnimationSettingsProvider,
-            family,
-            filePickerService,
-            ownsPresentationCollaborators: false,
-            buildIdentity: buildIdentity)
-    {
-    }
-
-    internal ShellLifecycle(
-        ILauncherStatusSnapshotService launcherStatusSnapshotService,
-        ILauncherSettingsService settingsService,
-        ISavedSettingsWriter savedSettingsWriter,
-        LocalizationService localizer,
-        ToastService toastService,
-        ILauncherUpdateService launcherUpdateService,
-        ILauncherUpdatePresenter updatePresenter,
-        ILauncherSelfUpdateService launcherSelfUpdateService,
-        ILauncherUpdateApplier launcherUpdateApplier,
-        ILauncherDiagnostics diagnostics,
-        IErrorHandlingService errorHandling,
-        ISystemAnimationSettingsProvider systemAnimationSettingsProvider,
-        ShellPresentationFamily family,
-        IFilePickerService filePickerService,
-        bool ownsPresentationCollaborators,
         LauncherBuildIdentity? buildIdentity = null)
     {
-        // 所有权制度按构造路径分叉（受控测试缝，见 AUD-ARCH-003）：
-        // - 生产 DI 路径走公开构造，ownsPresentationCollaborators: false——展示 VM 家族由
-        //   DI 组合根（全 Singleton）持有并释放，Dispose 不得触碰它们。
-        // - 测试路径经 MainWindowViewModel 的 internal 构造以 owns: true 创建，替身展示
-        //   VM 无容器持有，由 ShellLifecycle.Dispose 统一释放。两种制度下 Dispose 的释放
-        //   范围不同；与释放顺序相关的回归在测试中不可复现，收敛该分叉需先让测试路径
-        //   显式管理替身生命周期（已裁定当前缝可接受，故仅在此书面记录差异）。
-        this.filePickerService = filePickerService;
         this.launcherStatusSnapshotService = launcherStatusSnapshotService;
         this.settingsService = settingsService;
         this.savedSettingsWriter = savedSettingsWriter;
@@ -163,9 +111,6 @@ internal sealed class ShellLifecycle : IDisposable
         toasts = family.Toasts;
         settings = family.Settings;
         resourcePanel = family.ResourcePanel;
-        logViewer = family.LogViewer;
-        logExport = family.LogExport;
-        debug = family.Debug;
         languageAwarePresentations =
         [
             settings,
@@ -173,11 +118,9 @@ internal sealed class ShellLifecycle : IDisposable
             remoteContent,
             dialogs,
             operations,
-            debug,
-            logExport
+            family.LogExport
         ];
         shell.LanguageAwarePresentations = languageAwarePresentations;
-        this.ownsPresentationCollaborators = ownsPresentationCollaborators;
 
         errorHandling.CriticalErrorRequested += OnCriticalError;
         localizer.LocalizationFailure += OnLocalizationFailure;
@@ -228,9 +171,7 @@ internal sealed class ShellLifecycle : IDisposable
             new ShellWiringActions(
                 PreviewAppearanceAsync,
                 HandleOperationsRefreshRequestedAsync,
-                HandleDebugRefreshRequestedAsync,
                 SwitchSourceThenOpenPanelAsync,
-                ResetSettingsToDefaultsAsync,
                 ResetSettingsFromSettingsPageAsync,
                 OnStatusDetailModeChanged,
                 OnDecemberEighthEasterEggChanged,
@@ -416,8 +357,8 @@ internal sealed class ShellLifecycle : IDisposable
         }
     }
 
-    /// <summary>Restores default settings from the debug panel.</summary>
-    public async Task ResetSettingsToDefaultsAsync()
+    /// <summary>Restores default settings and keeps the accepted agreement version.</summary>
+    public async Task ResetSettingsFromSettingsPageAsync()
     {
         var savedSettings = await savedSettingsWriter.ReplaceAsync(settings =>
         {
@@ -427,13 +368,7 @@ internal sealed class ShellLifecycle : IDisposable
             return defaults;
         });
         await HandleSettingsSavedAsync(savedSettings);
-    }
-
-    /// <summary>Restores default settings from the settings page and reports the outcome.</summary>
-    public async Task ResetSettingsFromSettingsPageAsync()
-    {
-        await ResetSettingsToDefaultsAsync();
-        toastService.ShowSuccess(localizer.T(LocalizationKeys.DebugSettingsReset));
+        toastService.ShowSuccess(localizer.T(LocalizationKeys.SettingsReset));
     }
 
     /// <summary>Refreshes shell state after a game operation and records resume behavior.</summary>
@@ -442,9 +377,6 @@ internal sealed class ShellLifecycle : IDisposable
         await refreshCoordinator.RefreshAsync(
             resumePersistedDownload: mode != GameOperationsRefreshMode.SkipPersistedResume);
     }
-
-    /// <summary>Refreshes shell state in response to the debug panel.</summary>
-    internal Task HandleDebugRefreshRequestedAsync() => RefreshAsync();
 
     private async Task PreviewAppearanceAsync(
         LauncherSettings previewSettings,
@@ -504,21 +436,6 @@ internal sealed class ShellLifecycle : IDisposable
         selfUpdateFlow.Dispose();
         Unwire();
         operations.StopOperation(GameOperationStopIntent.ProcessExit);
-        if (ownsPresentationCollaborators)
-        {
-            operations.Dispose();
-            shell.Dispose();
-            settings.Dispose();
-            remoteContent.Dispose();
-            background.Dispose();
-            toasts.Dispose();
-            resourcePanel.Dispose();
-            logViewer.Dispose();
-            logExport.Dispose();
-            debug.Dispose();
-            dialogs.SetupWizard.Dispose();
-        }
-
         errorHandling.CriticalErrorRequested -= OnCriticalError;
         localizer.LocalizationFailure -= OnLocalizationFailure;
 

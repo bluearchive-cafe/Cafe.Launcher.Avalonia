@@ -4,18 +4,14 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using System;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Cafe.Launcher.UI;
 using Cafe.Launcher.Composition;
-using Cafe.Launcher.Constants;
 using Cafe.Launcher.Services;
 using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Services.Diagnostics;
-using Cafe.Launcher.UI.Services.Diagnostics;
 
 namespace Cafe.Launcher;
 
@@ -48,7 +44,6 @@ public partial class App : Application
             // 组合根复用 Program.Main 解析的唯一数据根并先注册 Core；表现层随后注册，容器反向释放时先释放 UI。
             serviceCollection.AddLauncherServices(
                 existingLogger: Program.PreDiLogger,
-                existingFatalCrashService: Program.PreDiFatalCrashService,
                 launcherDataRoot: Program.PreDiDataRoot);
             serviceProvider = serviceCollection.BuildServiceProvider();
             Program.ServiceProvider = serviceProvider;
@@ -58,54 +53,16 @@ public partial class App : Application
             _ = serviceProvider.GetRequiredService<LocalizationService>();
 
             // Application-started trace (best-effort, fire-and-forget)
-            _ = serviceProvider.GetRequiredService<Cafe.Launcher.Core.Services.Diagnostics.ILauncherDiagnostics>()
+            _ = serviceProvider.GetRequiredService<ILauncherDiagnostics>()
                 .DebugAsync("Application", "Application started, DI container built", CancellationToken.None);
 
             // 表现层自己构造窗口、ViewModel 与托盘：宿主只拿到一个 Window 交回应用生命周期。
             var presentationSession = serviceProvider.GetRequiredService<LauncherPresentationSession>();
             var mainWindow = presentationSession.CreateMainWindow();
-            var fatalShutdown = false;
-            Window? crashReportWindow = null;
-
-            void HandleFatalCrashRequested(CrashReport report)
-            {
-                void ShowCrashWindow()
-                {
-                    if (crashReportWindow is not null)
-                    {
-                        return;
-                    }
-
-                    fatalShutdown = true;
-                    Program.FatalCrashExitRequested = true;
-                    shutdownCts.Cancel();
-                    showWindowListener?.Dispose();
-                    launchGameListener?.Dispose();
-                    presentationSession.HideMainWindow();
-
-                    crashReportWindow = presentationSession.CreateCrashReportWindow(report);
-                    crashReportWindow.Closed += (_, _) => desktop.Shutdown(1);
-                    desktop.MainWindow = crashReportWindow;
-                    crashReportWindow.Show();
-                    crashReportWindow.Activate();
-                }
-
-                if (Dispatcher.UIThread.CheckAccess())
-                {
-                    ShowCrashWindow();
-                }
-                else
-                {
-                    Dispatcher.UIThread.Post(ShowCrashWindow, DispatcherPriority.Send);
-                }
-            }
-
-            var fatalCrashService = serviceProvider.GetRequiredService<IFatalCrashService>();
-            fatalCrashService.FatalCrashRequested += HandleFatalCrashRequested;
 
             async void HandleShutdownRequested(object? _, ShutdownRequestedEventArgs eventArgs)
             {
-                if (fatalShutdown || shutdownDeferral.IsCommitted)
+                if (shutdownDeferral.IsCommitted)
                 {
                     return;
                 }
@@ -153,7 +110,7 @@ public partial class App : Application
             desktop.ShutdownRequested += HandleShutdownRequested;
 
             // 清理：容器由 Program.RunSession 释放。Avalonia 对同一次关闭可能触发多次 Exit，
-            // 因此清理只跑一次（致命崩溃路径会走强制的 Shutdown(1)，随后生命周期再补一次）。
+            // 因此清理只跑一次。
             var exited = false;
             desktop.Exit += (_, _) =>
             {
@@ -164,7 +121,6 @@ public partial class App : Application
 
                 exited = true;
                 desktop.ShutdownRequested -= HandleShutdownRequested;
-                fatalCrashService.FatalCrashRequested -= HandleFatalCrashRequested;
                 // 监听器释放只取消并把收尾排到线程池，不在 UI 线程上等待轮询/接收循环
                 // （审计 AUD-PERF-010）；正常退出路径已在关闭请求阶段先行停听。
                 showWindowListener?.Dispose();

@@ -19,7 +19,6 @@ namespace Cafe.Launcher.UI.Features.Settings;
 
 internal partial class SettingsViewModel : ObservableObject, IDisposable, IModalContentViewModel, ILanguageAwarePresentation
 {
-    private readonly ILauncherSettingsService settingsService;
     private readonly ISavedSettingsWriter savedSettingsWriter;
     private readonly LocalizationService localizer;
     private readonly ToastService toastService;
@@ -59,7 +58,6 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     public SettingsGameRuntimeViewModel GameRuntime { get; }
 
     public SettingsViewModel(
-        ILauncherSettingsService settingsService,
         ISavedSettingsWriter savedSettingsWriter,
         LocalizationService localizer,
         ToastService toastService,
@@ -75,7 +73,6 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         IFilePickerService filePickerService,
         IProtonBuildDiscovery protonBuildDiscovery)
     {
-        this.settingsService = settingsService;
         this.savedSettingsWriter = savedSettingsWriter;
         this.localizer = localizer;
         this.toastService = toastService;
@@ -350,17 +347,10 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     [RelayCommand]
     private async Task ChooseGamePathAsync()
     {
-        var pickedPath = await filePickerService.PickFolderAsync(
-            localizer.T(LocalizationKeys.ChooseInstallFolder),
-            editor.Current.GamePath);
-        if (string.IsNullOrWhiteSpace(pickedPath))
+        if (await PickInstallationDraftAsync(editor.Current.GamePath) is { } path)
         {
-            return;
+            editor.Current.GamePath = path;
         }
-
-        // Normalise: append YostarGames/BlueArchive_JP subdirectory if missing,
-        // matching the original Yostar launcher behaviour.
-        editor.Current.GamePath = gameInstallationPath.NormalizeGamePath(pickedPath);
     }
 
     /// <summary>Chooses an installation draft without changing saved settings.</summary>
@@ -385,54 +375,6 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
             await errorHandling.HandleErrorAsync("Settings game path update failed.", exception,
                 new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.GamePathUpdateFailed, exception.Message) });
             return false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task ChangePersistedGamePathAsync()
-    {
-        var settings = await settingsService.ReadAsync();
-        await PickAndPersistGamePathAsync(settings.GamePath);
-    }
-
-    [RelayCommand]
-    private async Task SelectInstalledGameAsync()
-    {
-        var startPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        await PickAndPersistGamePathAsync(startPath);
-    }
-
-    private async Task PickAndPersistGamePathAsync(string startPath)
-    {
-        var pickedPath = await filePickerService.PickFolderAsync(
-            localizer.T(LocalizationKeys.ChooseInstallFolder),
-            startPath);
-        if (string.IsNullOrWhiteSpace(pickedPath))
-        {
-            return;
-        }
-
-        // Normalise: append YostarGames/BlueArchive_JP if missing.
-        pickedPath = gameInstallationPath.NormalizeGamePath(pickedPath);
-
-        try
-        {
-            var savedSettings = await savedSettingsWriter.UpdateAsync(
-                settings => settings.GamePath = pickedPath);
-            var followThrough = SavedSettingsFollowThrough;
-            var handoff = followThrough?.Apply(savedSettings);
-
-            toastService.ShowSuccess(localizer.T(LocalizationKeys.GamePathUpdated));
-
-            if (followThrough is not null && handoff is not null)
-            {
-                await followThrough.CompleteAsync(handoff);
-            }
-        }
-        catch (Exception exception)
-        {
-            await errorHandling.HandleErrorAsync("Settings game path update failed.", exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.GamePathUpdateFailed, exception.Message) });
         }
     }
 

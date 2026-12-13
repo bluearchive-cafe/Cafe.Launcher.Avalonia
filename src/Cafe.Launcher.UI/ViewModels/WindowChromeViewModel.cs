@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Features.Diagnostics;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Services;
@@ -23,7 +22,6 @@ internal partial class WindowChromeViewModel : ObservableObject
     private readonly RemoteContentViewModel remoteContent;
     private readonly DialogsViewModel dialogs;
     private readonly IGameOperationActivity operations;
-    private readonly DebugViewModel debug;
     private readonly Action<string?> openExternalUrl;
     private readonly Action<string> openDirectory;
 
@@ -42,8 +40,7 @@ internal partial class WindowChromeViewModel : ObservableObject
         SettingsViewModel settings,
         RemoteContentViewModel remoteContent,
         DialogsViewModel dialogs,
-        IGameOperationActivity operations,
-        DebugViewModel debug)
+        IGameOperationActivity operations)
         : this(
             productProfile,
             gameProfile,
@@ -52,7 +49,6 @@ internal partial class WindowChromeViewModel : ObservableObject
             remoteContent,
             dialogs,
             operations,
-            debug,
             ExternalLinkService.Open,
             static path => ShellFolderOpener.OpenInFileManager(path))
     {
@@ -66,7 +62,6 @@ internal partial class WindowChromeViewModel : ObservableObject
         RemoteContentViewModel remoteContent,
         DialogsViewModel dialogs,
         IGameOperationActivity operations,
-        DebugViewModel debug,
         Action<string?> openExternalUrl,
         Action<string> openDirectory)
     {
@@ -78,7 +73,6 @@ internal partial class WindowChromeViewModel : ObservableObject
         this.remoteContent = remoteContent;
         this.dialogs = dialogs;
         this.operations = operations;
-        this.debug = debug;
         this.openExternalUrl = openExternalUrl;
         this.openDirectory = openDirectory;
     }
@@ -204,12 +198,6 @@ internal partial class WindowChromeViewModel : ObservableObject
     private void OpenDataDirectory()
     {
         openDirectory(dataRoot.Root);
-    }
-
-    [RelayCommand]
-    private async Task OpenDebugPanelAsync()
-    {
-        await debug.OpenCommand.ExecuteAsync(null);
     }
 
     [RelayCommand]

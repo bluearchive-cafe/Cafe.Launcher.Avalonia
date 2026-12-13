@@ -455,7 +455,6 @@ public sealed partial class MainWindowHeadlessTests
         ops.ProgressDetail = "Processed files: 19000 / 38472";
         ops.ProgressSpeed = "Download speed: 24.8 MB/s";
         ops.ProgressSize = "Downloaded: 18.5 GB / 38.5 GB";
-        ops.ProgressEstimated = "Time remaining: 2 hours 15 minutes";
         context.ShowAndFlush();
         using var typography = new TypographyScaleSnapshot(context.Window, scale);
         context.Flush();
@@ -463,7 +462,7 @@ public sealed partial class MainWindowHeadlessTests
         var samples = new[]
         {
             shell.DiskSpaceText, shell.NetworkText, shell.DownloadSourceText, shell.VersionText, shell.LaunchCheckText,
-            ops.ProgressDetail, ops.ProgressSpeed, ops.ProgressSize, ops.ProgressEstimated
+            ops.ProgressDetail, ops.ProgressSpeed, ops.ProgressSize
         };
         var metadata = context.All<TextBlock>().Where(t => t.IsEffectivelyVisible && samples.Contains(t.Text)).ToArray();
         Assert.NotEmpty(metadata);

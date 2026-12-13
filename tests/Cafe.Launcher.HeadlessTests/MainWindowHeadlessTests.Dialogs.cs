@@ -366,34 +366,6 @@ public sealed partial class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
-    public void DesignGallery_WhenOpened_EnumeratesTokenGroupsFromResources()
-    {
-        using var context = CreateContext();
-        context.Window.Show();
-        context.ViewModel.Dialogs.Gallery.OpenCommand.Execute(null);
-        context.Flush();
-
-        var gallery = context.ViewModel.Dialogs.Gallery;
-        Assert.True(gallery.IsVisible);
-        Assert.True(gallery.Groups.Count >= 12, $"Expected 12+ families, got {gallery.Groups.Count}.");
-        var totalItems = gallery.Groups.Sum(g => g.Items.Count);
-        Assert.True(totalItems >= 130, $"Expected 130+ tokens, got {totalItems}.");
-        Assert.Contains(gallery.Groups, g => g.Family == "Color");
-        Assert.Contains(gallery.Groups, g => g.Family == "Component");
-        Assert.Contains(gallery.Groups.SelectMany(g => g.Items), item => item.Key == "Launcher.Text.Primary");
-
-        var surface = context.Single<DialogSurface>(s => ReferenceEquals(s.CloseCommand, gallery.CloseCommand));
-        var scrollViewer = surface.GetVisualDescendants().OfType<ScrollViewer>().Single(c => c.Name == "PART_ScrollViewer");
-        var galleryContent = Assert.IsType<StackPanel>(surface.GetVisualDescendants().OfType<ContentPresenter>().Single(c => c.Name == "PART_ScrollContentPresenter").Content);
-        Assert.Equal(scrollViewer.TranslatePoint(default, surface)!.Value.X + scrollViewer.Padding.Left,
-            galleryContent.TranslatePoint(default, surface)!.Value.X);
-
-        gallery.CloseCommand.Execute(null);
-        context.Flush();
-        Assert.False(gallery.IsVisible);
-    }
-
-    [AvaloniaFact]
     public void OverlayLayers_DeclareZIndexOnSiblingElements()
     {
         using var context = CreateContext();

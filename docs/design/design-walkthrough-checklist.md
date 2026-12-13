@@ -6,8 +6,7 @@
 
 ## 1. 组件状态矩阵（spec §3.5）
 
-矩阵实物 = Debug 构建「设计画廊 → 组件状态矩阵」（3×6 以上：四型按钮 / 卡片含 Toast 卡 / 设置行 × normal / hover / pressed / disabled / focus-visible / invalid）。
-走查时打开画廊逐格与生产样式对照：
+在主窗口、设置页和对话框中操作真实控件，按下表核对亮暗主题下的各个适用状态。
 
 | 组件 | normal | hover | pressed | disabled | focus-visible | invalid |
 |---|---|---|---|---|---|---|
@@ -122,7 +121,7 @@
 
 ## 5. 契约门禁（自动化，改动后必须全绿）
 
-- `UiStyleContractTests`（token 存在/旧键清零/静态族/禁裸值/覆盖层 Z 序/画廊矩阵）。
+- `UiStyleContractTests`（token 存在/旧键清零/静态族/禁裸值/覆盖层 Z 序）。
 - `DesignTokenContrastTests`（AA 文本 ≥4.5:1 / UI ≥3:1 + 豁免清单）。
 - Headless 套件（含黄金截图基线，阈值 diff；视觉漂移按 README 流程重生成基线并复核截图）。
 - `.\scripts\Test-LocalizationContract.ps1`（新增/改键后）。

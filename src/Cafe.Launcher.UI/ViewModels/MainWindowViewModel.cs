@@ -6,15 +6,9 @@ using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Features.ResourcePanel;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Features.Shell;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Core.Services.Update;
-using Cafe.Launcher.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.UI.ViewModels;
 
@@ -32,8 +26,6 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsMotionEnabled => !IsMotionReduced;
     public bool IsStatusDetailHidden => Settings.Editor.Current.StatusDetailMode == StatusDetailModes.Hidden;
-    public bool IsPlatformSpecificSettingsVisible =>
-        Shell.IsLinuxPlatform || showHiddenSettings;
 
     public ShellViewModel Shell { get; }
     public BackgroundViewModel Background { get; }
@@ -46,32 +38,15 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
     public ResourcePanelViewModel ResourcePanel { get; }
     public LogViewerDialogViewModel LogViewer { get; }
     public LogExportDialogViewModel LogExport { get; }
-    public DebugViewModel Debug { get; }
     public ModalHostViewModel ModalHost { get; }
-
-    public bool IsDebugFeaturesEnabled
-    {
-        get
-        {
-#if DEBUG
-            return true;
-#else
-            return false;
-#endif
-        }
-    }
 
     internal Task PendingStartupUpdateCheck => runtime.PendingStartupUpdateCheck;
 
-    private readonly bool showHiddenSettings;
-
     public MainWindowViewModel(
         ShellPresentationFamily family,
-        ShellLifecycle runtime,
-        PresentationOptions? options = null)
+        ShellLifecycle runtime)
     {
         this.runtime = runtime;
-        showHiddenSettings = options?.ShowHiddenSettings ?? false;
         Shell = family.Shell;
         Background = family.Background;
         RemoteContent = family.RemoteContent;
@@ -83,52 +58,11 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
         ResourcePanel = family.ResourcePanel;
         LogViewer = family.LogViewer;
         LogExport = family.LogExport;
-        Debug = family.Debug;
         ModalHost = family.ModalHost;
 
         runtime.PresentationChanged += OnRuntimePresentationChanged;
         runtime.StatusDetailModeChanged += OnStatusDetailModeChanged;
         OnRuntimePresentationChanged();
-    }
-
-    internal MainWindowViewModel(
-        ILauncherStatusSnapshotService launcherStatusSnapshotService,
-        ILauncherSettingsService settingsService,
-        ISavedSettingsWriter savedSettingsWriter,
-        LocalizationService localizer,
-        ToastService toastService,
-        ILauncherUpdateService launcherUpdateService,
-        ILauncherUpdatePresenter updatePresenter,
-        ILauncherSelfUpdateService launcherSelfUpdateService,
-        ILauncherUpdateApplier launcherUpdateApplier,
-        ILauncherDiagnostics diagnostics,
-        ShellPresentationFamily family,
-        IErrorHandlingService errorHandling,
-        ISystemAnimationSettingsProvider systemAnimationSettingsProvider,
-        IFilePickerService filePickerService,
-        LauncherBuildIdentity? buildIdentity = null,
-        PresentationOptions? options = null)
-        : this(
-            family,
-            new ShellLifecycle(
-                launcherStatusSnapshotService,
-                settingsService,
-                savedSettingsWriter,
-                localizer,
-                toastService,
-                launcherUpdateService,
-                updatePresenter,
-                launcherSelfUpdateService,
-                launcherUpdateApplier,
-                diagnostics,
-                errorHandling,
-                systemAnimationSettingsProvider,
-                family,
-                filePickerService,
-                ownsPresentationCollaborators: true,
-                buildIdentity: buildIdentity),
-            options)
-    {
     }
 
     public Task InitializeAsync(CancellationToken cancellationToken = default) =>

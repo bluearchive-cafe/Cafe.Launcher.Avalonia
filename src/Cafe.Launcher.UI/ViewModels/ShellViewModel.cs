@@ -60,9 +60,6 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
     public bool CanTriggerDecemberEighthEasterEgg =>
         IsDecemberEighthEasterEggActive && !HasTriggeredDecemberEighthEasterEgg;
 
-    [ObservableProperty]
-    private string launcherVersionText = "";
-
     /// <summary>Title-bar label with an invariant v prefix and the host's complete version.</summary>
     public string TitleBarVersionText => buildIdentity?.LauncherVersion is { Length: > 0 } version
         ? $"v{version}"
@@ -106,9 +103,6 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
     private string launchCheckText = "";
 
     [ObservableProperty]
-    private string executableText = "";
-
-    [ObservableProperty]
     private string executableNameText = "";
 
     [ObservableProperty]
@@ -122,9 +116,6 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string installDiskSpaceMessage = "";
-
-    [ObservableProperty]
-    private string settingsSummary = "";
 
     [ObservableProperty]
     private bool isBusy = true;
@@ -365,7 +356,6 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         FontFamily = LanguageFontFamilyService.GetForEffectiveLanguage(effectiveLanguage);
-        LauncherVersionText = localizer.F(LocalizationKeys.LauncherVersionLabel, buildIdentity?.LauncherVersion ?? "");
         FrameworkVersionText = RuntimeDescription;
         AvaloniaVersionText = ResolveAvaloniaVersion();
         var launcherVersion = buildIdentity?.LauncherVersion ?? "";
@@ -397,7 +387,6 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
             NetworkText = localizer.T(LocalizationKeys.NetworkLoading);
             DownloadSourceText = localizer.T(LocalizationKeys.DownloadSourceLoading);
             LaunchCheckText = localizer.T(LocalizationKeys.LaunchCheckLoading);
-            SettingsSummary = localizer.T(LocalizationKeys.Settings);
         }
     }
 
@@ -407,16 +396,10 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         LaunchCheckValueText = localizer.T(LocalizationKeys.LauncherLoadingValue);
     }
 
-    /// <summary>
-    /// 把四行「还在读」的占位文案复位：语言切换（尚无快照时）与刷新失败都要重写这几行，
-    /// 此前逐处各抄一遍——新增一行状态就得记得改三处。
-    /// </summary>
     private void SetLoadingPlaceholders()
     {
         PathText = localizer.T(LocalizationKeys.PathLoading);
-        ExecutableText = localizer.T(LocalizationKeys.ExecutableLoading);
-        ExecutableNameText = localizer.T(LocalizationKeys.LauncherLoadingValue);
-        LaunchCheckValueText = localizer.T(LocalizationKeys.LauncherLoadingValue);
+        SetLoading();
     }
 
     private void RefreshAboutCredits()
@@ -478,7 +461,6 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         var executableName = string.IsNullOrWhiteSpace(localConfig?.Name)
             ? gameConfig?.GameStartExeName ?? localizer.T(LocalizationKeys.Unknown)
             : localConfig.Name;
-        ExecutableText = localizer.F(LocalizationKeys.ExecutableValue, executableName);
         ExecutableNameText = localizer.F(LocalizationKeys.ExecutableNameValue, executableName);
         var diskCheck = settings.Options.ResolveDiskSpaceCheck(localGame.GamePath, gameConfig?.DecompressionSize);
         DiskSpaceText = settings.Options.ResolveDiskSpaceText(gameConfig?.DecompressionSize, diskCheck);
@@ -492,12 +474,6 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
                 FileSizeFormatter.Format(diskCheck.RequiredBytes),
                 FileSizeFormatter.Format(diskCheck.AvailableBytes!.Value))
             : "";
-        SettingsSummary = localizer.F(
-            LocalizationKeys.SettingsSummaryWithTheme,
-            snapshot.Settings.ProxyMode,
-            snapshot.Settings.CloseBehavior,
-            settings.Options.ResolveLanguageDisplayName(snapshot.Settings.Language),
-            settings.Options.ResolveThemeDisplayName(snapshot.Settings.ThemeMode));
     }
 
     public void SetLaunchCheckResult(string value)

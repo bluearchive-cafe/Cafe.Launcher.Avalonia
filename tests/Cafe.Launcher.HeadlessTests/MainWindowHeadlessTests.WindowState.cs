@@ -114,28 +114,6 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Null(vm.RemoteContent.OpenExternalUrlRequested);
     }
 
-    [AvaloniaFact]
-    public void DebugEntry_VisibilityMatchesBuildConfiguration()
-    {
-        using var context = CreateContext();
-        context.ShowAndFlush();
-        var button = context.ByCommand(context.ViewModel.WindowChrome.OpenDebugPanelCommand);
-#if DEBUG
-        Assert.True(button.IsEffectivelyVisible);
-#else
-        Assert.False(button.IsEffectivelyVisible);
-#endif
-    }
-
-    [AvaloniaFact]
-    public void DebugResetSettings_WhenRequested_ShowsConfirmationDialog()
-    {
-        using var context = CreateContext();
-        context.ViewModel.Debug.ResetSettingsCommand.Execute(null);
-        context.Flush();
-        Assert.True(context.ViewModel.Dialogs.DebugResetConfirm.IsVisible);
-    }
-
     [AvaloniaTheory]
     [InlineData(LauncherLanguages.SimplifiedChinese, 1.0)]
     [InlineData(LauncherLanguages.English, 1.5)]

@@ -104,7 +104,7 @@ public sealed partial class MainWindowHeadlessTests
         using var context = CreateContext();
         PrepareGoldenWindow(context);
         context.Window.Show();
-        context.ViewModel.Debug.TestToastCommand.Execute("Info");
+        context.Provider.GetRequiredService<ToastService>().Show("Test notification", ToastSeverity.Info);
         Dispatcher.UIThread.RunJobs();
         GoldenScreenshot.Compare(context.Window, "toast");
     }

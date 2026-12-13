@@ -93,7 +93,6 @@ public sealed partial class UiStyleContractTests
             "ListBox.settings-navigation > ListBoxItem:selected",
             "Button.primary-action",
             "Button.danger-action",
-            "Button.gallery-button",
             "SplitButton.launcher-control.start",
             "controls|RemoteMarkdownView :is(TextBlock).markdown-h1",
             "controls|RemoteMarkdownView :is(TextBlock).markdown-h2",
@@ -206,58 +205,9 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void DesignGallery_EveryTokenFamilyHasLocalizedGroupName()
-    {
-        var tokenFamilies = LoadHostXaml("App.axaml").Descendants()
-            .Select(e => GetLocalAttribute(e, "Key"))
-            .Where(k => k is not null && k.StartsWith("Launcher.", StringComparison.Ordinal))
-            .Select(k => k!.Split('.')[1]).Distinct(StringComparer.Ordinal).ToList();
-
-        var groupKeys = LoadPresentationXaml("Resources/LauncherStrings.resx").Descendants()
-            .Select(e => e.Attribute("name")?.Value)
-            .Where(n => n is not null && n.StartsWith("designGroup", StringComparison.Ordinal))
-            .ToHashSet(StringComparer.Ordinal);
-
-        foreach (var family in tokenFamilies)
-            Assert.True(groupKeys.Contains($"designGroup{family}"), $"Missing designGroup{family} resource for token family '{family}'.");
-        foreach (var family in Cafe.Launcher.UI.Helpers.DesignTokenGrouping.FamilyOrder)
-            Assert.Contains($"designGroup{family}", groupKeys);
-    }
-
-    [Fact]
-    public void DesignGallery_ProvidesFourButtonTypesCardAndSettingsRowAcrossSixStates()
-    {
-        var doc = LoadPresentationXaml("Views/DesignGalleryOverlay.axaml");
-        Assert.Null(FindSingle(doc, "DialogSurface.Content").Elements().Single().Attribute("Margin"));
-
-        var matrix = doc.Descendants().Single(e => HasClass(e, "design-state-matrix"));
-        AssertAttributes(matrix, ("ColumnDefinitions", "Auto,*,*,*,*,*,*"), ("RowDefinitions", "Auto,Auto,Auto,Auto,Auto,Auto,Auto"));
-
-        var descendants = matrix.Descendants().ToArray();
-        Assert.Equal(7, descendants.Count(e => HasClass(e, "design-state-header")));
-        Assert.Equal(20, descendants.Count(e => HasClass(e, "gallery-button")));
-        Assert.Equal(6, descendants.Count(e => HasClass(e, "gallery-select")));
-        Assert.Equal(5, descendants.Count(e => HasClass(e, "gallery-card")));
-        Assert.Equal(5, descendants.Count(e => HasClass(e, "gallery-button") && HasClass(e, "outlined")));
-        Assert.Equal(5, descendants.Count(e => HasClass(e, "gallery-button") && HasClass(e, "text")));
-        Assert.Equal(5, descendants.Count(e => HasClass(e, "gallery-button") && HasClass(e, "error")));
-        Assert.Equal(5, descendants.Count(e => HasClass(e, "gallery-button") && !HasClass(e, "outlined") && !HasClass(e, "text") && !HasClass(e, "error")));
-        Assert.Equal(5, descendants.Count(e => HasClass(e, "gallery-card") && HasClass(e, "toast")));
-        Assert.Equal(5, descendants.Count(e => HasClass(e, "gallery-invalid-unused")));
-        Assert.DoesNotContain(descendants, e => HasClass(e, "gallery-button") && HasClass(e, "state-invalid"));
-        Assert.DoesNotContain(descendants, e => HasClass(e, "gallery-card") && HasClass(e, "state-invalid"));
-        Assert.Single(descendants, e => HasClass(e, "gallery-select") && HasClass(e, "state-invalid"));
-
-        var disabledButtons = descendants.Where(e => e.Name.LocalName == "Button" && HasClass(e, "state-disabled")).ToArray();
-        Assert.Equal(4, disabledButtons.Length);
-        Assert.All(disabledButtons, b => AssertAttributes(b, ("IsEnabled", "False")));
-        AssertAttributes(FindSingle(matrix, "ComboBox", "state-disabled"), ("IsEnabled", "False"));
-    }
-
-    [Fact]
     public void Views_UseSemanticColorsAndTokenizedMaterialIconSizes()
     {
-        foreach (var path in ViewFiles.Concat(StyleFiles).Append("Views/MainWindowDebugOverlay.axaml"))
+        foreach (var path in ViewFiles.Concat(StyleFiles))
         {
             var text = File.ReadAllText(TestRepository.FromPresentationRoot(path));
             var colorText = path.StartsWith("Views/Styles/", StringComparison.Ordinal) || path == "Views/MainWindow.Styles.axaml"
@@ -286,10 +236,10 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void StyleControlAndDebugFiles_DoNotDefineRawColorValues()
+    public void StyleAndControlFiles_DoNotDefineRawColorValues()
     {
         HashSet<string> colorAttrs = new(StringComparer.Ordinal) { "Background", "Foreground", "BorderBrush", "Fill", "Stroke" };
-        var files = StyleFiles.Append("Views/MainWindowDebugOverlay.axaml")
+        var files = StyleFiles
             .Concat(FindXamlFiles("Controls", SearchOption.TopDirectoryOnly)).ToArray();
 
         foreach (var path in files)

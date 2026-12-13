@@ -6,22 +6,8 @@ using Cafe.Launcher.Core.Services.Diagnostics;
 
 namespace Cafe.Launcher.UI.Services.Diagnostics;
 
-/// <summary>Terminal error boundary kept separate from recoverable and critical shell errors.</summary>
-public interface IFatalCrashService
-{
-    /// <summary>Raised once when a healthy UI process can show the independent crash window itself.</summary>
-    event Action<CrashReport>? FatalCrashRequested;
-
-    /// <summary>
-    /// Captures an unrecoverable failure and requests the in-process crash window. This is
-    /// the only tier-1 entry: it requires a live UI, so process-boundary faults (AppDomain,
-    /// dispatcher, entry escape) go through the isolated reporter instead.
-    /// </summary>
-    void HandleFatalCrash(CrashOrigin origin, Exception exception);
-}
-
 /// <summary>Coordinates first-failure capture, deduplication, logging, and reporter presentation.</summary>
-public sealed class FatalCrashService : IFatalCrashService
+public sealed class FatalCrashService
 {
     private readonly object gate = new();
     private readonly UnifiedLogger? logger;
@@ -40,34 +26,6 @@ public sealed class FatalCrashService : IFatalCrashService
         this.reportStore = reportStore;
         this.reporterLauncher = reporterLauncher;
         this.buildIdentity = buildIdentity;
-    }
-
-    public event Action<CrashReport>? FatalCrashRequested;
-
-    /// <inheritdoc />
-    public void HandleFatalCrash(CrashOrigin origin, Exception exception)
-    {
-        var (report, isPrimary) = Capture(origin, exception);
-        if (!isPrimary)
-        {
-            return;
-        }
-
-        var handler = FatalCrashRequested;
-        if (handler is null)
-        {
-            _ = reporterLauncher.TryLaunch(report.SnapshotPath);
-            return;
-        }
-
-        try
-        {
-            handler(report);
-        }
-        catch
-        {
-            _ = reporterLauncher.TryLaunch(report.SnapshotPath);
-        }
     }
 
     /// <summary>Captures a process-boundary failure and starts the isolated reporter once.</summary>

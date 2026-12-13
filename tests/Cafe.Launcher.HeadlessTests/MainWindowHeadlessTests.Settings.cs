@@ -300,7 +300,7 @@ public sealed partial class MainWindowHeadlessTests
         Assert.True(creditLabel.IsEffectivelyVisible);
         Assert.IsType<Button>(Assert.Single(context.All<Control>(), c => c.Classes.Contains("about-product-name") && c.IsEffectivelyVisible));
 
-        now = new DateTime(2026, 12, 11, 0, 0, 1);
+        now = new DateTime(2026, 12, 9, 0, 0, 1);
         context.ViewModel.RefreshDecemberEighthEasterEggDate();
         context.Flush();
         Assert.False(creditLabel.IsEffectivelyVisible);
@@ -309,7 +309,7 @@ public sealed partial class MainWindowHeadlessTests
 
     [AvaloniaTheory]
     [InlineData(2026, 7)]
-    [InlineData(2026, 11)]
+    [InlineData(2026, 9)]
     [InlineData(2027, 9)]
     public void SettingsAbout_OutsideDecemberEighth_ProductNameIsPlainText(int year, int day)
     {
@@ -324,8 +324,9 @@ public sealed partial class MainWindowHeadlessTests
     [AvaloniaTheory]
     [InlineData(2026, 7, false)]
     [InlineData(2026, 8, true)]
-    [InlineData(2026, 10, true)]
-    [InlineData(2026, 11, false)]
+    [InlineData(2026, 9, false)]
+    [InlineData(2026, 10, false)]
+    [InlineData(2027, 8, true)]
     [InlineData(2027, 9, false)]
     public void SettingsAbout_DecemberEighthBackgroundCreditOnlyVisibleOnEggDay(int year, int day, bool expectedVisible)
     {
@@ -726,8 +727,7 @@ public sealed partial class MainWindowHeadlessTests
     [AvaloniaFact]
     public async Task SettingsGame_InstalledProtonSelectionAndManualPathStaySynchronized()
     {
-        using var context = CreateContext(configure: services => services.AddSingleton(new PresentationOptions(ShowHiddenSettings: true)));
-        Assert.True(context.ViewModel.IsPlatformSpecificSettingsVisible);
+        using var context = CreateContext();
         OpenSettings(context, SettingsCategoryCodes.Game);
         await context.ViewModel.Settings.GameRuntime.PendingStatusRefresh.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -737,7 +737,14 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
 
         var section = context.Single<SettingsGameSection>();
-        var combo = Assert.Single(section.GetVisualDescendants().OfType<ComboBox>(), c => ReferenceEquals(c.ItemsSource, settings.GameRuntime.Builds));
+        var groups = Assert.IsType<StackPanel>(section.Content).Children.OfType<StackPanel>();
+        var runtimeGroup = Assert.Single(groups, group => group.Children.OfType<TextBlock>()
+            .Any(label => label.Text == context.ViewModel.Shell.I18n["settingsGroupGameRuntime"]));
+        Assert.Equal(OperatingSystem.IsLinux(), runtimeGroup.IsVisible);
+        // Exercise the Linux controls on Windows without adding a runtime override.
+        runtimeGroup.IsVisible = true;
+        context.Flush();
+        var combo = Assert.Single(runtimeGroup.GetVisualDescendants().OfType<ComboBox>(), c => ReferenceEquals(c.ItemsSource, settings.GameRuntime.Builds));
         Assert.True(combo.IsEffectivelyVisible);
         var pathInput = Assert.Single(section.GetVisualDescendants().OfType<TextBox>(),
             c => AutomationProperties.GetName(c) == context.ViewModel.Shell.I18n["gameRuntimeProtonPath"]);

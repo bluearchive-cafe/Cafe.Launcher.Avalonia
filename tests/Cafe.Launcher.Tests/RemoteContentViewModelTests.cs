@@ -272,10 +272,6 @@ public sealed class RemoteContentViewModelTests
 
         Assert.True(ctx.ViewModel.TryAdvanceCarousel());
         Assert.Equal(BannerCarouselTransition.CarouselSlideMode.Fade, CarouselTransition(ctx).PendingSlide);
-
-        ctx.ViewModel.SelectNextBannerCommand.Execute(null);
-        ctx.ViewModel.SelectBannerCommand.Execute(0);
-        Assert.Equal(BannerCarouselTransition.CarouselSlideMode.Fade, CarouselTransition(ctx).PendingSlide);
     }
 
     [Fact]

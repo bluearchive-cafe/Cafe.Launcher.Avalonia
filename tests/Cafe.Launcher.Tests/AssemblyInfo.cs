@@ -6,6 +6,6 @@ using Xunit.v3;
 // （见 GlobalStateTestIsolation 与 LocalizationServiceTestIsolation）：
 // - CultureInfo / LocalizationService.SetLanguage 的进程级区域设置改写
 // - Environment.SetEnvironmentVariable 改写的环境变量
-// - LocalDiagnostics.SharedLoggerForTests 与 Program.FatalCrashExitRequested 等静态状态
+// - LocalDiagnostics.SharedLoggerForTests 等静态状态
 // - SettingsViewModel.AppearancePreviewSettleTimeout 等测试期可写静态超时
 [assembly: Parallelization(Mode = ParallelMode.Collections)]

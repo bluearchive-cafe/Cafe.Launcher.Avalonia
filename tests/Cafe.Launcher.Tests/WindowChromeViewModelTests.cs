@@ -204,7 +204,6 @@ Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
             context.RemoteContent,
             context.Dialogs,
             context.Operations,
-            context.Debug,
             openedUrls.Add,
             path => openedDirectory = path);
         context.Settings.Editor.ApplySnapshot(new LauncherSettings
@@ -242,7 +241,7 @@ Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
         var attempted = false;
         var viewModel = new WindowChromeViewModel(LauncherProfiles.Cafe, LauncherProfiles.BlueArchiveJapan,
             tempDir.DataRoot, context.Settings, context.RemoteContent, context.Dialogs, context.Operations,
-            context.Debug, _ => { }, path => ShellFolderOpener.OpenInFileManager(path, _ =>
+            _ => { }, path => ShellFolderOpener.OpenInFileManager(path, _ =>
             {
                 attempted = true;
                 throw new System.ComponentModel.Win32Exception(2);
@@ -301,23 +300,13 @@ Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
             dialogs,
             provider.GetRequiredService<IErrorHandlingService>(),
             _ => Task.CompletedTask);
-        var debug = new DebugViewModel( tempDir.DataRoot ,
-            provider.GetRequiredService<ToastService>(),
-            logger,
-            provider.GetRequiredService<IErrorHandlingService>(),
-            new StubFatalCrashService(),
-            provider.GetRequiredService<LauncherSettingsService>(),
-            operations,
-            provider.GetRequiredService<ShellViewModel>());
         var viewModel = new WindowChromeViewModel(LauncherProfiles.Cafe, LauncherProfiles.BlueArchiveJapan,  tempDir.DataRoot ,
             settings,
             remoteContent,
             dialogs,
-            operations,
-            debug);
+            operations);
         return new TestContext(
             viewModel,
-            debug,
             settings,
             remoteContent,
             dialogs,
@@ -334,7 +323,6 @@ Assert.Equal(DownloadStopReason.UserRequested, context.Backend.LastStopReason);
 
     private sealed record TestContext(
         WindowChromeViewModel ViewModel,
-        DebugViewModel Debug,
         SettingsViewModel Settings,
         RemoteContentViewModel RemoteContent,
         DialogsViewModel Dialogs,

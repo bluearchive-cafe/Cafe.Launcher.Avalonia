@@ -85,14 +85,14 @@ public sealed partial class UiStyleContractTests
     {
         var resetButton = LoadPresentationXaml("Views/SettingsAdvancedSection.axaml").Descendants().Single(e =>
             e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding Settings.RequestResetSettingsCommand}");
-        AssertAttributes(resetButton, ("AutomationProperties.Name", "{Binding Shell.I18n[debugResetSettingsTitle]}"));
-        Assert.Contains(resetButton.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.I18n[debugResetSettingsConfirm]}");
+        AssertAttributes(resetButton, ("AutomationProperties.Name", "{Binding Shell.I18n[resetSettingsTitle]}"));
+        Assert.Contains(resetButton.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.I18n[resetSettingsConfirm]}");
 
         var dialog = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml").Descendants().Single(e =>
             e.Name.LocalName == "ConfirmDialog" && e.Attribute("IsOpen")?.Value == "{Binding Dialogs.SettingsResetConfirm.IsVisible}");
         AssertAttributes(dialog,
-            ("Title", "{Binding Shell.I18n[debugResetSettingsTitle]}"),
-            ("ConfirmText", "{Binding Shell.I18n[debugResetSettingsConfirm]}"),
+            ("Title", "{Binding Shell.I18n[resetSettingsTitle]}"),
+            ("ConfirmText", "{Binding Shell.I18n[resetSettingsConfirm]}"),
             ("ConfirmCommand", "{Binding Dialogs.SettingsResetConfirm.ConfirmCommand}"),
             ("CancelCommand", "{Binding Dialogs.SettingsResetConfirm.CancelCommand}"));
     }
@@ -160,7 +160,6 @@ public sealed partial class UiStyleContractTests
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         (string Command, string Name)[] expectedActions =
         [
-            ("{Binding WindowChrome.OpenDebugPanelCommand}", "{Binding Shell.I18n[debugPanel]}"),
             ("{Binding ResourcePanel.OpenResourcePanelCommand}", "{Binding Shell.I18n[resourcePanel]}"),
             ("{Binding WindowChrome.ToggleSettingsCommand}", "{Binding Shell.I18n[settings]}"),
             ("{Binding WindowChrome.MinimizeCommand}", "{Binding Shell.I18n[minimize]}"),
@@ -225,9 +224,9 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void DebugResetDialogMembers_AreExplicitlyDeclared()
+    public void SettingsResetDialogMembers_AreExplicitlyDeclared()
     {
-        Assert.Contains("public ConfirmationDialogViewModel DebugResetConfirm { get; }",
+        Assert.Contains("public ConfirmationDialogViewModel SettingsResetConfirm { get; }",
             File.ReadAllText(TestRepository.FromPresentationRoot("ViewModels/DialogsViewModel.cs")), StringComparison.Ordinal);
         var module = File.ReadAllText(TestRepository.FromPresentationRoot("ViewModels/ConfirmationDialogViewModel.cs"));
         Assert.Contains("public IRelayCommand CancelCommand", module, StringComparison.Ordinal);
@@ -252,7 +251,7 @@ public sealed partial class UiStyleContractTests
             .Select(LoadPresentationXaml).SelectMany(d => d.Descendants())
             .Where(e => e.Name.LocalName == "Style").Select(e => e.Attribute("Selector")?.Value ?? "").ToArray();
 
-        foreach (var cls in new[] { "news-row", "news-viewport", "operation-actions", "operation-layout", "operation-status", "primary-operation", "secondary-operation" })
+        foreach (var cls in new[] { "news-row", "news-viewport", "operation-layout", "primary-operation" })
             Assert.Contains(selectors, s => Regex.IsMatch(s, $@"\.{Regex.Escape(cls)}(?:[^A-Za-z0-9_-]|$)", RegexOptions.CultureInvariant));
     }
 

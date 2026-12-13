@@ -113,7 +113,7 @@
 
             <controls:SettingRow Title="{Binding Shell.I18n[customBackground]}"
                                  Description="{Binding Shell.I18n[customBackgroundDescription]}"
-                                 IsVisible="{Binding Settings.Appearance.IsCustomBackgroundSettingsVisible}">
+                                 IsVisible="{Binding Settings.Appearance.IsCustomBackgroundSelected}">
                 <controls:SettingRow.Action>
                     <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}" VerticalAlignment="Center">
                         <Button Classes="flat-action"
@@ -172,7 +172,7 @@
 
             <controls:SettingRow Title="{Binding Shell.I18n[backgroundFillColor]}"
                                  Description="{Binding Shell.I18n[backgroundFillColorDescription]}"
-                                 IsVisible="{Binding Settings.Appearance.IsBackgroundFillColorVisible}">
+                                 IsVisible="{Binding Settings.Appearance.IsBackgroundFitSelected}">
                 <controls:SettingRow.Action>
                     <ColorPicker Classes="setting-control"
                                  AutomationProperties.Name="{Binding Shell.I18n[backgroundFillColor]}"
@@ -237,7 +237,7 @@
 
             <controls:SettingRow Title="{Binding Shell.I18n[themeColorPalette]}"
                                  Description="{Binding Shell.I18n[themeColorPaletteDescription]}"
-                                 IsVisible="{Binding Settings.Appearance.IsThemeColorPaletteVisible}">
+                                 IsVisible="{Binding Settings.Appearance.IsWallpaperThemeColorSelected}">
                 <controls:SettingRow.Action>
                     <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}" VerticalAlignment="Center">
                         <ItemsControl x:Name="PaletteChoices" KeyDown="OnPaletteKeyDown" AutomationProperties.Name="{Binding Shell.I18n[themeColorPalette]}" Width="{StaticResource Launcher.Layout.Appearance.Preview.Width}"
@@ -278,7 +278,7 @@
 
             <controls:SettingRow Title="{Binding Shell.I18n[themeColorCustom]}"
                                  Description="{Binding Shell.I18n[themeColorDescription]}"
-                                 IsVisible="{Binding Settings.Appearance.IsCustomThemeColorPickerVisible}">
+                                 IsVisible="{Binding Settings.Appearance.IsCustomThemeColorSelected}">
                 <controls:SettingRow.Action>
                     <ColorPicker Classes="setting-control"
                                  AutomationProperties.Name="{Binding Shell.I18n[themeColorCustom]}"
@@ -308,7 +308,7 @@
                     <controls:SettingSelect Title="{Binding Shell.I18n[themeColorExtractionAlgorithm]}"
                                             Description="{Binding Shell.I18n[themeColorExtractionAlgorithmDescription]}"
                                             AutomationName="{Binding Shell.I18n[themeColorExtractionAlgorithm]}"
-                                            IsVisible="{Binding Settings.Appearance.IsThemeColorExtractionAlgorithmSettingsVisible}"
+                                            IsVisible="{Binding Settings.Appearance.IsWallpaperThemeColorSelected}"
                                             ItemsSource="{Binding Settings.Options.ThemeColorExtractionAlgorithm}"
                                             SelectedValue="{Binding Settings.Editor.Current.ThemeColorExtractionAlgorithm, Mode=TwoWay}"/>
 

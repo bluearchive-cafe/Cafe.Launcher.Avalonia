@@ -49,18 +49,18 @@ public sealed class ModalRegistrarTests
         registrar.Register(new ModalRegistration(
             ModalKind.Settings, lowerSource, nameof(FakeSource.Visible), () => lowerSource.Visible, new FakeContent(), new FakeCommand()));
         registrar.Register(new ModalRegistration(
-            ModalKind.Debug, upperSource, nameof(FakeSource.Visible), () => upperSource.Visible, new FakeContent(), new FakeCommand()));
+            ModalKind.LogViewer, upperSource, nameof(FakeSource.Visible), () => upperSource.Visible, new FakeContent(), new FakeCommand()));
 
         lowerSource.Visible = true;
         lowerSource.Raise(nameof(FakeSource.Visible));
         upperSource.Visible = true;
         upperSource.Raise(nameof(FakeSource.Visible));
-        Assert.Equal(ModalKind.Debug, host.Top?.Kind);
+        Assert.Equal(ModalKind.LogViewer, host.Top?.Kind);
 
-        // 下层来源的不相关属性变更不得触发重新入栈，把 Settings 拉到 Debug 之上。
+        // 下层来源的不相关属性变更不得触发重新入栈，把 Settings 拉到 LogViewer 之上。
         lowerSource.Raise(nameof(FakeSource.Other));
 
-        Assert.Equal(ModalKind.Debug, host.Top?.Kind);
+        Assert.Equal(ModalKind.LogViewer, host.Top?.Kind);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class ModalRegistrarTests
         registrar.Register(new ModalRegistration(
             ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), new FakeCommand()));
         registrar.Register(new ModalRegistration(
-            ModalKind.Debug, source, nameof(FakeSource.Other), () => source.Other, new FakeContent(), new FakeCommand()));
+            ModalKind.LogViewer, source, nameof(FakeSource.Other), () => source.Other, new FakeContent(), new FakeCommand()));
 
         Assert.Equal(1, source.SubscriberCount);
 

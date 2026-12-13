@@ -41,12 +41,6 @@ sealed class Program
     /// <summary>CLI argument that launches the game through the full launcher pipeline.</summary>
     internal const string LaunchGameArgument = Cafe.Launcher.Core.Constants.LauncherConstants.LaunchGameArgument;
 
-    /// <summary>
-    /// CLI argument that exposes conditional settings controls for diagnostics.
-    /// This only affects the current process and is never persisted.
-    /// </summary>
-    internal const string ShowHiddenSettingsArgument = "--show-hidden-settings";
-
     /// <summary>Internal CLI argument used by the isolated crash-report application.</summary>
     internal const string CrashReportArgument = "--crash-report";
 
@@ -56,11 +50,6 @@ sealed class Program
     /// initial state refresh. Managed by <see cref="Main"/>.
     /// </summary>
     internal static bool LaunchGameRequested { get; private set; }
-
-    /// <summary>
-    /// True when the launcher was started with <see cref="ShowHiddenSettingsArgument"/>.
-    /// </summary>
-    internal static bool ShowHiddenSettings { get; private set; }
 
     /// <summary>
     /// The cross-process launch-game signal endpoint owned by the first instance.
@@ -95,16 +84,6 @@ sealed class Program
     /// serves both crash handling and application logging.
     /// </summary>
     internal static UnifiedLogger? PreDiLogger { get; private set; }
-
-    /// <summary>The process-wide fatal crash coordinator shared with application DI.</summary>
-    internal static FatalCrashService? PreDiFatalCrashService { get; private set; }
-
-    /// <summary>
-    /// Set by <see cref="App"/> when the in-process crash window is shown. The desktop
-    /// lifetime reports its own (zero) exit code for that shutdown, so the terminal
-    /// result is applied by <see cref="ResolveSessionExitCode"/> after it returns.
-    /// </summary>
-    internal static bool FatalCrashExitRequested { get; set; }
 
     /// <summary>Snapshot opened by <see cref="CrashReportApp"/> in isolated reporter mode.</summary>
     internal static string? CrashReportPath { get; private set; }
@@ -160,7 +139,6 @@ sealed class Program
             reportStore,
             new CrashReporterLauncher(),
             BuildInfo.Identity);
-        PreDiFatalCrashService = fatalCrashService;
         SetupCrashHandling(crashLogger, fatalCrashService);
 
         var sessionFailureCaptured = false;
@@ -188,7 +166,6 @@ sealed class Program
             LaunchGameSignal = launchBridge.Signal;
             ShowWindowSignal = launchBridge.ShowSignal;
             LaunchGameRequested = HasLaunchGameArgument(args);
-            ShowHiddenSettings = HasShowHiddenSettingsArgument(args);
             FirstLaunch = DetectFirstLaunch(dataRoot);
 
             RunSession(
@@ -200,7 +177,7 @@ sealed class Program
                     fatalCrashService.HandleUnhandledCrash(CrashOrigin.Main, exception);
                 });
 
-            Environment.ExitCode = ResolveSessionExitCode();
+            Environment.ExitCode = 0;
         }
         catch (Exception exception)
         {
@@ -282,10 +259,6 @@ sealed class Program
     internal static bool HasLaunchGameArgument(string[] args) =>
         args.Any(argument => string.Equals(argument, LaunchGameArgument, StringComparison.Ordinal));
 
-    /// <summary>Matches <see cref="ShowHiddenSettingsArgument"/> exactly.</summary>
-    internal static bool HasShowHiddenSettingsArgument(string[] args) =>
-        args.Any(argument => string.Equals(argument, ShowHiddenSettingsArgument, StringComparison.Ordinal));
-
     internal static bool TryGetCrashReportPath(string[] args, out string? path)
     {
         path = null;
@@ -337,13 +310,6 @@ sealed class Program
 
         return 1;
     }
-
-    /// <summary>
-    /// Resolves the process exit code once the desktop lifetime has returned. A fatal
-    /// crash is a terminal diagnostic outcome, so it must never surface as success —
-    /// the lifetime's own exit code is zero for that shutdown.
-    /// </summary>
-    internal static int ResolveSessionExitCode() => FatalCrashExitRequested ? 1 : 0;
 
     private static bool DetectFirstLaunch(LauncherDataRoot dataRoot)
     {

@@ -209,25 +209,11 @@ public partial class MainWindowViewModelTests
     {
         using var appearance = CreateAppearance(new LauncherSettings { ThemeColorMode = ThemeColorModes.Wallpaper }, out var editor);
 
-        Assert.True(appearance.IsThemeColorExtractionAlgorithmVisible);
+        Assert.True(appearance.IsWallpaperThemeColorSelected);
         editor.Current.ThemeColorMode = ThemeColorModes.Default;
-        Assert.False(appearance.IsThemeColorExtractionAlgorithmVisible);
+        Assert.False(appearance.IsWallpaperThemeColorSelected);
         editor.Current.ThemeColorMode = ThemeColorModes.Wallpaper;
-        Assert.True(appearance.IsThemeColorExtractionAlgorithmVisible);
-    }
-
-    [Fact]
-    public void AppearanceSettings_WhenShowHiddenSettingsEnabled_ShowsConditionalSettings()
-    {
-        using var appearance = CreateAppearance(
-            new LauncherSettings { ThemeColorMode = ThemeColorModes.Default, BackgroundFit = BackgroundFits.Fill, BackgroundSource = BackgroundSources.Remote },
-            showHiddenSettings: true);
-
-        Assert.True(appearance.IsThemeColorExtractionAlgorithmSettingsVisible);
-        Assert.True(appearance.IsThemeColorPaletteVisible);
-        Assert.True(appearance.IsCustomThemeColorPickerVisible);
-        Assert.True(appearance.IsBackgroundFillColorVisible);
-        Assert.True(appearance.IsCustomBackgroundSettingsVisible);
+        Assert.True(appearance.IsWallpaperThemeColorSelected);
     }
 
     private static TaskCompletionSource AppearanceTcs() => new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -235,15 +221,15 @@ public partial class MainWindowViewModelTests
     private static Color ExpectedPrimary(Color seed, string variant) =>
         MaterialColorMapper.ToAvaloniaColor(MaterialSchemeGenerator.CreateScheme(seed, variant, isDark: false).Primary);
 
-    private static SettingsAppearanceViewModel CreateAppearance(LauncherSettings settings, bool showHiddenSettings = false) =>
-        CreateAppearance(settings, out _, showHiddenSettings);
+    private static SettingsAppearanceViewModel CreateAppearance(LauncherSettings settings) =>
+        CreateAppearance(settings, out _);
 
     private static SettingsAppearanceViewModel CreateAppearance(
-        LauncherSettings settings, out SettingsEditor editor, bool showHiddenSettings = false)
+        LauncherSettings settings, out SettingsEditor editor)
     {
         editor = new SettingsEditor();
         editor.ApplySnapshot(settings);
-        var appearance = new SettingsAppearanceViewModel(editor, new ThemeApplier(), showHiddenSettings: showHiddenSettings);
+        var appearance = new SettingsAppearanceViewModel(editor, new ThemeApplier());
         appearance.Load(settings);
         return appearance;
     }

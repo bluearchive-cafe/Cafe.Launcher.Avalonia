@@ -57,20 +57,6 @@ internal static class ShellModalCatalog
                 family.LogExport,
                 family.LogExport.CloseCommand),
             new ModalRegistration(
-                ModalKind.Debug,
-                family.Debug,
-                nameof(DebugViewModel.IsVisible),
-                () => family.Debug.IsVisible,
-                family.Debug,
-                family.Debug.CloseCommand),
-            new ModalRegistration(
-                ModalKind.DesignGallery,
-                dialogs.Gallery,
-                nameof(DesignGalleryViewModel.IsVisible),
-                () => dialogs.Gallery.IsVisible,
-                dialogs.Gallery,
-                dialogs.Gallery.CloseCommand),
-            new ModalRegistration(
                 ModalKind.Notice,
                 dialogs,
                 nameof(DialogsViewModel.IsNoticeDialogVisible),
@@ -124,7 +110,6 @@ internal static class ShellModalCatalog
             Confirmation(ModalKind.RepairConfirmation, dialogs.RepairConfirm, dialogs),
             Confirmation(ModalKind.TerminateGameConfirmation, dialogs.TerminateGameConfirm, dialogs),
             Confirmation(ModalKind.ResourcePanelSourceConfirmation, dialogs.ResourcePanelSourceConfirm, dialogs),
-            Confirmation(ModalKind.DebugResetConfirmation, dialogs.DebugResetConfirm, dialogs),
             Confirmation(ModalKind.SettingsResetConfirmation, dialogs.SettingsResetConfirm, dialogs),
             Confirmation(ModalKind.SetupWizardExitConfirmation, dialogs.SetupWizardExitConfirm, dialogs)
         ];

@@ -289,7 +289,7 @@ public sealed class BackgroundViewModelHeadlessTests
         await background.RefreshBundledBackgroundAsync(new LauncherSettings(), CancellationToken.None);
         Assert.Equal(eggSize, Assert.IsType<Bitmap>(background.BackgroundImageSource).PixelSize);
 
-        now = new DateTime(2026, 12, 11, 0, 0, 1);
+        now = new DateTime(2026, 12, 9, 0, 0, 1);
         shell.RefreshDecemberEighthEasterEggDate();
         await background.RefreshBundledBackgroundAsync(new LauncherSettings(), CancellationToken.None);
         Assert.Equal(regularSize, Assert.IsType<Bitmap>(background.BackgroundImageSource).PixelSize);

@@ -179,7 +179,7 @@ public sealed class AssemblySplitContractTests
         string[] declared =
         [
             "CrashReport", "CrashReportBootstrap", "CrashReportStore", "CrashReportWindow",
-            "FatalCrashService", "IFatalCrashService", "ICrashReporterLauncher",
+            "FatalCrashService", "ICrashReporterLauncher",
             "LauncherPresentationServiceCollectionExtensions", "LauncherPresentationServiceRegistrations", "LauncherPresentationSession",
             "BannerCarouselTransition", "LocalizationKeys", "LocalizationService", "LocalizedTextCatalog",
             "LocalizationFailureEventArgs", "LanguageFontFamilyService", "SystemCultureSnapshot",
@@ -247,7 +247,7 @@ public sealed class AssemblySplitContractTests
         var presentationCall = rootSource.IndexOf("services.AddLauncherPresentationServices(", StringComparison.Ordinal);
 
         Assert.True(coreRegistration >= 0, "组合根必须先调用 AddLauncherCore。");
-        Assert.True(firstSingleton > coreRegistration, "Core 必须先注册，确保容器反向释放时 UI 先于 Core 释放。");
+        Assert.True(firstSingleton < 0 || firstSingleton > coreRegistration, "Core 必须先注册，确保容器反向释放时 UI 先于 Core 释放。");
         Assert.True(hostSource.Contains("AddLauncherServices", StringComparison.Ordinal), "宿主必须调用组合根 AddLauncherServices。");
         Assert.False(hostSource.Contains("AddLauncherPresentation", StringComparison.Ordinal), "宿主不得直接登记表现层：表现层登记属于组合根。");
         Assert.True(presentationCall > coreRegistration, "表现层必须在 Core 之后注册。");

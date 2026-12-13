@@ -229,7 +229,6 @@ public sealed class SettingsViewModelTests : IDisposable
             LauncherProfiles.Cafe, transport, buildIdentity: BuildInfo.Identity);
         return new(
             null!,
-            null!,
             localizer,
             toastService,
             updateService,

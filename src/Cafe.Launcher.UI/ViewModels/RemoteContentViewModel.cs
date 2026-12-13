@@ -451,18 +451,6 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
     }
 
     [RelayCommand]
-    private void SelectBanner(int index)
-    {
-        if (index >= 0 && index < BannerItems.Count)
-        {
-            // Dot navigation has no spatial neighbour relation; it always cross-fades.
-            NavigateToBanner(index, BannerCarouselTransition.CarouselSlideMode.Fade);
-            StopCarouselTimer();
-            carouselResumeTask = ScheduleCarouselResumeAfterDelayAsync();
-        }
-    }
-
-    [RelayCommand]
     private void OpenExternalUrl(string? url)
     {
         OpenExternalUrlRequested?.Invoke(url);

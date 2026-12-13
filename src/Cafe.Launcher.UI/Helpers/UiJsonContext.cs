@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Services.Diagnostics;
 
@@ -10,7 +9,6 @@ namespace Cafe.Launcher.UI.Helpers;
 internal sealed partial class ResourcePanelJsonContext : JsonSerializerContext;
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
-[JsonSerializable(typeof(LauncherSettings))]
 [JsonSerializable(typeof(CrashReport))]
 internal sealed partial class UiStorageJsonContext : JsonSerializerContext;
 

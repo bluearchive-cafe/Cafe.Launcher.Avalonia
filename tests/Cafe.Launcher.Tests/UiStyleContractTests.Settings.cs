@@ -10,7 +10,7 @@ public sealed partial class UiStyleContractTests
         "downloadSource|downloadSpeedLimit|proxy|enableHttp2")]
     [InlineData("SettingsAdvancedSection",
         "settingsGroupDiagnostics|settingsGroupNetworkCompatibility|settingsGroupDataRecovery",
-        "logLevel|logFiles|allowBlockedNetworkAddresses|settingsDataDirectory|debugResetSettingsConfirm")]
+        "logLevel|logFiles|allowBlockedNetworkAddresses|settingsDataDirectory|resetSettingsConfirm")]
     public void SettingsGroups_KeepCommonTasksBeforeConnectionAndRecovery(string section, string groupKeys, string rowKeys)
     {
         var document = LoadPresentationXaml($"Views/{section}.axaml");
@@ -61,11 +61,10 @@ public sealed partial class UiStyleContractTests
                 "Settings.Appearance.ThemeColorPaletteItems", "Settings.Appearance.SelectedCustomThemeColor",
                 "Settings.Appearance.SelectedBackgroundFillColor", "Settings.ChooseBackgroundFileCommand",
                 "Settings.ChooseBackgroundFolderCommand", "Settings.ClearBackgroundCommand",
-                "Settings.Appearance.IsThemeColorPaletteVisible",
-                "Settings.Appearance.IsThemeColorExtractionAlgorithmSettingsVisible",
-                "Settings.Appearance.IsCustomThemeColorPickerVisible",
-                "Settings.Appearance.IsBackgroundFillColorVisible",
-                "Settings.Appearance.IsCustomBackgroundSettingsVisible"
+                "Settings.Appearance.IsWallpaperThemeColorSelected",
+                "Settings.Appearance.IsCustomThemeColorSelected",
+                "Settings.Appearance.IsBackgroundFitSelected",
+                "Settings.Appearance.IsCustomBackgroundSelected"
             ],
             ["SettingsAdvancedSection"] =
             [
@@ -97,6 +96,7 @@ public sealed partial class UiStyleContractTests
             ["Settings.Editor.Current.ThemeMode"] = 3,
             ["Settings.Editor.Current.BackgroundSource"] = 3,
             ["Settings.Editor.Current.BackgroundFit"] = 3,
+            ["Settings.Appearance.IsWallpaperThemeColorSelected"] = 2,
             ["Settings.Editor.Current.NeutralColorStrategy"] = 2
         };
 

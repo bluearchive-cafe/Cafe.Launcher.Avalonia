@@ -146,7 +146,6 @@ public sealed class SettingsOptionsDiskSpaceTests
             new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow });
         using var settings = new SettingsViewModel(
             null!,
-            null!,
             localizer,
             null!,
             null!,

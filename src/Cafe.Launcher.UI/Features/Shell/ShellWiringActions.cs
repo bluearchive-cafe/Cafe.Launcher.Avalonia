@@ -16,9 +16,7 @@ namespace Cafe.Launcher.UI.Features.Shell;
 internal sealed record ShellWiringActions(
     Func<LauncherSettings, string?, CancellationToken, Task> PreviewAppearanceAsync,
     Func<GameOperationsRefreshMode, Task> RefreshForOperationsAsync,
-    Func<Task> RefreshFromDebugAsync,
     Func<Task> SwitchResourcePanelSourceAsync,
-    Func<Task> ResetSettingsToDefaultsAsync,
     Func<Task> ResetSettingsFromSettingsPageAsync,
     Action StatusDetailModeChanged,
     Action DecemberEighthEasterEggChanged,
