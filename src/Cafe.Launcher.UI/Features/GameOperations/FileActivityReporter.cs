@@ -11,7 +11,7 @@ internal sealed class FileActivityReporter(GameOperationKind kind, GameOperation
     int totalFiles, Action<GameOperationProgress> sink)
 {
     private readonly object sync = new();
-    private readonly Dictionary<string, GameOperationFileProgress> active = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (long Bytes, long Total, bool Verifying)> active = new(StringComparer.Ordinal);
     private long sequence;
     private long lastReport;
     private int completed;
@@ -21,7 +21,7 @@ internal sealed class FileActivityReporter(GameOperationKind kind, GameOperation
     {
         lock (sync)
         {
-            var next = new GameOperationFileProgress(path, Math.Clamp(bytes, 0, Math.Max(0, total)), total, verifying);
+            var next = (Math.Clamp(bytes, 0, Math.Max(0, total)), total, verifying);
             if (!active.TryGetValue(path, out var previous) || previous != next) sequence++;
             active[path] = next;
             if (emit) Publish();
@@ -50,7 +50,7 @@ internal sealed class FileActivityReporter(GameOperationKind kind, GameOperation
         {
             progress.ProcessedFileCount = completed;
             progress.TotalFileCount = totalFiles;
-            progress.ActiveFiles = active.Values.ToArray();
+            progress.HasVerifyingFiles = active.Values.Any(file => file.Verifying);
             progress.ActivitySequence = sequence;
         }
     }

@@ -280,15 +280,14 @@ public sealed class LocalizationServiceTests
     }
 
     [Theory]
-    [InlineData(LauncherLanguages.English, "3 files need repair (12 MB)", "ETA 1 minute")]
-    [InlineData(LauncherLanguages.SimplifiedChinese, "需要修复 3 个文件（12 MB）", "预计剩余时间 1 minute")]
-    [InlineData(LauncherLanguages.TraditionalChinese, "需要修復 3 個檔案（12 MB）", "預計剩餘時間 1 minute")]
-    [InlineData(LauncherLanguages.Japanese, "3 個のファイルを修復する必要があります（12 MB）", "残り時間 1 minute")]
-    public void F_WhenOperationProgressRequested_ReturnsLocalizedText(string language, string expectedRepair, string expectedEta)
+    [InlineData(LauncherLanguages.English, "3 files need repair (12 MB)")]
+    [InlineData(LauncherLanguages.SimplifiedChinese, "需要修复 3 个文件（12 MB）")]
+    [InlineData(LauncherLanguages.TraditionalChinese, "需要修復 3 個檔案（12 MB）")]
+    [InlineData(LauncherLanguages.Japanese, "3 個のファイルを修復する必要があります（12 MB）")]
+    public void F_WhenOperationProgressRequested_ReturnsLocalizedText(string language, string expectedRepair)
     {
         var service = CreateService(language);
         Assert.Equal(expectedRepair, service.F(LocalizationKeys.RepairFilesNeeded, 3, "12 MB"));
-        Assert.Equal(expectedEta, service.F(LocalizationKeys.EstimatedTimeRemaining, "1 minute"));
     }
 
     [Fact]

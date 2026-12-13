@@ -725,13 +725,11 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
             DownloadedSize = 1024,
             TotalSize = 2048,
             BytesPerSecond = 1024 * 1024,
-            EstimatedRemaining = TimeSpan.FromSeconds(1),
             CanPause = true
         });
         Assert.Equal(50, ctx.ViewModel.ProgressValue);
         Assert.Equal("1MB/s", ctx.ViewModel.ProgressSpeed);
         Assert.NotEmpty(ctx.ViewModel.ProgressSize);
-        Assert.NotEmpty(ctx.ViewModel.ProgressEstimated);
         Assert.True(ctx.ViewModel.CanPauseOperation);
     }
 
@@ -824,14 +822,12 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
             BytesPerSecond = 1,
             DownloadedSize = 10,
             TotalSize = 20,
-            EstimatedRemaining = TimeSpan.FromSeconds(1)
         });
 
         Assert.Contains(expectedText, ctx.ViewModel.ProgressDetail, StringComparison.Ordinal);
         if (secondExpectedText is not null) Assert.Contains(secondExpectedText, ctx.ViewModel.ProgressDetail, StringComparison.Ordinal);
         Assert.Empty(ctx.ViewModel.ProgressSpeed);
         Assert.Empty(ctx.ViewModel.ProgressSize);
-        Assert.Empty(ctx.ViewModel.ProgressEstimated);
     }
 
     [Theory]

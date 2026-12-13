@@ -28,16 +28,14 @@ public sealed partial class GameOperationsViewModelTests
     {
         var context = CreateContext();
         var first = new GameOperationProgress { OperationKind = GameOperationKind.Repair, Stage = GameOperationStage.FileCheck,
-            Progress = 42, ActivitySequence = 1, TotalFileCount = 10,
-            ActiveFiles = [new("large.bundle", 100, 10000, true)] };
+            Progress = 42, ActivitySequence = 1, TotalFileCount = 10 };
         context.ViewModel.ApplyProgress(first);
         context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(31));
         Assert.True(context.ViewModel.IsTaskStalled);
         context.ViewModel.ApplyProgress(first);
         Assert.True(context.ViewModel.IsTaskStalled);
         context.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = first.OperationKind, Stage = first.Stage,
-            Progress = 42, ActivitySequence = 2, TotalFileCount = 10,
-            ActiveFiles = [new("large.bundle", 200, 10000, true)] });
+            Progress = 42, ActivitySequence = 2, TotalFileCount = 10 });
         Assert.False(context.ViewModel.IsTaskStalled);
         Assert.Equal(42, context.ViewModel.ProgressValue);
         Assert.Equal(context.Localizer.F(LocalizationKeys.TaskProcessedFiles, 0, 10), context.ViewModel.CompactTaskSummary);
@@ -68,11 +66,10 @@ public sealed partial class GameOperationsViewModelTests
         context.ViewModel.CheckTaskActivity(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3));
         Assert.Equal("0B/s", context.ViewModel.ProgressSpeed);
         // Other files can keep reading while one transfer is blocked. Their snapshots retain
-        // the last measured rate but must not revive a stale download estimate.
+        // the last measured rate but must not revive a stale download speed.
         context.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = progress.OperationKind,
             Stage = progress.Stage, DownloadedSize = 100, TotalSize = 1000, BytesPerSecond = 100, ActivitySequence = 2 });
         Assert.Empty(context.ViewModel.ProgressSpeed);
-        Assert.Equal(context.Localizer.T(LocalizationKeys.TaskEstimating), context.ViewModel.ProgressEstimated);
         context.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = progress.OperationKind,
             Stage = progress.Stage, DownloadedSize = 200, TotalSize = 1000, BytesPerSecond = 100 });
         Assert.NotEmpty(context.ViewModel.ProgressSpeed);
@@ -83,8 +80,7 @@ public sealed partial class GameOperationsViewModelTests
     {
         var context = CreateContext();
         context.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download,
-            Stage = GameOperationStage.Downloading, Progress = 100, IsCheckingDownload = true, TotalFileCount = 5, ProcessedFileCount = 2,
-            ActiveFiles = Enumerable.Range(0, 5).Select(i => new GameOperationFileProgress(i + ".bundle", 1, 10, true)).ToArray() });
+            Stage = GameOperationStage.Downloading, Progress = 100, IsCheckingDownload = true, TotalFileCount = 5, ProcessedFileCount = 2 });
         Assert.Equal(context.Localizer.F(LocalizationKeys.TaskProcessedFiles, 2, 5), context.ViewModel.CompactTaskSummary);
         Assert.True(context.ViewModel.IsProgressIndeterminate);
         Assert.False(context.ViewModel.ShowTaskPercent);

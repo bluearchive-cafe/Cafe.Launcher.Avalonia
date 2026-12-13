@@ -235,7 +235,7 @@ public sealed class GameRuntimeSettingsUiTests
     private static SettingsViewModel CreateSettings(IGameRuntime? runtime = null, LocalizationService? localizer = null, IFilePickerService? picker = null, IProtonBuildDiscovery? discovery = null)
     {
         localizer ??= new LocalizationService();
-        return new(null!, null!, localizer, null!, null!, null!, null!, null!, null!,
+        return new(null!, localizer, null!, null!, null!, null!, null!, null!,
             new SettingsOptionsViewModel(localizer, new DiskSpaceService()),
             new SettingsAppearanceViewModel(new SettingsEditor(), new ThemeApplier()),
             new RecordingErrorHandlingService(), runtime ?? new StubGameRuntime([]),

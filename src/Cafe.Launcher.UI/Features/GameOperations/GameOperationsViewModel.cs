@@ -101,9 +101,6 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     private string progressSize = "";
 
     [ObservableProperty]
-    private string progressEstimated = "";
-
-    [ObservableProperty]
     private bool isPaused;
 
     /// <summary>卸载确认、执行与结果共用的特性表面。</summary>
@@ -272,7 +269,6 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         ProgressDetail = localizer.T(LocalizationKeys.BuildingFileList);
         ProgressSpeed = "";
         ProgressSize = "";
-        ProgressEstimated = "";
         IsPaused = false;
         CanPauseOperation = false;
         ApplyPausePresentation();
@@ -430,14 +426,12 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     }
 
     [RelayCommand]
-    public void RequestStop()
+    private void RequestStop()
     {
         if (IsTaskExecuting && !IsTaskStopping)
         {
             dialogs.ShowStopConfirm();
-            return;
         }
-
     }
 
     /// <summary>
@@ -492,7 +486,6 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             ApplyPausePresentation();
             ProgressDetail = localizer.T(LocalizationKeys.Paused);
             ProgressSpeed = "";
-            ProgressEstimated = "";
         }
         RefreshTaskPresentation();
     }
@@ -613,13 +606,6 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             ProgressSpeed = clearsDownloadMetrics || progress.BytesPerSecond <= 0
                 ? ""
                 : $"{FileSizeFormatter.Format(progress.BytesPerSecond)}/S";
-            ProgressEstimated = progress.TotalSize > 0
-                && progress.Stage == GameOperationStage.Downloading
-                && progress.EstimatedRemaining.HasValue
-                ? localizer.F(
-                    LocalizationKeys.EstimatedTimeRemaining,
-                    progress.EstimatedRemaining.Value.ToString(@"hh\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture))
-                : "";
         }
         IsPaused = progress.IsPaused;
         CanPauseOperation = progress.CanPause;
@@ -752,13 +738,6 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             _ => ""
         };
         IsGameSessionVisible = sessionMonitor.State is not GameSessionState.Idle;
-    }
-
-    /// <inheritdoc />
-    public event PropertyChangedEventHandler? ActivityPropertyChanged
-    {
-        add => PropertyChanged += value;
-        remove => PropertyChanged -= value;
     }
 
     public void Dispose()

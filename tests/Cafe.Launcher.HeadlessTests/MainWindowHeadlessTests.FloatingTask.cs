@@ -68,7 +68,6 @@ public sealed partial class MainWindowHeadlessTests
             OperationKind = GameOperationKind.Download, Stage = GameOperationStage.Downloading,
             Progress = 64, DownloadedSize = 3L * 1024 * 1024 * 1024, TotalSize = 6L * 1024 * 1024 * 1024,
             BytesPerSecond = 18 * 1024 * 1024, CanPause = true,
-            ActiveFiles = [new("GameData/Audio/JP/CharacterVoice.bundle", 12, 100, true)]
         });
         window.Show();
         Dispatcher.UIThread.RunJobs();

@@ -129,10 +129,6 @@ internal sealed class DownloadExecutor
 
         void ReportProgress(DownloadProgressSnapshot snapshot, bool paused, GameOperationProgress? activity = null)
         {
-            var speed = snapshot.BytesPerSecond;
-            TimeSpan? estimated = speed > 0
-                ? TimeSpan.FromSeconds(Math.Max(0, (totalSize - snapshot.DownloadedSize) / speed))
-                : null;
             var update = new GameOperationProgress
             {
                 OperationKind = operationKind,
@@ -140,8 +136,7 @@ internal sealed class DownloadExecutor
                 Progress = totalSize > 0
                     ? (int)Math.Round(snapshot.DownloadedSize * 100d / totalSize)
                     : 0,
-                BytesPerSecond = paused ? 0 : speed,
-                EstimatedRemaining = paused ? null : estimated,
+                BytesPerSecond = paused ? 0 : snapshot.BytesPerSecond,
                 DownloadedSize = snapshot.DownloadedSize,
                 TotalSize = totalSize,
                 IsRunning = true,
@@ -151,13 +146,13 @@ internal sealed class DownloadExecutor
             };
             if (activity is not null)
             {
-                update.ActiveFiles = activity.ActiveFiles;
+                update.HasVerifyingFiles = activity.HasVerifyingFiles;
                 update.ActivitySequence = activity.ActivitySequence;
                 update.ProcessedFileCount = activity.ProcessedFileCount;
                 update.TotalFileCount = activity.TotalFileCount;
             }
             else fileActivity?.Enrich(update);
-            update.IsCheckingDownload = snapshot.DownloadedSize >= totalSize && update.ActiveFiles.Any(file => file.IsVerifying);
+            update.IsCheckingDownload = snapshot.DownloadedSize >= totalSize && update.HasVerifyingFiles;
             update.CanPause = paused || !update.IsCheckingDownload;
             progress(update);
         }

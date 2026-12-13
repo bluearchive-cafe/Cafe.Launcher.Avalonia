@@ -37,7 +37,7 @@ public sealed class GameOperationStopOwnershipTests
     }
 
     /// <summary>
-    /// 窄视图的形状：用户手势（可能先确认）与「按意图立即停止」是两个入口，
+    /// 窄视图的形状：窗口只表达停止意图，确认手势留在操作域，
     /// 且接口上不出现检查点决策本身——否则域外又能替下载模块做决定了。
     /// </summary>
     [Fact]
@@ -46,7 +46,7 @@ public sealed class GameOperationStopOwnershipTests
         var contract = typeof(IGameOperationActivity);
         var members = contract.GetMethods();
 
-        Assert.Contains(members, method => method.Name == "RequestStop" && method.GetParameters().Length == 0);
+        Assert.DoesNotContain(members, method => method.Name == "RequestStop");
 
         var stop = Assert.Single(members, method => method.Name == "StopOperation");
         Assert.Equal(typeof(GameOperationStopIntent), Assert.Single(stop.GetParameters()).ParameterType);

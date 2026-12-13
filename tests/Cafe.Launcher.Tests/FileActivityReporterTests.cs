@@ -3,6 +3,27 @@ namespace Cafe.Launcher.Tests;
 public sealed class FileActivityReporterTests
 {
     [Fact]
+    public void Enrich_TracksConcurrentChecksWithoutCountingRepeatedSamplesAsActivity()
+    {
+        var reporter = new FileActivityReporter(GameOperationKind.Download, GameOperationStage.Downloading, 2, _ => { });
+        var metrics = new GameOperationProgress();
+        reporter.Update("first", 10, 100, true);
+        reporter.Update("second", 10, 100, false);
+        reporter.Enrich(metrics);
+        Assert.True(metrics.HasVerifyingFiles);
+        var sequence = metrics.ActivitySequence;
+        reporter.Update("second", 10, 100, false);
+        reporter.Enrich(metrics);
+        Assert.Equal(sequence, metrics.ActivitySequence);
+        reporter.Update("second", 11, 100, false);
+        reporter.Enrich(metrics);
+        Assert.True(metrics.ActivitySequence > sequence);
+        reporter.Complete("first");
+        reporter.Enrich(metrics);
+        Assert.False(metrics.HasVerifyingFiles);
+    }
+
+    [Fact]
     public void ConcurrentCompletions_PreserveFinalCountsAndImmutableEarlierSnapshots()
     {
         var snapshots = new List<GameOperationProgress>();
@@ -16,8 +37,8 @@ public sealed class FileActivityReporterTests
         Assert.Equal(100, final.ProcessedFileCount);
         Assert.Equal(100, final.TotalFileCount);
         Assert.Equal(100, final.Progress);
-        Assert.Empty(final.ActiveFiles);
-        Assert.Equal(10, Assert.Single(earlier.ActiveFiles).ProcessedBytes);
+        Assert.False(final.HasVerifyingFiles);
+        Assert.True(earlier.HasVerifyingFiles);
         Assert.True(final.ActivitySequence > earlier.ActivitySequence);
     }
 }

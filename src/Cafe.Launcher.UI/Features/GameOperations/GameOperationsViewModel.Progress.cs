@@ -131,16 +131,9 @@ internal partial class GameOperationsViewModel
             && (transferIdleTime ?? Stopwatch.GetElapsedTime(lastTransferActivity)) >= TimeSpan.FromSeconds(3))
         {
             var zeroSpeed = $"{FileSizeFormatter.Format(0)}/s";
-            var estimating = localizer.T(LocalizationKeys.TaskEstimating);
             if (!string.Equals(ProgressSpeed, zeroSpeed, StringComparison.Ordinal))
             {
                 ProgressSpeed = zeroSpeed;
-                transferDisplayChanged = true;
-            }
-
-            if (!string.Equals(ProgressEstimated, estimating, StringComparison.Ordinal))
-            {
-                ProgressEstimated = estimating;
                 transferDisplayChanged = true;
             }
 
@@ -179,9 +172,6 @@ internal partial class GameOperationsViewModel
                 lastTransferActivity = Stopwatch.GetTimestamp();
             }
             ProgressSpeed = smoothedDownloadRate > 0 ? $"{FileSizeFormatter.Format((long)smoothedDownloadRate)}/s" : "";
-            ProgressEstimated = smoothedDownloadRate > 0
-                ? localizer.F(LocalizationKeys.TaskDownloadRemaining, TimeSpan.FromSeconds(Math.Clamp((progress.TotalSize - progress.DownloadedSize) / smoothedDownloadRate, 0, TimeSpan.MaxValue.TotalSeconds - 1)).ToString(@"hh\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture))
-                : localizer.T(LocalizationKeys.TaskEstimating);
         }
         else smoothedDownloadRate = 0;
         taskProgress = progress;

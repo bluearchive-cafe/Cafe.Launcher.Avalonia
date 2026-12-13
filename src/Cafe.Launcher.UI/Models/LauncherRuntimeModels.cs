@@ -46,7 +46,7 @@ internal sealed class GameOperationProgress
     public int TotalFileCount { get; set; }
     public long ActivitySequence { get; set; }
     public bool IsCheckingDownload { get; set; }
-    public IReadOnlyList<GameOperationFileProgress> ActiveFiles { get; set; } = [];
+    public bool HasVerifyingFiles { get; set; }
     /// <summary>卸载已处理的文件、链接与目录项数；失败条目也计为已处理。</summary>
     public int ProcessedEntryCount { get; set; }
 
@@ -60,8 +60,6 @@ internal sealed class GameOperationProgress
     public int Progress { get; set; }
 
     public long BytesPerSecond { get; set; }
-
-    public TimeSpan? EstimatedRemaining { get; set; }
 
     public long DownloadedSize { get; set; }
 
@@ -88,13 +86,6 @@ internal sealed class GameOperationProgress
     public bool CanPause { get; set; }
 
     public bool IsPaused { get; set; }
-}
-
-/// <summary>Immutable, relative-path snapshot of one active transfer or content check.</summary>
-internal sealed record GameOperationFileProgress(string Path, long ProcessedBytes, long TotalBytes, bool IsVerifying)
-{
-    public int Percent => TotalBytes > 0 ? (int)Math.Clamp(ProcessedBytes * 100d / TotalBytes, 0, 100) : 0;
-    public string SizeText => $"{Cafe.Launcher.Core.Helpers.FileSizeFormatter.Format(ProcessedBytes)} / {Cafe.Launcher.Core.Helpers.FileSizeFormatter.Format(TotalBytes)}";
 }
 
 internal sealed class GameOperationResult

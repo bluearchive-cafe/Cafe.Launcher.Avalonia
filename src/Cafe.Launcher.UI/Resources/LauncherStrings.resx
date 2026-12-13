@@ -165,7 +165,4 @@ This includes resources the game downloaded itself and files you placed there; t
   </data>
   <data name="viewLog" xml:space="preserve"><value>View Log</value></data>
   <data name="working" xml:space="preserve"><value>Working</value></data>
-<data name="taskEstimating" xml:space="preserve"><value>Estimating download time…</value></data>
-<data name="taskDownloadRemaining" xml:space="preserve"><value>Download remaining: {0}</value></data>
-<data name="estimatedTimeRemaining" xml:space="preserve"><value>ETA {0}</value></data>
 </root>

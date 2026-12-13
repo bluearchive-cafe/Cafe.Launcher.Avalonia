@@ -165,7 +165,4 @@ UID を手動入力して続行してください。</value></data><data name="r
   </data>
   <data name="viewLog" xml:space="preserve"><value>ログを表示</value></data>
   <data name="working" xml:space="preserve"><value>処理中</value></data>
-<data name="taskEstimating" xml:space="preserve"><value>ダウンロード時間を計算中…</value></data>
-<data name="taskDownloadRemaining" xml:space="preserve"><value>ダウンロード残り {0}</value></data>
-<data name="estimatedTimeRemaining" xml:space="preserve"><value>残り時間 {0}</value></data>
 </root>

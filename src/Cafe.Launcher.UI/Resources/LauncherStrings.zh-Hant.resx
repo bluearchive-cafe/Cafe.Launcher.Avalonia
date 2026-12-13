@@ -165,7 +165,4 @@
   </data>
   <data name="viewLog" xml:space="preserve"><value>查看日誌</value></data>
   <data name="working" xml:space="preserve"><value>處理中</value></data>
-<data name="taskEstimating" xml:space="preserve"><value>下載時間估算中…</value></data>
-<data name="taskDownloadRemaining" xml:space="preserve"><value>下載剩餘 {0}</value></data>
-<data name="estimatedTimeRemaining" xml:space="preserve"><value>預計剩餘時間 {0}</value></data>
 </root>
