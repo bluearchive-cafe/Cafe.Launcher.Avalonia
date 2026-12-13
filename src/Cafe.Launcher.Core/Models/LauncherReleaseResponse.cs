@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
-using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Core.Models;
 
@@ -51,7 +50,4 @@ public sealed class ReleaseFile
 
     [JsonPropertyName("size")]
     public long Size { get; set; }
-
-    [JsonIgnore]
-    public string DisplaySize => FileSizeFormatter.Format(Size);
 }
