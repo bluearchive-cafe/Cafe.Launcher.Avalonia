@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services.GameDownload;
 using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.UI.Features.GameOperations;
@@ -15,7 +16,7 @@ namespace Cafe.Launcher.UI.Features.GameOperations;
 /// </summary>
 internal sealed class GameOperationExecutor(
     IGameLaunchService launchService,
-    GameDownloadService downloadService,
+    IGameDownloadService downloadService,
     IGameUninstallService uninstallService,
     IGameProcessTracker gameProcessTracker) : IGameOperationExecutor
 {

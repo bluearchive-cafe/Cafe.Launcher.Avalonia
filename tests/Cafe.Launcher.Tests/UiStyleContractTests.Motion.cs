@@ -71,7 +71,10 @@ public sealed partial class UiStyleContractTests
         AssertOverlayBrushExitAnimation(document, "Grid.motion-overlay.motion-enabled.motion-exit");
         AssertExitMotionAnimation(document, "Grid.motion-overlay.motion-enabled.motion-exit > Border.motion-surface", expectedEndOffset: "{StaticResource Launcher.Motion.Offset.Surface}", expectsOpacity: false);
 
-        var styles = document.Descendants().Where(e => e.Name.LocalName == "Style").ToList();
+        var styles = new[] { document, LoadPresentationXaml("Views/Styles/Settings.axaml") }
+            .SelectMany(d => d.Descendants())
+            .Where(e => e.Name.LocalName == "Style")
+            .ToList();
         foreach (var removed in new[]
         {
             "Grid.motion-overlay.motion-enabled.motion-enter > Border.motion-surface > Grid.motion-surface-content",

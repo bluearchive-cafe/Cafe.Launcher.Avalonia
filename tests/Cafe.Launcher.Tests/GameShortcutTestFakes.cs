@@ -1,4 +1,5 @@
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.Tests;
 

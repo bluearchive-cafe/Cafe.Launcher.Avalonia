@@ -25,10 +25,12 @@ namespace Cafe.Launcher.Core.Services;
 internal sealed class LauncherSettingsService : ILauncherSettingsService, IDisposable
 {
     private readonly SemaphoreSlim writeLock = new(1, 1);
+    private readonly Lock snapshotLock = new();
     private readonly LauncherDataRoot dataRoot;
     private readonly ILauncherDiagnostics? diagnostics;
     private readonly LauncherBuildIdentity? buildIdentity;
     private readonly Func<bool> isLinuxPlatform;
+    private LauncherSettings? cachedSnapshot;
 
     /// <summary>
     /// <paramref name="isLinuxPlatform"/> 仅供测试注入平台判定；生产用运行时平台。
@@ -58,7 +60,9 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         {
             if (!File.Exists(SettingsPath))
             {
-                return CreateDefaultSettings();
+                var defaults = CreateDefaultSettings();
+                UpdateCachedSnapshot(defaults);
+                return defaults;
             }
 
             try
@@ -70,6 +74,7 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
                     await ReportSettingsRecoveryAsync(result).ConfigureAwait(false);
                 }
 
+                UpdateCachedSnapshot(result.Settings);
                 return result.Settings;
             }
             catch (Exception exception) when (StorageFailure.IsRecoverableOrInvalidJson(exception))
@@ -90,7 +95,9 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
                         CancellationToken.None).ConfigureAwait(false);
                 }
 
-                return CreateDefaultSettings();
+                var defaults = CreateDefaultSettings();
+                UpdateCachedSnapshot(defaults);
+                return defaults;
             }
         }
         finally
@@ -102,6 +109,55 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
     private LauncherSettings CreateDefaultSettings()
     {
         return LauncherSettings.CreateDefaults(buildIdentity);
+    }
+
+    /// <summary>
+    /// 返回当前已保存设置的内存快照副本（ADR-063 / AUD-ARCH-017）。
+    /// 若尚未经历异步读取或保存，则在首次访问时从 <see cref="SettingsPath"/> 惰性水合一次，
+    /// 仅在文件缺失或不可读时回退默认值，保证无 UI 宿主同样读到真实配置。
+    /// </summary>
+    internal LauncherSettings GetSavedSnapshot()
+    {
+        lock (snapshotLock)
+        {
+            if (cachedSnapshot is not null)
+            {
+                return cachedSnapshot.DeepClone();
+            }
+        }
+
+        var loaded = ReadSnapshotSynchronously();
+        lock (snapshotLock)
+        {
+            cachedSnapshot ??= loaded.DeepClone();
+            return cachedSnapshot.DeepClone();
+        }
+    }
+
+    private void UpdateCachedSnapshot(LauncherSettings settings)
+    {
+        lock (snapshotLock)
+        {
+            cachedSnapshot = settings.DeepClone();
+        }
+    }
+
+    private LauncherSettings ReadSnapshotSynchronously()
+    {
+        if (!File.Exists(SettingsPath))
+        {
+            return CreateDefaultSettings();
+        }
+
+        try
+        {
+            var json = File.ReadAllText(SettingsPath);
+            return ParseSettings(json).Settings;
+        }
+        catch (Exception exception) when (StorageFailure.IsRecoverableOrInvalidJson(exception))
+        {
+            return CreateDefaultSettings();
+        }
     }
 
     /// <summary>
@@ -281,6 +337,7 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
                 normalized,
                 CoreStorageJsonContext.Default.LauncherSettings,
                 cancellationToken).ConfigureAwait(false);
+            UpdateCachedSnapshot(normalized);
             return normalized;
         }
         finally

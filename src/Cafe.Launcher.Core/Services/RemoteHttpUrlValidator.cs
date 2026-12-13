@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace Cafe.Launcher.Core.Services;
 
-internal sealed class RemoteHttpUrlValidator : IRemoteHttpUrlValidator
+internal sealed class RemoteHttpUrlValidator
 {
     /// <summary>Resolves a hostname for the direct-connection address check.</summary>
     internal delegate Task<IPAddress[]> HostResolver(string host, CancellationToken cancellationToken);

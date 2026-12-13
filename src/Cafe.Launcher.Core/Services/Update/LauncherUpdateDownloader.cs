@@ -18,7 +18,7 @@ namespace Cafe.Launcher.Core.Services.Update;
 /// destination only when the digest matches the expected value — a mismatched or
 /// truncated download never becomes a runnable file.
 /// </summary>
-internal sealed class LauncherUpdateDownloader : ILauncherUpdateDownloader
+internal sealed class LauncherUpdateDownloader
 {
     /// <summary>Report progress once per this many bytes rather than per read chunk.</summary>
     internal const long ProgressReportThresholdBytes = 256 * 1024;

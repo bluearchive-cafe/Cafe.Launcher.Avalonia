@@ -35,7 +35,7 @@ public interface IDownloadTransportSource
 /// <summary>Production transport over one proxy-aware lease.</summary>
 internal sealed class LeaseBackedDownloadTransport(
     HttpClientLease lease,
-    IRemoteHttpUrlValidator urlValidator) : IDownloadTransport
+    RemoteHttpUrlValidator urlValidator) : IDownloadTransport
 {
     public async Task<HttpResponseMessage> SendAsync(
         Uri uri,
@@ -57,8 +57,8 @@ internal sealed class LeaseBackedDownloadTransport(
 /// <see cref="HttpClientFactory"/> with the download batch's long timeout.
 /// </summary>
 internal sealed class LeaseBackedDownloadTransportSource(
-    IRemoteHttpClientLeaseSource httpClientFactory,
-    IRemoteHttpUrlValidator urlValidator,
+    HttpClientFactory httpClientFactory,
+    RemoteHttpUrlValidator urlValidator,
     TimeSpan leaseTimeout) : IDownloadTransportSource
 {
     // ResponseHeadersRead 只以此限制响应头等待；响应体另有无字节超时，持续传输不设总时长限制。

@@ -36,7 +36,7 @@ public sealed partial class UiStyleContractTests
         XNamespace controls = "using:Cafe.Launcher.UI.Controls";
         Assert.Single(doc.Descendants(controls + "RemoteMarkdownView"));
 
-        var styles = File.ReadAllText(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
+        var styles = File.ReadAllText(TestRepository.FromPresentationRoot("Views/Styles/Markdown.axaml"));
         foreach (var expected in new[]
         {
             "controls|RemoteMarkdownView",
@@ -456,7 +456,7 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void OverlayStyles_TrapAndRestoreKeyboardFocus()
     {
-        var styles = File.ReadAllText(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
+        var styles = string.Join("\n", StyleFiles.Select(f => File.ReadAllText(TestRepository.FromPresentationRoot(f))));
         var behavior = File.ReadAllText(TestRepository.FromPresentationRoot("Views/OverlayFocusBehavior.cs"));
 
         Assert.Equal(3, Regex.Count(styles, "KeyboardNavigation.TabNavigation\" Value=\"Cycle", RegexOptions.CultureInvariant));

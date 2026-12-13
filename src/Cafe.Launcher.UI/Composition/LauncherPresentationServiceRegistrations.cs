@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Extensions.DependencyInjection;
+using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Features.Diagnostics;
 using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Features.ResourcePanel;
@@ -77,56 +78,43 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<WindowMetricsService>());
 
         // ── Services with dependencies ────────────────────────────────────
-        services.AddSingleton(sp => new ResourcePanelUidService(
-            sp.GetRequiredService<YostarGameProfile>(),
-            sp.GetRequiredService<IBestHttpCookieLibraryReader>(),
-            sp.GetRequiredService<ILauncherSettingsService>(),
-            sp.GetRequiredService<ISavedSettingsWriter>(),
-            sp.GetRequiredService<GameCompatibilityPaths>(),
-            sp.GetRequiredService<ILauncherDiagnostics>()));
+        services.AddSingleton<ResourcePanelUidService>();
         services.AddSingleton<SettingsEditor>();
-        // 设置草稿所有者：Core 的写入协调器只认这个窄接缝，不认识 SettingsEditor 本身
-        // （UI 线程编排留在编辑器里）。
-        services.AddSingleton<ISettingsDraftOwner>(sp => sp.GetRequiredService<SettingsEditor>());
+        // 已保存设置落盘后的观察者（ADR-063）：Core 的写入协调器在事务锁内等待它把归一化值
+        // 同步到编辑器（UI 线程编排留在编辑器里）。
+        services.AddSingleton<ISavedSettingsObserver>(sp => sp.GetRequiredService<SettingsEditor>());
         services.AddSingleton<SettingsOptionsViewModel>();
         // 主题应用器登记在设置外观 VM 之前：容器按登记逆序释放，它的退订要晚于消费它的 VM。
         services.AddSingleton<ThemeApplier>();
         services.AddSingleton<SettingsAppearanceViewModel>();
+        services.AddSingleton<SettingsGameRuntimeViewModel>();
         // 会话看护订阅进程跟踪器的退出事件：登记在跟踪器之后，容器逆序释放时看护先于
         // 跟踪器析构，退订不会落在已释放的订阅源上。诊断缝用来记录扫描超时（AUD-PERF-011）。
-        services.AddSingleton<IGameSessionMonitor>(sp => new GameSessionMonitor(
-            sp.GetRequiredService<IGameProcessTracker>(),
-            sp.GetRequiredService<ILauncherDiagnostics>()));
-        services.AddSingleton<IGameShortcutService, GameShortcutService>();
-        services.AddSingleton<IGameShortcutCleanup>(sp => sp.GetRequiredService<IGameShortcutService>());
-        services.AddSingleton<IGameOperationExecutor>(sp => new GameOperationExecutor(
-            sp.GetRequiredService<IGameLaunchService>(),
-            sp.GetRequiredService<GameDownloadService>(),
-            sp.GetRequiredService<IGameUninstallService>(),
-            sp.GetRequiredService<IGameProcessTracker>()));
+        services.AddSingleton<IGameSessionMonitor, GameSessionMonitor>();
+        // 快捷方式本地化显示名由表现层提供给 Core 的 GameShortcutService（ADR-064）。
+        services.AddSingleton(sp =>
+        {
+            var localizer = sp.GetRequiredService<LocalizationService>();
+            return new GameShortcutDisplayNames(
+                () => localizer.T(LocalizationKeys.GameDisplayName),
+                () =>
+                [
+                    localizer.LookupForLanguage(LauncherLanguages.English, LocalizationKeys.GameDisplayName) ?? "",
+                    localizer.LookupForLanguage(LauncherLanguages.SimplifiedChinese, LocalizationKeys.GameDisplayName) ?? "",
+                    localizer.LookupForLanguage(LauncherLanguages.TraditionalChinese, LocalizationKeys.GameDisplayName) ?? "",
+                    localizer.LookupForLanguage(LauncherLanguages.Japanese, LocalizationKeys.GameDisplayName) ?? ""
+                ]);
+        });
+        services.AddSingleton<IGameOperationExecutor, GameOperationExecutor>();
 
         services.AddSingleton<IErrorHandlingService, ErrorHandlingService>();
         // 更新结果的呈现只有这一个实现：手动检查与启动检查都用它，差异只由 trigger 决定。
-        services.AddSingleton<ILauncherUpdatePresenter, LauncherUpdatePresenter>();
+        services.AddSingleton<LauncherUpdatePresenter>();
 
         // ── IDisposable services ─────────────────────────────────────────
         // The container disposes created services in reverse order. This keeps
         // HttpClientFactory alive until all clients and download services are gone.
         services.AddSingleton<ResourcePanelApiClient>();
-        services.AddSingleton(sp => new GameDownloadService(
-            sp.GetRequiredService<YostarGameProfile>(),
-            sp.GetRequiredService<ILauncherApiClient>(),
-            sp.GetRequiredService<IRemoteManifestService>(),
-            sp.GetRequiredService<IFileDownloadService>(),
-            sp.GetRequiredService<ILocalInstallationStateStore>(),
-            sp.GetRequiredService<ILauncherSettingsService>(),
-            sp.GetRequiredService<IDownloadTransportSource>(),
-            sp.GetRequiredService<ICrc64Service>(),
-            sp.GetRequiredService<IDiskSpaceService>(),
-            sp.GetRequiredService<ILauncherDiagnostics>(),
-            sp.GetRequiredService<IGameInstallationPath>(),
-            sp.GetRequiredService<IGameProcessTracker>(),
-            sp.GetRequiredService<IDownloadCheckpointStore>()));
 
         // ── ViewModels (all singleton — single-window desktop app) ─────────
         services.AddSingleton<SettingsViewModel>();
@@ -172,9 +160,24 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<PresentationEnvironment>().OpenDirectory));
         services.AddSingleton<ModalHostViewModel>();
         services.AddSingleton<ShellPresentationFamily>();
+        services.AddSingleton<ShellSelfUpdateFlow>();
         services.AddSingleton<ShellLifecycle>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<ISystemTrayActions, SystemTrayActions>();
+
+        // 生命周期门面：宿主只通过它与表现层交互（窗口/VM/托盘由它自己构造）。
+        // 构造函数保持 internal，因此由本程序集的登记入口完成装配。
+        services.AddSingleton(sp => new LauncherPresentationSession(
+            sp.GetRequiredService<LauncherProductProfile>(),
+            sp.GetRequiredService<MainWindowViewModel>(),
+            sp.GetRequiredService<WindowFilePickerService>(),
+            sp.GetRequiredService<WindowMetricsService>(),
+            sp.GetRequiredService<ILauncherDiagnostics>(),
+            sp.GetRequiredService<ILauncherSettingsService>(),
+            sp.GetRequiredService<ISavedSettingsWriter>(),
+            sp.GetRequiredService<LocalizationService>(),
+            sp.GetRequiredService<IErrorHandlingService>(),
+            sp.GetRequiredService<ISystemTrayActions>()));
 
         return services;
     }

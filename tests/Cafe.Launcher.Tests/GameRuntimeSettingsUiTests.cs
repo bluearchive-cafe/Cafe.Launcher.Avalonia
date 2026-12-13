@@ -235,11 +235,15 @@ public sealed class GameRuntimeSettingsUiTests
     private static SettingsViewModel CreateSettings(IGameRuntime? runtime = null, LocalizationService? localizer = null, IFilePickerService? picker = null, IProtonBuildDiscovery? discovery = null)
     {
         localizer ??= new LocalizationService();
+        var editor = new SettingsEditor();
+        var options = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
+        var filePicker = picker ?? new StubFilePickerService();
         return new(null!, localizer, null!, null!, null!, null!, null!, null!,
-            new SettingsOptionsViewModel(localizer, new DiskSpaceService()),
-            new SettingsAppearanceViewModel(new SettingsEditor(), new ThemeApplier()),
-            new RecordingErrorHandlingService(), runtime ?? new StubGameRuntime([]),
-            picker ?? new StubFilePickerService(), discovery ?? new ProtonBuildDiscovery([]));
+            options,
+            new SettingsAppearanceViewModel(editor, new ThemeApplier()),
+            new SettingsGameRuntimeViewModel(editor, options, localizer, runtime ?? new StubGameRuntime([]), filePicker, discovery ?? new ProtonBuildDiscovery([])),
+            new RecordingErrorHandlingService(),
+            filePicker);
     }
 
     private sealed class StubProtonBuildDiscovery : IProtonBuildDiscovery

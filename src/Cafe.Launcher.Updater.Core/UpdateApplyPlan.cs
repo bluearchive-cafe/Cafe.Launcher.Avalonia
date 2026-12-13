@@ -2,6 +2,39 @@ using System.IO;
 
 namespace Cafe.Launcher.Updater.Core;
 
+/// <summary>How the downloaded package should be applied.</summary>
+public enum UpdateApplyMode
+{
+    /// <summary>Run the Inno setup executable silently, then relaunch the launcher.</summary>
+    Installer,
+
+    /// <summary>Extract the zip over the portable installation directory, then relaunch.</summary>
+    Portable,
+
+    /// <summary>Replace the Linux AppImage file in place, then relaunch.</summary>
+    AppImage
+}
+
+/// <summary>
+/// Stable process exit codes for the launcher's private updater protocol.
+/// </summary>
+public enum UpdaterExitCode
+{
+    Success = 0,
+    UnexpectedFailure = 1,
+    PackageIntegrityFailure = 2,
+    InstallerStartFailure = 3,
+    InstallerFailure = 4,
+    LauncherStartFailure = 5,
+    PackageExtractionFailure = 6,
+    BackupMoveFailure = 7,
+    InstallMoveFailure = 8,
+    PreviousVersionRestored = 9,
+    PackageLayoutInvalid = 10,
+    ParentExitTimeout = 11,
+    Usage = 64
+}
+
 /// <summary>
 /// Pure path planning for the portable apply step. The staging and backup directories
 /// must live on the same volume as the installation directory (they are siblings), because

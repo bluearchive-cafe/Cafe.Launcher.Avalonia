@@ -3,6 +3,7 @@ using Cafe.Launcher.Core.Composition;
 using Microsoft.Extensions.DependencyInjection;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Auth;
+using Cafe.Launcher.Core.Services.GameDownload;
 using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Constants;
 
@@ -45,7 +46,7 @@ public sealed class AssemblySplitContractTests
             "Services/LauncherDataRoot.cs", "Services/LauncherSettingsService.cs", "Services/RemoteHttpUrlValidator.cs",
             "Services/BestHttpCookieLibraryService.cs", "Services/RetryPolicy.cs", "Services/RemoteBodyReader.cs",
             "Services/ResponseBodyReader.cs", "Services/RemoteHttpRequestService.cs", "Services/RemoteHttpTransport.cs",
-            "Services/IRemoteHttpClientLeaseSource.cs", "Services/PatchUrlGroupService.cs", "Services/LauncherApiClient.cs"
+            "Services/PatchUrlGroupService.cs", "Services/LauncherApiClient.cs"
         ];
         string[] movedFromPresentation =
         [
@@ -111,7 +112,7 @@ public sealed class AssemblySplitContractTests
         [
             typeof(IBestHttpCookieLibraryReader), typeof(INoticeStateStore), typeof(ISystemAnimationSettingsProvider),
             typeof(IFileDownloadService), typeof(IDownloadTransportSource),
-            typeof(IGameLaunchService), typeof(IGameUninstallService), typeof(IDownloadCheckpointStore), typeof(IRemoteManifestService),
+            typeof(IGameLaunchService), typeof(IGameUninstallService), typeof(IGameDownloadService), typeof(IGameShortcutService),
             typeof(Cafe.Launcher.Core.Services.GameRuntime.IProtonBuildDiscovery),
             typeof(Cafe.Launcher.Core.Services.GameRuntime.IGameProcessTracker),
             typeof(Cafe.Launcher.Core.Services.Diagnostics.IGraphicsInfoProbe)
@@ -159,7 +160,7 @@ public sealed class AssemblySplitContractTests
             // 进程限时查询供会话看护和维护操作共用，百分比门控供下载和卸载共用。
             "AtomicJsonFileStore", "BoundedProcessScan", "CrashOriginExtensions", "DirectoryDeletionPlan", "DirectorySizeProbe",
             "DirectoryTreeDeleter", "DirectoryWriteProbe", "FileSizeFormatter", "GameCompatibilityPaths",
-            "GamePathValidator", "GameProcessNames", "HttpClientLease", "LauncherAgreement",
+            "GamePathValidator", "GameProcessNames", "HttpClientLease", "InstallDirectoryContent", "LauncherAgreement",
             "LauncherConstants", "LauncherCoreServiceCollectionExtensions", "LauncherDataRoot", "LauncherLog",
             "LauncherPaths", "LauncherProfiles", "LauncherUpdateCheckResult", "LinuxProcessScanner",
             "LinuxProcessSnapshot", "LogEntryReader", "PercentProgressGate", "ProcessService", "RemoteHttpRequestService",
@@ -180,11 +181,11 @@ public sealed class AssemblySplitContractTests
         [
             "CrashReport", "CrashReportBootstrap", "CrashReportStore", "CrashReportWindow",
             "FatalCrashService", "ICrashReporterLauncher",
-            "LauncherPresentationServiceCollectionExtensions", "LauncherPresentationServiceRegistrations", "LauncherPresentationSession",
+            "LauncherPresentationServiceRegistrations", "LauncherPresentationSession",
             "BannerCarouselTransition", "LocalizationKeys", "LocalizationService", "LocalizedTextCatalog",
             "LocalizationFailureEventArgs", "LanguageFontFamilyService", "SystemCultureSnapshot",
-            "CriticalErrorInfo", "DownloadStopReason", "ErrorHandlingOptions", "GameOperationKind",
-            "GameOperationStage", "LanguageOption", "ModalKind", "SelectableOption",
+            "CriticalErrorInfo", "ErrorHandlingOptions",
+            "LanguageOption", "ModalKind", "SelectableOption",
             "ToastDuration", "ToastSeverity"
         ];
         var actual = FindDeclaredNames(
@@ -251,7 +252,6 @@ public sealed class AssemblySplitContractTests
         Assert.True(hostSource.Contains("AddLauncherServices", StringComparison.Ordinal), "宿主必须调用组合根 AddLauncherServices。");
         Assert.False(hostSource.Contains("AddLauncherPresentation", StringComparison.Ordinal), "宿主不得直接登记表现层：表现层登记属于组合根。");
         Assert.True(presentationCall > coreRegistration, "表现层必须在 Core 之后注册。");
-        Assert.True(rootSource.Contains("services.AddLauncherPresentation()", StringComparison.Ordinal), "组合根必须登记表现层生命周期门面。");
 
         var callSites = new[] { TestRepository.HostPath, TestRepository.CorePath, TestRepository.PresentationPath }
             .SelectMany(SourceFiles)

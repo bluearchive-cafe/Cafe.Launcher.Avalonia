@@ -28,7 +28,7 @@ internal sealed class LauncherStatusSnapshotService : ILauncherStatusSnapshotSer
     /// </summary>
     internal static readonly TimeSpan DefaultRemoteStateBudget = TimeSpan.FromSeconds(30);
 
-    private readonly ILauncherApiClient apiClient;
+    private readonly LauncherApiClient apiClient;
     private readonly ILocalInstallationStateStore localInstallationStateStore;
     private readonly IGameInstallationPath installationPath;
     private readonly ILauncherSettingsService settingsService;
@@ -36,7 +36,7 @@ internal sealed class LauncherStatusSnapshotService : ILauncherStatusSnapshotSer
     private readonly TimeSpan remoteStateBudget;
 
     public LauncherStatusSnapshotService(
-        ILauncherApiClient apiClient,
+        LauncherApiClient apiClient,
         ILocalInstallationStateStore localInstallationStateStore,
         IGameInstallationPath installationPath,
         ILauncherSettingsService settingsService,
@@ -52,7 +52,7 @@ internal sealed class LauncherStatusSnapshotService : ILauncherStatusSnapshotSer
     }
 
     internal LauncherStatusSnapshotService(
-        ILauncherApiClient apiClient,
+        LauncherApiClient apiClient,
         ILocalInstallationStateStore localInstallationStateStore,
         IGameInstallationPath installationPath,
         ILauncherSettingsService settingsService,

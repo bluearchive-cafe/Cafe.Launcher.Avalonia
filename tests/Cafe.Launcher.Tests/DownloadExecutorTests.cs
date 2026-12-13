@@ -2,6 +2,7 @@ using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.Core.Services.GameDownload;
 using Cafe.Launcher.Testing;
 
 namespace Cafe.Launcher.Tests;

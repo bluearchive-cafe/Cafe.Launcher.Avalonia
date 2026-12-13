@@ -12,9 +12,9 @@
 | 范围 | 分模块审查：宿主与进程生命周期、Core 网络／下载／游戏运行时／设置更新、UI Shell／GameOperations／Settings／SetupWizard／Diagnostics／ResourcePanel、设计系统与本地化、测试／CI／安装打包／依赖供应链（每模块至少一个子代理），随后逐条复核并修复 16 项发现、合并重复实现并规范命名，再关闭 3 项 Medium 与 7 项 Low 并运行完整 `verify.ps1`。真实安装、真实网络下载与 Linux／macOS 桌面运行仍未覆盖（修复规划耗时已在真实安装上实测）。 |
 | 项目画像 | .NET 10 / Avalonia 12 桌面游戏启动器，含独立 Windows 自更新 helper；Windows 为支持平台，macOS/Linux 构建为实验性 |
 | 健康度（2026-11-12） | 未发现 Critical／High。第一批修复关闭 11 项 Medium、5 项 Low（含 1 项以架构决策关闭），第二批关闭 3 项 Medium，第三批关闭 7 项 Low（其中 1 项测量后登记为接受风险）。既有分层、关闭契约、下载续传与 CRC 校验、进程闸门、模态与注入防护、供应链钉住总体保持；2026-11-12 的完整验证通过（Unit 2866、Headless 600、Release 资源契约 8，覆盖率高于棘轮）。 |
-| 当前待处理 | 3 项（1 项 Medium、2 项 Low；`AUD-ARCH-017` 与 `AUD-UI-002` 维持原 `deferred`） |
+| 当前待处理 | 1 项（1 项 Medium：`AUD-PKG-002`；2026-12-13 架构精简已关闭 `AUD-ARCH-017` 与 `AUD-UI-002`） |
 | 已接受风险 | 13 项（1 项 Medium、12 项 Low） |
-| 当前优先级 | 先处理剩余 Medium 项 `AUD-PKG-002`。`AUD-ARCH-017` 仍在扩展辅助宿主前重新裁决，`AUD-UI-002` 维持维护性观察。视频逐帧内存保留继续按 `AUD-PERF-009` 的接受边界执行；修复规划耗时按 `AUD-PERF-012` 的实测边界接受。 |
+| 当前优先级 | 剩余唯一开放项为 Medium `AUD-PKG-002`（发布物签名/公证产品决策）。视频逐帧内存保留继续按 `AUD-PERF-009` 的接受边界执行；修复规划耗时按 `AUD-PERF-012` 的实测边界接受。 |
 
 ## 开放发现
 
@@ -25,23 +25,6 @@
 - 影响与边界：Windows 每次安装触发 SmartScreen，macOS 未公证应用会被 Gatekeeper 阻断，用户需绕过系统提示；不影响已安装用户的运行。签名需要证书与发布密钥，属于产品与成本决策。
 - 建议：若承诺正式分发，接入 Authenticode 与 Developer ID／公证并在 CI 验证签名；若暂不签名，登记为已接受风险，并保持用户文档对系统提示的说明与发行策略同步。
 - 建议验证：完成条件为决策落地：要么 CI 验证签名／公证产物，要么接受风险条款与用户提示同步完成。
-
-### AUD-ARCH-017 — Core 网络偏好依赖表现层草稿，缺席时静默使用默认设置
-
-- 严重度：Low；置信度：100；状态：`deferred`（用户要求暂缓）；处置：Architecture Decision。
-- 证据：`src/Cafe.Launcher.Core/Composition/LauncherCoreServiceCollectionExtensions.cs` 的 HTTP 登记闭包与末尾 `SavedSettingsSnapshot` 在每次租约／请求时通过容器查找 `ISettingsDraftOwner`，用它提供 HTTP/2 与代理偏好；没有草稿所有者时直接 `CreateDefaults`，不读取 Core 自己的设置服务。生产实现 `SettingsEditor` 位于 UI；Core-only 默认回退在源码中明确用于测试和辅助宿主。
-- 复现：临时探针仅调用 `AddLauncherCore`，通过真实设置服务保存 `EnableHttp2=false`，新建直连租约的 `DefaultRequestVersion` 仍为 `2.0`，预期已保存偏好对应的 `1.1`。未发网络请求。
-- 影响与边界：Core 的网络配置在运行时依赖表现层是否登记、是否完成快照初始化，缺失登记会被默认值掩盖。当前主程序由 Shell 在网络加载前播种快照，且 ADR-028 已有完整容器接线测试，因此不将其描述为当前主程序忽略用户设置。受影响的是 Core 独立使用和未来辅助宿主。
-- 建议：明确 Core-only 是否承诺读取已保存偏好。若承诺，提供由 Core 拥有且显式初始化的偏好来源，UI 草稿同步继续履行 ADR-024；若不承诺，让组合 API 明示默认策略或要求来源，避免把缺少依赖等同于用户选择默认值。无需恢复被 ADR-028 否决的逐调用方推送。
-- 建议验证：Needs Architecture Decision；完成条件／守卫：形成明确契约，并覆盖 Core-only、完整宿主、初始化前后与保存后新租约的配置行为。
-
-### AUD-UI-002 — MainWindow.Styles.axaml 共享样式文件体积偏大
-
-- 严重度：Low；置信度：100；状态：`deferred`；处置：维护性观察，暂不行动。
-- 证据：`src/Cafe.Launcher.UI/Views/MainWindow.Styles.axaml` 当前 2186 行；`Views/Styles/` 已按功能拆出 8 个文件并按 §4.2 固定顺序 `StyleInclude`。文件体积本身符合「窗口级共享样式留在该文件」的现行规则，不是违规。
-- 影响与边界：同优先级选择器按包含顺序后者胜出，共享文件越大，样式定位、评审与合并冲突成本越高；若未来拆分，必须保持 §4.2 的归档边界与顺序语义，否则会改变选择器胜出结果。当前无已证实的缺陷。
-- 建议：暂不拆分。若拆分，按组件族归入 `Views/Styles/` 并追加在固定顺序末尾，同步样式契约测试与黄金基线复核。
-- 重开条件：文件持续显著增长、出现实际合并冲突或样式定位困难，或设计规范调整样式归档边界。
 
 ## 已接受风险
 
@@ -74,8 +57,9 @@
 
 - Core 的 `Models/` 外顶层公开 class 从 47 个收缩至 27 个，保留项逐条说明跨程序集调用理由；Cookie、公告状态、系统动效、显卡探测、Proton 发现、文件下载、下载传输及进程跟踪均经接口登记，生产调用方不能直接引用 internal 实现。纯 Core 的单例解析、重复登记及公开面契约通过；未开放生产 `InternalsVisibleTo`。HTTP 响应处理、重试、路径查找与 JSON 转换等私有辅助也已收回。
 - 2026-10-31 复核：宿主 → UI → Core → Updater.Core 的工程依赖与 ADR-042 一致；Core 生产引用只有 DI 与 Serilog 家族，不引用 Avalonia。宿主经 `LauncherPresentationSession` 进入 UI；独立 updater 只引用 Updater.Core。两套既有测试、程序集声明集和公开面守卫均通过。
-- Core 提供 HTTP／协议、远程清单读取、底层文件下载、下载检查点、安装状态、游戏启动与校验、卸载、游戏运行器和自更新。UI 的 `IGameOperationExecutor` 将启动与卸载交给 Core。UI 呈现结构化结果，处理提示与窗口动作，并提供桌面快捷方式清理。安装、修复管线仍在 UI 的 `Features/GameOperations`，`DownloadSession` 仍直接依赖 `LocalizationService`。
-- 已保存设置是已知的运行时反向接缝：除 `AUD-ARCH-017` 的网络偏好外，Core 的 `SavedSettingsWriter` 构造器也需要由 UI 实现的 `ISettingsDraftOwner`。类型依赖方向正确不等于独立宿主已具备完整初始化与写入闭包；这属于复用契约需要演进的同一背景，不另登记主程序设置失效问题。
+- Core 提供 HTTP／协议、远程清单读取、底层文件下载、下载检查点、安装状态、游戏下载/修复引擎、游戏启动与校验、卸载、桌面快捷方式、游戏运行器和自更新（ADR-064）。UI 的 `IGameOperationExecutor` 将启动、下载/修复与卸载交给 Core；UI 仅负责编排、结果本地化呈现与窗口动作，不再承载无 Avalonia 依赖的核心下载或快捷方式实现。
+- 已保存设置快照所有权已于 2026-12-13 收回 Core（ADR-063，关闭 `AUD-ARCH-017`）：`LauncherSettingsService` 持有权威内存快照并支持冷启动惰性水合，网络偏好闭包直读 Core 快照；`SavedSettingsWriter` 通过可选的 `ISavedSettingsObserver` 在事务锁内同步表现层编辑器，Core-only 宿主零表现层注册即可完整运行。
+- 2026-12-13 样式与代码精简：`MainWindow.Styles.axaml` 剩余 Settings / Markdown / Banner 特性样式抽入 `Views/Styles/`（关闭 `AUD-UI-002`）；合并 `ShellSelfUpdateCoordinator` 至 `ShellSelfUpdateFlow`、合并单服务 `AddLauncherPresentation()` 包装、清理 8 个零多态/内化接口、收拢 18 个碎片 DTO/枚举文件并消除手写 DI 工厂样板。
 - 架构以垂直 `Features/` 和共享 `Services/Helpers/Models` 为主；未发现新的非 Shell feature 具体类型越界。该结论针对 `Features/` 之间的互引；功能消费根 `ViewModels/` 窗口级契约（Shell、Dialogs）已于 2026-11-11 裁决为声明例外，见 `PROJECT_CONVENTIONS.md` §2.3（原 `AUD-ARCH-018`）。
 - 2026-10-20 专项未将 Shell 的聚合职责、`IGameOperationExecutor` 的转发接缝、`DownloadSession` 的体积判为应拆分的问题，本次维持这一判断：前者是规范声明的聚合边界，后两者受 ADR-021／ADR-022 的测试接缝与会话封装决策保护。文件安全、更新校验和确认后状态复查位于不同信任／时间边界，不因重复出现就视为过度防御。
 - 2026-11-12 去重收口（两批）：进程扫描的限时 race 由 `BoundedProcessScan` 单点提供；路径相等比较统一使用 `GamePathValidator.PathComparison`；`DirectoryTreeDeleter.IsUnder` 成为自更新暂存路径的唯一包含判断；快捷方式旧入口枚举收敛到 `EnumerateLegacyShortcutPaths`；测试诊断替身统一为共享 `RecordingDiagnostics`；`ImageCacheService` 两段临时文件写入合并为 `WriteCacheFileAsync`；GitHub API 请求选项收敛到 `CreateGitHubRequestOptions`；User-Agent 收敛到 `LauncherUserAgent`（保留 GitHub 与图片缓存既有后缀差异）；临时文件删除统一走 `FileCleanup.TryDelete`；`--version` 复用 `LauncherBuildIdentity`；测试下载源替身移入 `tests/TestDoubles`。同步规范命名：`PollingLoopCompletion`、`StartupTask`、`TryDeleteLegacyShortcutPaths`。其余候选（原子写盘、语言集合、最长前缀、路径包含变体、测试延迟闸门、CI Inno 安装块）语义或参数仍有差异，等出现真实第二使用场景再抽象，不预先合并。

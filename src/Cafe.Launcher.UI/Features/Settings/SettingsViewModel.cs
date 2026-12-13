@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Models;
@@ -23,7 +22,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     private readonly LocalizationService localizer;
     private readonly ToastService toastService;
     private readonly ILauncherUpdateService launcherUpdateService;
-    private readonly ILauncherUpdatePresenter updatePresenter;
+    private readonly LauncherUpdatePresenter updatePresenter;
     private readonly DialogsViewModel dialogs;
     private readonly SettingsEditor editor;
     private readonly UnifiedLogger unifiedLogger;
@@ -62,16 +61,15 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         LocalizationService localizer,
         ToastService toastService,
         ILauncherUpdateService launcherUpdateService,
-        ILauncherUpdatePresenter updatePresenter,
+        LauncherUpdatePresenter updatePresenter,
         DialogsViewModel dialogs,
         UnifiedLogger unifiedLogger,
         IGameInstallationPath gameInstallationPath,
         SettingsOptionsViewModel options,
         SettingsAppearanceViewModel appearance,
+        SettingsGameRuntimeViewModel gameRuntime,
         IErrorHandlingService errorHandling,
-        IGameRuntime gameRuntime,
-        IFilePickerService filePickerService,
-        IProtonBuildDiscovery protonBuildDiscovery)
+        IFilePickerService filePickerService)
     {
         this.savedSettingsWriter = savedSettingsWriter;
         this.localizer = localizer;
@@ -86,13 +84,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         Appearance = appearance;
         this.errorHandling = errorHandling;
         this.filePickerService = filePickerService;
-        GameRuntime = new SettingsGameRuntimeViewModel(
-            editor,
-            options,
-            localizer,
-            gameRuntime,
-            filePickerService,
-            protonBuildDiscovery);
+        GameRuntime = gameRuntime;
         editor.PropertyChanged += OnEditorPropertyChanged;
         editor.CurrentPropertyChanged += OnCurrentSettingChanged;
     }
@@ -294,8 +286,8 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
             });
 
             // 落盘值而非草稿对象：归一化会改写草稿里的表示（大小写、trim、色板去重），
-            // 后续的跟随动作与编辑器都必须以真正落盘的那个值为准。
-            settings = await savedSettingsWriter.SaveDraftAsync();
+            // 后续的跟随动作与编辑器都必须以真正落盘的那个值为准。在事务内读取草稿保证等待并发写入完成。
+            settings = await savedSettingsWriter.ReplaceAsync(_ => editor.GetSnapshot());
         }
         catch (Exception exception)
         {

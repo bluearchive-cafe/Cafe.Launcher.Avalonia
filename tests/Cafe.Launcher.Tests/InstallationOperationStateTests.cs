@@ -1,3 +1,4 @@
+using Cafe.Launcher.Core.Services.GameDownload;
 using System.Diagnostics;
 using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Composition;
@@ -394,7 +395,7 @@ public sealed class InstallationOperationStateTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(managed, "prefix.bin"), "wine");
         var custom = Directory.CreateDirectory(tempDir.Sub("custom-prefix")).FullName;
         var snapshot = ReadySnapshot(gamePath, runtimeSettings: new GameRuntimeSettings { PrefixPath = custom });
-        var checkpoint = provider.GetRequiredService<IDownloadCheckpointStore>();
+        var checkpoint = provider.GetRequiredService<DownloadCheckpointStore>();
         await checkpoint.SaveAsync(new DownloadTaskState { GamePath = gamePath, Version = "1.0.0" });
         await File.WriteAllTextAsync(tempDir.DataRoot.DownloadStatePath + ".tmp", "{}");
 

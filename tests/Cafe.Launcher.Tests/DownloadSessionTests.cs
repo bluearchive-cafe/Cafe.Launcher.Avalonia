@@ -11,6 +11,7 @@ using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Services.Auth;
+using Cafe.Launcher.Core.Services.GameDownload;
 using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Constants;
 

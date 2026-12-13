@@ -11,9 +11,9 @@ namespace Cafe.Launcher.Core.Services.GameRuntime;
 
 internal sealed class ManifestValidationService
 {
-    private readonly IRemoteManifestService remoteManifestService;
+    private readonly RemoteManifestService remoteManifestService;
 
-    public ManifestValidationService(IRemoteManifestService remoteManifestService)
+    public ManifestValidationService(RemoteManifestService remoteManifestService)
     {
         this.remoteManifestService = remoteManifestService;
     }

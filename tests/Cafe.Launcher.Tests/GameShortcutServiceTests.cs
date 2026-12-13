@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.Tests;
 
@@ -15,10 +16,23 @@ public sealed class GameShortcutServiceTests : IDisposable
 
     private string CreateDir(string name) => Directory.CreateDirectory(Path.Combine(tempDirectory, name)).FullName;
 
-    private static GameShortcutService CreateService(LocalizationService? localizer = null, Func<string, bool>? openDir = null) =>
-        openDir is null
-            ? new(LauncherProfiles.BlueArchiveJapan, localizer ?? new LocalizationService())
-            : new(LauncherProfiles.BlueArchiveJapan, localizer ?? new LocalizationService(), openDir);
+    private static GameShortcutDisplayNames DisplayNamesFor(LocalizationService localizer) => new(
+        () => localizer.T(LocalizationKeys.GameDisplayName),
+        () =>
+        [
+            localizer.LookupForLanguage(LauncherLanguages.English, LocalizationKeys.GameDisplayName) ?? "",
+            localizer.LookupForLanguage(LauncherLanguages.SimplifiedChinese, LocalizationKeys.GameDisplayName) ?? "",
+            localizer.LookupForLanguage(LauncherLanguages.TraditionalChinese, LocalizationKeys.GameDisplayName) ?? "",
+            localizer.LookupForLanguage(LauncherLanguages.Japanese, LocalizationKeys.GameDisplayName) ?? ""
+        ]);
+
+    private static GameShortcutService CreateService(LocalizationService? localizer = null, Func<string, bool>? openDir = null)
+    {
+        var names = DisplayNamesFor(localizer ?? new LocalizationService());
+        return openDir is null
+            ? new(LauncherProfiles.BlueArchiveJapan, names)
+            : new(LauncherProfiles.BlueArchiveJapan, names, openDir);
+    }
 
     [Fact]
     public void DeleteShortcutInDirectory_WhenShortcutExists_RemovesItAndReportsDeleted()
@@ -387,7 +401,7 @@ public sealed class GameShortcutServiceTests : IDisposable
     [Fact]
     public async Task CreateShortcutInDirectoryAsync_OnUnsupportedPlatform_ReturnsUnsupportedPlatform()
     {
-        var service = new GameShortcutService(LauncherProfiles.BlueArchiveJapan, new LocalizationService(),
+        var service = new GameShortcutService(LauncherProfiles.BlueArchiveJapan, DisplayNamesFor(new LocalizationService()),
             new GameShortcutService.ShortcutEnvironment(_ => true, () => false, () => false, () => null));
         Assert.Equal(GameShortcutStatus.UnsupportedPlatform,
             (await service.CreateShortcutInDirectoryAsync(new LauncherStatusSnapshot(), CreateDir("desktop"))).Status);
@@ -516,7 +530,7 @@ public sealed class GameShortcutServiceTests : IDisposable
 
     private static GameShortcutService CreateLinuxService(string launcherPath, LocalizationService? localizer = null) => new(
         LauncherProfiles.BlueArchiveJapan,
-        localizer ?? new LocalizationService(),
+        DisplayNamesFor(localizer ?? new LocalizationService()),
         new GameShortcutService.ShortcutEnvironment(_ => true, () => false, () => true, () => launcherPath));
 
     private string CreateLauncher()

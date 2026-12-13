@@ -144,6 +144,18 @@ public sealed class SettingsOptionsDiskSpaceTests
             localizer,
             new ToastService(),
             new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow });
+        var filePicker = new StubFilePickerService();
+        using var gameRuntime = new SettingsGameRuntimeViewModel(
+            editor,
+            options,
+            localizer,
+            new GameRuntime(
+                [],
+                new DefaultProcessLauncher(),
+                new GameProcessTracker(),
+                new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess())),
+            filePicker,
+            new ProtonBuildDiscovery([]));
         using var settings = new SettingsViewModel(
             null!,
             localizer,
@@ -155,12 +167,9 @@ public sealed class SettingsOptionsDiskSpaceTests
             null!,
             options,
             new SettingsAppearanceViewModel(editor, new ThemeApplier()),
+            gameRuntime,
             errorHandling,
-            new GameRuntime(
-                [],
-                new DefaultProcessLauncher(),
-                new GameProcessTracker(),
-                new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess())), new StubFilePickerService(), new ProtonBuildDiscovery([]));
+            filePicker);
         var snapshot = new LauncherStatusSnapshot
         {
             RuntimeState = LauncherRuntimeState.NotInstalled,

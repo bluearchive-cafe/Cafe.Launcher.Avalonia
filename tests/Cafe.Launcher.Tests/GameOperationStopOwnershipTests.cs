@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Testing;
+using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.Tests;
@@ -15,14 +16,19 @@ namespace Cafe.Launcher.Tests;
 /// </summary>
 public sealed class GameOperationStopOwnershipTests
 {
-    /// <summary>策略词表的归属地：只有游戏操作域内部可以命名停止原因（路径相对仓库根）。</summary>
-    private const string FeatureDirectory = "src/Cafe.Launcher.UI/Features/GameOperations/";
+    /// <summary>策略词表的归属地：只有游戏操作域与下载引擎内部可以命名停止原因（路径相对仓库根）。</summary>
+    private static readonly string[] AllowedPaths =
+    [
+        "src/Cafe.Launcher.UI/Features/GameOperations/",
+        "src/Cafe.Launcher.Core/Services/GameDownload/",
+        "src/Cafe.Launcher.Core/Models/GameOperationProgress.cs"
+    ];
 
     [Fact]
     public void DownloadStopReason_IsNamedOnlyInsideTheGameOperationsFeature()
     {
         var offenders = SourceFiles()
-            .Where(file => !RelativePath(file).StartsWith(FeatureDirectory, StringComparison.Ordinal))
+            .Where(file => !AllowedPaths.Any(prefix => RelativePath(file).StartsWith(prefix, StringComparison.Ordinal)))
             .Where(file => Regex.IsMatch(File.ReadAllText(file), @"\bDownloadStopReason\b"))
             .Select(RelativePath)
             .OrderBy(path => path, StringComparer.Ordinal)
@@ -31,8 +37,7 @@ public sealed class GameOperationStopOwnershipTests
         Assert.True(
             offenders.Length == 0,
             "这些文件命名了下载停止原因，但检查点去留是游戏操作域内策略。"
-            + "请改为表达意图（GameOperationStopIntent），由域翻译；确需在域内使用时放进 "
-            + FeatureDirectory + "："
+            + "请改为表达意图（GameOperationStopIntent），由域翻译；确需在域内使用时放进游戏操作/下载域："
             + string.Join(", ", offenders));
     }
 

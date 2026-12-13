@@ -19,7 +19,7 @@ namespace Cafe.Launcher.Core.Services;
 /// transport's <see cref="RemoteRequestOptions.ConfigureRequest"/>), envelope
 /// business codes, and manifest URL rewriting.
 /// </summary>
-internal sealed class LauncherApiClient : ILauncherApiClient
+internal sealed class LauncherApiClient
 {
     private readonly YostarGameProfile gameProfile;
     private readonly IRemoteHttpTransport transport;

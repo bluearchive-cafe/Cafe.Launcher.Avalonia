@@ -70,8 +70,10 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void FontWeight_StrongIsLimitedToConfirmedEmphasisScenarios()
     {
-        var doc = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        var strongSelectors = doc.Descendants()
+        var docs = new[] { "Views/MainWindow.Styles.axaml", "Views/Styles/Settings.axaml", "Views/Styles/Markdown.axaml" }
+            .Select(LoadPresentationXaml)
+            .ToArray();
+        var strongSelectors = docs.SelectMany(d => d.Descendants())
             .Where(e => e.Name.LocalName == "Style" && e.Elements().Any(s =>
                 s.Name.LocalName == "Setter"
                 && s.Attribute("Property")?.Value is "FontWeight" or "TextElement.FontWeight"
@@ -102,7 +104,7 @@ public sealed partial class UiStyleContractTests
         };
 
         Assert.True(strongSelectors.SetEquals(expected), $"Strong font weight selectors: {string.Join(", ", strongSelectors.Order())}");
-        Assert.DoesNotContain(doc.Descendants(), e =>
+        Assert.DoesNotContain(docs.SelectMany(d => d.Descendants()), e =>
             e.Name.LocalName == "Style" && e.Attribute("Selector")?.Value == "Window"
             && e.Elements().Any(s => s.Name.LocalName == "Setter" && s.Attribute("Property")?.Value == "FontWeight"));
     }

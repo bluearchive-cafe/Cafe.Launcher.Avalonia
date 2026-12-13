@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Threading;
 using Cafe.Launcher.Core.Helpers;
+using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Models;
 using CommunityToolkit.Mvvm.ComponentModel;

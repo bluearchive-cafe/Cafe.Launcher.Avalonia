@@ -19,7 +19,7 @@ namespace Cafe.Launcher.Core.Services.Update;
 /// </summary>
 internal sealed class LauncherSelfUpdateService : ILauncherSelfUpdateService
 {
-    private readonly ILauncherUpdateDownloader downloader;
+    private readonly LauncherUpdateDownloader downloader;
     private readonly ILauncherUpdateHostInfoProvider hostInfoProvider;
     private readonly ILauncherUpdateApplier updateApplier;
     private readonly LauncherDataRoot dataRoot;
@@ -32,7 +32,7 @@ internal sealed class LauncherSelfUpdateService : ILauncherSelfUpdateService
     /// <param name="dataRoot">Provides the application-owned directory for staged update files.</param>
     /// <param name="diagnostics">Records recoverable update download failures.</param>
     public LauncherSelfUpdateService(
-        ILauncherUpdateDownloader downloader,
+        LauncherUpdateDownloader downloader,
         ILauncherUpdateHostInfoProvider hostInfoProvider,
         ILauncherUpdateApplier updateApplier,
         LauncherDataRoot dataRoot,

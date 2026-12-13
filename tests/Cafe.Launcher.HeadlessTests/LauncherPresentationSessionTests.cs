@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.Core.Services.GameDownload;
 using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.UI;
 using Cafe.Launcher.UI.Composition;
@@ -16,13 +18,22 @@ namespace Cafe.Launcher.HeadlessTests;
 public sealed class LauncherPresentationSessionTests
 {
     [Fact]
-    public void AddLauncherPresentation_WithoutAServiceCollection_Throws() =>
-        Assert.Throws<ArgumentNullException>(() => LauncherPresentationServiceCollectionExtensions.AddLauncherPresentation(null!));
+    public void AddLauncherPresentationServices_WithoutAServiceCollection_Throws() =>
+        Assert.Throws<ArgumentNullException>(() =>
+            LauncherPresentationServiceRegistrations.AddLauncherPresentationServices(
+                null!,
+                new LauncherDataRoot(Path.GetTempPath()),
+                new LauncherBuildIdentity("1.0.0", "test", "", "Debug")));
 
     [Fact]
-    public void Session_WithoutItsCollaborators_FailsToResolve()
+    public void Session_WithoutCoreCollaborators_FailsToResolve()
     {
-        using var provider = new ServiceCollection().AddLauncherPresentation().BuildServiceProvider();
+        using var directory = TestDirectory.Create();
+        using var provider = new ServiceCollection()
+            .AddLauncherPresentationServices(
+                new LauncherDataRoot(directory.Path),
+                new LauncherBuildIdentity("1.0.0", "test", "", "Debug"))
+            .BuildServiceProvider();
         Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<LauncherPresentationSession>());
     }
 
@@ -263,7 +274,7 @@ public sealed class LauncherPresentationSessionTests
         try
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            var downloads = provider.GetRequiredService<GameDownloadService>();
+            var downloads = provider.GetRequiredService<IGameDownloadService>();
             if (paused) { downloads.Pause(); Assert.True(downloads.IsPaused); }
             if (userStopped) { vm.Operations.StopOperation(GameOperationStopIntent.UserStop); Assert.False(downloads.IsRunning); }
 

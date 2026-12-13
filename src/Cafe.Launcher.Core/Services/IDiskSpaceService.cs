@@ -1,6 +1,11 @@
-using Cafe.Launcher.Core.Models;
-
 namespace Cafe.Launcher.Core.Services;
+
+public readonly record struct DiskSpaceCheckResult(long RequiredBytes, long? AvailableBytes)
+{
+    public bool IsAvailableKnown => AvailableBytes.HasValue;
+
+    public bool HasEnoughSpace => AvailableBytes.HasValue && AvailableBytes.Value >= RequiredBytes;
+}
 
 /// <summary>
 /// 磁盘空间判定的窄接口。表现层只问「够不够」，不关心缓存与路径回退策略——那些留在实现里。

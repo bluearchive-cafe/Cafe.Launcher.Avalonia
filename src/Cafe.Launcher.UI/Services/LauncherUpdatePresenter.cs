@@ -8,6 +8,16 @@ using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.UI.Services;
 
+/// <summary>Which entry point ran the update check; it decides whether an outcome is presented at all.</summary>
+internal enum LauncherUpdateTrigger
+{
+    /// <summary>User-invoked check: failure, up-to-date, and update are all reported.</summary>
+    Manual,
+
+    /// <summary>Startup check: only an available update is reported; failure and up-to-date stay silent.</summary>
+    Startup
+}
+
 /// <summary>
 /// The single owner of how an update-check result becomes user-visible output.
 /// </summary>
@@ -16,7 +26,7 @@ namespace Cafe.Launcher.UI.Services;
 /// trigger 决定「是否呈现」，不只是措辞。启动 toast 的动作复用本次结果开对话框，
 /// 不重新检查——再次请求会让「有更新」的提示与随后的失败或「已最新」互相矛盾。
 /// </remarks>
-internal sealed class LauncherUpdatePresenter : ILauncherUpdatePresenter
+internal sealed class LauncherUpdatePresenter
 {
     private readonly LocalizationService localizer;
     private readonly ToastService toastService;

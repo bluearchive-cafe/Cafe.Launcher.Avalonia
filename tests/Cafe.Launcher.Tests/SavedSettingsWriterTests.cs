@@ -20,53 +20,53 @@ public sealed class SavedSettingsWriterTests : IDisposable
     public async Task WriteAsync_WhenAnotherUpdateWaitsForEditorSync_PreservesBothChanges(string operation)
     {
         using var service = new LauncherSettingsService(tempDir.DataRoot);
-        var owner = new BlockingDraftOwner();
-        using var writer = new SavedSettingsWriter(service, owner);
-        owner.Editor.Current.ResourcePanelUid = "ABCDEFGH";
+        var observer = new BlockingSettingsObserver();
+        using var writer = new SavedSettingsWriter(service, observer);
+        observer.Editor.Current.ResourcePanelUid = "ABCDEFGH";
         var first = operation switch
         {
-            "SaveDraft" => writer.SaveDraftAsync(),
-            "Replace" => writer.ReplaceAsync(owner.Editor.GetSnapshot()),
+            "SaveDraft" => writer.ReplaceAsync(_ => observer.Editor.GetSnapshot()),
+            "Replace" => writer.ReplaceAsync(observer.Editor.GetSnapshot()),
             _ => writer.UpdateAsync(settings => settings.ResourcePanelUid = "ABCDEFGH")
         };
-        await owner.ApplyEntered.Task;
+        await observer.ApplyEntered.Task;
 
         // 第二个调用必须在第一次同步编辑器之后才读取增量基底。
         var second = writer.UpdateAsync(settings => settings.ShowRemoteContentCard = false);
-        owner.ReleaseApply.SetResult();
+        observer.ReleaseApply.SetResult();
         await Task.WhenAll(first, second);
 
         var persisted = await service.ReadAsync();
         Assert.Equal("ABCDEFGH", persisted.ResourcePanelUid);
         Assert.False(persisted.ShowRemoteContentCard);
-        Assert.True(persisted.HasSameSettingsState(owner.Editor.GetSavedSnapshot()));
+        Assert.True(persisted.HasSameSettingsState(observer.Editor.GetSavedSnapshot()));
     }
 
     [Fact]
-    public async Task SaveDraftAsync_WhenWaitingForAnotherWrite_ReadsDraftAfterEditorSync()
+    public async Task ReplaceAsync_WhenDerivingDraftAfterAnotherWrite_ReadsDraftAfterEditorSync()
     {
         using var service = new LauncherSettingsService(tempDir.DataRoot);
-        var owner = new BlockingDraftOwner();
-        using var writer = new SavedSettingsWriter(service, owner);
+        var observer = new BlockingSettingsObserver();
+        using var writer = new SavedSettingsWriter(service, observer);
         var first = writer.UpdateAsync(settings => settings.ResourcePanelUid = "ABCDEFGH");
-        await owner.ApplyEntered.Task;
+        await observer.ApplyEntered.Task;
 
-        var second = writer.SaveDraftAsync();
-        owner.ReleaseApply.SetResult();
+        var second = writer.ReplaceAsync(_ => observer.Editor.GetSnapshot());
+        observer.ReleaseApply.SetResult();
         await Task.WhenAll(first, second);
 
         Assert.Equal("ABCDEFGH", (await service.ReadAsync()).ResourcePanelUid);
-        Assert.Equal("ABCDEFGH", owner.Editor.GetSavedSnapshot().ResourcePanelUid);
+        Assert.Equal("ABCDEFGH", observer.Editor.GetSavedSnapshot().ResourcePanelUid);
     }
 
     [Fact]
     public async Task UpdateAsync_WhenWaitingCallIsCanceled_DoesNotRunItsChangeAndAllowsNextWrite()
     {
         using var service = new LauncherSettingsService(tempDir.DataRoot);
-        var owner = new BlockingDraftOwner();
-        using var writer = new SavedSettingsWriter(service, owner);
+        var observer = new BlockingSettingsObserver();
+        using var writer = new SavedSettingsWriter(service, observer);
         var first = writer.UpdateAsync(settings => settings.ResourcePanelUid = "ABCDEFGH");
-        await owner.ApplyEntered.Task;
+        await observer.ApplyEntered.Task;
         using var cancellation = new CancellationTokenSource();
         var changed = false;
         var waiting = writer.UpdateAsync(_ => changed = true, cancellation.Token);
@@ -78,7 +78,7 @@ public sealed class SavedSettingsWriterTests : IDisposable
         }
         finally
         {
-            owner.ReleaseApply.SetResult();
+            observer.ReleaseApply.SetResult();
             await first;
         }
 
@@ -92,18 +92,18 @@ public sealed class SavedSettingsWriterTests : IDisposable
     public async Task UpdateAsync_WhenCanceledAfterDiskCommit_StillSynchronizesTheEditor()
     {
         using var service = new LauncherSettingsService(tempDir.DataRoot);
-        var owner = new BlockingDraftOwner();
-        using var writer = new SavedSettingsWriter(service, owner);
+        var observer = new BlockingSettingsObserver();
+        using var writer = new SavedSettingsWriter(service, observer);
         using var cancellation = new CancellationTokenSource();
         var pending = writer.UpdateAsync(settings => settings.ResourcePanelUid = "ABCDEFGH", cancellation.Token);
-        await owner.ApplyEntered.Task;
+        await observer.ApplyEntered.Task;
 
         cancellation.Cancel();
-        owner.ReleaseApply.SetResult();
+        observer.ReleaseApply.SetResult();
         await pending;
 
         var persisted = await service.ReadAsync();
-        Assert.True(persisted.HasSameSettingsState(owner.Editor.GetSavedSnapshot()));
+        Assert.True(persisted.HasSameSettingsState(observer.Editor.GetSavedSnapshot()));
     }
 
     [Fact]
@@ -122,16 +122,14 @@ public sealed class SavedSettingsWriterTests : IDisposable
         Assert.Equal("IJKLMNOP", (await rig.SettingsService.ReadAsync()).ResourcePanelUid);
     }
 
-    private sealed class BlockingDraftOwner : ISettingsDraftOwner
+    private sealed class BlockingSettingsObserver : ISavedSettingsObserver
     {
         private int applications;
         public SettingsEditor Editor { get; } = new();
         public TaskCompletionSource ApplyEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ReleaseApply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public LauncherSettings GetDraftSnapshot() => Editor.GetSnapshot();
-        public LauncherSettings GetSavedSnapshot() => Editor.GetSavedSnapshot();
 
-        public async Task ApplyPersistedAsync(LauncherSettings persisted, CancellationToken cancellationToken = default)
+        public async Task OnSettingsPersistedAsync(LauncherSettings persisted, CancellationToken cancellationToken = default)
         {
             if (Interlocked.Increment(ref applications) == 1)
             {
@@ -148,12 +146,12 @@ public sealed class SavedSettingsWriterTests : IDisposable
     public async Task UpdateAsync_ThenDraftSave_KeepsTheFieldWrittenByTheOtherWriter()
     {
         using var rig = CreateRig();
-        rig.Editor.ApplySnapshot(new LauncherSettings { GamePath = @"C:\YostarGames\BlueArchive_JP" });
+        await rig.SeedAsync(new LauncherSettings { GamePath = @"C:\YostarGames\BlueArchive_JP" });
 
         // 资源面板写入手动 UID（不经设置页），随后用户在设置页改一项并保存。
         await rig.Writer.UpdateAsync(settings => settings.ResourcePanelUid = "ABCDEFGH");
         rig.Editor.Commit(settings => settings.EnableHttp2 = true);
-        await rig.Writer.SaveDraftAsync();
+        await rig.Writer.ReplaceAsync(_ => rig.Editor.GetSnapshot());
 
         var persisted = await rig.SettingsService.ReadAsync();
         Assert.Equal("ABCDEFGH", persisted.ResourcePanelUid);
@@ -163,13 +161,13 @@ public sealed class SavedSettingsWriterTests : IDisposable
     }
 
     [Fact]
-    public async Task SaveDraftAsync_WhenDraftNeedsNormalizing_MakesThePersistedValueTheSnapshot()
+    public async Task ReplaceAsync_WhenDraftNeedsNormalizing_MakesThePersistedValueTheSnapshot()
     {
         using var rig = CreateRig();
-        rig.Editor.ApplySnapshot(LauncherSettings.CreateDefaults());
+        await rig.SeedAsync(LauncherSettings.CreateDefaults());
         rig.Editor.Commit(settings => settings.ResourcePanelUid = "  abcdefgh  ");
 
-        var persisted = await rig.Writer.SaveDraftAsync();
+        var persisted = await rig.Writer.ReplaceAsync(_ => rig.Editor.GetSnapshot());
 
         // 归一化在落盘处发生（trim、色板去重、非法回退），编辑器拿到的是落盘的那个值：
         // 否则「已保存设置」在编辑器里是 abcdefgh、在磁盘上是 abcdefgh——两个不同字符串。
@@ -239,6 +237,25 @@ public sealed class SavedSettingsWriterTests : IDisposable
 
         Assert.Equal("ABCDEFGH", persisted.ResourcePanelUid);
         Assert.Equal("ABCDEFGH", (await rig.SettingsService.ReadAsync()).ResourcePanelUid);
+    }
+
+    [Fact]
+    public async Task SavedSettingsWriter_WithoutObservers_HydratesFromDiskAndPersistsUpdates()
+    {
+        using (var seeder = new LauncherSettingsService(tempDir.DataRoot))
+        {
+            await seeder.SaveAsync(new LauncherSettings { ResourcePanelUid = "ABCDEFGH", EnableHttp2 = false });
+        }
+
+        using var service = new LauncherSettingsService(tempDir.DataRoot);
+        using var writer = new SavedSettingsWriter(service);
+
+        await writer.UpdateAsync(settings => settings.ShowRemoteContentCard = false);
+
+        var persisted = await service.ReadAsync();
+        Assert.Equal("ABCDEFGH", persisted.ResourcePanelUid);
+        Assert.False(persisted.EnableHttp2);
+        Assert.False(persisted.ShowRemoteContentCard);
     }
 
     private SavedSettingsTestRig CreateRig() =>

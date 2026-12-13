@@ -5,6 +5,7 @@ using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Auth;
 using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.Core.Services.GameDownload;
 using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Services.Update;
 
@@ -87,15 +88,13 @@ public static class LauncherCoreServiceCollectionExtensions
                 sp.GetRequiredService<ProxySettingsService>(),
                 () => SavedSettingsSnapshot(sp).EnableHttp2);
         });
-        services.TryAddSingleton<IRemoteHttpClientLeaseSource>(sp =>
-            sp.GetRequiredService<HttpClientFactory>());
         services.TryAddSingleton<IRemoteHttpTransport>(sp =>
             new RemoteHttpTransport(
-                sp.GetRequiredService<IRemoteHttpClientLeaseSource>(),
-                sp.GetRequiredService<IRemoteHttpUrlValidator>(),
+                sp.GetRequiredService<HttpClientFactory>(),
+                sp.GetRequiredService<RemoteHttpUrlValidator>(),
                 () => SavedSettingsSnapshot(sp).ProxyMode));
-        services.TryAddSingleton<ILauncherApiClient, LauncherApiClient>();
-        services.TryAddSingleton<IRemoteManifestService, RemoteManifestService>();
+        services.TryAddSingleton<LauncherApiClient>();
+        services.TryAddSingleton<RemoteManifestService>();
 
         TryAddSingletonWithInterface<ICrc64Service, Crc64Service>(services);
         TryAddSingletonWithInterface<IDiskSpaceService, DiskSpaceService>(services);
@@ -109,13 +108,12 @@ public static class LauncherCoreServiceCollectionExtensions
         services.TryAddSingleton(sp => new RemoteHttpUrlValidator(
             sp.GetRequiredService<RemoteHttpUrlValidator.HostResolver>(),
             allowBlockedNetworkAddresses: () => SavedSettingsSnapshot(sp).AllowBlockedNetworkAddresses));
-        services.TryAddSingleton<IRemoteHttpUrlValidator>(sp => sp.GetRequiredService<RemoteHttpUrlValidator>());
         services.TryAddSingleton(sp => new LauncherSettingsService(
             sp.GetRequiredService<LauncherDataRoot>(),
             sp.GetService<ILauncherDiagnostics>(),
             buildIdentity: buildIdentity));
-        // 已保存设置的唯一写入方。草稿所有者由表现层登记（ISettingsDraftOwner）——写入方不认识
-        // 具体编辑器，UI 线程编排留在实现方。
+        // 已保存设置的唯一写入方（ADR-024 / ADR-063）：权威快照由 Core 的 LauncherSettingsService
+        // 持有；表现层按需登记 ISavedSettingsObserver 同步编辑器，Core-only 宿主零观察者也可运行。
         services.TryAddSingleton<ISavedSettingsWriter, SavedSettingsWriter>();
         services.TryAddSingleton<ILauncherSettingsService>(sp => sp.GetRequiredService<LauncherSettingsService>());
         // 代理解析属于后端；连接池（HttpClientFactory）与其传输登记在本文件上方的 HTTP 族里，
@@ -132,13 +130,13 @@ public static class LauncherCoreServiceCollectionExtensions
         // 可用性判定（本机是否带 helper）由应用器回答。
         services.TryAddSingleton<ILauncherUpdateService, LauncherUpdateService>();
         services.TryAddSingleton<ILauncherUpdateHostInfoProvider, LauncherUpdateHostInfoProvider>();
-        services.TryAddSingleton<ILauncherUpdateDownloader, LauncherUpdateDownloader>();
+        services.TryAddSingleton<LauncherUpdateDownloader>();
         services.TryAddSingleton<ILauncherUpdateApplier, LauncherUpdateApplier>();
         services.TryAddSingleton<ILauncherSelfUpdateService, LauncherSelfUpdateService>();
         services.TryAddSingleton<IFileDownloadService, FileDownloadService>();
         services.TryAddSingleton<IDownloadTransportSource>(sp => new LeaseBackedDownloadTransportSource(
-            sp.GetRequiredService<IRemoteHttpClientLeaseSource>(),
-            sp.GetRequiredService<IRemoteHttpUrlValidator>(),
+            sp.GetRequiredService<HttpClientFactory>(),
+            sp.GetRequiredService<RemoteHttpUrlValidator>(),
             LeaseBackedDownloadTransportSource.DefaultHeaderTimeout));
         // 游戏运行时：进程启动、跟踪、兼容预检、前缀元数据与会话运行器定义。
         services.TryAddSingleton<IGameInstallationPath, GameInstallationPath>();
@@ -159,7 +157,9 @@ public static class LauncherCoreServiceCollectionExtensions
         services.TryAddSingleton<ManifestValidationService>();
         services.TryAddSingleton<IGameLaunchService, GameLaunchService>();
         // 下载写入、续传读取与卸载清理必须使用同一份检查点。
-        services.TryAddSingleton<IDownloadCheckpointStore, DownloadCheckpointStore>();
+        services.TryAddSingleton<DownloadCheckpointStore>();
+        services.TryAddSingleton<IGameShortcutService, GameShortcutService>();
+        services.TryAddSingleton<IGameDownloadService, GameDownloadService>();
         services.TryAddSingleton<IGameUninstallService, GameUninstallService>();
         return services;
     }
@@ -173,10 +173,9 @@ public static class LauncherCoreServiceCollectionExtensions
     }
 
     /// <summary>
-    /// 偏好闭包共用的一次求值：草稿所有者缺席（Core-only 容器）时退回默认设置，
-    /// 而不是让构造失败。
+    /// 偏好闭包共用的一次求值（ADR-028 / ADR-063）：直接读取 Core 持有的已保存快照，
+    /// 首次访问时惰性从 settings.json 水合，不再依赖表现层。
     /// </summary>
     private static LauncherSettings SavedSettingsSnapshot(IServiceProvider services) =>
-        services.GetService<ISettingsDraftOwner>()?.GetSavedSnapshot()
-        ?? LauncherSettings.CreateDefaults(services.GetRequiredService<LauncherBuildIdentity>());
+        services.GetRequiredService<LauncherSettingsService>().GetSavedSnapshot();
 }

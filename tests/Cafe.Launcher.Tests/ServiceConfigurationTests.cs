@@ -1,6 +1,8 @@
 using Cafe.Launcher.UI.Features.Shell;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.Composition;
+using Cafe.Launcher.Constants;
+using Cafe.Launcher.Core.Composition;
 using Cafe.Launcher.UI.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.GameRuntime;
@@ -272,7 +274,7 @@ public sealed class ServiceConfigurationTests : IDisposable
     public async Task SavedHttp2Setting_IsReadByLeasesCreatedAfterwards_WithoutAnyPush()
     {
         await using var provider = CreateServices().BuildServiceProvider();
-        var editor = provider.GetRequiredService<SettingsEditor>();
+        var writer = provider.GetRequiredService<ISavedSettingsWriter>();
         using var factory = provider.GetRequiredService<HttpClientFactory>();
 
         foreach (var (enabled, expected) in new[]
@@ -281,7 +283,7 @@ public sealed class ServiceConfigurationTests : IDisposable
                      (true, HttpVersion.Version20)
                  })
         {
-            editor.ApplySnapshot(new LauncherSettings { EnableHttp2 = enabled });
+            await writer.ReplaceAsync(new LauncherSettings { EnableHttp2 = enabled });
 
             using var lease = await factory.CreateLeaseAsync(ProxyModes.Direct);
 
@@ -306,20 +308,54 @@ public sealed class ServiceConfigurationTests : IDisposable
             return Task.FromResult<IPAddress[]>([IPAddress.Loopback]);
         });
         await using var provider = services.BuildServiceProvider();
-        var editor = provider.GetRequiredService<SettingsEditor>();
-        var validator = provider.GetRequiredService<IRemoteHttpUrlValidator>();
+        var writer = provider.GetRequiredService<ISavedSettingsWriter>();
+        var validator = provider.GetRequiredService<RemoteHttpUrlValidator>();
 
         // 关闭时拒绝解析到回环地址的域名。
-        editor.ApplySnapshot(new LauncherSettings { AllowBlockedNetworkAddresses = false });
+        await writer.ReplaceAsync(new LauncherSettings { AllowBlockedNetworkAddresses = false });
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => validator.ValidateAsync("https://example.invalid/file"));
 
         // 开启后校验在解析之前返回。
-        editor.ApplySnapshot(new LauncherSettings { AllowBlockedNetworkAddresses = true });
+        await writer.ReplaceAsync(new LauncherSettings { AllowBlockedNetworkAddresses = true });
         var uri = await validator.ValidateAsync("https://example.invalid/file");
 
         Assert.Equal("example.invalid", uri.Host);
         Assert.Equal(["example.invalid"], resolvedHosts);
+    }
+
+    [Fact]
+    public async Task CoreOnlyContainer_ReadsPersistedNetworkPreferencesFromSettingsJson_WithoutPresentation()
+    {
+        using var isolatedDir = TestDirectory.Create();
+        var dataRoot = isolatedDir.DataRoot;
+        using (var seeder = new LauncherSettingsService(dataRoot))
+        {
+            await seeder.SaveAsync(new LauncherSettings
+            {
+                EnableHttp2 = false,
+                AllowBlockedNetworkAddresses = true
+            });
+        }
+
+        var services = new ServiceCollection();
+        services.AddLauncherCore(
+            BuildInfo.Identity,
+            dataRoot,
+            LauncherProfiles.BlueArchiveJapan,
+            LauncherProfiles.Cafe);
+        services.AddSingleton<RemoteHttpUrlValidator.HostResolver>((_, _) =>
+            Task.FromResult<IPAddress[]>([IPAddress.Loopback]));
+
+        await using var provider = services.BuildServiceProvider();
+        using var factory = provider.GetRequiredService<HttpClientFactory>();
+        using var lease = await factory.CreateLeaseAsync(ProxyModes.Direct);
+        var validator = provider.GetRequiredService<RemoteHttpUrlValidator>();
+        var uri = await validator.ValidateAsync("https://example.invalid/file");
+
+        Assert.Equal(HttpVersion.Version11, lease.Client.DefaultRequestVersion);
+        Assert.Equal("example.invalid", uri.Host);
+        Assert.NotNull(provider.GetRequiredService<ISavedSettingsWriter>());
     }
 
     /// <summary>
@@ -349,7 +385,7 @@ public sealed class ServiceConfigurationTests : IDisposable
         provider.GetRequiredService<RemoteImageStore>();
         Assert.True(Directory.Exists(dataRoot.ImageCacheDirectory));
 
-        await provider.GetRequiredService<IDownloadCheckpointStore>().SaveAsync(new DownloadTaskState
+        await provider.GetRequiredService<DownloadCheckpointStore>().SaveAsync(new DownloadTaskState
         {
             Version = "1.0.0",
             Basis = "manifest.json",

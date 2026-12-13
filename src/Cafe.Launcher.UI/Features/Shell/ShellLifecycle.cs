@@ -9,7 +9,6 @@ using Cafe.Launcher.UI.Features.ResourcePanel;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Core.Services.Update;
 using Cafe.Launcher.UI.ViewModels;
 using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Models;
@@ -38,7 +37,7 @@ internal sealed class ShellLifecycle : IDisposable
     private readonly LocalizationService localizer;
     private readonly ToastService toastService;
     private readonly ILauncherUpdateService launcherUpdateService;
-    private readonly ILauncherUpdatePresenter updatePresenter;
+    private readonly LauncherUpdatePresenter updatePresenter;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly IErrorHandlingService errorHandling;
     private readonly ISystemAnimationSettingsProvider systemAnimationSettingsProvider;
@@ -83,9 +82,8 @@ internal sealed class ShellLifecycle : IDisposable
         LocalizationService localizer,
         ToastService toastService,
         ILauncherUpdateService launcherUpdateService,
-        ILauncherUpdatePresenter updatePresenter,
-        ILauncherSelfUpdateService launcherSelfUpdateService,
-        ILauncherUpdateApplier launcherUpdateApplier,
+        LauncherUpdatePresenter updatePresenter,
+        ShellSelfUpdateFlow selfUpdateFlow,
         ILauncherDiagnostics diagnostics,
         IErrorHandlingService errorHandling,
         ISystemAnimationSettingsProvider systemAnimationSettingsProvider,
@@ -99,6 +97,7 @@ internal sealed class ShellLifecycle : IDisposable
         this.toastService = toastService;
         this.launcherUpdateService = launcherUpdateService;
         this.updatePresenter = updatePresenter;
+        this.selfUpdateFlow = selfUpdateFlow;
         this.diagnostics = diagnostics;
         this.errorHandling = errorHandling;
         this.systemAnimationSettingsProvider = systemAnimationSettingsProvider;
@@ -127,15 +126,6 @@ internal sealed class ShellLifecycle : IDisposable
         refreshCoordinator = new ShellRefreshCoordinator(
             LoadHostStateAsync,
             AfterLoadAsync);
-        selfUpdateFlow = new ShellSelfUpdateFlow(
-            launcherSelfUpdateService,
-            launcherUpdateApplier,
-            dialogs.LauncherUpdate,
-            toastService,
-            localizer,
-            errorHandling,
-            family.WindowChrome,
-            refreshCoordinator.LifetimeToken);
         savedSettingsFollowThrough = new SavedSettingsFollowThrough(
             settings,
             resourcePanel,

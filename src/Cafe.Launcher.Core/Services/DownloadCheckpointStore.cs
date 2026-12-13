@@ -8,7 +8,7 @@ using Cafe.Launcher.Core.Models;
 namespace Cafe.Launcher.Core.Services;
 
 /// <summary>Persists and clears resumable game download state atomically.</summary>
-internal sealed class DownloadCheckpointStore : IDownloadCheckpointStore
+internal sealed class DownloadCheckpointStore
 {
     private readonly string filePath;
     private readonly string temporaryFilePath;

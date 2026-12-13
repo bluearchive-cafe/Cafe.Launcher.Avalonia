@@ -1,3 +1,4 @@
+using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.UI.Models;
 
 namespace Cafe.Launcher.UI.Features.GameOperations;

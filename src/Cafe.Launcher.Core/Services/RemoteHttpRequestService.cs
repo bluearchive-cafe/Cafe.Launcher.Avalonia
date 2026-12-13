@@ -83,7 +83,7 @@ public static class RemoteHttpRequestService
         HttpClient client,
         Uri initialUri,
         Func<Uri, HttpRequestMessage> createRequest,
-        IRemoteHttpUrlValidator urlValidator,
+        RemoteHttpUrlValidator urlValidator,
         CancellationToken cancellationToken,
         IWebProxy? connectionProxy = null)
     {

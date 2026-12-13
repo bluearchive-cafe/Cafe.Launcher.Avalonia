@@ -23,11 +23,10 @@ public sealed class SettingsWriteOwnershipTests
     /// </summary>
     private static readonly string[] SettingsServiceHolders =
     [
-        "src/Cafe.Launcher.UI/Composition/LauncherPresentationServiceCollectionExtensions.cs",
         "src/Cafe.Launcher.UI/Composition/LauncherPresentationServiceRegistrations.cs",
-        "src/Cafe.Launcher.UI/Features/GameOperations/DownloadSession.cs",
-        "src/Cafe.Launcher.UI/Features/GameOperations/DownloadSessionContext.cs",
-        "src/Cafe.Launcher.UI/Features/GameOperations/GameDownloadService.cs",
+        "src/Cafe.Launcher.Core/Services/GameDownload/DownloadSession.cs",
+        "src/Cafe.Launcher.Core/Services/GameDownload/DownloadSessionContext.cs",
+        "src/Cafe.Launcher.Core/Services/GameDownload/GameDownloadService.cs",
         "src/Cafe.Launcher.UI/Features/ResourcePanel/ResourcePanelUidService.cs",
         "src/Cafe.Launcher.UI/Features/Shell/ShellLifecycle.cs",
         "src/Cafe.Launcher.UI/LauncherPresentationSession.cs",

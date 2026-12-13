@@ -455,17 +455,23 @@ public partial class MainWindowViewModelTests
             new LocalDiagnostics());
         using var testLogger = new UnifiedLogger(tempDir);
         var updateService = new LauncherUpdateService(LauncherProfiles.Cafe, new StubRemoteHttpTransport());
+        var options = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
+        var filePicker = new StubFilePickerService();
+        using var gameRuntime = new SettingsGameRuntimeViewModel(
+            saved.Editor, options, localizer,
+            new GameRuntime([], new DefaultProcessLauncher(), new GameProcessTracker(), new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess())),
+            filePicker, new ProtonBuildDiscovery([]));
         using var settings = new SettingsViewModel(
             saved.Writer, localizer, toastService, updateService,
             new LauncherUpdatePresenter(localizer, toastService, dialogs,
                 new LauncherSelfUpdateService(new LauncherUpdateDownloader(new StubRemoteHttpTransport()), new LauncherUpdateHostInfoProvider(),
                     new StubLauncherUpdateApplier(), TestDataRoot.ForDirectory(Path.Combine(tempDir, "update-root")), new LocalDiagnostics()), updateService),
             dialogs, testLogger, new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            new SettingsOptionsViewModel(localizer, new DiskSpaceService()),
+            options,
             new SettingsAppearanceViewModel(saved.Editor, new ThemeApplier()),
+            gameRuntime,
             new ErrorHandlingService(localizer, new LocalDiagnostics(testLogger), toastService),
-            new GameRuntime([], new DefaultProcessLauncher(), new GameProcessTracker(), new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess())),
-            new StubFilePickerService(), new ProtonBuildDiscovery([]));
+            filePicker);
         ToastNotification? errorToast = null;
         toastService.ToastRaised += n => { if (n.Severity == ToastSeverity.Error) errorToast = n; };
         saved.Editor.ApplySnapshot(new LauncherSettings());

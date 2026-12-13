@@ -17,7 +17,7 @@ namespace Cafe.Launcher.UI.Services;
 /// to the saved settings goes through <see cref="ISavedSettingsWriter"/>, which persists and then
 /// applies the persisted value back here so the draft never disagrees with disk.
 /// </summary>
-internal sealed class SettingsEditor : INotifyPropertyChanged, ISettingsDraftOwner
+internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObserver
 {
     private LauncherSettings current;
     private LauncherSettings snapshot;
@@ -87,17 +87,13 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISettingsDraftOwn
         apply(current);
     }
 
-    LauncherSettings ISettingsDraftOwner.GetDraftSnapshot() => GetSnapshot();
-
-    LauncherSettings ISettingsDraftOwner.GetSavedSnapshot() => GetSavedSnapshot();
-
     /// <summary>
-    /// <see cref="ISettingsDraftOwner"/>：把落盘的归一化值收口成新的草稿与快照。
+    /// <see cref="ISavedSettingsObserver"/>：把落盘的归一化值收口成新的草稿与快照。
     /// 收口必须落在 UI 线程——<see cref="PropertyChanged"/> 直接驱动绑定与命令可用性（按钮在处理
     /// CanExecuteChanged 时会读 Button.Command），而落盘的续体在线程池线程上，就地收口会在绑定层
     /// 抛出 VerifyAccess。等待调度完成而非 Post：ADR-024 要求写入方返回时编辑器已经拿掉落盘值。
     /// </summary>
-    async Task ISettingsDraftOwner.ApplyPersistedAsync(
+    async Task ISavedSettingsObserver.OnSettingsPersistedAsync(
         LauncherSettings persisted,
         CancellationToken cancellationToken)
     {

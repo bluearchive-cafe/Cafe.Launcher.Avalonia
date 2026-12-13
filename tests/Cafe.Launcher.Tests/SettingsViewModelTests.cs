@@ -227,6 +227,9 @@ public sealed class SettingsViewModelTests : IDisposable
             new LocalDiagnostics());
         var updateService = new LauncherUpdateService(
             LauncherProfiles.Cafe, transport, buildIdentity: BuildInfo.Identity);
+        var settingsEditor = editor ?? new SettingsEditor();
+        var options = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
+        var filePicker = new StubFilePickerService();
         return new(
             null!,
             localizer,
@@ -237,11 +240,12 @@ public sealed class SettingsViewModelTests : IDisposable
             dialogsViewModel,
             null!,
             null!,
-            new SettingsOptionsViewModel(localizer, new DiskSpaceService()),
-            new SettingsAppearanceViewModel(editor ?? new SettingsEditor(), new ThemeApplier()),
+            options,
+            new SettingsAppearanceViewModel(settingsEditor, new ThemeApplier()),
+            new SettingsGameRuntimeViewModel(
+                settingsEditor, options, localizer, new StubGameRuntime(), filePicker, new ProtonBuildDiscovery([])),
             new RecordingErrorHandlingService(),
-            new StubGameRuntime(),
-            new StubFilePickerService(), new ProtonBuildDiscovery([]));
+            filePicker);
     }
 
     private string NextDataRoot() => tempDir.Sub(Guid.NewGuid().ToString("N"));

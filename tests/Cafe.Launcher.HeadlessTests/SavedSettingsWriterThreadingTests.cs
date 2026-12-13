@@ -1,5 +1,6 @@
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Models;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Cafe.Launcher.HeadlessTests;
 
@@ -13,14 +14,18 @@ public sealed class SavedSettingsWriterThreadingTests
     [AvaloniaFact]
     public async Task UpdateAsync_WhenUiCallWaitsForWorkerCommit_PreservesChangesAndDispatchesBothSnapshots()
     {
-        BlockingDraftOwner? owner = null;
-        using var rig = new WriterRig(services => services.AddSingleton<ISettingsDraftOwner>(provider =>
-            owner = new BlockingDraftOwner(provider.GetRequiredService<SettingsEditor>())));
+        BlockingSettingsObserver? observer = null;
+        using var rig = new WriterRig(services =>
+        {
+            services.RemoveAll<ISavedSettingsObserver>();
+            services.AddSingleton<ISavedSettingsObserver>(provider =>
+                observer = new BlockingSettingsObserver(provider.GetRequiredService<SettingsEditor>()));
+        });
         var first = Task.Run(() => rig.Writer.UpdateAsync(settings => settings.ResourcePanelUid = "ABCDEFGH"));
-        await owner!.ApplyEntered.Task;
+        await observer!.ApplyEntered.Task;
 
         var second = rig.Writer.UpdateAsync(settings => settings.ShowRemoteContentCard = false);
-        owner.ReleaseApply.SetResult();
+        observer.ReleaseApply.SetResult();
         await Task.WhenAll(first, second);
 
         var persisted = await rig.ReadAsync();
@@ -30,15 +35,13 @@ public sealed class SavedSettingsWriterThreadingTests
         rig.AssertSnapshotAppliedOnUiThread();
     }
 
-    private sealed class BlockingDraftOwner(SettingsEditor editor) : ISettingsDraftOwner
+    private sealed class BlockingSettingsObserver(SettingsEditor editor) : ISavedSettingsObserver
     {
         private int applications;
         public TaskCompletionSource ApplyEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ReleaseApply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public LauncherSettings GetDraftSnapshot() => editor.GetSnapshot();
-        public LauncherSettings GetSavedSnapshot() => editor.GetSavedSnapshot();
 
-        public async Task ApplyPersistedAsync(LauncherSettings persisted, CancellationToken cancellationToken = default)
+        public async Task OnSettingsPersistedAsync(LauncherSettings persisted, CancellationToken cancellationToken = default)
         {
             if (Interlocked.Increment(ref applications) == 1)
             {
@@ -46,17 +49,17 @@ public sealed class SavedSettingsWriterThreadingTests
                 await ReleaseApply.Task;
             }
 
-            await ((ISettingsDraftOwner)editor).ApplyPersistedAsync(persisted, cancellationToken);
+            await ((ISavedSettingsObserver)editor).OnSettingsPersistedAsync(persisted, cancellationToken);
         }
     }
 
     [AvaloniaFact]
-    public async Task SaveDraftAsync_FromUiThread_AppliesEditorSnapshotOnUiThread()
+    public async Task SaveDraft_FromUiThread_AppliesEditorSnapshotOnUiThread()
     {
         using var rig = new WriterRig();
         rig.Editor.Current.Language = LauncherLanguages.Japanese;
 
-        await rig.Writer.SaveDraftAsync();
+        await rig.Writer.ReplaceAsync(_ => rig.Editor.GetSnapshot());
 
         rig.AssertSnapshotAppliedOnUiThread();
     }
@@ -86,13 +89,13 @@ public sealed class SavedSettingsWriterThreadingTests
     /// 而不是按调用方所在线程定义。
     /// </summary>
     [AvaloniaFact]
-    public async Task SaveDraftAsync_FromWorkerThread_AppliesEditorSnapshotOnUiThread()
+    public async Task SaveDraft_FromWorkerThread_AppliesEditorSnapshotOnUiThread()
     {
         using var rig = new WriterRig();
         rig.Editor.Current.Language = LauncherLanguages.Japanese;
 
         // 带上限而非直接 await：若收口没有回到 UI 线程，这里会以超时失败而不是挂住整个测试进程。
-        await Task.Run(() => rig.Writer.SaveDraftAsync()).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.Run(() => rig.Writer.ReplaceAsync(_ => rig.Editor.GetSnapshot())).WaitAsync(TimeSpan.FromSeconds(10));
 
         rig.AssertSnapshotAppliedOnUiThread();
     }

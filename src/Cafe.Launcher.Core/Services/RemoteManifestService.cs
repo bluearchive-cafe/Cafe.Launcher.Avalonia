@@ -10,11 +10,11 @@ namespace Cafe.Launcher.Core.Services;
 /// <summary>
 /// Resolves manifest URLs and retrieves the corresponding manifests for launch verification and downloads.
 /// </summary>
-internal sealed class RemoteManifestService : IRemoteManifestService
+internal sealed class RemoteManifestService
 {
-    private readonly ILauncherApiClient apiClient;
+    private readonly LauncherApiClient apiClient;
 
-    public RemoteManifestService(ILauncherApiClient apiClient)
+    public RemoteManifestService(LauncherApiClient apiClient)
     {
         this.apiClient = apiClient;
     }

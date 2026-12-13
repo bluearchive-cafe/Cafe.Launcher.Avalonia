@@ -1,3 +1,4 @@
+using Cafe.Launcher.Core.Services.GameDownload;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Tests;

@@ -44,7 +44,7 @@
 - **命名空间指明属主**：同一命名空间不得出现在两个程序集；`InternalsVisibleTo` 仅向以 `Tests` 结尾的测试程序集开放。
 - **显式 using**：每个工程在源文件中显式列出 Core 命名空间，不使用项目级 `<Using>`；Core 源码只使用 `Cafe.Launcher.Core.*`。
 - **公开面受控**：Core 与 UI 的顶层 public 类型都有显式声明集测试；新增实现优先收回 `internal`，确实需要公开时在声明表中登记理由。
-- **Core 后端登记**：Cookie 库读取、公告已读存储、系统动效偏好、图形探测、Proton 发现、游戏启动、卸载、下载检查点、远程清单读取、文件下载、下载连接来源和进程跟踪由 Core 通过接口登记；UI 消费接口，不构造或登记这些实现。启动与快捷方式共用 Core 的目标解析，启动和文件维护共用 Core 的操作尝试准入。卸载和下载共用检查点存储与限时进程检查。桌面宿主通过 `IGameShortcutCleanup` 提供旧版多语言快捷方式清理，Core 不读取本地化资源。
+- **Core 后端登记**：Cookie 库读取、公告已读存储、系统动效偏好、图形探测、Proton 发现、游戏启动、卸载、下载/修复引擎（`IGameDownloadService`）、桌面快捷方式（`IGameShortcutService`）、文件下载、下载连接来源和进程跟踪由 Core 通过接口登记；UI 消费接口，不构造或登记这些实现（ADR-064）。启动与快捷方式共用 Core 的目标解析，启动和文件维护共用 Core 的操作尝试准入，卸载和下载共用 Core 内部的检查点存储与限时进程检查。表现层仅通过可选的 `GameShortcutDisplayNames` 委托向 Core 提供本地化显示名与旧版多语言快捷方式名，Core 不读取本地化资源。
 
 ### 2.3 功能组织
 
@@ -92,7 +92,7 @@
 ### 4.2 控件、样式与无障碍
 
 - 每个交互控件都必须有绑定到本地化字符串的 `AutomationProperties.Name`；契约测试全量扫描 `Views/` 与 `Controls/` 下的 XAML。
-- 控件使用语义化 `Classes`，不写内联 Style。样式归档：窗口级共享样式（标题栏、内容面板、共享按钮/文本类、设置页）留在 `Views/MainWindow.Styles.axaml`；只服务单一覆盖层或功能、且类名已带组件限定的样式放 `Views/Styles/<Feature>.axaml`，由 `MainWindow.Styles.axaml` 末尾按固定顺序 `StyleInclude`（Diagnostics → RemoteContent → SetupWizard → Toast → DialogSurface → Segmented → ResourcePanel → GameTask）。同优先级选择器按包含顺序后者胜出，新增文件追加在末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。
+- 控件使用语义化 `Classes`，不写内联 Style。样式归档：窗口级共享样式（标题栏、内容面板、共享按钮/文本/控件主题与对话框基础类）留在 `Views/MainWindow.Styles.axaml`；只服务单一覆盖层或功能、且类名已带组件限定的样式放 `Views/Styles/<Feature>.axaml`，由 `MainWindow.Styles.axaml` 末尾按固定顺序 `StyleInclude`（Diagnostics → RemoteContent → SetupWizard → Toast → DialogSurface → Segmented → ResourcePanel → GameTask → Settings → Markdown）。同优先级选择器按包含顺序后者胜出，新增文件追加在末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。
 - Avalonia 使用编译绑定与显式绑定，没有反射式 view locator。
 - 崩溃窗口独立使用 `Crash.*` 令牌，就近定义在自身资源中；隔离报告进程没有 `App.axaml`，见 [ADR-020](docs/design/adr/ADR-020-崩溃窗口独立Fluent设计系统.md)。
 
@@ -149,7 +149,7 @@
 
 ### 7.2 组合根与关闭
 
-- 组合根解析 `LauncherDataRoot` 与 `BuildInfo.Identity` 一次，调用 `AddLauncherCore` 后交给 `AddLauncherPresentationServices` 与 `AddLauncherPresentation()`。先解析 `LauncherPresentationSession`，由它拉入 Core 依赖；提前解析 Core 服务可能颠倒释放顺序，仅保持登记顺序不足以保证安全。
+- 组合根解析 `LauncherDataRoot` 与 `BuildInfo.Identity` 一次，调用 `AddLauncherCore` 后交给 `AddLauncherPresentationServices`（同时登记生命周期门面 `LauncherPresentationSession`）。先解析 `LauncherPresentationSession`，由它拉入 Core 依赖；提前解析 Core 服务可能颠倒释放顺序，仅保持登记顺序不足以保证安全。
 - 组合完成后，宿主仅通过 `LauncherPresentationSession` 调用 UI 生命周期。pre-DI 崩溃路径为既定例外，可直接构造 crash-store、fatal-crash、bootstrap 和 crash-window，以便容器不可用时仍能报告启动失败。
 - 正常退出在释放窗口、容器与共享日志器前，必须异步等待 `LauncherPresentationSession.PrepareForShutdownAsync`。游戏操作旅程在关闭时拒绝新任务，并等待下载、修复、续传及 Toast 重试的完整收尾；不能用 `IsDownloadRunning=false` 或取消请求已经发出代替终结屏障，也不能同步阻塞 UI 调度线程。停止意图与收尾语义见 [CONTEXT.md「停止意图」](CONTEXT.md#设置与操作)。
 

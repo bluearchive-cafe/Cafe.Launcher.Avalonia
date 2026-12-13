@@ -17,9 +17,9 @@ internal sealed class GameUninstallService : IGameUninstallService
     private readonly ILocalInstallationStateStore localInstallationStateStore;
     private readonly IGameInstallationPath installationPath;
     private readonly ILauncherDiagnostics diagnostics;
-    private readonly IDownloadCheckpointStore checkpointStore;
+    private readonly DownloadCheckpointStore checkpointStore;
     private readonly IGameProcessTracker gameProcessTracker;
-    private readonly IGameShortcutCleanup? shortcutService;
+    private readonly IGameShortcutService? shortcutService;
     private readonly GameCompatibilityPaths compatibilityPaths;
 
     public GameUninstallService(
@@ -27,10 +27,10 @@ internal sealed class GameUninstallService : IGameUninstallService
         ILocalInstallationStateStore localInstallationStateStore,
         ILauncherDiagnostics diagnostics,
         IGameInstallationPath installationPath,
-        IDownloadCheckpointStore checkpointStore,
+        DownloadCheckpointStore checkpointStore,
         IGameProcessTracker gameProcessTracker,
         GameCompatibilityPaths compatibilityPaths,
-        IGameShortcutCleanup? shortcutService = null)
+        IGameShortcutService? shortcutService = null)
     {
         this.gameProfile = gameProfile;
         this.localInstallationStateStore = localInstallationStateStore;

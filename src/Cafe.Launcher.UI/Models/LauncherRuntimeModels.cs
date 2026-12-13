@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Avalonia.Media;
+using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.UI.Constants;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -38,54 +39,6 @@ public sealed class LanguageOption : SelectableOption
 internal sealed class ThemeColorOption : SelectableOption
 {
     public IBrush PreviewBrush { get; set => SetProperty(ref field, value); } = Brushes.Transparent;
-}
-
-internal sealed class GameOperationProgress
-{
-    public int ProcessedFileCount { get; set; }
-    public int TotalFileCount { get; set; }
-    public long ActivitySequence { get; set; }
-    public bool IsCheckingDownload { get; set; }
-    public bool HasVerifyingFiles { get; set; }
-    /// <summary>卸载已处理的文件、链接与目录项数；失败条目也计为已处理。</summary>
-    public int ProcessedEntryCount { get; set; }
-
-    /// <summary>卸载扫描得到的条目总数；扫描阶段尚未确定时为零。</summary>
-    public int TotalEntryCount { get; set; }
-
-    public GameOperationKind OperationKind { get; set; } = GameOperationKind.Idle;
-
-    public GameOperationStage Stage { get; set; } = GameOperationStage.Idle;
-
-    public int Progress { get; set; }
-
-    public long BytesPerSecond { get; set; }
-
-    public long DownloadedSize { get; set; }
-
-    public long TotalSize { get; set; }
-
-    public GameOperationErrorCode ErrorCode { get; set; } = GameOperationErrorCode.None;
-
-    public int AffectedFileCount { get; set; }
-
-    public long RequiredDiskBytes { get; set; }
-
-    public long? AvailableDiskBytes { get; set; }
-
-    public int FailedFileCount { get; set; }
-
-    public int RetryAttempt { get; set; }
-
-    public int RetryLimit { get; set; }
-
-    public bool IsRunning { get; set; }
-
-    public bool CanStop { get; set; }
-
-    public bool CanPause { get; set; }
-
-    public bool IsPaused { get; set; }
 }
 
 internal sealed class GameOperationResult

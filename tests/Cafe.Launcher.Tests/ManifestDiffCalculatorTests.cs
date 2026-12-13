@@ -1,3 +1,4 @@
+using Cafe.Launcher.Core.Services.GameDownload;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 
