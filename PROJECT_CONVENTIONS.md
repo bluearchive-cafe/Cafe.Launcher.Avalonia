@@ -103,7 +103,7 @@
 - ESC 的关闭、脏态确认与焦点语义见 [CONTEXT.md「模态交互权」](CONTEXT.md#设计系统)；实现入口为 `MainWindow.OnKeyDown` → `MainWindowViewModel.TryHandleEscape` → 模态注册表。
 - `BackgroundViewModel` 在构造器中同步解码内置壁纸，以保证首帧；改为异步前先明确首帧壁纸来源。
 
-组件、动态色及动效规格见[设计规范](docs/design/design-system-spec.md)与[动效交接](docs/design/fluent-motion-prototype-handoff.md)。
+组件、动态色及动效规格见[设计规范](docs/design/design-system-spec.md)。
 
 ## 5. 日志
 

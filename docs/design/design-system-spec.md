@@ -1,6 +1,6 @@
 # Cafe Launcher 设计系统规范（Design System Specification）
 
-> 状态：**现行设计规范**。§1–§10 是现行规则，§11 是实施现状，附录 A 保留最初决策脉络；后续变更以各节修订及 [ADR 索引](adr/README.md) 为准。
+> 状态：**现行设计规范**。§1–§10 是现行规则，§11 是实施现状；历史决策脉络与替代关系见 [ADR 索引](adr/README.md)。
 >
 > 分工：视觉数值、组件与表面规格归本文件；界面行为语义（模态交互权、ESC、动效模式）归 [CONTEXT.md「设计系统」](../../CONTEXT.md#设计系统)；XAML 与样式写法归[开发规范 §4](../../PROJECT_CONVENTIONS.md#4-xaml-与视觉规范)。
 
@@ -19,10 +19,9 @@
 
 ### 2.1 命名与引用
 
-- 格式：`Launcher.<Family>.<Role>[.<State>]`，点分层、字符串键、PascalCase 段。示例：`Launcher.Color.Primary`、`Launcher.Spacing.Md`、`Launcher.Motion.Duration.Normal`、`Launcher.Elevation.Shadow.Md`。
-- **P1 一次性重命名**全部既有 ~120 个 `Launcher*` 键（脚本 + 映射表，见 P1 计划 M1），不留别名层、不保留旧键；`UiStyleContractTests` 与全部消费方同步，编译零警告收口。
-- 引用规则：**静态 token 一律 `{StaticResource}`**；仅主题变体/运行时覆盖（scheme 角色、Dark/Light 分档）用 `{DynamicResource}`。P1 修复 `Views\Styles\{Toast,RemoteContent,SetupWizard}.axaml` 中 33 处静态 token 误用 `{DynamicResource}` 的漂移。
-- 原始色值只允许出现在 `App.axaml`（及未来主题字典文件）的 token 定义处；`MainWindow.Styles.axaml` 中 2 处 BoxShadow 与 1 处主题无关渐变（有注释声明）迁为 token 定义后再引用。**（M2 实测限制并记录：`BoxShadow` 是无 `TypeConverter` 的结构体，Avalonia 12.1.1 无法在 `Setter` 处经 `{StaticResource}` 做运行时字符串转换——字面量可用是因为 XamlIl 编译期解析。故阴影值仍集中在 `Launcher.Elevation.Shadow.*` token（契约测试锁定），消费点暂用字面量 + 注释引用；待 Avalonia 提供转换器后改回 StaticResource。）**
+- 格式：`Launcher.<Family>.<Role>[.<State>]`，点分层、字符串键、PascalCase 段。示例：`Launcher.Color.Primary`、`Launcher.Spacing.Md`、`Launcher.Motion.Duration.Normal`、`Launcher.Elevation.Shadow.Md`。不设别名层，全部消费方与 `UiStyleContractTests` 同步。
+- 引用规则：**静态 token 一律 `{StaticResource}`**；仅主题变体/运行时覆盖（scheme 角色、Dark/Light 分档）用 `{DynamicResource}`。
+- 原始色值只允许出现在 `App.axaml` 的 token 定义处。**Avalonia `BoxShadow` 限制**：`BoxShadow` 是无 `TypeConverter` 的结构体，无法在 `Setter` 处经 `{StaticResource}` 做运行时转换；阴影值集中在 `Launcher.Elevation.Shadow.*` 声明并受契约守护，消费点暂用字面量加注释引用。
 
 ### 2.2 家族清单
 
@@ -35,7 +34,7 @@
 | `Launcher.Typography.*` | M3 角色字阶（Display/Headline/Title/Body/Label × 字号/字重/字距）+ 字体族 | `Typography.FontSize.Body.Md`、`Typography.FontWeight.Strong`、`Typography.FontFamily.Monospace` |
 | `Launcher.Icon.*` | 图标尺寸 16/18/20/22/24 | `Icon.Md` |
 | `Launcher.Control.*` | 控件高度/宽度（Setting36/Dialog40/Bottom48/Launch58/Field40/Chip32/Swatch28 等） | `Control.Height.Setting` |
-| `Launcher.Layout.*` | 视口级布局常量（banner 高 220、news 视口 184、调试窗 720×540、日志窗 720×592 等） | `Layout.Banner.Height` |
+| `Launcher.Layout.*` | 视口级布局常量（banner 高 220、news 视口 184、日志窗 720×592 等） | `Layout.Banner.Height` |
 | `Launcher.Motion.*` | 时长/缓动/偏移（见 §2.7） | `Motion.Duration.Normal` |
 | `Launcher.Elevation.*` | 阴影 0–3 档（颜色/偏移/模糊 token 化） | `Elevation.Shadow.Md`、`Elevation.Level.Card` |
 | `Launcher.StateLayer.*` | 状态层不透明度 8%/12%/16%/24% + `Disabled.Content` 38%；**消费纪律（统一-0921）**：样式/视图/控件的 `Opacity` 只允许结构性 `0`/`1` 或引用本族——分数透明度的唯一合法来源（契约锁定）；半透明视觉（hover/pressed 叠加、scrim、阴影）以画刷 alpha 在 token 定义处表达，不写元素 Opacity | `StateLayer.Hover`、`StateLayer.Disabled.Content` |
@@ -64,9 +63,7 @@
 - **角色集**：primary/secondary/tertiary + 各自 `On*`/`*Container`/`On*Container`（`PrimaryContainer`/`OnPrimaryContainer` 于 2026-08-26 补齐，占位+运行时覆盖）；surface 族（Surface/SurfaceVariant/Container 档）、outline 族、error 族（映射现有 Danger/DangerSoft/危险图标底）；业务色 Success/Warning/Info（Toast 等，不参与动态色）。**落地范围声明**：`SurfaceVariant`/`OutlineVariant` 由业务 token 承担（hairline 用 `Color.Card.Border`，ADR-013 M3 修正 2）；可见实心表面 = 对话框覆盖层的**表面配色族** `Dialog.Background/Header/Footer/Close.Hover/Close.Pressed`（`Header` 仅供首次设置向导自绘头部使用）（品牌蓝调时五键恒复位为声明默认值，种子跟随时整套随 scheme 中性表面梯度染色——Background/Header/Footer=`SurfaceContainerHigh`，Close.Hover/Pressed 为 `OnSurface` 的预混状态层；2026-08-28 由仅 `Dialog.Background` 扩展为全族并防残留——Q13/Q23 两决策合流）；`Surface/OnSurface/Outline` 保留为语义角色（`Outline` 由 `dialog-card` 的 1 DIP 装饰描边使用；`Surface/OnSurface` 为未来表面预留）。
 - **on-color 按亮度计算**（P1 必修）：`Launcher.Color.OnPrimary` 不硬编码白；按背景色相对亮度选黑/白（浅种子时用深 on-color），写入 `ColorUtils` 并测试锁定。
 - **选中容器三态前景**：`OnSecondaryContainer`、`.Hover`、`.Pressed` 分别与 `SecondaryContainer` 同状态配对。保留方案原前景；若该状态不足 4.5:1，先回退同方案 `OnSurface`，仍不足时选对比度更高的纯黑／白。背景继续按方案原前景预混 8%／16%，避免修复文字时改变状态层强度；每次主题／策略切换重建全部配对。
-- **实现**：`ApplyAccentBrushes`（`Features/Settings/SettingsAppearanceViewModel.cs`）演进为 `ApplyScheme`（输入 seed/variant/theme/neutralStrategy → 覆盖 brush 组）；`ThemeColorExtractionService`（Octree）与新算法共存；`ColorUtils`（`Helpers/ColorUtils.cs`）承载归一化与 on-color 计算。非壁纸模式（系统/自定义/默认色）产出与现状一致或改善。
-- **M3 落地记录（已实现并测试锁定）**：`ApplyScheme` 已替换 `ApplyAccentBrushes`；转换层 = `Helpers/MaterialColorMapper.cs`（ArgbColor↔Avalonia Color/Brush），scheme 生成 = `Services/MaterialSchemeGenerator.cs`（8 变体 × Spec2021 × Platform.Phone；`BuildRoleBrushes` 保留既有 accent 族覆盖子集并新增 Secondary/Tertiary/容器角色键）。**行为变更**：① `Launcher.Color.Info` 不再跟随 accent（业务色固定，见本节）；② accent 由“归一化种子”变为“scheme Primary（tone 40/80）”——非壁纸模式亦经统一管线，存在 M0 记录的小幅色相/彩度随动（±1 tone，ΔE≈15）；③ 主题模式切换时经 `ApplyTheme` 按实际明暗重放 scheme（`ActualThemeVariant`），System 模式随系统变体；④ 新角色键（Secondary/Tertiary/容器/Surface/Outline）在 App.axaml 中以占位值声明、运行时覆盖（§2.3）。
-- **HCT 管线**：`Shirasagi0012.MaterialColorUtilities`（NuGet 直用）；ArgbColor↔Avalonia `Color` 映射封装；±1 tone 漂移以包内上游单测 + 参考值断言为护栏。
+- **实现**：`ThemeApplier.ApplyScheme`（`Services/ThemeApplier.cs`）接收 seed/variant/theme/neutralStrategy 并原位覆盖资源画刷；`MaterialColorMapper`（`Helpers/MaterialColorMapper.cs`）承载 ArgbColor↔Avalonia Color/Brush 转换；`MaterialSchemeGenerator`（`Services/MaterialSchemeGenerator.cs`）基于 `Shirasagi0012.MaterialColorUtilities` 核心包（不引入第三方 Avalonia Token 集成包，固定 `Spec2021 × Platform.Phone`）生成 8 变体方案；`ColorUtils`（`Helpers/ColorUtils.cs`）承载归一化与 on-color 计算。`Launcher.Color.Info` 为固定业务色，不随动态色漂移；主题模式切换时按 `ActualThemeVariant` 重放 scheme。
 
 - （2026-11-07）`ThemeApplier` 原位更新已有方案画刷时同时同步 `Color` 与 `Opacity`，保留画刷实例；生成颜色中的 alpha 不再乘以静态占位画刷的旧透明度。`Primary.Soft` 的有效 alpha 为 `0x24`（约 14%），分段按钮、设置下拉和其他消费者共用该修正；`Primary.Border` 与 `FocusRing` 同样不保留过时的额外透明度。
 
@@ -85,9 +82,9 @@
 
 ### 2.6 尺寸与形状
 
-- 间距：4/8/12/16/20/24/40；Thickness 补齐全档（现状仅 4/8/20 有 Thickness 变体）。
-- 圆角目标字阶：4（Xs）/ 8（Sm）/ 12（Md）/ 16（Lg）四档齐备（ADR-002 一次性重标；Xs=4 档已按目标值落地）；28（Xxl 或 full）无消费面，暂不落地。
-- 图标 16/18/20/22/24；控件高度 Setting36/Dialog40/Bottom48/Launch58/Field40/Chip32/Swatch28/DialogTitle56（P2 结合 M3 尺寸规范评审是否微调）。
+- 间距：0/4/8/12/16/20/24/32/40（含对应 `Spacing.Thickness.*`）。
+- 圆角目标字阶：0（None）/ 4（Xs）/ 8（Sm）/ 12（Md）/ 16（Lg）；28（Xxl 或 full）无消费面，暂不落地。
+- 图标 16/18/20/22/24；控件高度 Setting36/Dialog40/Bottom48/Launch58/Field40/Chip32/Swatch28/DialogTitle56（[ADR-050](adr/ADR-050-跨功能共享组件视觉基准.md)）。
 
 #### 描边、分隔线与像素对齐
 
@@ -151,7 +148,7 @@
 
 ### 3.6 例外
 
-- 诊断面板与日志查看器列表控件维持 Fluent 基础模板，仅 token 兼容（Q3/Q21 例外声明）。
+- 日志查看器列表控件维持 Fluent 基础模板，仅 token 兼容；内置调试面板已按 [ADR-062](adr/ADR-062-启动器仅保留隔离崩溃报告.md) 移除。
 - 崩溃窗口（`Views/CrashReportWindow.axaml`）使用独立 Fluent 设计系统与自带 `Crash.*` 令牌，不复用 `Launcher.*`（[ADR-020](adr/ADR-020-崩溃窗口独立Fluent设计系统.md)）。
 
 ### 3.7 工具提示
@@ -195,7 +192,7 @@
 - （2026-11-07，[ADR-056](adr/ADR-056-提交式选项与维护目标语义统一.md))所有 `SettingRow` 行标题统一 14 DIP 普通字重，组标题 14 DIP 强调字重与 `Text.Primary`，说明 13 DIP `Text.Secondary`；分类标题仍为 18 DIP 强调。正文顶部按分类说明用途：常规说明语言、窗口、显示与更新；游戏说明目录、启动校验、运行环境和维护；下载与网络说明来源、限速与代理；外观说明主题、背景、配色、动效与可撤销预览；高级说明日志、数据目录和重置；关于说明版本、更新、帮助与法律信息。保存要求写入相关分类说明，不再重复显示统一保存提示。分类说明复用选项的本地化 Description，随导航和语言切换更新。路径草稿与当前安装维护分组，维护区显示实际安装目录；路径未保存时显示说明并禁用维护操作。
 
 - **分类与保存反馈（2026-11-07）**：保留六分类、双列外壳、固定标题/关闭与底部操作区；分类切换将共享正文滚动位置归零，不改变草稿、外观折叠状态或导航焦点。底栏左侧跨分类显示未保存状态；保存时状态与保存按钮改为「正在保存…」，显示不定进度条，并沿用导航/关闭/编辑的禁用规则。失败后恢复未保存提示并可重试，成功或放弃后清除提示。状态文本可换行，通过 polite live region 暴露给辅助技术；按钮保持右侧位置。保存进度复用 8 DIP `Progress.Bar.Height` 与 220 DIP 设置控件宽度，不另建令牌家族。
-- **任务分组（2026-11-07）**：下载与网络按「下载：下载源、下载速度限制」→「网络：代理、HTTP/2」排列；高级按「诊断：日志级别、查看/导出日志」→「数据与恢复：数据目录、重置设置」排列。数据目录独立成行，重置继续保留危险操作样式与确认。各组首行不画顶部分隔线，沿用组间留白和共享设置行。
+- **任务分组**：下载与网络按「下载：下载源、下载速度限制」→「网络：代理、HTTP/2」排列；高级按「诊断：日志级别、查看/导出日志」→「网络兼容：允许本机或内网地址（[ADR-060](adr/ADR-060-高级设置可显式允许本机与内网地址.md)）」→「数据与恢复：数据目录、重置设置」排列。数据目录独立成行，重置继续保留危险操作样式与确认。各组首行不画顶部分隔线，沿用组间留白和共享设置行。
 - **回归范围**：默认/最小窗口下的分类滚动复位与键盘焦点；保存等待、成功、失败重试、放弃与语言刷新；四语言下的 100%/150%/200% 底栏文字布局。新增黄金图 `settings-advanced-zh`、`settings-saving-dark-scaled`，并更新受影响的设置截图；不把无头文字放大等同于系统 DPI 或读屏器实测。
 
 #### 外观设置分组与高级配色
@@ -243,11 +240,11 @@
 
 ### 4.7 崩溃窗口
 
-崩溃窗口（[ADR-019](adr/ADR-019-不可恢复崩溃两级兜底.md) / [ADR-020](adr/ADR-020-崩溃窗口独立Fluent设计系统.md)）是独立于主壳的终端表面，**不参与主窗口 MD3 令牌体系**——中性冷灰蓝表面（不随动态色）+ 8/16 圆角 + 12/14/20 字阶 + 危险红/链接蓝双语义色；700 固定宽、高度随内容、不可缩放；默认折叠技术详情，动作带仅「打开日志目录 / 复制详情 / 退出启动器」。同进程（tier-1）与隔离报告进程（tier-2）共用同一窗口实现。操作高度、正文与键盘焦点规则同 §3.2，但不引入 `Launcher.*` 或正常 DI 依赖。
+崩溃窗口（[ADR-019](adr/ADR-019-不可恢复崩溃两级兜底.md) / [ADR-020](adr/ADR-020-崩溃窗口独立Fluent设计系统.md) / [ADR-062](adr/ADR-062-启动器仅保留隔离崩溃报告.md)）是独立于主壳的终端表面，仅由隔离报告进程（`CrashReportApp`）承载，**不参与主窗口 MD3 令牌体系**——中性冷灰蓝表面（不随动态色）+ 8/16 圆角 + 12/14/20 字阶 + 危险红/链接蓝双语义色；700 固定宽、高度随内容、不可缩放；默认折叠技术详情，动作带仅「打开日志目录 / 复制详情 / 退出启动器」。操作高度、正文与键盘焦点规则同 §3.2，但不引入 `Launcher.*` 或正常 DI 依赖。
 
-### 4.8 诊断与日志
+### 4.8 日志查看器与日志导出
 
-诊断面板与日志查看器列表控件维持 Fluent 基础模板，仅 token 兼容；工具栏和表单控件复用共享视觉。日志导出对话框使用 `setting-checkbox`，四行均带本地化 automation name，由 `Baselines/log-export.png` 与渲染对比度断言守护。
+日志查看器列表控件维持 Fluent 基础模板，仅 token 兼容；工具栏和表单控件复用共享视觉（内置调试面板已按 [ADR-062](adr/ADR-062-启动器仅保留隔离崩溃报告.md) 移除）。日志导出对话框使用 `setting-checkbox`，四行均带本地化 automation name，由 `Baselines/log-export.png` 与渲染对比度断言守护。
 
 ## 5. 主题与壁纸
 
@@ -266,8 +263,7 @@
 | 配色变体 | *8 变体（全量，包内现成）* | TonalSpot | 决定种子→色阶风格 |
 | 中性色 | **品牌蓝调（固定）** / 种子跟随 | 品牌蓝调 | surface/outline 是否随种子染色 |
 
-- 持久化：`LauncherSettings` 新增字段 + 规范化（默认值填充），向后兼容旧 `settings.json`；遵循 `SettingsEditor` 事务性保存。
-- **M3 状态**：三字段已持久化（`themeColorExtractionAlgorithm`/`themeColorVariant`/`neutralColorStrategy`，默认 CelebiScore/TonalSpot/BrandBlue）并接入 `ApplyScheme` 管线（variant/strategy 已生效）；三个设置行 UI 已落地（P2，`SettingSelect`，次序 = 取色算法 → 配色变体 → 中性色）；中性色「种子跟随」选中时显示条件 caption 提示（ADR-010，4 语言）。壁纸取色算法默认 = **M3（Celebi+Score）**，Octree/Wu/Wsmeans 可选（Octree 保留为降级/对照）；既有壁纸模式用户默认算法切换后 accent 轻微变化——属视觉漂移，记录为可接受（与 P3 改版同期，已记录于本节）。**变更即预览**：三个设置行（模式/变体/中性）变更即时重绘主界面（ADR-009），保存时持久化。
+- 持久化：`LauncherSettings` 持久化 `themeColorExtractionAlgorithm`/`themeColorVariant`/`neutralColorStrategy`（默认 `CelebiScore`/`TonalSpot`/`BrandBlue`），向后兼容旧 `settings.json` 并遵循设置草稿事务。中性色选中「种子跟随」时显示条件提示（[ADR-010](adr/ADR-010-中性色切换交互.md)）；三项改动均即时预览，保存后持久化（[ADR-009](adr/ADR-009-设置三项UI与算法落地.md)）。
 
 ## 7. 无障碍
 
@@ -298,72 +294,32 @@
 
 - **每阶段门禁**：`UiStyleContractTests` 全绿（含新契约）+ 新增测试全绿 + 编译零警告 + `scripts/Test-LocalizationContract.ps1`（涉及新字符串时）+ `.\verify.ps1`；PR 附截图（可见 UI 变更）。
 - **契约测试扩展点**：token 存在性/旧键清零、禁裸色值与 `{StaticResource}` 规则、AA 对比度、覆盖层 Z 序（既有）。
-- **headless 黄金截图**：已接线（`UseHeadlessDrawing=false` + `UseSkia()` + `RenderTargetBitmap`），27 个基线（7 类基础表面、5 个卸载状态、2 个缩放设置面、3 个就绪态分体按钮/菜单、更新/错误/设置向导 3 个对话框表面、3 个外观设置状态和 4 个下拉列表表面（亮／暗、Fidelity 焦点与悬停））平铺存储于 `tests/Cafe.Launcher.HeadlessTests/Baselines/`，阈值 diff（每通道容差 8/255、失配 ≤1%）、`CAFE_GOLDEN_UPDATE=1` 重新生成；字体稳定性：常规基线固定英文/降动效/Segoe UI；扩展基线显式固定语言、主题与文字倍率，CI（windows-latest）字体集合风险已在 README 记录，漂移时优先重生成基线。P3 视需要扩大。
-- **走查清单**：已落地于 [`design-walkthrough-checklist.md`](./design-walkthrough-checklist.md)（状态矩阵 + §7 豁免区逐项 + P3 表面逐项），P3 每表面完成时人工复核；随本规范共同维护。
+- **headless 黄金截图**：已接线（`UseHeadlessDrawing=false` + `UseSkia()` + `RenderTargetBitmap`），基线 PNG 平铺存储于 `tests/Cafe.Launcher.HeadlessTests/Baselines/`，阈值 diff（每通道容差 8/255、失配 ≤1%），通过 `pwsh ./test.ps1 -UpdateGolden`（`CAFE_GOLDEN_UPDATE=1`）重新生成；常规基线固定英文/降动效/Segoe UI，扩展基线显式固定语言、主题与文字倍率。
+- **走查清单**：维护于 [`design-walkthrough-checklist.md`](./design-walkthrough-checklist.md)（状态矩阵 + §7 豁免区 + 各表面逐项），新增或调整表面时同步复核。
 
 ## 10. 有意搁置（Don't-do 清单）
 
-- OS 独立文字大小偏好的自动接线与全应用文字缩放矩阵；共享设置行和文本按钮的自适应及设置页 125–150% 文字放大验证已落地（§7），不再整体搁置。
+- OS 独立文字大小偏好的自动接线与全应用文字缩放矩阵（共享设置行和文本按钮自适应及设置页 125–150% 文字放大验证已落地，见 §7）。
 - Windows 高对比度主题变体（§5 已记录边界，接受风险 `AUD-UI-001`）。
-- 诊断/日志的视觉重设计（仅 token 兼容；资源面板已由 [ADR-041](adr/ADR-041-资源面板MD3结构级重设计.md) 完成）。
+- 日志查看器列表的视觉重设计（仅 token 兼容；资源面板已由 [ADR-041](adr/ADR-041-资源面板MD3结构级重设计.md) 完成）。
 - 对外部设计工具（Figma 等）的同步链路。
-- 若 spike 判定 NuGet 包不可用 → **回退方案**：vendor `Shirasagi0012` 裁剪核心（Apache-2.0，砍 quantize/Score，HCT+palette+scheme+dynamic ≈4–5k 行，2–4 人日），已调研备档；同谱系 `MaterialColorUtilities`（albi005）源码仅作交叉参考，不进入产品依赖（其 API 为 2023 旧世代，差异量化表见 M0 产物）。
 
 ## 11. 实施现状
 
-规格与代码的当前对应关系；实现细节见各节与 ADR。
+规格与代码的当前对应关系；实现细节见各节与 [ADR 索引](adr/README.md)。
 
 | 范围 | 状态 | 依据 |
 | --- | --- | --- |
-| 底座 | M3 语义 + FluentTheme；`Launcher.*` 十二家族 token；AA 契约；动态色 `ApplyScheme`；黄金截图；组件状态走查 | §2、§7、§8 |
-| 设置页 | ADR-013 布局；ADR-056 提交式选项、维护目标、字重层级与折叠技术信息 | §4.2、ADR-013、ADR-056 |
-| 对话框 / Toast / 向导 | 已按 ADR-014/015/017/040 落地 | §3.1、§4.3、§4.4 |
-| 关于分区 | ADR-018 重设计；ADR-056 调整信息顺序与折叠技术信息 | §4.6、ADR-018、ADR-056 |
-| 崩溃窗口 | 独立 `Crash.*` Fluent 系统，同进程与隔离报告进程共用 | §4.7、ADR-019/020 |
-| 资源面板 | ADR-041 MD3 结构级重设计；ADR-056 提交式选择与草稿保护 | §4.5、ADR-041、ADR-056 |
-| 就绪态启动按钮 | 已合并为 SplitButton | §4.1 |
-| 跨功能共享组件 | 按钮、字段、下拉与菜单统一几何和状态 | §3.2–§3.4、ADR-050 |
-| 仍开放 | 底栏形态（Q18，ADR-001 仲裁标准保留）；主壳首页重设计（已搁置，无既定蓝图） | §4.1 |
-
-## 附录 A. 决策记录
-
-Q1–Q24 表保留最初决策脉络；后续变更以正文修订及 [ADR 索引](adr/README.md) 为准。
-
-| Q | 决策 | 影响 |
-|---|---|---|
-| 设置-1107 | 2026-11-07 设置页局部改进：分类切换回到顶部，固定底栏显示跨分类草稿与保存状态，下载/网络及诊断/数据恢复分组；六分类外壳与事务保持现状 | §4.2；行为契约见 CONTEXT「设置与操作」 |
-| 外观-1101 | 2026-11-01 用户确认外观页分组列表视觉稿：主题与动效 → 背景 → 主题配色；高级配色按需展开；独立效果预览随后按用户要求移除，选择与保存沿用既有草稿事务 | §4.2；其余设置分类和主界面布局保持现状 |
-| 组件-1101 | 2026-11-01 用户确认跨功能统一对话框、按钮、字段与状态：共享主题承载几何；次要操作统一为中性实底；标准 40 DIP、控件圆角 8 DIP、对话框圆角 16 DIP；主界面布局和业务保持现状 | §3.2–§3.4、[ADR-050](adr/ADR-050-跨功能共享组件视觉基准.md)；替代此前各功能独立的按钮外观和尺寸记录 |
-| 启动-1101 | 2026-11-01 用户确认将就绪态「开始游戏」与游戏管理入口合并为原生 SplitButton：主区直接启动，右侧省略号向上展开管理菜单；统一主色与外轮廓、分区反馈，卸载单独分隔 | 仅调整就绪态操作入口；普通与仅按钮布局共用 `GameOperationsSplitButton`，安装与进度态沿用现有布局；细节见 §4.1 |
-| 优化-1024 | 2026-10-24 用户确认保留 Material 令牌与动态色管线；精简设置页重复说明与分类副标题，空说明不占位；设置行根据实际操作宽度换行，操作组可换行；装饰线 0.5 DIP，交互边框 1 DIP、焦点环 2 DIP；Label.Sm 最小 12；减弱对话框阴影，警示保留图标/文字/背景并移除额外左边线 | 本次修订取代 ADR-005 的 11px 下限、ADR-013 的 1px 装饰线及后续相关历史视觉值；不替换 Material 设计系统，不改变主题设置、命令、持久化与模态行为 |
-| 修复-1102 | 2026-11-02 设计审查修复：选中容器三态分别校正文字前景；下拉项焦点使用对应 on-container 状态色并内缩 2 DIP；资源来源分段控件用独立胶囊焦点层保持测量稳定 | §2.4、§7；维持既有容器底色与 8%／16% 状态层，补齐动态矩阵和实际模板回归 |
-| 对齐-1113 | 2026-11-13 装饰描边和分隔线统一为 1 DIP，启用 Avalonia 默认布局取整 | 取代优化-1024 的 0.5 DIP 装饰线；无头测试覆盖 100%、125%、150%、175%、200% 显示缩放 |
-| 修复-1125 | 2026-11-25 用户指出分段按钮「中间段的选择项不应该有圆角」：段模板继承 Fluent `RadioButton` 的 `CornerRadius=3`，选中底色在分隔线上下露出圆角缺口 | §4.2、ADR-056 分段契约；段内方角固定为 0，只有整组两端随胶囊裁剪成圆；新增中间段选中回归测试并再生含分段控件的黄金截图 |
-| Q1 | 动因 = 系统化 + 视觉现代化 + 一致性 | 体系先行，观感随后 |
-| Q2 | 分阶段：P1 token 体系 → P2 组件 → P3 表面 | 见 §9 |
-| Q3 | 范围 = 全部表面分批：第一批主壳/设置/对话框/Toast/向导；第二批诊断/日志**仅 token 兼容**；资源面板后由 [ADR-041](adr/ADR-041-资源面板MD3结构级重设计.md) 补做结构级重设计 | 排障界面不做视觉重设计 |
-| Q4 | 交付 = 代码 + 仓库内人读规范（本文件）；无 Figma 工作流 | 活文档随 PR 维护 |
-| Q5 | **M3/Material You 为规范骨架**；FluentTheme 底座；不引入 Material.Avalonia | 本节全部后续分支 |
-| Q9 | WCAG AA 对比度自动化 + 键盘/焦点/覆盖层审计（硬契约） | §7 |
-| Q10 | 验收 = 契约测试扩展 + 文档走查清单 + headless 黄金截图（基建从零接，P1 小集） | §9 |
-| Q11 | 在实际界面检查组件状态，原设计画廊由 ADR-062 取代 | §8 |
-| Q12 | 表现级布局重构允许；单窗口 + 覆盖层架构、Z 序（100/200/500/1000）、功能分区不变 | §4 |
-| Q13 | 动态色 = **accent + container 双色阶**；表面中性（随主题模式）；**on-color 按亮度计算** | §2.4 |
-| Q14 | 系统字体 + M3 字阶角色映射；字体栈优先系统可用的 Noto Sans | §2.5 |
-| Q15 | **class + ControlTheme 混合**：既有 class 选择器一律不动；新组件走 ControlTheme + 新命名 | §3 |
-| Q16/Q20 | **点分层命名** + **一次性全量重命名**（脚本+映射表，不留别名层） | §2.1 |
-| Q17 | **NuGet 直用** `Shirasagi0012.MaterialColorUtilities`（core + Avalonia 集成包，net8/net10，Apache-2.0）；先 spike 验证；vendor 裁剪核心为留档回退 | §2.4 |
-| Q18 | 底栏形态延后：画廊双原型（浮动玻璃胶囊 vs M3 贴边）仲裁；**倾向浮动胶囊**；仲裁结论已撤销，形态重新开放 | §4.1 |
-| Q19 | AA 契约范围 = 面板内全指标 + 交互元素；**over-wallpaper 豁免 + 最小 scrim（token 化）** | §7 |
-| Q21 | P2 组件 = A→B→C；诊断/日志列表维持 Fluent 基础模板 | §3 |
-| Q22 | P3 表面顺序 = 主壳 → 设置 → 对话框+Toast → 首次向导 → 诊断/日志/资源面板 | §9 |
-| Q23 | 中性色策略**可切换**：默认品牌蓝调（固定），可选种子跟随（tone 固定、只漂色相） | §2.4 |
-| Q24 | 新增设置项（外观组「主题颜色」）：**取色算法**（octree 保留 / M3 Celebi+Score 默认 / Wu·Wsmeans 可选）+ **配色变体**（8 变体，默认 TonalSpot）+ **中性色策略** | §6 |
-| 审计-0828 | 2026-08-28 设计系统一致性核查修复：向导 filled 型补 `:disabled` 组合、carousel 箭头 hover/pressed 改 chrome 态层、`wizard-option` 补 token 焦点环、DialogSurface 表面名 = 标题（无标题外壳显式给名 + Toast 宿主 live region）、对比度契约 +12 对并显式豁免 FocusRing/SecondaryContainer 族、时长双源同步测试、清理死 token（`Easing.Linear`/`IconButton.Compact/.Dot`，RowPanel 面板迁入 App.axaml） | 状态矩阵闭环；静态契约与运行时 M3 配对的分工显式化 |
-| ADR-018 | 2026-08-30 关于分区重设计（变体 A：身份 Hero + 分组行）：Hero（图标/产品名/副标题/版本+构建时间双徽章）→ 常规操作（检查更新唯一 compact filled + 3 outlined）→ 版本信息 key-value 行（7 项，等宽值，hairline）→ 法律信息不变；已落地并同步契约测试 | 设置浮层内身份表面获得与 ADR-013/014 一致的 M3 语言；原型 `prototypes/about-page/index.html` |
-| ADR-020 | 2026-09-08 崩溃窗口采用**独立 Fluent 设计系统**：自带 `Crash.*` 令牌（就近定义在窗口 `Window.Resources`）、不引用 `Launcher.*`、不随动态色漂移；`FluentTheme` + `MaterialIconStyles` 由最小 `CrashReportApp` 注册 | §1 原则 3 显式豁免、§3.6/§4.7；视觉由黄金截图守护 |
-| 统一-0921 | 2026-09-21 间距/图标/透明度统一收尾（零视觉变化）：补 `Launcher.Spacing.None`=0 Double 档并收编 2 处 Setter 零间距字面量；Crash 窗口 3 处字面量（BorderThickness×2、MinWidth）就近 token 化，Crash 扫描扩到 Setter 形式与 `BorderThickness`；新增 Opacity 契约——样式/视图/控件只允许结构性 0/1 或 `Launcher.StateLayer.*` 引用（StateLayer 五档全保留，分数透明度唯一合法来源；`OperationSurfaceAnimator.DipOpacity`=0.58 为 C# 动效编排值，不在样式词汇内，维持现状） | §2.2/§2.6；契约 = `Opacity_UsesOnlyStructuralValuesOrStateLayerTokens`、`StyleFiles_UseStaticTokensForVisualValues` 补 Spacing 族 |
+| 底座 | M3 语义 + FluentTheme；`Launcher.*` 十二家族 token；AA 契约；动态色 `ThemeApplier.ApplyScheme`；黄金截图；组件状态走查 | §2、§7、§8 |
+| 统一操作面板与任务界面 | 稳定操作面板、`GameOperationsSplitButton`、安装准备对话框与任务悬浮卡片 | §4.1、ADR-057 |
+| 设置页 | ADR-013 双栏布局；ADR-056 提交式选项、维护目标、字重层级与折叠技术信息；ADR-060 网络兼容分组 | §4.2、ADR-013/056/060 |
+| 对话框 / Toast / 向导 | `DialogSurface` 与 Fluent 动作顺序；七步统一双栏向导含协议同意与欢迎首步 | §3.1、§4.3、§4.4、ADR-014/015/017/040/058/059/061 |
+| 关于分区 | 身份卡、贡献者/特别感谢双行模板、默认折叠构建信息与 12 月 8 日彩蛋 | §4.6、ADR-018、ADR-056 |
+| 崩溃窗口 | 独立 `Crash.*` Fluent 系统，仅由隔离报告进程承载（已移除内置调试面板与设计画廊） | §4.7、ADR-019/020/062 |
+| 资源面板 | MD3 结构级重设计；提交式复选框选择与草稿保护 | §4.5、ADR-041、ADR-056 |
+| 跨功能共享组件 | 按钮、字段、下拉与菜单统一几何和状态；1 DIP 统一描边与分隔线 | §2.6、§3.2–§3.4、ADR-050 |
+| 仍开放 | 底栏形态（ADR-001 仲裁标准保留）；主壳首页重设计（已搁置，无既定蓝图） | §4.1、ADR-001/012 |
 
 ---
 
-*维护约定：本规范随 P1–P3 每个阶段更新；变更走 PR 并在附录 A 决策记录追加记录。*
+*维护约定：本规范为活文档，视觉与组件规格变更随 PR 同步更新本文件与走查清单；重大取舍记录为 ADR 并登记于 [ADR 索引](adr/README.md)。*

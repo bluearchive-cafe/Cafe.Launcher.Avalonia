@@ -10,17 +10,15 @@ using Cafe.Launcher.Core.Services.GameRuntime;
 namespace Cafe.Launcher.Core.Services.Diagnostics;
 
 /// <summary>
-/// 诊断导出里的 Linux 进程快照（P0-A 取证与 P0-B 采样共用）：把导出时刻与游戏运行器相关的进程
-/// 写成一个有大小上限的文本条目。字段选择对齐
-/// <c>docs/design/linux-support-plan-2026-09-22.md</c> §3.1 要回答的问题——身份落在 <c>comm</c>
-/// 还是 <c>cmdline</c>、运行器家族与父子关系、运行器相关的环境是否存活到游戏与反作弊进程。
+/// 诊断导出里的 Linux 进程快照：把导出时刻与游戏运行器相关的进程写成一个有大小上限的文本条目，
+/// 用于排查身份落在 <c>comm</c> 还是 <c>cmdline</c>、运行器家族与父子关系，以及运行器环境是否存活到游戏与反作弊进程。
 /// </summary>
 /// <remarks>
 /// <para>只导出与游戏运行器相关的进程，而不是整张进程表：命中判据是「环境里带运行器键
 /// （WINEPREFIX / GAMEID / PROTONPATH / UMU_ID / 启动器标记 / STEAM_COMPAT_* / PRESSURE_VESSEL_*）」
-/// 或「argv 里带 <c>.exe</c> / <c>.dll</c> 参数」。这样既回答 §3.1，又把可能含敏感参数的无关进程
-/// 挡在包外。环境变量同样只导出这组键，不是整份 <c>environ</c>。</para>
-/// <para>maps 暂不导出，作为 §6 那批待采样问题之后的增量；本类不做判定，只做采集与格式化。</para>
+/// 或「argv 里带 <c>.exe</c> / <c>.dll</c> 参数」，把可能含敏感参数的无关进程挡在包外。
+/// 环境变量同样只导出这组键，不是整份 <c>environ</c>。</para>
+/// <para>maps 暂不导出；本类不做判定，只做采集与格式化。</para>
 /// </remarks>
 public static class LinuxProcessSnapshot
 {

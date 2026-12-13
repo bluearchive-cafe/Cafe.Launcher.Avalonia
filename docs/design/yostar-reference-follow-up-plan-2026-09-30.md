@@ -11,8 +11,8 @@
 
 | 对象 | 本轮使用的材料 | 结论边界 |
 | --- | --- | --- |
-| StellaSora 官方 CN 1.3.0 | `E:\Repos\_StellaSora_Gamelauncher\cn_app-32\resources\app`，第一方 `shared`、`@launcher/utils/src`、主进程和下载 worker | 官方发行包，不是包含测试与 CI 的完整源码仓库 |
-| Blue Archive 官方 JP 1.7.2 | `E:\Repos\BlueArchive_JP_Launcher\app-32_v1.7.2\resources\app.asar`，选取第一方文件解至临时目录 | 该历史版本的构建行为，不代表当前服务端或新版启动器 |
+| StellaSora 官方 CN 1.3.0 | 官方发行包 `cn_app-32/resources/app` 的第一方 `shared`、`@launcher/utils/src`、主进程和下载 worker | 官方发行包，不是包含测试与 CI 的完整源码仓库 |
+| Blue Archive 官方 JP 1.7.2 | 官方发行包 `app-32_v1.7.2/resources/app.asar` 解包选取的第一方文件 | 该历史版本的构建行为，不代表当前服务端或新版启动器 |
 | Cafe Launcher | 当前 Core/UI/host 分层、游戏操作、档案、协议测试、既有研究及 ADR | 本轮为静态核对与文档工作 |
 | StellaSora Avalonia | 额外只读检查其 README、签名与配置模型、文件清单 | 工作树有未提交改动；只作第二消费者背景，不把 README 的在线验证声明视为本轮实测 |
 
@@ -32,7 +32,7 @@ BA `out/main/index.js` SHA-256：`22CB4202FF8AF22EDC6620ECE9E512E59DC60395EB543C
 | Core/UI 程序集分层、产品命名 | [ADR-042](adr/ADR-042-Avalonia启动器按Core与UI程序集分层.md)、[ADR-043](adr/ADR-043-程序集与命名空间同名.md) 已落地 | 后续按现有分层推进，新增程序集时同步命名和公开面契约 |
 | 游戏身份、产品身份注入 | [ADR-044](adr/ADR-044-游戏与产品身份由档案声明并注入.md) 的 S0 已完成 | 不重复“把硬编码改为档案”；验证档案能覆盖第二游戏的真实差异 |
 | 下载恢复、多 CDN、Range、CRC64、写入前运行门 | 当前已有实现和测试 | 不重复建设管线；优先验证协议变体和跨客户端兼容 |
-| 标准卸载残留、清单外内容提示 | [ADR-045](adr/ADR-045-卸载与安装的完整性口径必须说出清单外内容.md) 已落地 | 验收已有文案与行为，不把同一问题再列为待开发功能 |
+| 卸载范围、清单外内容提示 | [ADR-045](adr/ADR-045-卸载与安装的完整性口径必须说出清单外内容.md)、[ADR-046](adr/ADR-046-卸载默认删除游戏目录并报告整树进度.md) 已落地 | 验收已有文案与整树删除行为，不把同一问题再列为待开发功能 |
 | 官方启动检查 | 两包 `out/main/index.js:19616–19619` 都调用 `checkStat`；修复才调用 `checkHash` | Stella 早期骨架方案的“启动全量 CRC64”叙述有误，不按它改变 Cafe 启动策略 |
 | Stella 旧配置兼容 | 官方 worker `index-52e4c114.js:18926–18930` 写 `tag,name,version`，不含 `params` | 是第二游戏接入前的实际协议缺口；不表示当前 BA 功能有缺陷 |
 
@@ -110,7 +110,7 @@ Core 实现收窄与共享移动按实际调用方逐批处理，不批量扩大
 - CRC64 与 manifest diff 可作为下一批低耦合候选；安装状态存储必须先证明配置变体、临时文件验证和中断语义。
 - 网络传输与下载恢复的复用价值高，但依赖代理、诊断、取消、检查点和文件系统边界；先列出消费者差异，按完整行为模块迁移。
 - Linux 以现有 [实机记录](archive/linux-p0a-verification-2026-09-22.md) 为已验证范围，追加软件包安装、GUI 启动、桌面入口与卸载测试，避免由 Windows 官方样本推导反作弊兼容性。
-- 桌面通知按 [既有通知计划](desktop-notifications-integration-plan.md) 单独推进；先更新其分层基线，不作为协议共享的前置条件。
+- 桌面通知按 [既有通知计划](desktop-notifications-integration-plan.md) 单独推进，不作为协议共享的前置条件。
 - 若产品最终选择同仓库构建多发行版，再引入构建期档案与品牌资源装载；当前不实施运行期多游戏切换，也不迁移 Cafe 用户数据根。
 
 ## 4. 第一批可拆分的任务
@@ -123,9 +123,7 @@ Core 实现收窄与共享移动按实际调用方逐批处理，不批量扩大
 | 4 | 执行 BA 官方互操作矩阵，收集 Stella 下载与进程证据 | 隔离环境、既有运行门及下载测试 | 每条记录环境/样本/结果；失败进入对应实现任务 |
 | 5 | 编写共享试点 ADR并让两个消费者消费 | Core、第二产品适配层、程序集契约 | 删除重复算法且两个产品均通过；未满足就不扩大迁移 |
 
-已有审计待办继续以 [CODEBASE_AUDIT.md](../../CODEBASE_AUDIT.md) 为准：
-`AUD-TEST-015` 的 Headless 偶发失败须在发布前调查；`AUD-ARCH-015` 的公开实现收窄可结合 M2 实际调用方推进。
-本计划不重新登记这两项，也不将第二游戏尚未支持的协议变体记为 BA 产品缺陷。
+已有审计待办继续以 [CODEBASE_AUDIT.md](../../CODEBASE_AUDIT.md) 为准；本计划不重复登记审计项，也不将第二游戏尚未支持的协议变体记为 BA 产品缺陷。
 
 ## 5. 验证与暂缓项
 

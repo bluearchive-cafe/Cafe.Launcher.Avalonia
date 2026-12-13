@@ -5,9 +5,8 @@ namespace Cafe.Launcher.UI.Helpers;
 
 /// <summary>
 /// ArgbColor ↔ Avalonia Color/SolidColorBrush conversion layer.
-/// M0 spike (docs/design/archive/color-utilities-spike.md §5) chose Option B:
-/// core package only, handwritten wiring instead of the Avalonia integration
-/// package (which would pull the third-party DesignTokens token framework).
+/// Uses the core MaterialColorUtilities package only with handwritten wiring
+/// instead of the Avalonia integration package (which would pull a third-party token framework).
 /// </summary>
 internal static class MaterialColorMapper
 {
