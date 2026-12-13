@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Cafe.Launcher.UI;
 using Cafe.Launcher.Composition;
 using Cafe.Launcher.Services;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
 
 namespace Cafe.Launcher;
@@ -48,17 +47,14 @@ public partial class App : Application
             serviceProvider = serviceCollection.BuildServiceProvider();
             Program.ServiceProvider = serviceProvider;
 
-            // Capture OS culture before any SetLanguage call so "auto"
-            // can restore the genuine startup culture later.
-            _ = serviceProvider.GetRequiredService<LocalizationService>();
+            // 先解析表现层生命周期门面，由它拉入 UI（含 LocalizationService）与 Core 依赖，
+            // 确保容器按解析逆序先释放表现层再释放 Core；宿主只拿到一个 Window 交回应用生命周期。
+            var presentationSession = serviceProvider.GetRequiredService<LauncherPresentationSession>();
+            var mainWindow = presentationSession.CreateMainWindow();
 
             // Application-started trace (best-effort, fire-and-forget)
             _ = serviceProvider.GetRequiredService<ILauncherDiagnostics>()
                 .DebugAsync("Application", "Application started, DI container built", CancellationToken.None);
-
-            // 表现层自己构造窗口、ViewModel 与托盘：宿主只拿到一个 Window 交回应用生命周期。
-            var presentationSession = serviceProvider.GetRequiredService<LauncherPresentationSession>();
-            var mainWindow = presentationSession.CreateMainWindow();
 
             async void HandleShutdownRequested(object? _, ShutdownRequestedEventArgs eventArgs)
             {

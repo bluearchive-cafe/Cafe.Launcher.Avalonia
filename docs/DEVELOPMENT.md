@@ -39,7 +39,7 @@ pwsh ./verify.ps1
 | --- | --- |
 | XAML、样式或控件模板 | `UiStyleContractTests`；较大 UI 改动运行 `pwsh ./dev.ps1 ui` |
 | 有意改变视觉 | `pwsh ./test.ps1 -UpdateGolden`，审阅并提交 `tests/Cafe.Launcher.HeadlessTests/Baselines/` 中的 PNG |
-| 资源键、占位符或翻译 | `pwsh ./scripts/Test-LocalizationContract.ps1`，并按[规范 §6](../PROJECT_CONVENTIONS.md#6-本地化)运行统一资源目录生成器 |
+| 资源键、占位符或翻译 | `pwsh ./dev.ps1 i18n`（或在本地构建时传 `-p:UpdateLocalizationCatalog=true` 自动刷新） |
 | 依赖版本或锁文件 | 按[依赖与 CI](#依赖与-ci)执行，并运行 `InstallerContractTests` |
 | 独立更新助手 | `dotnet build ./src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj` |
 | 播放器生命周期 | 按[视频背景运行库与专项验证](#视频背景运行库与专项验证)执行生产场景复测 |
@@ -55,7 +55,8 @@ pwsh ./verify.ps1
 | 按类或方法筛选 | `pwsh ./test.ps1 -Suite Unit -FilterClass '*VersionComparerTests'`；方法用 `-FilterMethod` |
 | 使用发布 CI 配置 | `pwsh ./test.ps1 -Configuration Release` |
 | 检查 UI 样式并运行 Headless | `pwsh ./dev.ps1 ui` |
-| 检查四语言键与占位符 | `pwsh ./scripts/Test-LocalizationContract.ps1` |
+| 刷新本地化目录并检查四语言契约 | `pwsh ./dev.ps1 i18n` |
+| 仅检查四语言键与占位符 | `pwsh ./scripts/Test-LocalizationContract.ps1` |
 | 运行覆盖率门禁 | `pwsh ./coverage.ps1` |
 | 再生 Windows 黄金截图 | `pwsh ./test.ps1 -UpdateGolden` |
 | 打包 Windows 发行物（Windows 主机） | `pwsh ./scripts/Build-Distribution.ps1 -Rids win-x64` |
@@ -174,7 +175,7 @@ fix(settings): 修复切换语言后法律信息不显示
 
 ### 配套用户文档站
 
-用户文档源码位于 [bluearchive-cafe/docs](https://github.com/bluearchive-cafe/docs)，本地配套工作区为相邻的 `cafe-docs` 仓库。用户可见行为变更时，同步该仓库的 `docs/cafe-launcher/` 与 `docs/en/cafe-launcher/`，包括旧入口 `user-guide.md`。
+用户文档源码位于 [bluearchive-cafe/docs](https://github.com/bluearchive-cafe/docs)，本地配套工作区为相邻的 `cafe-docs` 仓库。用户可见行为变更时，在配套工作区可用或发布前同步该仓库的 `docs/cafe-launcher/` 与 `docs/en/cafe-launcher/`（含旧入口 `user-guide.md`）；本仓库独立迭代可先完成实现与验证，并在交付说明中记录待同步文档项。
 
 以当前 XAML 和 ViewModel 核对入口、分组与条件显示，以设置模型核对默认值，以发布工作流核对发行包。中英文保持同一信息范围，保留对应章节锚点与旧入链；截图与当前版本不一致时明确标注。开发实现细节留在本仓库。
 

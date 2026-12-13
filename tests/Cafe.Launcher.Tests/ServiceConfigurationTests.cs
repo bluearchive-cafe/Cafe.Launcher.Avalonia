@@ -1,3 +1,4 @@
+using Cafe.Launcher.UI;
 using Cafe.Launcher.UI.Features.Shell;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.Composition;
@@ -411,6 +412,38 @@ public sealed class ServiceConfigurationTests : IDisposable
         Assert.Equal(
             LauncherDataRoot.ForCurrentProcess(LauncherProfiles.Cafe.ProductName).Root,
             provider.GetRequiredService<LauncherDataRoot>().Root);
+    }
+
+    /// <summary>
+    /// 宿主组合根必须最先解析 <see cref="LauncherPresentationSession"/>，由它拉入 UI 与 Core 依赖，
+    /// 避免提前解析 Core 服务导致 Microsoft DI 逆序释放时先析构 Core 后析构表现层。
+    /// </summary>
+    [Fact]
+    public void HostCompositionRoot_ResolvesPresentationSessionFirst()
+    {
+        var appSource = File.ReadAllText(TestRepository.FromRepositoryRoot("src/Cafe.Launcher/App.axaml.cs"));
+        var buildIndex = appSource.IndexOf("BuildServiceProvider()", StringComparison.Ordinal);
+        Assert.True(buildIndex >= 0, "App.axaml.cs no longer builds a ServiceProvider.");
+
+        var afterBuild = appSource[buildIndex..];
+        var match = System.Text.RegularExpressions.Regex.Match(
+            afterBuild,
+            @"GetRequiredService<(?<type>[^>]+)>\(\)");
+        Assert.True(match.Success, "App.axaml.cs does not resolve any service from ServiceProvider.");
+        Assert.Equal("LauncherPresentationSession", match.Groups["type"].Value.Trim());
+    }
+
+    /// <summary>
+    /// 按生产入口先解析 <see cref="LauncherPresentationSession"/>，再按退出顺序先释放会话后释放容器时，
+    /// 整张单例对象图可以无异常完成析构。
+    /// </summary>
+    [Fact]
+    public async Task LauncherPresentationSession_ResolvesAndDisposesCleanlyWithContainer()
+    {
+        await using var provider = CreateServices().BuildServiceProvider();
+        var session = provider.GetRequiredService<LauncherPresentationSession>();
+
+        session.Dispose();
     }
 
     public void Dispose()

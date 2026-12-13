@@ -57,10 +57,14 @@
           Condition="'$(BackgroundVideoRid)' == 'win-x64' and '$(DesignTimeBuild)' != 'true'">
     <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/Restore-VideoBackgroundRuntime.ps1&quot;" />
   </Target>
-  <!-- 包管理器容器（如 Arch）可能没有 pwsh；同一提交在构建任务里已执行该校验。 -->
+  <!-- 包管理器容器（如 Arch）可能没有 pwsh；同一提交在构建任务里已执行该校验。
+       默认以 -Check 运行保持只读构建；本地增改 .resx 时可传 -p:UpdateLocalizationCatalog=true 自动刷新。 -->
   <Target Name="ValidateLocalizationCatalog" BeforeTargets="BeforeCompile"
           Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipLocalizationCatalogValidation)' != 'true'">
-    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/Generate-LocalizationCatalog.ps1&quot; -Check" />
+    <PropertyGroup>
+      <_LocalizationCatalogCheckArg Condition="'$(UpdateLocalizationCatalog)' != 'true'"> -Check</_LocalizationCatalogCheckArg>
+    </PropertyGroup>
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/Generate-LocalizationCatalog.ps1&quot;$(_LocalizationCatalogCheckArg)" />
   </Target>
   <ItemGroup Condition="'$(Configuration)' == 'Debug' and '$(VideoRetentionTest)' == 'true'">
     <Compile Include="../../tests/VideoRetention/MainWindow.VideoRetention.cs" />

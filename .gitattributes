@@ -2,7 +2,7 @@
 # file written by a differently configured tool cannot land as CRLF in the repository. Before these
 # rules existed, five scripts/*.ps1 files were committed with CRLF and every later edit to them
 # showed up as a whole-file diff.
-*.cs text eol=crlf
+*.cs text eol=lf
 *.axaml text eol=lf
 *.csproj text eol=lf
 *.props text eol=lf

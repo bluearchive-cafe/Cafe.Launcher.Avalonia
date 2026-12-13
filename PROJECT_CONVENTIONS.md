@@ -16,7 +16,7 @@
 ## 1. 基本原则
 
 1. **行为有测试保护** — 新功能和行为变更附聚焦测试；先固定缺陷或风险边界，再改实现。
-2. **验证先于完成** — 运行受影响的检查并报告结果；完整交付流程见开发指南。
+2. **分级验证** — 日常迭代先跑受影响的聚焦检查，交付或请求评审前运行 `pwsh ./verify.ps1` 并报告通过项与未验证项；完整流程见开发指南。
 3. **向后兼容** — `settings.json` 的新旧格式都要能读；公共 API 签名变更同步调用点。
 4. **零警告** — `TreatWarningsAsErrors` 与 `EnforceCodeStyleInBuild` 已启用，warning 即 error。
 5. **无远程遥测** — 诊断日志只留本地，不向第三方发送日志或遥测。
@@ -135,7 +135,7 @@
 2. XAML 绑定 `{Binding Shell.I18n[newKey]}`；`Generate-LocalizationCatalog.ps1 -Check` 扫描全部生产 `.axaml`，未知键直接使普通构建失败。
 3. C# 使用生成的 `Constants/LocalizationKeys` 枚举，`T()`/`F()` 只接受类型化键；字符串仅用于 XAML 与测试资源源的适配。枚举数值不用于序列化或持久化。
 4. 四种语言都必须有文本（专有名词可回退英文，但不得留空）；译名以 [UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md) 为准。C# 用 `LocalizationService.T()`/`F()` 获取文案。
-5. 新增或重命名 key 后运行 `pwsh ./scripts/Generate-LocalizationCatalog.ps1`，一次生成枚举、资源目录与 ResourceManager，再运行 `scripts/Test-LocalizationContract.ps1`。构建检查生成产物、四语键集、空值、重复键、格式占位符与 XAML 引用；启动时再验证全部内嵌资源集，避免卫星程序集损坏被英文回退掩盖（[ADR-055](docs/design/adr/ADR-055-本地化资源目录统一生成与提前校验.md)）。
+5. 新增或重命名 key 后运行 `pwsh ./dev.ps1 i18n`（一键执行 `Generate-LocalizationCatalog.ps1` 与 `Test-LocalizationContract.ps1`），或在本地构建时传 `-p:UpdateLocalizationCatalog=true` 自动刷新生成产物。普通构建与 CI 默认以 `-Check` 只读校验，验证生成产物、四语键集、空值、重复键、格式占位符与 XAML 引用；启动时再验证全部内嵌资源集，避免卫星程序集损坏被英文回退掩盖（[ADR-055](docs/design/adr/ADR-055-本地化资源目录统一生成与提前校验.md)）。
 6. 测试直接用 `new LocalizationService()` 读内嵌资源；需要自定义资源表时传 `new LocalizationTestSource(...)`；不要写死预期中文。生成器拒绝错误输入的行为由 `LocalizationCatalogGeneratorTests` 覆盖，`ResxResourceContractTests` 只守嵌入资源的运行时集成。
 
 ## 7. DI 与生命周期
@@ -149,7 +149,7 @@
 
 ### 7.2 组合根与关闭
 
-- 组合根解析 `LauncherDataRoot` 与 `BuildInfo.Identity` 一次，调用 `AddLauncherCore` 后交给 `AddLauncherPresentationServices`（同时登记生命周期门面 `LauncherPresentationSession`）。先解析 `LauncherPresentationSession`，由它拉入 Core 依赖；提前解析 Core 服务可能颠倒释放顺序，仅保持登记顺序不足以保证安全。
+- 组合根解析 `LauncherDataRoot` 与 `BuildInfo.Identity` 一次，调用 `AddLauncherCore` 后交给 `AddLauncherPresentationServices`（同时登记生命周期门面 `LauncherPresentationSession`）。构建容器后必须最先解析 `LauncherPresentationSession`，由它拉入 UI 与 Core 依赖，确保逆序释放时先析构表现层再析构 Core；该顺序由 `ServiceConfigurationTests.HostCompositionRoot_ResolvesPresentationSessionFirst` 契约测试守护。
 - 组合完成后，宿主仅通过 `LauncherPresentationSession` 调用 UI 生命周期。pre-DI 崩溃路径为既定例外，可直接构造 crash-store、fatal-crash、bootstrap 和 crash-window，以便容器不可用时仍能报告启动失败。
 - 正常退出在释放窗口、容器与共享日志器前，必须异步等待 `LauncherPresentationSession.PrepareForShutdownAsync`。游戏操作旅程在关闭时拒绝新任务，并等待下载、修复、续传及 Toast 重试的完整收尾；不能用 `IsDownloadRunning=false` 或取消请求已经发出代替终结屏障，也不能同步阻塞 UI 调度线程。停止意图与收尾语义见 [CONTEXT.md「停止意图」](CONTEXT.md#设置与操作)。
 
@@ -209,8 +209,8 @@
 
 ## 11. 文件与文档
 
-- C# 使用 UTF-8/CRLF；`.editorconfig` 声明的 XAML、工程/props/targets、YAML、JSON、Markdown、PowerShell 使用 UTF-8/LF，`coverage.ps1` 保留其 UTF-8 BOM 例外。`native/libmpv/COPYING*` 固定使用 LF，以保证跨平台发布校验的文件字节一致。`.editorconfig` 与 `.gitattributes` 必须一致。
-- 文档按[开发指南「文档职责」](docs/DEVELOPMENT.md#文档职责)维护：现行规则更新所属来源，其他入口引用；中英文用户文档同步到配套文档站，保留旧链接与章节锚点。历史计划与研究记录保留事实时间。审计发现只维护在 [CODEBASE_AUDIT.md](CODEBASE_AUDIT.md)。
+- 全仓文本文件（含 C#、XAML、工程/props/targets、YAML、JSON、Markdown、PowerShell 及 `native/libmpv/COPYING*`）统一使用 UTF-8/LF，`coverage.ps1` 保留其 UTF-8 BOM 例外。`.editorconfig` 与 `.gitattributes` 必须一致（受 `LineEndingPolicyContractTests` 守护）。
+- 文档按[开发指南「文档职责」](docs/DEVELOPMENT.md#文档职责)维护：现行规则更新所属来源，其他入口引用。用户可见行为变更时，在配套 `cafe-docs` 工作区可用或发布前同步中英文用户文档（保留旧链接与章节锚点）；本仓库独立迭代可先完成实现并在交付说明中注明待同步项。历史计划与研究记录保留事实时间；审计发现只维护在 [CODEBASE_AUDIT.md](CODEBASE_AUDIT.md)。
 
 ## 12. 工具链与依赖
 

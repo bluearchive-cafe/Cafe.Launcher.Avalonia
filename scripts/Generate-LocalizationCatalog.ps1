@@ -144,7 +144,7 @@ $outputs = @{
 }
 foreach ($relative in $outputs.Keys) {
     $path = Join-Path $OutputDirectory $relative
-    $content = ($outputs[$relative].TrimEnd() + "`n") -replace "`r?`n", "`r`n"
+    $content = ($outputs[$relative].TrimEnd() + "`n") -replace "`r?`n", "`n"
     $existing = if (Test-Path -LiteralPath $path) { [System.IO.File]::ReadAllText($path) } else { '' }
     if (($existing -replace "`r`n", "`n") -ceq ($content -replace "`r`n", "`n")) { continue }
     if ($Check) { throw "Generated localization catalog is stale: $path. Run scripts/Generate-LocalizationCatalog.ps1." }
