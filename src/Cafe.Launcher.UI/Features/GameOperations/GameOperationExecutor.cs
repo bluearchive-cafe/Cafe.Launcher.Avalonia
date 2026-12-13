@@ -91,18 +91,14 @@ internal sealed class GameOperationExecutor(
         LauncherStatusSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {
-        var query = RunningGameQuery.FromInstallation(
-            snapshot.LocalGame.GameConfig,
-            snapshot.Remote.GameConfig,
-            snapshot.LocalGame.GamePath);
+        var query = CreateRunningGameQuery(snapshot);
         if (query.KnownExeNames.Count == 0 && !gameProcessTracker.HasLiveTrackedProcess)
         {
             return Task.FromResult<IReadOnlyList<string>?>([]);
         }
 
-        return BoundedProcessScan.RunAsync(
+        return RunBoundedProcessScanAsync(
             token => gameProcessTracker.FindRunningGameProcessesAsync(query, token),
-            BoundedProcessScan.DefaultScanTimeout,
             cancellationToken);
     }
 
@@ -110,10 +106,7 @@ internal sealed class GameOperationExecutor(
         LauncherStatusSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {
-        var query = RunningGameQuery.FromInstallation(
-            snapshot.LocalGame.GameConfig,
-            snapshot.Remote.GameConfig,
-            snapshot.LocalGame.GamePath);
+        var query = CreateRunningGameQuery(snapshot);
         if (query.KnownExeNames.Count == 0
             && string.IsNullOrWhiteSpace(query.InstallDirectory)
             && !gameProcessTracker.HasLiveTrackedProcess)
@@ -122,9 +115,19 @@ internal sealed class GameOperationExecutor(
                 new GameProcessTerminationResult(GameProcessTerminationStatus.NotRunning, [], []));
         }
 
-        return BoundedProcessScan.RunAsync(
+        return RunBoundedProcessScanAsync(
             token => gameProcessTracker.TerminateGameProcessesAsync(query, token),
-            BoundedProcessScan.DefaultScanTimeout,
             cancellationToken);
     }
+
+    private static RunningGameQuery CreateRunningGameQuery(LauncherStatusSnapshot snapshot) =>
+        RunningGameQuery.FromInstallation(
+            snapshot.LocalGame.GameConfig,
+            snapshot.Remote.GameConfig,
+            snapshot.LocalGame.GamePath);
+
+    private static Task<T?> RunBoundedProcessScanAsync<T>(
+        Func<CancellationToken, Task<T>> scan,
+        CancellationToken cancellationToken) where T : class =>
+        BoundedProcessScan.RunAsync(scan, BoundedProcessScan.DefaultScanTimeout, cancellationToken);
 }

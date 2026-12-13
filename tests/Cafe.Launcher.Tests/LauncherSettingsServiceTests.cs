@@ -326,6 +326,40 @@ public sealed class LauncherSettingsServiceTests : IDisposable
     public void Constructor_WhenDataRootIsNull_ThrowsArgumentNullException() =>
         Assert.Throws<ArgumentNullException>(() => new LauncherSettingsService(null!));
 
+    [Fact]
+    public async Task GetSavedSnapshot_ColdStartConcurrentWithSaveAsync_SerializesHydration()
+    {
+        for (var i = 0; i < 8; i++)
+        {
+            var path = Path.Combine(tempDir, $"concurrent-{i}.json");
+            using var seed = new LauncherSettingsService(TestDataRoot.ForFile(path));
+            await seed.SaveAsync(new LauncherSettings { ProxyMode = ProxyModes.Direct, EnableHttp2 = false });
+
+            using var service = new LauncherSettingsService(TestDataRoot.ForFile(path));
+            using var start = new ManualResetEventSlim();
+
+            var saveTask = Task.Run(async () =>
+            {
+                start.Wait();
+                await service.SaveAsync(new LauncherSettings { ProxyMode = ProxyModes.System, EnableHttp2 = false });
+            });
+            var readTask = Task.Run(() =>
+            {
+                start.Wait();
+                return service.GetSavedSnapshot();
+            });
+
+            start.Set();
+            await saveTask;
+            var concurrentSnapshot = await readTask;
+
+            // 无论读还是写先拿到 writeLock，并发读取都应看到真实已落盘值（Direct 或 System），而不是回退默认值（Auto / EnableHttp2=true）
+            Assert.False(concurrentSnapshot.EnableHttp2);
+            Assert.Contains(concurrentSnapshot.ProxyMode, new[] { ProxyModes.Direct, ProxyModes.System });
+            Assert.Equal(ProxyModes.System, service.GetSavedSnapshot().ProxyMode);
+        }
+    }
+
     private static void AssertDefaultAppearanceEnums(LauncherSettings s) =>
         Assert.Equal(
             (AfterLaunchBehaviors.Minimize, MotionModes.System, ThemeColorExtractionAlgorithms.CelebiScore, ThemeColorVariants.TonalSpot, NeutralColorStrategies.BrandBlue),

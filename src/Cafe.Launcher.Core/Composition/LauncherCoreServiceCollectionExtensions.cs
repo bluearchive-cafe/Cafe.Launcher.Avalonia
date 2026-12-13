@@ -79,9 +79,8 @@ public static class LauncherCoreServiceCollectionExtensions
         services.TryAddSingleton<ILauncherDiagnostics>(sp => sp.GetRequiredService<LocalDiagnostics>());
 
         // ── HTTP 族（连接池、代理感知传输与官方 API 客户端）─────────────────
-        // 偏好闭包按使用时机读设置草稿所有者的已保存快照（ADR-028）：调用方不必「记得推」。
-        // 草稿所有者是表现层的设置编辑器；Core-only 容器（测试、辅助宿主）没有它，
-        // 退回与更新渠道无关的默认设置，而不是让构造失败。
+        // 偏好闭包按使用时机直接读 Core 持有的已保存快照（ADR-028 / ADR-063）：调用方不必「记得推」，
+        // Core-only 容器（测试、辅助宿主）也能在首次访问时惰性水合 settings.json，不依赖表现层。
         services.TryAddSingleton(sp =>
         {
             return new HttpClientFactory(
@@ -117,7 +116,7 @@ public static class LauncherCoreServiceCollectionExtensions
         services.TryAddSingleton<ISavedSettingsWriter, SavedSettingsWriter>();
         services.TryAddSingleton<ILauncherSettingsService>(sp => sp.GetRequiredService<LauncherSettingsService>());
         // 代理解析属于后端；连接池（HttpClientFactory）与其传输登记在本文件上方的 HTTP 族里，
-        // 偏好闭包读草稿所有者的已保存快照（ADR-028 的按使用时机拉取）。
+        // 偏好闭包按使用时机拉取 Core 持有的已保存快照（ADR-028 / ADR-063）。
         services.TryAddSingleton<ProxySettingsService>();
         services.TryAddSingleton<INoticeStateStore, NoticeStateService>();
         services.TryAddSingleton<ISystemAnimationSettingsProvider, SystemAnimationSettingsProvider>();

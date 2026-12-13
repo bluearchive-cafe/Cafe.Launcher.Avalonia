@@ -126,11 +126,29 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
             }
         }
 
-        var loaded = ReadSnapshotSynchronously();
-        lock (snapshotLock)
+        // 冷启动首次惰性水合经 writeLock 串行化，避免与并发 SaveAsync/ReadAsync 竞争磁盘文件；
+        // 拿到锁后再次检查缓存，若并发异步路径已水合则直接复用，不再重复读盘。
+        writeLock.Wait();
+        try
         {
-            cachedSnapshot ??= loaded.DeepClone();
-            return cachedSnapshot.DeepClone();
+            lock (snapshotLock)
+            {
+                if (cachedSnapshot is not null)
+                {
+                    return cachedSnapshot.DeepClone();
+                }
+            }
+
+            var loaded = ReadSnapshotSynchronously();
+            lock (snapshotLock)
+            {
+                cachedSnapshot ??= loaded.DeepClone();
+                return cachedSnapshot.DeepClone();
+            }
+        }
+        finally
+        {
+            writeLock.Release();
         }
     }
 

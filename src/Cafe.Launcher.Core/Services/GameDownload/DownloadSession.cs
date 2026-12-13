@@ -72,10 +72,10 @@ internal sealed class DownloadSession : IDisposable
     {
         apiClient = context.ApiClient;
         gameProfile = context.GameProfile;
-        localInstallationStateStore = context.ILocalInstallationStateStore;
+        localInstallationStateStore = context.LocalInstallationStateStore;
         installationPath = context.InstallationPath;
         settingsService = context.SettingsService;
-        diskSpaceService = context.IDiskSpaceService;
+        diskSpaceService = context.DiskSpaceService;
         diagnostics = context.Diagnostics;
         checkpointStore = context.CheckpointStore;
         gameProcessTracker = context.GameProcessTracker;
@@ -85,11 +85,11 @@ internal sealed class DownloadSession : IDisposable
         CancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         diffCalculator = new ManifestDiffCalculator(
             context.RemoteManifestService,
-            context.ILocalInstallationStateStore,
-            context.ICrc64Service);
+            context.LocalInstallationStateStore,
+            context.Crc64Service);
         downloadExecutor = new DownloadExecutor(
             context.FileDownloadService,
-            context.ICrc64Service,
+            context.Crc64Service,
             context.TransportSource,
             context.Diagnostics,
             GetPauseTaskSnapshot,

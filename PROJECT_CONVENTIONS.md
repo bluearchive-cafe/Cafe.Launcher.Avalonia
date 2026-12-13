@@ -198,7 +198,7 @@
 
 ### 9.3 写入所有权
 
-- 写入所有权与草稿同步语义见 [CONTEXT.md「已保存设置」](CONTEXT.md#设置与操作)。读取经 `LauncherSettingsService`，写入方由 `AddLauncherCore` 登记；调用方使用 `SaveDraftAsync`/`UpdateAsync`/`ReplaceAsync` 描述变更。`SettingsWriteOwnershipTests` 守护调用方唯一性与持有者声明表。
+- 写入所有权与草稿同步语义见 [CONTEXT.md「已保存设置」](CONTEXT.md#设置与操作)。读取经 `LauncherSettingsService`，写入方由 `AddLauncherCore` 登记；调用方使用 `UpdateAsync`/`ReplaceAsync` 描述变更。`SettingsWriteOwnershipTests` 守护调用方唯一性与持有者声明表。
 
 ## 10. 网络与异步
 

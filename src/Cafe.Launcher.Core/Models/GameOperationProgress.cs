@@ -69,6 +69,7 @@ public enum DownloadStopReason
     ApplicationExit
 }
 
+/// <summary>游戏下载、修复与卸载流程对外上报的聚合进度快照。</summary>
 public sealed class GameOperationProgress
 {
     public int ProcessedFileCount { get; set; }

@@ -11,19 +11,23 @@ internal sealed class FileActivityReporter(GameOperationKind kind, GameOperation
     int totalFiles, Action<GameOperationProgress> sink)
 {
     private readonly object sync = new();
-    private readonly Dictionary<string, (long Bytes, long Total, bool Verifying)> active = new(StringComparer.Ordinal);
+    // 保留每文件上次观测的 (Bytes, Total, Verifying)：仅用于去重重复采样以推进 ActivitySequence
+    // 及判断 HasVerifyingFiles，不对外暴露文件级列表。
+    private readonly Dictionary<string, ObservedFileState> observedFiles = new(StringComparer.Ordinal);
     private long sequence;
     private long lastReport;
     private int completed;
+
+    private readonly record struct ObservedFileState(long Bytes, long Total, bool Verifying);
 
     /// <summary>Records measured bytes; publishing is independently rate-limited.</summary>
     public void Update(string path, long bytes, long total, bool verifying, bool emit = true)
     {
         lock (sync)
         {
-            var next = (Math.Clamp(bytes, 0, Math.Max(0, total)), total, verifying);
-            if (!active.TryGetValue(path, out var previous) || previous != next) sequence++;
-            active[path] = next;
+            var next = new ObservedFileState(Math.Clamp(bytes, 0, Math.Max(0, total)), total, verifying);
+            if (!observedFiles.TryGetValue(path, out var previous) || previous != next) sequence++;
+            observedFiles[path] = next;
             if (emit) Publish();
         }
     }
@@ -36,7 +40,7 @@ internal sealed class FileActivityReporter(GameOperationKind kind, GameOperation
     {
         lock (sync)
         {
-            active.Remove(path);
+            observedFiles.Remove(path);
             completed++;
             sequence++;
             Publish(force: completed == totalFiles);
@@ -50,7 +54,7 @@ internal sealed class FileActivityReporter(GameOperationKind kind, GameOperation
         {
             progress.ProcessedFileCount = completed;
             progress.TotalFileCount = totalFiles;
-            progress.HasVerifyingFiles = active.Values.Any(file => file.Verifying);
+            progress.HasVerifyingFiles = observedFiles.Values.Any(file => file.Verifying);
             progress.ActivitySequence = sequence;
         }
     }

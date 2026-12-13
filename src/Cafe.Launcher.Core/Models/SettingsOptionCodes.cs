@@ -1,5 +1,6 @@
 namespace Cafe.Launcher.Core.Models;
 
+/// <summary>游戏启动后的启动器窗口行为代码。</summary>
 public static class AfterLaunchBehaviors
 {
     public const string KeepOpen = "keepOpen";
@@ -7,6 +8,7 @@ public static class AfterLaunchBehaviors
     public const string Exit = "exit";
 }
 
+/// <summary>背景图填充裁剪模式代码。</summary>
 public static class BackgroundFits
 {
     public const string Fill = "fill";
@@ -14,6 +16,7 @@ public static class BackgroundFits
     public const string UniformToFill = "uniformToFill";
 }
 
+/// <summary>启动器背景来源代码。</summary>
 public static class BackgroundSources
 {
     public const string Bundled = "bundled";
@@ -21,12 +24,14 @@ public static class BackgroundSources
     public const string Custom = "custom";
 }
 
+/// <summary>主窗口关闭按钮行为代码。</summary>
 public static class CloseBehaviors
 {
     public const string Minimize = "minimize";
     public const string Exit = "exit";
 }
 
+/// <summary>下载限速档位代码及其字节/秒换算。</summary>
 public static class DownloadSpeedLimits
 {
     public const string Unlimited = "unlimited";
@@ -47,6 +52,7 @@ public static class DownloadSpeedLimits
     };
 }
 
+/// <summary>游戏运行器选择代码。</summary>
 public static class GameRuntimeRunners
 {
     public const string Auto = "auto";
@@ -55,6 +61,7 @@ public static class GameRuntimeRunners
     public const string Wine = "wine";
 }
 
+/// <summary>游戏启动前文件校验模式代码。</summary>
 public static class LaunchCheckModes
 {
     public const string LocalManifest = "localManifest";
@@ -62,6 +69,7 @@ public static class LaunchCheckModes
     public const string None = "none";
 }
 
+/// <summary>启动器界面语言代码。</summary>
 public static class LauncherLanguages
 {
     public const string Auto = "auto";
@@ -71,6 +79,7 @@ public static class LauncherLanguages
     public const string Japanese = "ja";
 }
 
+/// <summary>诊断日志输出级别代码。</summary>
 public static class LogLevels
 {
     public const string Verbose = "verbose";
@@ -81,6 +90,7 @@ public static class LogLevels
     public const string Fatal = "fatal";
 }
 
+/// <summary>界面动效偏好模式代码。</summary>
 public static class MotionModes
 {
     public const string System = "system";
@@ -88,12 +98,14 @@ public static class MotionModes
     public const string Reduced = "reduced";
 }
 
+/// <summary>主题中性色派生策略代码。</summary>
 public static class NeutralColorStrategies
 {
     public const string BrandBlue = "brandBlue";
     public const string SeedFollowing = "seedFollowing";
 }
 
+/// <summary>下载补丁源分组代码。</summary>
 public static class PatchUrlGroups
 {
     public const string Official = "official";
@@ -107,6 +119,7 @@ internal sealed class PatchUrlGroupDefinition
     public string PackageHostTo { get; set; } = "";
 }
 
+/// <summary>网络代理模式代码。</summary>
 public static class ProxyModes
 {
     public const string Direct = "direct";
@@ -114,18 +127,21 @@ public static class ProxyModes
     public const string System = "system";
 }
 
+/// <summary>资源面板 UID 来源代码。</summary>
 public static class ResourcePanelUidSources
 {
     public const string Auto = "auto";
     public const string Custom = "custom";
 }
 
+/// <summary>状态详情展示模式代码。</summary>
 public static class StatusDetailModes
 {
     public const string Hidden = "hidden";
     public const string Compact = "compact";
 }
 
+/// <summary>壁纸主题色提取算法代码。</summary>
 public static class ThemeColorExtractionAlgorithms
 {
     public const string Octree = "octree";
@@ -134,6 +150,7 @@ public static class ThemeColorExtractionAlgorithms
     public const string Wsmeans = "wsmeans";
 }
 
+/// <summary>主题色来源模式代码。</summary>
 public static class ThemeColorModes
 {
     public const string Default = "default";
@@ -142,6 +159,7 @@ public static class ThemeColorModes
     public const string Custom = "custom";
 }
 
+/// <summary>Material 主题色板变体代码。</summary>
 public static class ThemeColorVariants
 {
     public const string TonalSpot = "tonalSpot";
@@ -154,6 +172,7 @@ public static class ThemeColorVariants
     public const string Rainbow = "rainbow";
 }
 
+/// <summary>明暗主题模式代码。</summary>
 public static class ThemeModes
 {
     public const string System = "system";
@@ -161,6 +180,7 @@ public static class ThemeModes
     public const string Dark = "dark";
 }
 
+/// <summary>启动器自更新发布渠道代码。</summary>
 public static class UpdateChannels
 {
     public const string Stable = "stable";
