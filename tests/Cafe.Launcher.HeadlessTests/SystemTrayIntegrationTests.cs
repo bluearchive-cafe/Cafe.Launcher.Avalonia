@@ -179,7 +179,7 @@ public sealed class SystemTrayIntegrationTests
         Assert.Equal(context.ViewModel.Shell.ProductName, context.Platform.Text.Title);
         Assert.Contains(context.Platform.Text.Title, new[] { "Midori Launcher", "Momoi Launcher" });
 
-        now = new DateTime(2026, 12, 11, 0, 0, 1);
+        now = new DateTime(2026, 12, 9, 0, 0, 1);
         context.ViewModel.RefreshDecemberEighthEasterEggDate();
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(LauncherProfiles.Cafe.ProductName, context.Platform.Text.Title);

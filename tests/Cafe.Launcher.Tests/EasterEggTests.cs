@@ -15,13 +15,13 @@ public sealed class EasterEggTests
     [Theory]
     [InlineData(2026, 12, 7, false)]
     [InlineData(2026, 12, 8, true)]
-    [InlineData(2026, 12, 9, true)]
-    [InlineData(2026, 12, 10, true)]
+    [InlineData(2026, 12, 9, false)]
+    [InlineData(2026, 12, 10, false)]
     [InlineData(2026, 12, 11, false)]
     [InlineData(2027, 12, 7, false)]
     [InlineData(2027, 12, 8, true)]
     [InlineData(2027, 12, 9, false)]
-    public void IsDecemberEighth_Applies2026LaunchWindowAndStrictDecemberEighthOtherwise(int year, int month, int day, bool expected) =>
+    public void IsDecemberEighth_MatchesOnlyDecemberEighthEveryYear(int year, int month, int day, bool expected) =>
         Assert.Equal(expected, ShellViewModel.IsDecemberEighth(new DateTime(year, month, day)));
 
     [Theory]
@@ -111,13 +111,13 @@ public sealed class EasterEggTests
         Assert.Single(toasts);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
 
-        now = new DateTime(2026, 12, 9, 12, 0, 0);
+        now = new DateTime(2026, 12, 8, 12, 0, 0);
         shell.RefreshDecemberEighthEasterEggDate();
         Assert.True(shell.IsDecemberEighthEasterEggActive);
         Assert.Equal(eggProductName, shell.ProductName);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
 
-        now = new DateTime(2026, 12, 11, 0, 0, 1);
+        now = new DateTime(2026, 12, 9, 0, 0, 1);
         shell.RefreshDecemberEighthEasterEggDate();
         Assert.False(shell.IsDecemberEighthEasterEggActive);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
@@ -166,7 +166,7 @@ public sealed class EasterEggTests
         await TestWait.UntilAsync(() => shell.IsDecemberEighthEasterEggActive, TimeSpan.FromSeconds(5), "December 8 Easter egg activation");
         Assert.Contains(shell.ProductName, new[] { "Midori Launcher", "Momoi Launcher" });
 
-        now = new DateTime(2026, 12, 11, 0, 0, 0);
+        now = new DateTime(2026, 12, 9, 0, 0, 0);
         secondWait.SetResult();
         await TestWait.UntilAsync(() => !shell.IsDecemberEighthEasterEggActive, TimeSpan.FromSeconds(5), "December 8 Easter egg deactivation");
         Assert.Equal(LauncherProfiles.Cafe.ProductName, shell.ProductName);
@@ -190,7 +190,7 @@ public sealed class EasterEggTests
             if (e.PropertyName == nameof(ShellViewModel.CanTriggerDecemberEighthEasterEgg)) { observed.Add(shell.CanTriggerDecemberEighthEasterEgg); }
         };
 
-        now = new DateTime(2026, 12, 11, 0, 0, 1);
+        now = new DateTime(2026, 12, 9, 0, 0, 1);
         shell.RefreshDecemberEighthEasterEggDate();
 
         Assert.False(shell.IsDecemberEighthEasterEggActive);

@@ -287,13 +287,8 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         lastDecemberEighthTapAt = null;
     }
 
-    /// <summary>
-    /// 判定给定本地日期是否处于 12 月 8 日彩蛋生效期：
-    /// 常规年份严格为每年 12 月 8 日；2026 年作为 v1.6.0 首发宽限期延长至 12 月 10 日（含）。
-    /// </summary>
     internal static bool IsDecemberEighth(DateTime date) =>
-        date is { Month: 12, Day: 8 }
-        || date is { Year: 2026, Month: 12, Day: >= 8 and <= 10 };
+        date is { Month: 12, Day: 8 };
 
     /// <summary>计算距离下一个本地零点的等待时长；本地时间会折算夏令时偏移并钳制最短等待，避免临界抖动空转。</summary>
     internal static TimeSpan CalculateDelayUntilNextLocalMidnight(DateTime localNow)
