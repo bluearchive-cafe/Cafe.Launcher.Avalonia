@@ -442,6 +442,75 @@ public sealed class LauncherUpdateServiceTests
         Assert.Equal("Cafe.Launcher_v1.2.0_win-x64.zip", Assert.Single(result.Files).Name);
     }
 
+    [Fact]
+    public async Task CheckForUpdateAsync_WhenProxyBodyThrowsHttpProtocolException_FallsBackToGitHubInsteadOfCrashing()
+    {
+        var requestedUris = new List<Uri>();
+        using var handler = new DelegateHandler(request =>
+        {
+            requestedUris.Add(request.RequestUri!);
+            if (request.RequestUri == ProxyReleasesUri)
+            {
+                var protocolError = new HttpProtocolException(
+                    1,
+                    "net_ping_request_timed_out, PROTOCOL_ERROR, 1 (HttpProtocolError)",
+                    innerException: null);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StreamContent(ScriptedReadStream.ThrowingAfter("[{"u8.ToArray(), deliveredBytes: 1, protocolError))
+                };
+            }
+
+            Assert.Equal(GitHubReleasesUri, request.RequestUri);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(GitHubReleasesJson)
+            };
+        });
+        using var client = new HttpClient(handler, disposeHandler: false);
+        var transport = new RemoteHttpTransport(
+            (_, _, _) => Task.FromResult(new HttpClientLease(client)),
+            RemoteHttpUrlValidator.CreateForTesting(),
+            ProxyModes.Direct);
+
+        var result = await CreateService(transport, "1.0.0-beta.7").CheckForUpdateAsync(UpdateChannels.Beta);
+
+        Assert.True(result.IsSuccessful);
+        Assert.True(result.IsUpdateAvailable);
+        Assert.Equal("1.0.0-beta.8", result.LatestVersion);
+        Assert.Equal([ProxyReleasesUri, GitHubReleasesUri], requestedUris);
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WhenBothEndpointsBodyThrowHttpProtocolException_ReturnsFailureInsteadOfCrashing()
+    {
+        var protocolError = new HttpProtocolException(
+            1,
+            "net_ping_request_timed_out, PROTOCOL_ERROR, 1 (HttpProtocolError)",
+            innerException: null);
+        using var handler = new DelegateHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(ScriptedReadStream.ThrowingAfter("[{"u8.ToArray(), deliveredBytes: 1, protocolError))
+        });
+        using var client = new HttpClient(handler, disposeHandler: false);
+        var transport = new RemoteHttpTransport(
+            (_, _, _) => Task.FromResult(new HttpClientLease(client)),
+            RemoteHttpUrlValidator.CreateForTesting(),
+            ProxyModes.Direct);
+
+        var result = await CreateService(transport, "1.0.0-beta.7").CheckForUpdateAsync(UpdateChannels.Beta);
+
+        Assert.False(result.IsSuccessful);
+        var httpError = Assert.IsType<HttpRequestException>(result.FailureException);
+        Assert.Same(protocolError, httpError.InnerException);
+    }
+
+    private sealed class DelegateHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request));
+    }
+
     private static void AssertFile(ReleaseFile file, string name, string url, long size)
     {
         Assert.Equal(name, file.Name);

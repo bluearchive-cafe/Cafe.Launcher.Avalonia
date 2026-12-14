@@ -451,6 +451,72 @@ public sealed partial class RemoteHttpTransportTests
     }
 
     [Fact]
+    public async Task GetJsonAsync_WhenBodyReadThrowsHttpProtocolException_WrapsAsHttpRequestException()
+    {
+        var protocolError = new HttpProtocolException(
+            1,
+            "net_ping_request_timed_out, PROTOCOL_ERROR, 1 (HttpProtocolError)",
+            innerException: null);
+        var transport = CreateTransport(
+            ScriptedHandler.WithStream(() => ScriptedReadStream.ThrowingAfter("{\"Name\":"u8.ToArray(), deliveredBytes: 4, protocolError)));
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => GetJsonAsync(transport, ManifestUri));
+
+        Assert.Same(protocolError, exception.InnerException);
+    }
+
+    [Fact]
+    public async Task GetJsonAsync_WhenBodyReadThrowsHttpProtocolException_RetriesUnderNetworkScope()
+    {
+        var protocolError = new HttpProtocolException(
+            1,
+            "net_ping_request_timed_out, PROTOCOL_ERROR, 1 (HttpProtocolError)",
+            innerException: null);
+        var handler = new ScriptedHandler(
+            () => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(ScriptedReadStream.ThrowingAfter("{\"Name\":"u8.ToArray(), deliveredBytes: 4, protocolError))
+            },
+            ScriptedHandler.Ok("""{"Name":"recovered"}"""));
+        var delays = new List<TimeSpan>();
+        var transport = CreateTransport(handler, delayAsync: RecordDelays(delays));
+
+        var payload = await GetJsonAsync(transport, ManifestUri, RetryOptions(RemoteRetryScope.Network, maxAttempts: 2));
+
+        Assert.Equal("recovered", payload?.Name);
+        Assert.Equal(2, handler.RequestCount);
+        Assert.Single(delays);
+    }
+
+    [Fact]
+    public async Task GetJsonAsync_WhenBodyReadThrowsInvalidDataException_WrapsAsHttpRequestException()
+    {
+        var corruption = new InvalidDataException("Corrupt brotli payload.");
+        var transport = CreateTransport(
+            ScriptedHandler.WithStream(() => ScriptedReadStream.ThrowingAfter("{\"Name\":"u8.ToArray(), deliveredBytes: 2, corruption)));
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => GetJsonAsync(transport, ManifestUri));
+
+        Assert.Same(corruption, exception.InnerException);
+    }
+
+    [Fact]
+    public async Task GetStreamAsync_WhenBodyReadThrowsHttpProtocolException_WrapsAsHttpRequestException()
+    {
+        var protocolError = new HttpProtocolException(
+            1,
+            "net_ping_request_timed_out, PROTOCOL_ERROR, 1 (HttpProtocolError)",
+            innerException: null);
+        var transport = CreateTransport(
+            ScriptedHandler.WithStream(() => ScriptedReadStream.ThrowingAfter("hello"u8.ToArray(), deliveredBytes: 0, protocolError)));
+        using var body = (await transport.GetStreamAsync(ImageUri)).Content;
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => body.ReadAsync(new Memory<byte>(new byte[16])).AsTask());
+
+        Assert.Same(protocolError, exception.InnerException);
+    }
+
+    [Fact]
     public async Task GetStreamAsync_WhenBodyStalls_ThrowsInsteadOfHanging()
     {
         var transport = CreateTransport(

@@ -89,55 +89,86 @@ internal sealed partial class RemoteHttpTransport
         TimeSpan? idleReadTimeout,
         CancellationToken cancellationToken)
     {
-        await using var networkStream = await response.Content
-            .ReadAsStreamAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        MemoryStream buffer;
-        var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Stream networkStream;
         try
         {
-            buffer = await RemoteBodyReader.ReadAllAsync(
-                (chunk, ct) =>
-                {
-                    ResponseBodyReader.EnsureLinkedCtsLive(ref idleCts, ct);
-                    return ResponseBodyReader.ReadAsync(networkStream, chunk, idleCts, ct, idleReadTimeout).AsTask();
-                },
-                maxBytes,
-                response.Content.Headers.ContentLength,
-                cancellationToken).ConfigureAwait(false);
+            networkStream = await response.Content
+                .ReadAsStreamAsync(cancellationToken)
+                .ConfigureAwait(false);
         }
-        catch (RemoteBodyTooLargeException tooLarge)
+        catch (Exception ex) when (IsBodyReadTransportFailure(ex))
         {
-            // 声明长度可判时两个字段都是声明值，流式越界时长度为零、声明为空——与分块读取
-            // 尚未拿到 Content-Length 的事实一致。
-            throw BuildResponseTooLargeException(
-                requestUri,
-                response,
-                tooLarge.ActualBytes,
-                tooLarge.DeclaredBytes);
-        }
-        finally
-        {
-            idleCts.Dispose();
+            throw WrapBodyReadFailure(ex);
         }
 
-        using (buffer)
+        await using (networkStream)
         {
-            buffer.Position = 0;
-
+            MemoryStream buffer;
+            var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             try
             {
-                return await JsonSerializer
-                    .DeserializeAsync<T>(buffer, jsonTypeInfo, cancellationToken)
-                    .ConfigureAwait(false);
+                buffer = await RemoteBodyReader.ReadAllAsync(
+                    (chunk, ct) =>
+                    {
+                        ResponseBodyReader.EnsureLinkedCtsLive(ref idleCts, ct);
+                        return ResponseBodyReader.ReadAsync(networkStream, chunk, idleCts, ct, idleReadTimeout).AsTask();
+                    },
+                    maxBytes,
+                    response.Content.Headers.ContentLength,
+                    cancellationToken).ConfigureAwait(false);
             }
-            catch (JsonException ex)
+            catch (RemoteBodyTooLargeException tooLarge)
             {
-                throw BuildRemoteJsonException(requestUri, response, buffer, ex);
+                // 声明长度可判时两个字段都是声明值，流式越界时长度为零、声明为空——与分块读取
+                // 尚未拿到 Content-Length 的事实一致。
+                throw BuildResponseTooLargeException(
+                    requestUri,
+                    response,
+                    tooLarge.ActualBytes,
+                    tooLarge.DeclaredBytes);
+            }
+            catch (Exception ex) when (IsBodyReadTransportFailure(ex))
+            {
+                throw WrapBodyReadFailure(ex);
+            }
+            finally
+            {
+                idleCts.Dispose();
+            }
+
+            using (buffer)
+            {
+                buffer.Position = 0;
+
+                try
+                {
+                    return await JsonSerializer
+                        .DeserializeAsync<T>(buffer, jsonTypeInfo, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (JsonException ex)
+                {
+                    throw BuildRemoteJsonException(requestUri, response, buffer, ex);
+                }
             }
         }
     }
+
+    /// <summary>
+    /// 流式读取远端响应体时，.NET 在 <see cref="HttpCompletionOption.ResponseHeadersRead"/>
+    /// 下不会再把正文阶段的传输异常包装为 <see cref="HttpRequestException"/>：HTTP/2 PING 超时
+    /// 与协议中止会以 <see cref="HttpProtocolException"/>（继承自 <see cref="HttpIOException"/>
+    /// 与 <see cref="IOException"/>）浮出，连接重置与提前 EOF 以 <see cref="IOException"/> 浮出，
+    /// 损坏的压缩流由 <c>BrotliStream</c>/<c>GZipStream</c> 以 <see cref="InvalidDataException"/> 浮出。
+    /// 在传输边界统一收敛为 <see cref="HttpRequestException"/>（保留原始异常为
+    /// <see cref="Exception.InnerException"/>），维持 <see cref="IRemoteHttpTransport"/>
+    /// 的错误模式契约并让重试与代理→GitHub 回退正常接手。
+    /// </summary>
+    private static bool IsBodyReadTransportFailure(Exception exception) =>
+        exception is IOException or InvalidDataException;
+
+    private static HttpRequestException WrapBodyReadFailure(Exception exception) =>
+        new($"Remote response body read failed: {exception.Message}", exception);
 
     /// <summary>
     /// Renders a request URI for a diagnostic message without its query string. Query values can
@@ -313,6 +344,10 @@ internal sealed partial class RemoteHttpTransport
 
                 throw new HttpRequestException(
                     $"Remote response body stalled: no bytes within {ResponseBodyReader.FormatTimeout(timeout)}.");
+            }
+            catch (Exception ex) when (IsBodyReadTransportFailure(ex))
+            {
+                throw WrapBodyReadFailure(ex);
             }
             finally
             {
