@@ -175,7 +175,7 @@ fix(settings): 修复切换语言后法律信息不显示
 
 ### 配套用户文档站
 
-用户文档源码位于 [bluearchive-cafe/docs](https://github.com/bluearchive-cafe/docs)，本地配套工作区为相邻的 `cafe-docs` 仓库。用户可见行为变更时，在配套工作区可用或发布前同步该仓库的 `docs/cafe-launcher/` 与 `docs/en/cafe-launcher/`（含旧入口 `user-guide.md`）；本仓库独立迭代可先完成实现与验证，并在交付说明中记录待同步文档项。
+用户文档源码位于 [bluearchive-cafe/docs](https://github.com/bluearchive-cafe/docs)，本地配套工作区为相邻的 `cafe-docs` 仓库。用户可见行为变更时，在配套工作区可用或发布前同步该仓库的 `docs/cafe-launcher/` 与 `docs/en/cafe-launcher/`；本仓库独立迭代可先完成实现与验证，并在交付说明中记录待同步文档项。
 
 以当前 XAML 和 ViewModel 核对入口、分组与条件显示，以设置模型核对默认值，以发布工作流核对发行包。中英文保持同一信息范围，保留对应章节锚点与旧入链；截图与当前版本不一致时明确标注。开发实现细节留在本仓库。
 

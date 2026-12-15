@@ -38,7 +38,7 @@ keep this router pointing at it.
 - Builds treat warnings as errors. Build the updater separately; `build.ps1` builds only the launcher host graph.
 - Use PowerShell 7 (`pwsh`) for repository scripts, including from Bash. Prefer `test.ps1` so the five-minute hang guard stays enabled.
 - Do not add remote telemetry. Diagnostic logs stay local.
-- Update the owning document in the same change. For user-visible behavior, sync `docs/cafe-launcher/` and `docs/en/cafe-launcher/` in the companion `cafe-docs` workspace (keeping existing anchors and the legacy `user-guide.md` entry, validated with `npm ci` and `npm run docs:build`) when that workspace is available or before release; standalone in-repo iterations may defer docs sync if called out in the handoff.
+- Update the owning document in the same change. For user-visible behavior, sync `docs/cafe-launcher/` and `docs/en/cafe-launcher/` in the companion `cafe-docs` workspace (keeping existing anchors, validated with `npm ci` and `npm run docs:build`) when that workspace is available or before release; standalone in-repo iterations may defer docs sync if called out in the handoff.
 - Commit with Conventional Commits; the description and body may be Chinese. `release.ps1` commits, tags, and pushes; run it only for an intended release.
 
 ## Working loop
