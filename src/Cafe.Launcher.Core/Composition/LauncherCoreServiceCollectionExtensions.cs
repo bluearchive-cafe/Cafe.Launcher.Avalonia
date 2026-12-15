@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Cafe.Launcher.Core.Models;
@@ -163,7 +164,7 @@ public static class LauncherCoreServiceCollectionExtensions
         return services;
     }
 
-    private static void TryAddSingletonWithInterface<TService, TImplementation>(IServiceCollection services)
+    private static void TryAddSingletonWithInterface<TService, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation>(IServiceCollection services)
         where TService : class
         where TImplementation : class, TService
     {
