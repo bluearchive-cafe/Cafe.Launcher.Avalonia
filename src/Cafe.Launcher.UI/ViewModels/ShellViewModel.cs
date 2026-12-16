@@ -7,14 +7,12 @@ using Avalonia.Media;
 using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Features.ResourcePanel;
-using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Core.Helpers;
+using Cafe.Launcher.Core.Services;
 using Material.Icons;
 
 namespace Cafe.Launcher.UI.ViewModels;
@@ -23,6 +21,7 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
 {
     private readonly LocalizationService localizer;
     private readonly ToastService toastService;
+    private readonly IDiskSpaceService diskSpace;
     private readonly PresentationEnvironment environment;
     private readonly string defaultProductName;
     private readonly LauncherBuildIdentity? buildIdentity;
@@ -143,11 +142,13 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         LocalizationService localizer,
         ToastService toastService,
         PresentationEnvironment environment,
+        IDiskSpaceService diskSpace,
         LauncherBuildIdentity? buildIdentity = null)
     {
         this.localizer = localizer;
         this.toastService = toastService;
         this.environment = environment;
+        this.diskSpace = diskSpace;
         defaultProductName = productProfile.ProductName;
         this.buildIdentity = buildIdentity;
         cafeWebsiteUrl = productProfile.CafeWebsiteUrl;
@@ -421,7 +422,8 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         ];
     }
 
-    public void SetRefreshError(Exception exception, SettingsViewModel settings)
+    /// <summary>刷新失败时保留已保存的下载源，异常详情由刷新调用方记录。</summary>
+    public void SetRefreshError(string savedPatchUrlGroup)
     {
         // 刷新失败在状态栏只报中性可行动的状态（与快照的远端不可用同措辞）；
         // 异常原文已进诊断日志，不放进行内小空间。
@@ -430,11 +432,12 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         // 下载源是本地配置而非远端状态，远端不可用时也照常展示已保存的选择。
         DownloadSourceText = localizer.F(
             LocalizationKeys.DownloadSourceValue,
-            settings.Options.ResolveDownloadSourceDisplayName(settings.Editor.GetSavedSnapshot().PatchUrlGroup));
+            localizer.T(GameSettingLabels.DownloadSource(savedPatchUrlGroup)));
         SetLoadingPlaceholders();
     }
 
-    public void ApplySnapshot(LauncherStatusSnapshot snapshot, SettingsViewModel settings)
+    /// <summary>按同一份启动器快照更新状态栏和安装入口。</summary>
+    public void ApplySnapshot(LauncherStatusSnapshot snapshot)
     {
         var gameConfig = snapshot.Remote.GameConfig;
         var localGame = snapshot.LocalGame;
@@ -450,25 +453,16 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         NetworkText = networkStatus;
         DownloadSourceText = localizer.F(
             LocalizationKeys.DownloadSourceValue,
-            settings.Options.ResolveDownloadSourceDisplayName(snapshot.Settings.PatchUrlGroup));
-        var launchCheckValue = settings.Options.ResolveLaunchCheckDisplayName(snapshot.Settings.LaunchCheckMode);
-        SetLaunchCheckResult(launchCheckValue);
+            localizer.T(GameSettingLabels.DownloadSource(snapshot.Settings.PatchUrlGroup)));
+        SetLaunchCheckResult(localizer.T(GameSettingLabels.LaunchCheck(snapshot.Settings.LaunchCheckMode)));
         var executableName = string.IsNullOrWhiteSpace(localConfig?.Name)
             ? gameConfig?.GameStartExeName ?? localizer.T(LocalizationKeys.Unknown)
             : localConfig.Name;
         ExecutableNameText = localizer.F(LocalizationKeys.ExecutableNameValue, executableName);
-        var diskCheck = settings.Options.ResolveDiskSpaceCheck(localGame.GamePath, gameConfig?.DecompressionSize);
-        DiskSpaceText = settings.Options.ResolveDiskSpaceText(gameConfig?.DecompressionSize, diskCheck);
-        IsInstallBlockedByDiskSpace = snapshot.RuntimeState == LauncherRuntimeState.NotInstalled
-            && diskCheck.RequiredBytes > 0
-            && diskCheck.IsAvailableKnown
-            && !diskCheck.HasEnoughSpace;
-        InstallDiskSpaceMessage = IsInstallBlockedByDiskSpace
-            ? localizer.F(
-                LocalizationKeys.DiskSpaceInsufficientDetail,
-                FileSizeFormatter.Format(diskCheck.RequiredBytes),
-                FileSizeFormatter.Format(diskCheck.AvailableBytes!.Value))
-            : "";
+        var space = InstallationDiskSpace.Evaluate(snapshot, diskSpace, localizer);
+        DiskSpaceText = space.Summary;
+        IsInstallBlockedByDiskSpace = space.BlockReason is not null;
+        InstallDiskSpaceMessage = space.BlockReason ?? "";
     }
 
     public void SetLaunchCheckResult(string value)

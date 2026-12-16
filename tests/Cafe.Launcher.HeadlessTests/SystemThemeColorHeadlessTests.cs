@@ -21,7 +21,7 @@ public sealed class SystemThemeColorHeadlessTests
             ThemeMode = themeMode, ThemeColorMode = source, CustomThemeColor = "#FF9400D3"
         });
         var saved = editor.GetSavedSnapshot();
-        var options = new SettingsOptionsViewModel(new LocalizationService(), new DiskSpaceService());
+        var options = new SettingsOptionsViewModel(new LocalizationService());
         using var applier = new ThemeApplier();
         using var appearance = new SettingsAppearanceViewModel(editor, applier, options: options);
         appearance.Load(editor.Current);

@@ -103,9 +103,20 @@ public sealed class ResourcePanelViewModelTests
     public async Task SaveManualResourcePanelUid_WhenUidIsValid_PersistsUidSwitchesToCustomAndReloads()
     {
         using var ctx = await CreateContextAsync(applyCafeSettings: true);
+        var editor = ctx.SavedSettings.Editor;
+        var commits = new List<(string Uid, string Source)>();
+        editor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SettingsEditor.Current))
+            {
+                commits.Add((editor.Current.ResourcePanelUid, editor.Current.ResourcePanelUidSource));
+            }
+        };
+
         ctx.ViewModel.ManualResourcePanelUid = " MANUALAA ";
         await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
 
+        Assert.Equal(("MANUALAA", ResourcePanelUidSources.Custom), Assert.Single(commits));
         Assert.Equal(("MANUALAA", ResourcePanelUidSources.Custom, true, false, false, true),
             (ctx.ViewModel.ResourcePanelUid, ctx.ViewModel.SelectedResourcePanelUidSource, ctx.ViewModel.IsResourcePanelUidSourceCustom,
              ctx.ViewModel.IsResourcePanelUidMissing, ctx.ViewModel.IsResourcePanelUidEditing, ctx.ViewModel.IsResourcePanelUidPresent));
@@ -489,15 +500,22 @@ public sealed class ResourcePanelViewModelTests
         var service = new ResourcePanelService(uidService, apiClient, new LocalDiagnostics());
         var vm = new ResourcePanelViewModel(service, localizer, toastService, errorHandling, new LocalDiagnostics());
         if (applyCafeSettings) vm.ApplySettings(CafeDirectSettings);
-        return new TestContext(vm, transport, savedSettings.SettingsService, apiClient, toastService, errorHandling, service, localizer, tempDir);
+        return new TestContext(vm, transport, savedSettings, apiClient, toastService, errorHandling, service, localizer, tempDir);
     }
 
     private sealed record TestContext(
-        ResourcePanelViewModel ViewModel, GatedResourcePanelTransport Transport, LauncherSettingsService SettingsService,
+        ResourcePanelViewModel ViewModel, GatedResourcePanelTransport Transport, SavedSettingsTestRig SavedSettings,
         ResourcePanelApiClient ApiClient, ToastService ToastService, RecordingErrorHandlingService ErrorHandling,
         ResourcePanelService Service, LocalizationService Localizer, TestDirectory TempDir) : IDisposable
     {
-        public void Dispose() { ViewModel.Dispose(); SettingsService.Dispose(); TempDir.Dispose(); }
+        public LauncherSettingsService SettingsService => SavedSettings.SettingsService;
+
+        public void Dispose()
+        {
+            ViewModel.Dispose();
+            SavedSettings.Dispose();
+            TempDir.Dispose();
+        }
     }
 
     private sealed class GatedResourcePanelTransport : IRemoteHttpTransport

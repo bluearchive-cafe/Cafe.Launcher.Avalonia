@@ -1297,7 +1297,8 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var localizer = new LocalizationService();
         var toastService = new ToastService();
         var shell = new ShellViewModel(LauncherProfiles.Cafe, localizer, toastService,
-            new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow })
+            new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow },
+            new DiskSpaceService())
         { IsBusy = false };
         var dialogs = new DialogsViewModel(LauncherProfiles.Cafe, localizer,
             new NoticeStateService(TestDataRoot.ForDirectory(NextDataRoot())),

@@ -161,57 +161,31 @@ public sealed class ResourcePanelServiceTests : IDisposable
         Assert.True(result[2].IsEnabled);
     }
 
-    [Fact]
-    public async Task ResolveUidWithSourceAsync_WhenAutoSource_PrefersCookieOverSavedUid()
+    [Theory]
+    [InlineData(ResourcePanelUidSources.Auto, "SAVEDUID", "COOKIEAA")]
+    [InlineData(ResourcePanelUidSources.Custom, "SAVEDUID", "SAVEDUID")]
+    [InlineData(ResourcePanelUidSources.Custom, "bad", "COOKIEAA")]
+    public async Task ResolveUidAsync_ReturnsSavedPreferenceEvenWhenFallingBackToCookie(
+        string source, string savedUid, string expectedUid)
     {
         var service = await CreateServiceAsync(
             new StubRemoteHttpTransport(),
             cookieUid: "COOKIEAA",
-            settings: new LauncherSettings { ResourcePanelUid = "SAVEDUID" });
+            settings: new LauncherSettings { ResourcePanelUid = savedUid, ResourcePanelUidSource = source });
 
-        var uid = await service.ResolveUidWithSourceAsync(ResourcePanelUidSources.Auto);
-
-        Assert.Equal("COOKIEAA", uid);
+        Assert.Equal((source, expectedUid), await service.ResolveUidAsync());
     }
 
     [Fact]
-    public async Task ResolveUidWithSourceAsync_WhenCustomSource_PrefersSavedUidOverCookie()
-    {
-        var service = await CreateServiceAsync(
-            new StubRemoteHttpTransport(),
-            cookieUid: "COOKIEAA",
-            settings: new LauncherSettings { ResourcePanelUid = "SAVEDUID" });
-
-        var uid = await service.ResolveUidWithSourceAsync(ResourcePanelUidSources.Custom);
-
-        Assert.Equal("SAVEDUID", uid);
-    }
-
-    [Fact]
-    public async Task ResolveUidWithSourceAsync_WhenCustomSourceUidIsInvalid_FallsBackToCookie()
-    {
-        var service = await CreateServiceAsync(
-            new StubRemoteHttpTransport(),
-            cookieUid: "COOKIEAA",
-            settings: new LauncherSettings { ResourcePanelUid = "bad" });
-
-        var uid = await service.ResolveUidWithSourceAsync(ResourcePanelUidSources.Custom);
-
-        // 回退链：custom 存的 UID 非法 → 回退到 cookie 自动检测。
-        Assert.Equal("COOKIEAA", uid);
-    }
-
-    [Fact]
-    public async Task SaveUidSourceAsync_ThenGetUidSourceAsync_RoundTripsPreferenceAndManualUid()
+    public async Task SaveUidSourceAsync_SwitchingBackToAutoKeepsManualUidAsFallback()
     {
         var service = await CreateServiceAsync(new StubRemoteHttpTransport());
 
-        await service.SaveUidSourceAsync(ResourcePanelUidSources.Custom);
         await service.SaveManualUidAsync("MANUALAA");
+        Assert.Equal((ResourcePanelUidSources.Custom, "MANUALAA"), await service.ResolveUidAsync());
 
-        Assert.Equal(ResourcePanelUidSources.Custom, await service.GetUidSourceAsync());
-        // 无 cookie 时 auto 解析读取已保存的手动 UID。
-        Assert.Equal("MANUALAA", await service.ResolveUidWithSourceAsync(ResourcePanelUidSources.Auto));
+        await service.SaveUidSourceAsync(ResourcePanelUidSources.Auto);
+        Assert.Equal((ResourcePanelUidSources.Auto, "MANUALAA"), await service.ResolveUidAsync());
     }
 
     [Fact]

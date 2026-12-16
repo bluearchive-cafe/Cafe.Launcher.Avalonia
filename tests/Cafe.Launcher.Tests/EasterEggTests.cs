@@ -1,5 +1,6 @@
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.Tests;
 
@@ -240,7 +241,7 @@ public sealed class EasterEggTests
         var env = new PresentationEnvironment { GetLocalNow = getNow };
         if (inlineUi) { env = env with { InvokeOnUiAsync = static action => { action(); return Task.CompletedTask; } }; }
         if (delayAsync is not null) { env = env with { DelayUntilDateCheckAsync = delayAsync }; }
-        return (new ShellViewModel(LauncherProfiles.Cafe, localizer, toastService, env), toasts, localizer);
+        return (new ShellViewModel(LauncherProfiles.Cafe, localizer, toastService, env, new DiskSpaceService()), toasts, localizer);
     }
 
     private static void Tap(ShellViewModel shell, ref DateTime now, TimeSpan step, int count = 1, Action? afterEach = null)

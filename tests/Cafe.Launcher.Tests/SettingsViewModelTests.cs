@@ -372,7 +372,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var updateService = new LauncherUpdateService(
             LauncherProfiles.Cafe, transport, buildIdentity: BuildInfo.Identity);
         var settingsEditor = editor ?? new SettingsEditor();
-        var options = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
+        var options = new SettingsOptionsViewModel(localizer);
         var resolvedFilePicker = filePicker ?? new StubFilePickerService();
         return new(
             null!,

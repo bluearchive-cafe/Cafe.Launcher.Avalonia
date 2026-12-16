@@ -71,7 +71,7 @@ public sealed class ThemeColorExtractionAsyncHeadlessTests
         };
         context.Appearance.Editor.Current.ThemeColorMode = ThemeColorModes.Wallpaper;
         await background.UpdateBackgroundImageAsync(settings, null, CancellationToken.None);
-        var saving = context.Appearance.EnsureThemePaletteReadyForSaveAsync();
+        var saving = context.Appearance.CommitPaletteAsync();
         Assert.False(saving.IsCompleted);
         Assert.Equal(previousSeed, Assert.Single(context.Appearance.ThemeColorPaletteItems).ColorHex);
 
@@ -83,6 +83,7 @@ public sealed class ThemeColorExtractionAsyncHeadlessTests
         Assert.Same(unavailable ? background.BackgroundImageSource : artwork, source);
         var expected = ThemeColorExtractionService.ExtractPalette(source!, settings.ThemeColorExtractionAlgorithm);
         Assert.Equal(ThemeColorExtractionService.ToColorHex(expected[0]), context.Appearance.ThemeColorPaletteItems[0].ColorHex);
+        Assert.Equal(context.Appearance.GetThemeColorPaletteHexes(), context.Appearance.Editor.Current.ThemeColorPalette);
     }
 
     [AvaloniaFact]

@@ -62,12 +62,6 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     private bool isAdvancedColorExpanded;
 
-    /// <summary>Start each settings session with optional detail collapsed, without changing the draft.</summary>
-    public void ResetSectionState()
-    {
-        IsAdvancedColorExpanded = false;
-    }
-
     [ObservableProperty]
     private bool isCustomBackground;
 
@@ -103,6 +97,22 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
     private int selectedThemeColorPaletteIndex;
 
     public ObservableCollection<ThemeColorPaletteItem> ThemeColorPaletteItems { get; } = [];
+
+    public void Open(LauncherSettings settings)
+    {
+        IsAdvancedColorExpanded = false;
+        if (settings.ThemeColorMode == ThemeColorModes.Wallpaper && ThemeColorPaletteItems.Count > 0)
+        {
+            // 当前壁纸的预览可能比已保存色板更新。保留它，直到用户保存才写回草稿。
+            var preview = settings.DeepClone();
+            CopyPaletteTo(preview);
+            Load(preview);
+            return;
+        }
+
+        Load(settings);
+        _ = RefreshThemeColorPaletteFromCurrentBackgroundAsync(markDirty: false);
+    }
 
     public void Load(LauncherSettings settings)
     {
@@ -157,24 +167,25 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
         return themePaletteRefresh.Pending;
     }
 
-    /// <summary>
-    /// 保存前的壁纸色板落定：仅壁纸取色模式需要——等待最新取色任务；色板仍为空时
-    /// （例如刚切到壁纸取色、首次提取尚未产出）再主动提取一次。取色期间会有意保留
-    /// 旧色板，因此不能以 Count == 0 判断是否仍在取色——等待与补提取的判据都在
-    /// 这一处收拢。
-    /// </summary>
-    public async Task EnsureThemePaletteReadyForSaveAsync()
+    public async Task CommitPaletteAsync()
     {
-        if (editor.Current.ThemeColorMode != ThemeColorModes.Wallpaper)
+        if (editor.Current.ThemeColorMode == ThemeColorModes.Wallpaper)
         {
-            return;
+            // 取色期间仍展示旧色板，必须等最新任务结束后才能判断是否需要补提取。
+            await TaskSettler.WaitAsync(() => themePaletteRefresh.Pending, ThemeRefreshSettleTimeout);
+            if (ThemeColorPaletteItems.Count == 0)
+            {
+                await RefreshThemeColorPaletteFromCurrentBackgroundAsync(markDirty: false);
+            }
         }
 
-        await TaskSettler.WaitAsync(() => themePaletteRefresh.Pending, ThemeRefreshSettleTimeout);
-        if (ThemeColorPaletteItems.Count == 0)
-        {
-            await RefreshThemeColorPaletteFromCurrentBackgroundAsync(markDirty: false);
-        }
+        editor.Commit(CopyPaletteTo);
+    }
+
+    private void CopyPaletteTo(LauncherSettings settings)
+    {
+        settings.ThemeColorPalette = GetThemeColorPaletteHexes();
+        settings.SelectedThemeColorPaletteIndex = SelectedThemeColorPaletteIndex;
     }
 
     private async Task RefreshThemeColorPaletteSafelyAsync(
@@ -232,11 +243,7 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
                 ReplaceThemeColorPalette(hexes, selectedIndex);
                 if (markDirty)
                 {
-                    editor.Commit(settings =>
-                    {
-                        settings.ThemeColorPalette = GetThemeColorPaletteHexes();
-                        settings.SelectedThemeColorPaletteIndex = SelectedThemeColorPaletteIndex;
-                    });
+                    editor.Commit(CopyPaletteTo);
                 }
 
                 if (applySchemeAfter && editor.Current.ThemeColorMode == ThemeColorModes.Wallpaper)

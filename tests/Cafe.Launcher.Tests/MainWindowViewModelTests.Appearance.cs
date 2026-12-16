@@ -11,14 +11,41 @@ namespace Cafe.Launcher.Tests;
 public partial class MainWindowViewModelTests
 {
     [Fact]
+    public async Task AppearancePreview_WhenDraftChanges_SeparatesBackgroundSelectionFromPresentationAndRestoresBoth()
+    {
+        using var vm = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()));
+        var previews = new List<AppearancePreview>();
+        vm.Settings.PreviewAppearanceAsync = (_, preview, _) =>
+        {
+            previews.Add(preview);
+            return Task.CompletedTask;
+        };
+        var draft = vm.Settings.Editor.Current;
+        draft.EnableHttp2 = !draft.EnableHttp2;
+        Assert.Empty(previews);
+        draft.BackgroundVideoMuted = !draft.BackgroundVideoMuted;
+        draft.CustomBackgroundPath = "wallpaper.png";
+        draft.ThemeMode = ThemeModes.Dark;
+        await vm.Settings.DiscardChangesAsync();
+
+        Assert.Equal(
+            [
+                new AppearancePreview(false, true, false),
+                new AppearancePreview(false, true, true),
+                new AppearancePreview(true, false, false),
+                AppearancePreview.Restore
+            ], previews);
+    }
+
+    [Fact]
     public async Task AppearancePreview_WhenSettingChangesAgain_CancelsPreviousPreview()
     {
         using var vm = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()));
         var (firstStarted, firstCanceled) = (AppearanceTcs(), AppearanceTcs());
         string? appliedPath = null;
-        vm.Settings.PreviewAppearanceAsync = async (settings, propertyName, ct) =>
+        vm.Settings.PreviewAppearanceAsync = async (settings, preview, ct) =>
         {
-            if (propertyName != nameof(LauncherSettings.CustomBackgroundPath)) { return; }
+            if (!preview.ReloadBackground) { return; }
             if (settings.CustomBackgroundPath == "first")
             {
                 firstStarted.TrySetResult();

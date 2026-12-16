@@ -493,6 +493,26 @@ public sealed class SetupWizardViewModelTests
     }
 
     [Fact]
+    public async Task GamePathStatus_WhenClearedDuringUncooperativeRead_IgnoresLateResult()
+    {
+        var result = new TaskCompletionSource<LocalInstallationState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var store = new BlockingInstallationStateStore { DelayedResult = result.Task };
+        using var vm = CreateViewModel(store: store);
+        vm.GamePath = TempNewPath();
+        AdvanceToGamePath(vm);
+        await store.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var pending = vm.PendingGamePathStatus;
+
+        vm.GamePath = "";
+        Assert.True(store.ProbeToken.IsCancellationRequested);
+        result.SetResult(new LocalInstallationState { Kind = LocalInstallationStateKind.Valid });
+        await pending.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(SetupWizardGamePathStatus.NotSelected, vm.GamePathStatus);
+        Assert.False(vm.CanGoNext);
+    }
+
+    [Fact]
     public async Task Dispose_WhileGamePathProbeInFlight_CancelsTheProbeToken()
     {
         var store = new BlockingInstallationStateStore();
@@ -652,6 +672,7 @@ public sealed class SetupWizardViewModelTests
 
     private sealed class BlockingInstallationStateStore : ILocalInstallationStateStore
     {
+        public Task<LocalInstallationState>? DelayedResult { get; init; }
         public TaskCompletionSource ReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public CancellationToken ProbeToken { get; private set; }
 
@@ -659,6 +680,11 @@ public sealed class SetupWizardViewModelTests
         {
             ProbeToken = cancellationToken;
             ReadStarted.TrySetResult();
+            if (DelayedResult is not null)
+            {
+                return await DelayedResult;
+            }
+
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             throw new InvalidOperationException("Probe cancellation was not observed.");
         }

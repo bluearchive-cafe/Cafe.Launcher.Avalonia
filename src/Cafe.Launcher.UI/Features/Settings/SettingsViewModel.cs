@@ -40,7 +40,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     internal static TimeSpan AppearancePreviewSettleTimeout = TimeSpan.FromMinutes(2);
 
     // Coordination seams — set by parent after construction.
-    public Func<LauncherSettings, string?, CancellationToken, Task>? PreviewAppearanceAsync { get; set; }
+    public Func<LauncherSettings, AppearancePreview, CancellationToken, Task>? PreviewAppearanceAsync { get; set; }
 
     /// <summary>Applies the effects that follow a persisted settings snapshot (shell-owned).</summary>
     public ISavedSettingsFollowThrough? SavedSettingsFollowThrough { get; set; }
@@ -115,12 +115,10 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
             OnPropertyChanged(nameof(HasGamePathChanges));
         }
 
-        if (!IsAppearanceSetting(e.PropertyName))
+        if (AppearancePreview.ForChange(e.PropertyName) is { } preview)
         {
-            return;
+            RequestAppearancePreview(preview);
         }
-
-        RequestAppearancePreview(e.PropertyName);
     }
 
     // ── Settings UI state ────────────────────────────────────────────────
@@ -144,8 +142,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     public string GamePathDisplay => PathMiddleEllipsis.MiddleEllipsize(editor.Current.GamePath);
 
     /// <summary>Maintenance always targets the applied installation, so it waits for path edits to settle.</summary>
-    public bool HasGamePathChanges => !string.Equals(editor.Current.GamePath,
-        editor.GetSavedSnapshot().GamePath, StringComparison.Ordinal);
+    public bool HasGamePathChanges => editor.HasGamePathChanges;
 
     [ObservableProperty]
     private bool isUnsavedChangesVisible;
@@ -192,44 +189,13 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     /// <summary>Called by parent when settings panel opens or discards changes.</summary>
     public void LoadFromSnapshot(LauncherSettings settings)
     {
-        Appearance.ResetSectionState();
-        var currentWallpaperPalette = settings.ThemeColorMode == ThemeColorModes.Wallpaper
-            ? Appearance.GetThemeColorPaletteHexes()
-            : [];
-        var currentWallpaperPaletteIndex = Appearance.SelectedThemeColorPaletteIndex;
-
         editor.ApplySnapshot(settings);
-        Appearance.Load(settings);
-
-        if (editor.Current.ThemeColorMode == ThemeColorModes.Wallpaper)
-        {
-            if (currentWallpaperPalette.Count > 0)
-            {
-                var snapshot = editor.GetSnapshot();
-                snapshot.ThemeColorPalette = currentWallpaperPalette;
-                snapshot.SelectedThemeColorPaletteIndex = currentWallpaperPaletteIndex;
-                Appearance.Load(snapshot);
-            }
-            else
-            {
-                // 后台取色；色板就绪前外观页暂显示空色板，就绪后自动填充。
-                _ = Appearance.RefreshThemeColorPaletteFromCurrentBackgroundAsync(markDirty: false);
-            }
-        }
-        else
-        {
-            // Preview the wallpaper source even before it is selected, without editing the draft.
-            _ = Appearance.RefreshThemeColorPaletteFromCurrentBackgroundAsync(markDirty: false);
-        }
-
+        Appearance.Open(settings);
         GameRuntime.RefreshStatus();
     }
 
     /// <inheritdoc cref="ILanguageAwarePresentation.RefreshLocalizedText"/>
-    public void RefreshLocalizedText() => RefreshOptionDisplayNames();
-
-    /// <summary>Called by parent ApplyLanguage to refresh display names.</summary>
-    public void RefreshOptionDisplayNames()
+    public void RefreshLocalizedText()
     {
         Options.RefreshDisplayNames();
         OnPropertyChanged(nameof(SaveButtonText));
@@ -276,14 +242,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
             await WaitForAppearancePreviewToSettleAsync();
             CancelAppearancePreview();
 
-            // 提交前确保色板对应当前壁纸（等待与补提取的判据在 Appearance 侧收拢）。
-            await Appearance.EnsureThemePaletteReadyForSaveAsync();
-
-            editor.Commit(s =>
-            {
-                s.ThemeColorPalette = Appearance.GetThemeColorPaletteHexes();
-                s.SelectedThemeColorPaletteIndex = Appearance.SelectedThemeColorPaletteIndex;
-            });
+            await Appearance.CommitPaletteAsync();
 
             // 落盘值而非草稿对象：归一化会改写草稿里的表示（大小写、trim、色板去重），
             // 后续的跟随动作与编辑器都必须以真正落盘的那个值为准。在事务内读取草稿保证等待并发写入完成。
@@ -409,7 +368,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         editor.Discard();
         GameRuntime.RefreshStatus();
         Appearance.Load(editor.Current);
-        appearancePreviewRefresh.Run(null, token => PreviewCurrentAppearanceAsync(null, token));
+        RequestAppearancePreview(AppearancePreview.Restore);
         await appearancePreviewRefresh.Pending;
     }
 
@@ -418,9 +377,9 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         IsUnsavedChangesVisible = false;
     }
 
-    private void RequestAppearancePreview(string? propertyName)
+    private void RequestAppearancePreview(AppearancePreview preview)
     {
-        appearancePreviewRefresh.Run(null, token => PreviewCurrentAppearanceAsync(propertyName, token));
+        appearancePreviewRefresh.Run(null, token => PreviewCurrentAppearanceAsync(preview, token));
     }
 
     private void CancelAppearancePreview() => appearancePreviewRefresh.Cancel();
@@ -429,7 +388,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         TaskSettler.WaitAsync(() => appearancePreviewRefresh.Pending, AppearancePreviewSettleTimeout);
 
     private async Task PreviewCurrentAppearanceAsync(
-        string? propertyName,
+        AppearancePreview preview,
         CancellationToken cancellationToken)
     {
         if (PreviewAppearanceAsync is null)
@@ -439,7 +398,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
 
         try
         {
-            await PreviewAppearanceAsync(editor.GetSnapshot(), propertyName, cancellationToken);
+            await PreviewAppearanceAsync(editor.GetSnapshot(), preview, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -450,22 +409,6 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
                 new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.AppearancePreviewFailed, exception.Message) });
         }
     }
-
-    private static bool IsAppearanceSetting(string? propertyName) =>
-        propertyName is nameof(LauncherSettings.ThemeMode)
-            or nameof(LauncherSettings.ThemeColorMode)
-            or nameof(LauncherSettings.ThemeColorExtractionAlgorithm)
-            or nameof(LauncherSettings.ThemeColorVariant)
-            or nameof(LauncherSettings.NeutralColorStrategy)
-            or nameof(LauncherSettings.CustomThemeColor)
-            or nameof(LauncherSettings.ThemeColorPalette)
-            or nameof(LauncherSettings.SelectedThemeColorPaletteIndex)
-            or nameof(LauncherSettings.BackgroundSource)
-            or nameof(LauncherSettings.CustomBackgroundPath)
-            or nameof(LauncherSettings.BackgroundFit)
-            or nameof(LauncherSettings.BackgroundFillColor)
-            or nameof(LauncherSettings.BackgroundVideoVolume)
-            or nameof(LauncherSettings.BackgroundVideoMuted);
 
     partial void OnIsSavingChanged(bool value)
     {

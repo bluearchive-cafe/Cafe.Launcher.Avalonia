@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Update;
 using Cafe.Launcher.UI.Features.GameOperations;
+using Cafe.Launcher.UI.Features.Settings;
 
 namespace Cafe.Launcher.UI.Features.Shell;
 
@@ -14,7 +15,7 @@ namespace Cafe.Launcher.UI.Features.Shell;
 /// 让接线模块不反向依赖 <see cref="ShellLifecycle"/> 的具体类型。
 /// </summary>
 internal sealed record ShellWiringActions(
-    Func<LauncherSettings, string?, CancellationToken, Task> PreviewAppearanceAsync,
+    Func<LauncherSettings, AppearancePreview, CancellationToken, Task> PreviewAppearanceAsync,
     Func<GameOperationsRefreshMode, Task> RefreshForOperationsAsync,
     Func<Task> SwitchResourcePanelSourceAsync,
     Func<Task> ResetSettingsFromSettingsPageAsync,

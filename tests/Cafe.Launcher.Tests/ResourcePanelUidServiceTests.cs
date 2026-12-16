@@ -21,7 +21,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
         await savedSettings.SeedAsync(new LauncherSettings { ResourcePanelUid = "SETTINGA" });
         var service = new ResourcePanelUidService(LauncherProfiles.BlueArchiveJapan, new BestHttpCookieLibraryService(), savedSettings.SettingsService, savedSettings.Writer, cookiePath);
 
-        var uid = await service.ResolveUidAsync();
+        var (_, uid) = await service.ResolveUidAsync();
 
         Assert.Equal("COOKIEAA", uid);
     }
@@ -37,7 +37,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
             savedSettings.Writer,
             Path.Combine(tempDir, "missing"));
 
-        var uid = await service.ResolveUidAsync();
+        var (_, uid) = await service.ResolveUidAsync();
 
         Assert.Equal("SETTINGA", uid);
     }
@@ -51,7 +51,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
         await savedSettings.SeedAsync(new LauncherSettings { ResourcePanelUid = "SETTINGA" });
         var service = new ResourcePanelUidService(LauncherProfiles.BlueArchiveJapan, new BestHttpCookieLibraryService(), savedSettings.SettingsService, savedSettings.Writer, cookiePath);
 
-        var uid = await service.ResolveUidAsync();
+        var (_, uid) = await service.ResolveUidAsync();
 
         Assert.Equal("SETTINGA", uid);
     }
@@ -68,7 +68,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
             savedSettings.Writer,
             cookiePath);
 
-        var uid = await service.ResolveUidAsync();
+        var (_, uid) = await service.ResolveUidAsync();
 
         Assert.Equal("", uid);
     }
@@ -98,7 +98,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
         await savedSettings.SeedAsync(new LauncherSettings { ResourcePanelUid = "SETTINGA" });
         var service = new ResourcePanelUidService(LauncherProfiles.BlueArchiveJapan, new BestHttpCookieLibraryService(), savedSettings.SettingsService, savedSettings.Writer, cookiePath);
 
-        var uid = await service.ResolveUidAsync();
+        var (_, uid) = await service.ResolveUidAsync();
 
         Assert.Equal("SETTINGA", uid);
     }
@@ -112,7 +112,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
         await savedSettings.SeedAsync(new LauncherSettings { ResourcePanelUid = "also-bad" });
         var service = new ResourcePanelUidService(LauncherProfiles.BlueArchiveJapan, new BestHttpCookieLibraryService(), savedSettings.SettingsService, savedSettings.Writer, cookiePath);
 
-        var uid = await service.ResolveUidAsync();
+        var (_, uid) = await service.ResolveUidAsync();
 
         Assert.Equal("", uid);
     }
@@ -191,7 +191,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
                 GameRuntime = new GameRuntimeSettings { PrefixPath = prefix }
             });
 
-            Assert.Equal(uid, await service.ResolveUidAsync());
+            Assert.Equal(uid, (await service.ResolveUidAsync()).Uid);
             Assert.Equal(cookiePath, service.CookieLibraryPath);
         }
     }

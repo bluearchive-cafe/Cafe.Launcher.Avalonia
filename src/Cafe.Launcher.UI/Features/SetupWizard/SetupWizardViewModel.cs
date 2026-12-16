@@ -44,9 +44,9 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
     private readonly Func<AgreementDocuments.Content> loadAgreement;
     private bool hasInitializedGamePath;
     private bool isDisposed;
-    private CancellationTokenSource? gamePathStatusCancellationTokenSource;
-    private readonly LatestRefresh gamePathStatusDebounce = new();
-    private int gamePathStatusVersion;
+    private readonly LatestRefresh gamePathRefresh = new();
+
+    internal Task PendingGamePathStatus => gamePathRefresh.Pending;
     private LauncherSettings? baselineSettings;
     private AgreementDocuments.Content? agreement;
 
@@ -218,7 +218,7 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
     partial void OnGamePathChanged(string value)
     {
         // 击键驱动的变更走防抖；进入步骤等程序性刷新仍为立即（见 OnStepChanged）。
-        RefreshGamePathStatusDebounced();
+        RefreshGamePathStatus(GamePathStatusDebounce);
     }
 
     [ObservableProperty]
@@ -421,73 +421,51 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
 
     // ── Internal ──────────────────────────────────────────────────
 
-    private void RefreshGamePathStatusDebounced()
+    private void RefreshGamePathStatus(TimeSpan? debounce = null)
     {
-        var version = ++gamePathStatusVersion;
-        CancelPendingGamePathStatusRefresh();
-
-        if (string.IsNullOrWhiteSpace(GamePath))
+        if (isDisposed)
         {
+            return;
+        }
+
+        var path = GamePath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            gamePathRefresh.Cancel();
             GamePathStatus = SetupWizardGamePathStatus.NotSelected;
             return;
         }
 
+        // 编辑后立即阻止下一步。进入路径页时跳过防抖，并取消原有的等待或探测。
         GamePathStatus = SetupWizardGamePathStatus.Checking;
-
-        gamePathStatusDebounce.Run(GamePathStatusDebounce, _ =>
-        {
-            // 防抖窗口内又有击键/刷新（版本号已前进），或向导已释放，则放弃本轮。
-            if (version != gamePathStatusVersion || isDisposed)
-            {
-                return Task.CompletedTask;
-            }
-
-            RefreshGamePathStatus(version);
-            return Task.CompletedTask;
-        });
+        gamePathRefresh.Run(debounce, token => RefreshGamePathStatusAsync(path, token));
     }
 
-    private void RefreshGamePathStatus()
+    private async Task RefreshGamePathStatusAsync(string path, CancellationToken cancellationToken)
     {
-        RefreshGamePathStatus(++gamePathStatusVersion);
-    }
-
-    private void RefreshGamePathStatus(int version)
-    {
-        CancelPendingGamePathStatusRefresh();
-
-        if (string.IsNullOrWhiteSpace(GamePath))
+        var status = SetupWizardGamePathStatus.Inaccessible;
+        try
         {
-            GamePathStatus = SetupWizardGamePathStatus.NotSelected;
+            status = await CheckGamePathAsync(path, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
             return;
         }
-
-        var cancellationTokenSource = new CancellationTokenSource();
-        gamePathStatusCancellationTokenSource = cancellationTokenSource;
-        _ = RefreshGamePathStatusAsync(GamePath, version, cancellationTokenSource);
-    }
-
-    private void CancelPendingGamePathStatusRefresh()
-    {
-        var previous = gamePathStatusCancellationTokenSource;
-        gamePathStatusCancellationTokenSource = null;
-        if (previous is not null)
+        catch (Exception ex)
         {
-            // 在飞的旧代刷新已在任何 await 之前捕获 Token，Cancel+Dispose 不会
-            // 再触碰源本身，可安全立即回收。
-            previous.Cancel();
-            previous.Dispose();
+            _ = diagnostics.WarningAsync("SetupWizardGamePathRead", ex.Message, CancellationToken.None);
+        }
+
+        // 存储实现可能在取消后仍返回结果，只有最新路径可以更新页面。
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            GamePathStatus = status;
         }
     }
 
-    private async Task RefreshGamePathStatusAsync(
-        string path,
-        int version,
-        CancellationTokenSource cancellationTokenSource)
+    private async Task<SetupWizardGamePathStatus> CheckGamePathAsync(string path, CancellationToken cancellationToken)
     {
-        // 在任何 await 之前取 Token，避免旧代源被回收后访问 .Token 抛 ObjectDisposedException。
-        var cancellationToken = cancellationTokenSource.Token;
-
         string normalizedPath;
         try
         {
@@ -496,75 +474,27 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
         catch (Exception ex)
         {
             _ = diagnostics.WarningAsync("SetupWizardGamePathNormalize", ex.Message, CancellationToken.None);
-            SetGamePathStatusIfCurrent(
-                SetupWizardGamePathStatus.Inaccessible,
-                version,
-                cancellationToken);
-            return;
+            return SetupWizardGamePathStatus.Inaccessible;
         }
 
-        SetGamePathStatusIfCurrent(
-            SetupWizardGamePathStatus.Checking,
-            version,
-            cancellationToken);
-
-        try
+        var state = await localInstallationStateStore.ReadAsync(normalizedPath, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var status = state.Kind switch
         {
-            var state = await localInstallationStateStore.ReadAsync(
-                normalizedPath,
-                cancellationToken);
-            var status = state.Kind switch
-            {
-                LocalInstallationStateKind.NotInstalled => SetupWizardGamePathStatus.AvailableForInstallation,
-                LocalInstallationStateKind.Valid => SetupWizardGamePathStatus.ValidInstallation,
-                LocalInstallationStateKind.Corrupted => SetupWizardGamePathStatus.CorruptedInstallation,
-                LocalInstallationStateKind.IoFailure => SetupWizardGamePathStatus.Inaccessible,
-                _ => SetupWizardGamePathStatus.Inaccessible
-            };
+            LocalInstallationStateKind.NotInstalled => SetupWizardGamePathStatus.AvailableForInstallation,
+            LocalInstallationStateKind.Valid => SetupWizardGamePathStatus.ValidInstallation,
+            LocalInstallationStateKind.Corrupted => SetupWizardGamePathStatus.CorruptedInstallation,
+            _ => SetupWizardGamePathStatus.Inaccessible
+        };
 
-            // 全新安装要创建目录链、修复损坏安装要重写状态文件——两者都需要写权限。
-            // 在选择阶段就探测（Program Files 等受保护位置此处即被拦下），已有效的
-            // 安装只读即可运行，不做探测以免误伤非提权会话。探测是真实文件创建，
-            // 移出 UI 线程避免慢速介质上阻塞输入。
-            if (status is SetupWizardGamePathStatus.AvailableForInstallation
-                or SetupWizardGamePathStatus.CorruptedInstallation)
-            {
-                var writable = await Task.Run(
-                    () => DirectoryWriteProbe.CanCreate(normalizedPath),
-                    cancellationToken);
-                if (!writable)
-                {
-                    status = SetupWizardGamePathStatus.NotWritable;
-                }
-            }
-
-            SetGamePathStatusIfCurrent(status, version, cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        // 只有新装或修复需要写入。有效安装允许只读，写探测涉及真实文件创建，移出 UI 线程。
+        if (status is SetupWizardGamePathStatus.AvailableForInstallation or SetupWizardGamePathStatus.CorruptedInstallation
+            && !await Task.Run(() => DirectoryWriteProbe.CanCreate(normalizedPath), cancellationToken))
         {
-        }
-        catch (Exception ex)
-        {
-            _ = diagnostics.WarningAsync("SetupWizardGamePathRead", ex.Message, CancellationToken.None);
-            SetGamePathStatusIfCurrent(
-                SetupWizardGamePathStatus.Inaccessible,
-                version,
-                cancellationToken);
-        }
-    }
-
-    private void SetGamePathStatusIfCurrent(
-        SetupWizardGamePathStatus status,
-        int version,
-        CancellationToken cancellationToken)
-    {
-        if (version != gamePathStatusVersion
-            || cancellationToken.IsCancellationRequested)
-        {
-            return;
+            return SetupWizardGamePathStatus.NotWritable;
         }
 
-        GamePathStatus = status;
+        return status;
     }
 
     private LauncherSettings BuildSettings()
@@ -615,7 +545,7 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
     private void RefreshSummaryDisplayNames()
     {
         LanguageDisplayName = ResolveLanguageDisplayName();
-        DownloadSourceDisplayName = ResolveDownloadSourceDisplayName();
+        DownloadSourceDisplayName = localizer.T(GameSettingLabels.DownloadSource(PatchUrlGroup));
         ProxyDisplayName = ResolveProxyDisplayName();
         OnPropertyChanged(nameof(LanguageDisplayName));
         OnPropertyChanged(nameof(DownloadSourceDisplayName));
@@ -644,14 +574,14 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
         [
             new SetupWizardDownloadSourceItem(
                 PatchUrlGroups.Cafe,
-                localizer.T(LocalizationKeys.DownloadSourceCafe),
+                localizer.T(GameSettingLabels.DownloadSource(PatchUrlGroups.Cafe)),
                 isCafeRecommended,
                 isCafeRecommended
                     ? localizer.T(LocalizationKeys.SetupWizardDownloadSourceCafeRecommendationReason)
                     : string.Empty),
             new SetupWizardDownloadSourceItem(
                 PatchUrlGroups.Official,
-                localizer.T(LocalizationKeys.DownloadSourceOfficial),
+                localizer.T(GameSettingLabels.DownloadSource(PatchUrlGroups.Official)),
                 false,
                 string.Empty)
         ];
@@ -691,12 +621,6 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
             .FirstOrDefault(option => option.Code == Language)?.DisplayName
         ?? localizer.T(LocalizationKeys.LanguageAuto);
 
-    private string ResolveDownloadSourceDisplayName() => PatchUrlGroup switch
-    {
-        PatchUrlGroups.Cafe => localizer.T(LocalizationKeys.DownloadSourceCafe),
-        _ => localizer.T(LocalizationKeys.DownloadSourceOfficial)
-    };
-
     private string ResolveProxyDisplayName() => ProxyMode switch
     {
         ProxyModes.Direct => localizer.T(LocalizationKeys.ProxyDirect),
@@ -713,7 +637,6 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
         }
 
         isDisposed = true;
-        gamePathStatusDebounce.Cancel();
-        CancelPendingGamePathStatusRefresh();
+        gamePathRefresh.Cancel();
     }
 }

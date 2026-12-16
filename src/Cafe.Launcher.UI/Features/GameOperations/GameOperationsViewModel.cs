@@ -632,9 +632,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             GameOperationStage.DiskCheck => localizer.F(
                 LocalizationKeys.DiskSpaceCheck,
                 FileSizeFormatter.Format(progress.RequiredDiskBytes),
-                progress.AvailableDiskBytes.HasValue
-                    ? FileSizeFormatter.Format(progress.AvailableDiskBytes.Value)
-                    : "--"),
+                InstallationDiskSpace.FormatAvailable(progress.AvailableDiskBytes)),
             GameOperationStage.VerificationRetry => localizer.F(
                 LocalizationKeys.VerificationRetry,
                 progress.FailedFileCount,

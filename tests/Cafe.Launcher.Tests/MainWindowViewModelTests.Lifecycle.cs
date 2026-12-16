@@ -108,7 +108,7 @@ public partial class MainWindowViewModelTests
         await vm.InitializeAsync();
 
         Assert.Equal("BlueArchive.exe", vm.Shell.ExecutableNameText);
-        Assert.Equal(vm.Settings.Options.ResolveLaunchCheckDisplayName(snapshot.Settings.LaunchCheckMode), vm.Shell.LaunchCheckValueText);
+        Assert.Equal(vm.Shell.I18n[LocalizationKeys.StatusLaunchCheckLocal], vm.Shell.LaunchCheckValueText);
         Assert.DoesNotContain("Executable", vm.Shell.ExecutableNameText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("启动程序", vm.Shell.ExecutableNameText, StringComparison.Ordinal);
         Assert.DoesNotContain("実行ファイル", vm.Shell.ExecutableNameText, StringComparison.Ordinal);

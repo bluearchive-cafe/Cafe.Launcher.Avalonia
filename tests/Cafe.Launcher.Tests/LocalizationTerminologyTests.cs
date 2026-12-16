@@ -230,7 +230,7 @@ public sealed class LocalizationTerminologyTests
     {
         var localizer = new LocalizationService();
         localizer.SetLanguage(LauncherLanguages.SimplifiedChinese);
-        var settingsOptions = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
+        var settingsOptions = new SettingsOptionsViewModel(localizer);
         var setupWizard = new SetupWizardViewModel(
             localizer,
             new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),

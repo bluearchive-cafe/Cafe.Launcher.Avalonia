@@ -250,6 +250,31 @@ public sealed class SettingsEditorTests
     }
 
     [Fact]
+    public void GameRuntime_WhenReplaced_TracksOnlyTheCurrentInstance()
+    {
+        var editor = CreateEditor();
+        var previous = editor.Current.GameRuntime;
+        editor.Current.GameRuntime = previous.DeepClone();
+        Assert.False(editor.IsDirty);
+        var changes = new List<string?>();
+        editor.CurrentPropertyChanged += (_, change) => changes.Add(change.PropertyName);
+
+        previous.RunnerPath = "/old";
+        Assert.Empty(changes);
+        editor.Current.GameRuntime.RunnerPath = "/new";
+        Assert.True(editor.IsDirty);
+        Assert.Equal([nameof(GameRuntimeSettings.RunnerPath)], changes);
+
+        var discarded = editor.Current.GameRuntime;
+        editor.Discard();
+        discarded.RunnerPath = "/discarded";
+        Assert.Single(changes);
+        Assert.False(editor.IsDirty);
+        editor.Current.GameRuntime.EnableMangoHud = true;
+        Assert.True(editor.IsDirty);
+    }
+
+    [Fact]
     public void GameRuntimePropertyChange_WhenNestedValueChanges_RaisesCurrentPropertyChanged()
     {
         var editor = CreateEditor();

@@ -36,7 +36,6 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
     private ResourcePanelOperationKind operationKind;
     private Func<Task>? pendingDiscardAction;
     private string patchUrlGroup = PatchUrlGroups.Official;
-    private bool isLoadingSource;
     private bool isSettingUidSource;
     private string? lastLoadedUid;
     private IReadOnlyList<bool> savedResourceBaseline = [false, false, false];
@@ -309,9 +308,6 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
         {
             await resourcePanelService.SaveUidSourceAsync(source, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            isSettingUidSource = true;
-            SelectedResourcePanelUidSource = source;
-            isSettingUidSource = false;
             await LoadResourcePanelCoreAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -358,10 +354,8 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
         try
         {
             await resourcePanelService.SaveManualUidAsync(uid, cancellationToken);
-            await resourcePanelService.SaveUidSourceAsync(ResourcePanelUidSources.Custom, cancellationToken);
-            isSettingUidSource = true;
-            SelectedResourcePanelUidSource = ResourcePanelUidSources.Custom;
-            isSettingUidSource = false;
+            cancellationToken.ThrowIfCancellationRequested();
+            ApplyUidSource(ResourcePanelUidSources.Custom);
             ResourcePanelUid = uid;
             ResourcePanelUidText = localizer.F(LocalizationKeys.ResourcePanelCurrentUid, uid);
             IsResourcePanelUidMissing = false;
@@ -404,6 +398,7 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
                 ResourcePanelItems[1].IsEnabled,
                 ResourcePanelItems[2].IsEnabled,
                 cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             SetResourcePanelMessage(localizer.T(LocalizationKeys.ResourcePanelSaved));
             CaptureSavedResourceBaseline();
             RefreshSaveEnabled();
@@ -444,13 +439,24 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
     partial void OnSelectedResourcePanelUidSourceChanged(string? oldValue, string newValue)
     {
         OnPropertyChanged(nameof(IsResourcePanelUidSourceCustom));
-        if (!isLoadingSource && !isSettingUidSource)
+        if (!isSettingUidSource)
         {
             // Keep the applied source selected until discard and persistence succeed.
-            isSettingUidSource = true;
-            SelectedResourcePanelUidSource = oldValue ?? ResourcePanelUidSources.Auto;
-            isSettingUidSource = false;
+            ApplyUidSource(oldValue ?? ResourcePanelUidSources.Auto);
             SetUidSourceCommand.Execute(newValue);
+        }
+    }
+
+    private void ApplyUidSource(string source)
+    {
+        isSettingUidSource = true;
+        try
+        {
+            SelectedResourcePanelUidSource = source;
+        }
+        finally
+        {
+            isSettingUidSource = false;
         }
     }
 
@@ -537,19 +543,9 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
         MarkItemsLoading(preserveVersions: true);
         try
         {
-            try
-            {
-                isLoadingSource = true;
-                var uidSource = await resourcePanelService.GetUidSourceAsync(cancellationToken);
-                SelectedResourcePanelUidSource = uidSource;
-            }
-            finally
-            {
-                isLoadingSource = false;
-            }
-
-            var uid = await resourcePanelService.ResolveUidWithSourceAsync(
-                SelectedResourcePanelUidSource, cancellationToken);
+            var (source, uid) = await resourcePanelService.ResolveUidAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            ApplyUidSource(source);
             ResourcePanelUid = uid;
             ResourcePanelUidText = string.IsNullOrWhiteSpace(uid)
                 ? ""
@@ -615,13 +611,14 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
         MarkItemsLoading(preserveVersions);
         SetResourcePanelMessage(localizer.T(LocalizationKeys.ResourcePanelLoading));
         var result = await resourcePanelService.LoadDataAsync(uid, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         lastLoadedUid = uid;
         ApplyResult(result);
         CaptureSavedResourceBaseline();
         SetResourcePanelMessage(localizer.T(LocalizationKeys.StatusNetworkLoaded));
     }
 
-    private void ApplyResult(ResourcePanelLoadResult result)
+    private void ApplyResult(IReadOnlyList<ResourcePanelItemData> result)
     {
         // 装载结果与条目表按位对齐（D11）：不再按 code 各自查找。
         for (var i = 0; i < ResourcePanelItems.Count; i++)

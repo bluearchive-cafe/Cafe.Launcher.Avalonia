@@ -1,5 +1,4 @@
 using System;
-using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Models;
@@ -38,8 +37,7 @@ internal sealed class GameDownloadResultFormatter(LocalizationService localizer)
             RunningGameGate.FormatFailure(blocked.Block, localizer, LocalizationKeys.GameExecutableRunning),
         GameDownloadResult.InsufficientDiskSpace disk => GameOperationOutcomes.Failed(
             disk.Check is { } check
-                ? localizer.F(LocalizationKeys.DiskSpaceInsufficientDetail, FileSizeFormatter.Format(check.RequiredBytes),
-                    check.AvailableBytes is long available ? FileSizeFormatter.Format(available) : "--")
+                ? InstallationDiskSpace.FormatShortage(localizer, check)
                 : localizer.T(LocalizationKeys.DiskSpaceInsufficient),
             GameOperationErrorCode.InsufficientDiskSpace, disk.AffectedFileCount),
         GameDownloadResult.AccessDenied denied => GameOperationOutcomes.Failed(

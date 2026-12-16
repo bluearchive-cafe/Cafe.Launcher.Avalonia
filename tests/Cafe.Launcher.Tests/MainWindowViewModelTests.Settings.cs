@@ -455,7 +455,7 @@ public partial class MainWindowViewModelTests
             new LocalDiagnostics());
         using var testLogger = new UnifiedLogger(tempDir);
         var updateService = new LauncherUpdateService(LauncherProfiles.Cafe, new StubRemoteHttpTransport());
-        var options = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
+        var options = new SettingsOptionsViewModel(localizer);
         var filePicker = new StubFilePickerService();
         using var gameRuntime = new SettingsGameRuntimeViewModel(
             saved.Editor, options, localizer,
@@ -530,6 +530,7 @@ public partial class MainWindowViewModelTests
         vm.WindowChrome.ToggleSettingsCommand.Execute(null);
         Assert.True(vm.WindowChrome.IsSettingsVisible);
         Assert.Equal("#FFD82038", Assert.Single(vm.Settings.Appearance.ThemeColorPaletteItems).ColorHex);
+        Assert.Equal("#FF2050D8", Assert.Single(vm.Settings.Editor.Current.ThemeColorPalette));
         Assert.False(vm.Settings.IsSettingsDirty);
     }
 

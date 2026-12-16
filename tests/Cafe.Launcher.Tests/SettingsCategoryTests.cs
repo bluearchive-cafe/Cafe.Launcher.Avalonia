@@ -89,7 +89,7 @@ public sealed class SettingsCategoryTests
     {
         var localizer = new LocalizationService();
         localizer.SetLanguage(LauncherLanguages.English);
-        var options = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
+        var options = new SettingsOptionsViewModel(localizer);
 
         options.RefreshDisplayNames();
 
@@ -151,7 +151,7 @@ public sealed class SettingsCategoryTests
     {
         var localizer = new LocalizationService();
         localizer.SetLanguage(LauncherLanguages.English);
-        var options = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
+        var options = new SettingsOptionsViewModel(localizer);
         var collection = options.SettingsCategories;
         options.RefreshDisplayNames();
         var englishItems = collection.ToArray();

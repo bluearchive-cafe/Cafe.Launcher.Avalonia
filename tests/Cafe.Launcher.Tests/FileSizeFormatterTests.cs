@@ -80,4 +80,27 @@ public sealed class FileSizeFormatterTests
     {
         Assert.Equal(expected, FileSizeFormatter.ParseSize(value));
     }
+
+    [Theory]
+    [InlineData("10GB", 10L * 1024 * 1024 * 1024)]
+    [InlineData("10 GB", 10L * 1024 * 1024 * 1024)]
+    [InlineData("1.5GB", 1610612736L)]
+    [InlineData("1024", 1024L)]
+    public void TryParseHumanReadable_WhenGivenValidString_ReturnsBytes(string value, long expected)
+    {
+        Assert.True(FileSizeFormatter.TryParseHumanReadable(value, out var parsed));
+        Assert.Equal(expected, parsed);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("garbage")]
+    [InlineData("10 GB trailing")]
+    [InlineData("9223372036854775808")]
+    [InlineData("999999999999999999999GB")]
+    public void TryParseHumanReadable_WhenGivenInvalidString_ReturnsFalse(string value)
+    {
+        Assert.False(FileSizeFormatter.TryParseHumanReadable(value, out var parsed));
+        Assert.Equal(0, parsed);
+    }
 }

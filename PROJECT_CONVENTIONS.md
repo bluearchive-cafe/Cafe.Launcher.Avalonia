@@ -50,6 +50,8 @@
 
 - **功能垂直组织**：`Features/` 分为 Shell、GameOperations、Settings、SetupWizard、Diagnostics、ResourcePanel；功能 ViewModel 就近放置，根 `ViewModels/` 只放窗口级、跨功能及模态契约。非 Shell 功能通过共享 `Services/` 的窄接口协作，不引用彼此的具体类型；Shell 作为聚合者是既定例外。
 - **窗口级契约例外**（2026-11-11 裁决，原 AUD-ARCH-018）：上一条禁令只约束 `Features/` 之间的平级具体类型。根 `ViewModels/` 的窗口级契约（Shell 的忙碌状态、磁盘空间门禁等，Dialogs 的确认对话框等）本就是跨功能共享表面，功能可以直接消费——GameOperations、Settings、Diagnostics 均如此接线。新增窗口级契约必须放入根 `ViewModels/`，不得把某功能的私有具体类型升格为共享依赖；功能之间的协作仍走 `Services/` 窄接口。
+- 主窗口从启动器快照读取游戏状态，安装空间摘要和阻止原因共用 `InstallationDiskSpace` 的一次查询结果。`SettingsOptionsViewModel` 只维护设置选项及其本地化显示名。
+- 外观预览由设置页将字段变化映射为 `AppearancePreview`，Shell 执行主题应用、背景显示更新和壁纸重载。`SettingsAppearanceViewModel` 负责色板预览、等待取色和提交色板与选中索引。
 
 ## 3. 代码风格
 
@@ -199,6 +201,7 @@
 ### 9.3 写入所有权
 
 - 写入所有权与草稿同步语义见 [CONTEXT.md「已保存设置」](CONTEXT.md#设置与操作)。读取经 `LauncherSettingsService`，写入方由 `AddLauncherCore` 登记；调用方使用 `UpdateAsync`/`ReplaceAsync` 描述变更。`SettingsWriteOwnershipTests` 守护调用方唯一性与持有者声明表。
+- `SettingsEditor` 只监听当前草稿及其运行配置。载入或放弃草稿、单独替换 `GameRuntime` 时，先解绑旧实例，再监听新实例，确保保存按钮和运行器探测只响应当前配置。
 
 ## 10. 网络与异步
 

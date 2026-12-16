@@ -49,7 +49,7 @@ public sealed class GameRuntimeSettingsUiTests
         editor.ApplySnapshot(JsonSerializer.Deserialize<LauncherSettings>(json)!);
         Assert.Equal((true, true, false), (editor.Current.GameRuntime.EnableMangoHud, editor.GetSavedSnapshot().GameRuntime.EnableMangoHud, editor.IsDirty));
 
-        var codes = new SettingsOptionsViewModel(new LocalizationService(), new DiskSpaceService()).GameRuntimeRunner.Select(o => o.Code).ToList();
+        var codes = new SettingsOptionsViewModel(new LocalizationService()).GameRuntimeRunner.Select(o => o.Code).ToList();
         Assert.Equal([GameRuntimeRunners.Auto, GameRuntimeRunners.Umu, GameRuntimeRunners.Wine], codes);
         Assert.DoesNotContain(GameRuntimeRunners.Native, codes);
     }
@@ -90,7 +90,7 @@ public sealed class GameRuntimeSettingsUiTests
         await settings.GameRuntime.PendingStatusRefresh.WaitAsync(WaitTimeout);
         Assert.Contains("1.4.4", settings.GameRuntime.StatusSummary, StringComparison.Ordinal);
 
-        settings.RefreshOptionDisplayNames();
+        settings.RefreshLocalizedText();
         Assert.Contains("1.4.4", settings.GameRuntime.StatusSummary, StringComparison.Ordinal);
         Assert.Contains(localizer.T(LocalizationKeys.GameRuntimeStatusAvailable), settings.GameRuntime.StatusSummary, StringComparison.Ordinal);
     }
@@ -159,6 +159,27 @@ public sealed class GameRuntimeSettingsUiTests
     }
 
     [Fact]
+    public async Task GameRuntime_WhenDraftRuntimeIsReplaced_RefreshesSelectionAndProbesNewRunner()
+    {
+        var runtime = new StubGameRuntime([]);
+        using var settings = CreateSettings(runtime);
+        var changes = new List<string?>();
+        settings.GameRuntime.PropertyChanged += (_, change) => changes.Add(change.PropertyName);
+        settings.Editor.Current.GameRuntime = new GameRuntimeSettings
+        {
+            Runner = GameRuntimeRunners.Wine,
+            RunnerPath = "/custom/wine",
+            ProtonPath = "/tools/Proton"
+        };
+        await settings.GameRuntime.PendingStatusRefresh.WaitAsync(WaitTimeout);
+
+        Assert.Contains(nameof(SettingsGameRuntimeViewModel.IsRunnerPathEnabled), changes);
+        Assert.Contains(nameof(SettingsGameRuntimeViewModel.SelectedBuild), changes);
+        Assert.True(settings.GameRuntime.IsRunnerPathEnabled);
+        Assert.Equal("/custom/wine", runtime.LastConfiguration?.RunnerPath);
+    }
+
+    [Fact]
     public void SelectedProtonBuild_MatchesPathIgnoringTrailingSeparator()
     {
         using var settings = CreateSettings();
@@ -220,7 +241,7 @@ public sealed class GameRuntimeSettingsUiTests
         await settings.GameRuntime.PendingStatusRefresh.WaitAsync(WaitTimeout);
         var failedText = localizer.T(LocalizationKeys.GameRuntimeStatusFailed);
         Assert.Equal(failedText, settings.GameRuntime.StatusSummary);
-        settings.RefreshOptionDisplayNames();
+        settings.RefreshLocalizedText();
         Assert.Equal(failedText, settings.GameRuntime.StatusSummary);
 
         runtime.Respond = null;
@@ -236,7 +257,7 @@ public sealed class GameRuntimeSettingsUiTests
     {
         localizer ??= new LocalizationService();
         var editor = new SettingsEditor();
-        var options = new SettingsOptionsViewModel(localizer, new DiskSpaceService());
+        var options = new SettingsOptionsViewModel(localizer);
         var filePicker = picker ?? new StubFilePickerService();
         return new(null!, localizer, null!, null!, null!, null!, null!, null!,
             options,

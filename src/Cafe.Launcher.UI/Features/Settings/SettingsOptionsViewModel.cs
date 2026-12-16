@@ -2,29 +2,15 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Core.Services;
-using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.UI.Features.Settings;
 
-internal sealed class SettingsOptionsViewModel
+/// <summary>设置页的选项集合与随语言变化的显示名。</summary>
+internal sealed class SettingsOptionsViewModel(LocalizationService localizer)
 {
-    private readonly LocalizationService localizer;
-    private readonly IDiskSpaceService diskSpaceService;
-
-    public SettingsOptionsViewModel(
-        LocalizationService localizer,
-        IDiskSpaceService diskSpaceService)
-    {
-        this.localizer = localizer;
-        this.diskSpaceService = diskSpaceService;
-        Language = LocalizationService.GetLanguageOptions(localizer);
-    }
-
     public ObservableCollection<ThemeColorOption> ThemeColor { get; } =
     [
         new() { Code = ThemeColorModes.Default, DisplayNameKey = LocalizationKeys.ThemeColorDefault },
@@ -96,7 +82,7 @@ internal sealed class SettingsOptionsViewModel
         new() { Code = AfterLaunchBehaviors.Exit, DisplayNameKey = LocalizationKeys.ExitLauncher }
     ];
 
-    public IReadOnlyList<LanguageOption> Language { get; }
+    public IReadOnlyList<LanguageOption> Language { get; } = LocalizationService.GetLanguageOptions(localizer);
 
     public ObservableCollection<SettingOption> LogLevel { get; } =
     [
@@ -159,59 +145,5 @@ internal sealed class SettingsOptionsViewModel
                 }
             }
         }
-    }
-
-    public string ResolveLaunchCheckDisplayName(string launchCheckMode) =>
-        launchCheckMode switch
-        {
-            LaunchCheckModes.RemoteManifest => localizer.T(LocalizationKeys.StatusLaunchCheckRemote),
-            LaunchCheckModes.None => localizer.T(LocalizationKeys.StatusLaunchCheckNone),
-            _ => localizer.T(LocalizationKeys.StatusLaunchCheckLocal)
-        };
-
-    public string ResolveDownloadSourceDisplayName(string patchUrlGroup) =>
-        patchUrlGroup switch
-        {
-            PatchUrlGroups.Cafe => localizer.T(LocalizationKeys.DownloadSourceCafe),
-            _ => localizer.T(LocalizationKeys.DownloadSourceOfficial)
-        };
-
-    public DiskSpaceCheckResult ResolveDiskSpaceCheck(string gamePath, string? requiredSize)
-    {
-        var requiredBytes = diskSpaceService.ResolveRequiredBytes(true, 0L, requiredSize);
-        return diskSpaceService.Check(gamePath, requiredBytes);
-    }
-
-    public string ResolveDiskSpaceText(string? requiredSize, DiskSpaceCheckResult check)
-    {
-        var requiredDisplay = string.IsNullOrWhiteSpace(requiredSize)
-            ? "--"
-            : requiredSize.Replace(" ", "", System.StringComparison.Ordinal);
-        var availableDisplay = check.AvailableBytes.HasValue
-            ? FileSizeFormatter.Format(check.AvailableBytes.Value)
-            : "--";
-        var baseText = localizer.F(LocalizationKeys.DiskSpace, requiredDisplay, availableDisplay);
-
-        // Only append a conclusion when both required and available are known.
-        if (!check.IsAvailableKnown
-            || string.IsNullOrWhiteSpace(requiredSize)
-            || !FileSizeFormatter.TryParseHumanReadable(requiredSize, out _))
-        {
-            return baseText;
-        }
-
-        if (check.HasEnoughSpace)
-        {
-            return baseText + " " + localizer.T(LocalizationKeys.DiskSpaceOkSuffix);
-        }
-
-        var difference = check.RequiredBytes - check.AvailableBytes!.Value;
-        return baseText + " " + localizer.F(LocalizationKeys.DiskSpaceShortSuffix, FileSizeFormatter.Format(difference));
-    }
-
-    public string ResolveDiskSpaceText(string gamePath, string? requiredSize)
-    {
-        var check = ResolveDiskSpaceCheck(gamePath, requiredSize);
-        return ResolveDiskSpaceText(requiredSize, check);
     }
 }

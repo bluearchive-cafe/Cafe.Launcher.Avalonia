@@ -20,6 +20,7 @@ public sealed partial class TestSourceWaitContractTests
         "PendingAppearancePreview",
         "PendingCountdownTask",
         "PendingFilterTask",
+        "PendingGamePathStatus",
         "PendingStatusRefresh",
         "PendingRangeProbeTask",
         "PendingStartupUpdateCheck",

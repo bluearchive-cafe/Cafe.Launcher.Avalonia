@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Threading;
-using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Models;
@@ -21,6 +20,7 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObs
 {
     private LauncherSettings current;
     private LauncherSettings snapshot;
+    private GameRuntimeSettings? observedRuntime;
     private bool isDirty;
 
     /// <summary>
@@ -33,7 +33,8 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObs
         var defaults = LauncherSettings.CreateDefaults(buildIdentity);
         current = defaults;
         snapshot = defaults.DeepClone();
-        AttachCurrentListeners();
+        current.PropertyChanged += OnCurrentPropertyChanged;
+        ObserveRuntime(current.GameRuntime);
     }
 
     public LauncherSettings Current => current;
@@ -44,6 +45,9 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObs
     /// on <see cref="Current"/> changes; the settings page's save button tracks nothing else.
     /// </summary>
     public bool IsDirty => isDirty;
+
+    /// <summary>维护操作只需比较路径，无需为读取单个值复制完整快照。</summary>
+    public bool HasGamePathChanges => !string.Equals(current.GamePath, snapshot.GamePath, StringComparison.Ordinal);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -73,13 +77,8 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObs
 
     public void ApplySnapshot(LauncherSettings settings)
     {
-        DetachCurrentListeners();
-        current = settings.DeepClone();
-        AttachCurrentListeners();
         snapshot = settings.DeepClone();
-        isDirty = false;
-        OnPropertyChanged(nameof(Current));
-        OnPropertyChanged(nameof(IsDirty));
+        ResetDraft();
     }
 
     public void Commit(Action<LauncherSettings> apply)
@@ -109,32 +108,37 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObs
 
     public void Discard()
     {
-        if (!isDirty)
+        if (isDirty)
         {
-            return;
+            ResetDraft();
         }
+    }
 
-        DetachCurrentListeners();
+    private void ResetDraft()
+    {
+        current.PropertyChanged -= OnCurrentPropertyChanged;
         current = snapshot.DeepClone();
-        AttachCurrentListeners();
+        current.PropertyChanged += OnCurrentPropertyChanged;
+        ObserveRuntime(current.GameRuntime);
         isDirty = false;
         OnPropertyChanged(nameof(Current));
         OnPropertyChanged(nameof(IsDirty));
     }
 
-    // GameRuntime is a nested ObservableObject: edits like Current.GameRuntime.RunnerPath
-    // never fire on LauncherSettings itself, so the editor must listen on the child too
-    // or those changes would neither mark the session dirty nor notify CurrentPropertyChanged.
-    private void AttachCurrentListeners()
+    // 运行配置既能随草稿一起切换，也能在同一份草稿内整体替换。
+    // 收到属性通知时旧引用已无法从 Current 取到，必须从实际订阅的实例解绑。
+    private void ObserveRuntime(GameRuntimeSettings? runtime)
     {
-        current.PropertyChanged += OnCurrentPropertyChanged;
-        current.GameRuntime.PropertyChanged += OnCurrentPropertyChanged;
-    }
+        if (observedRuntime is not null)
+        {
+            observedRuntime.PropertyChanged -= OnCurrentPropertyChanged;
+        }
 
-    private void DetachCurrentListeners()
-    {
-        current.PropertyChanged -= OnCurrentPropertyChanged;
-        current.GameRuntime.PropertyChanged -= OnCurrentPropertyChanged;
+        observedRuntime = runtime;
+        if (observedRuntime is not null)
+        {
+            observedRuntime.PropertyChanged += OnCurrentPropertyChanged;
+        }
     }
 
     private void OnPropertyChanged(string propertyName)
@@ -144,6 +148,11 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObs
 
     private void OnCurrentPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(LauncherSettings.GameRuntime))
+        {
+            ObserveRuntime(current.GameRuntime);
+        }
+
         CurrentPropertyChanged?.Invoke(this, e);
         var newIsDirty = !current.HasSameSettingsState(snapshot);
         if (isDirty != newIsDirty)

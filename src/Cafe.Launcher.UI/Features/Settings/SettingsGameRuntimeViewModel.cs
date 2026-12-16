@@ -176,17 +176,18 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
 
     private void OnCurrentSettingChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(GameRuntimeSettings.Runner))
+        var replaced = e.PropertyName == nameof(LauncherSettings.GameRuntime);
+        if (replaced || e.PropertyName == nameof(GameRuntimeSettings.Runner))
         {
             OnPropertyChanged(nameof(IsRunnerPathEnabled));
         }
 
-        if (e.PropertyName is nameof(GameRuntimeSettings.Runner) or nameof(GameRuntimeSettings.RunnerPath))
+        if (replaced || e.PropertyName is nameof(GameRuntimeSettings.Runner) or nameof(GameRuntimeSettings.RunnerPath))
         {
             QueueStatusRefresh(TimeSpan.FromMilliseconds(StatusRefreshDebounceMilliseconds));
         }
 
-        if (e.PropertyName == nameof(GameRuntimeSettings.ProtonPath))
+        if (replaced || e.PropertyName == nameof(GameRuntimeSettings.ProtonPath))
         {
             OnPropertyChanged(nameof(SelectedBuild));
         }
@@ -231,7 +232,7 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
         {
             try
             {
-                var runtimeConfiguration = GameRuntimeConfiguration.FromSettings(editor.GetSnapshot().GameRuntime);
+                var runtimeConfiguration = GameRuntimeConfiguration.FromSettings(editor.Current.GameRuntime);
                 var entries = await gameRuntime
                     .GetStatusesAsync(runtimeConfiguration, cancellationToken)
                     .ConfigureAwait(true);

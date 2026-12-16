@@ -272,7 +272,7 @@ internal sealed class ShellLifecycle : IDisposable
         }
         catch (Exception exception)
         {
-            shell.SetRefreshError(exception, settings);
+            shell.SetRefreshError(settings.Editor.GetSavedSnapshot().PatchUrlGroup);
             operations.SetIdlePanels(currentSnapshot);
             await errorHandling.HandleErrorAsync("Launcher core refresh failed.", exception,
                 new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.LauncherCoreRefreshFailed, exception.Message) });
@@ -372,34 +372,20 @@ internal sealed class ShellLifecycle : IDisposable
 
     private async Task PreviewAppearanceAsync(
         LauncherSettings previewSettings,
-        string? propertyName,
+        AppearancePreview preview,
         CancellationToken cancellationToken)
     {
-        // ThemeColorMode / ThemeColorVariant / NeutralColorStrategy / SelectedThemeColorPaletteIndex /
-        // ThemeColorExtractionAlgorithm 已在 SettingsAppearanceViewModel 中就地落色或触发异步取色，
-        // 此处仅在整体回滚 (propertyName == null) 或由预览链路负责落色的属性变化时应用主题。
-        if (propertyName is null
-            or nameof(LauncherSettings.ThemeMode)
-            or nameof(LauncherSettings.CustomThemeColor))
+        if (preview.ApplyTheme)
         {
             settings.Appearance.ApplyFrom(previewSettings);
         }
 
-        if (propertyName is null
-            or nameof(LauncherSettings.BackgroundSource)
-            or nameof(LauncherSettings.CustomBackgroundPath)
-            or nameof(LauncherSettings.BackgroundFit)
-            or nameof(LauncherSettings.BackgroundFillColor)
-            or nameof(LauncherSettings.BackgroundVideoVolume)
-            or nameof(LauncherSettings.BackgroundVideoMuted))
+        if (preview.ApplyBackground)
         {
             background.ApplyBackgroundPresentation(previewSettings);
         }
 
-        if (!background.IsCurrentBackgroundSelection(previewSettings)
-            || propertyName is null
-            or nameof(LauncherSettings.BackgroundSource)
-            or nameof(LauncherSettings.CustomBackgroundPath))
+        if (preview.ReloadBackground || !background.IsCurrentBackgroundSelection(previewSettings))
         {
             await background.UpdateBackgroundImageAsync(
                 previewSettings,
@@ -499,7 +485,7 @@ internal sealed class ShellLifecycle : IDisposable
             }
         }
 
-        shell.ApplySnapshot(snapshot, settings);
+        shell.ApplySnapshot(snapshot);
         operations.ApplySnapshot(snapshot);
         remoteContent.Apply(snapshot.Remote, snapshot.Settings, refreshCoordinator.LifetimeToken);
         remoteContent.SetLoadError(snapshot.RuntimeState == LauncherRuntimeState.RemoteUnavailable);

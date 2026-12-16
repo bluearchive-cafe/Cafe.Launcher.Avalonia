@@ -75,64 +75,28 @@ internal sealed partial class ResourcePanelUidService
 
     public string CookieLibraryPath => cookieLibraryPath;
 
-    public async Task<string> GetUidSourceAsync(CancellationToken cancellationToken = default)
+    internal Task SaveUidSourceAsync(string uidSource, CancellationToken cancellationToken = default) =>
+        savedSettingsWriter.UpdateAsync(settings => settings.ResourcePanelUidSource = uidSource, cancellationToken);
+
+    // 来源和实际 UID 必须来自同一份已保存设置。自动回退不改变用户选定的来源。
+    public async Task<(string Source, string Uid)> ResolveUidAsync(CancellationToken cancellationToken = default)
     {
         var settings = await settingsService.ReadAsync(cancellationToken).ConfigureAwait(false);
-        return settings.ResourcePanelUidSource;
-    }
-
-    /// <summary>
-    /// 写 UID 来源。走唯一写入方而非直接落盘：这个字段与设置草稿同属一份已保存设置，
-    /// 落盘而不回写编辑器，用户在设置页的下一次保存就会把它写回旧值。
-    /// </summary>
-    internal async Task SaveUidSourceAsync(string uidSource, CancellationToken cancellationToken = default)
-    {
-        await savedSettingsWriter.UpdateAsync(
-            settings => settings.ResourcePanelUidSource = uidSource,
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    public async Task<string> ResolveUidAsync(CancellationToken cancellationToken = default)
-    {
-        var settings = await settingsService.ReadAsync(cancellationToken).ConfigureAwait(false);
-        return ResolveUidCore(settings, settings.ResourcePanelUidSource);
-    }
-
-    public async Task<string> ResolveUidWithSourceAsync(
-        string uidSource,
-        CancellationToken cancellationToken = default)
-    {
-        var settings = await settingsService.ReadAsync(cancellationToken).ConfigureAwait(false);
-        return ResolveUidCore(settings, uidSource);
-    }
-
-    private string ResolveUidCore(LauncherSettings settings, string uidSource)
-    {
-        if (uidSource == ResourcePanelUidSources.Custom)
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = settings.ResourcePanelUidSource;
+        var manualUid = settings.ResourcePanelUid.Trim();
+        if (source == ResourcePanelUidSources.Custom && IsValidUid(manualUid))
         {
-            var customUid = settings.ResourcePanelUid.Trim();
-            if (IsValidUid(customUid))
-            {
-                return customUid;
-            }
-
-            // Fallback: custom UID invalid, revert to auto-detection
-            return ResolveAutoUidCore(settings);
+            return (source, manualUid);
         }
 
-        return ResolveAutoUidCore(settings);
-    }
-
-    private string ResolveAutoUidCore(LauncherSettings settings)
-    {
         var cookieUid = TryReadCookieUid(settings);
         if (IsValidUid(cookieUid))
         {
-            return cookieUid;
+            return (source, cookieUid);
         }
 
-        var settingsUid = settings.ResourcePanelUid.Trim();
-        return IsValidUid(settingsUid) ? settingsUid : "";
+        return (source, IsValidUid(manualUid) ? manualUid : "");
     }
 
     public async Task SaveManualUidAsync(string uid, CancellationToken cancellationToken = default)
@@ -144,7 +108,11 @@ internal sealed partial class ResourcePanelUidService
         }
 
         await savedSettingsWriter.UpdateAsync(
-            settings => settings.ResourcePanelUid = trimmed,
+            settings =>
+            {
+                settings.ResourcePanelUid = trimmed;
+                settings.ResourcePanelUidSource = ResourcePanelUidSources.Custom;
+            },
             cancellationToken).ConfigureAwait(false);
     }
 
