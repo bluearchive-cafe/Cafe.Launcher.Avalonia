@@ -1,13 +1,4 @@
-﻿using System.Net.Http;
-using System.Net;
-using System.Net.Http.Headers;
-using System.Text;
-using System.Text.Json;
-using Cafe.Launcher.UI.Helpers;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Testing;
-using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.Core.Services.Auth;
@@ -31,7 +22,7 @@ public sealed class LauncherApiClientTests
             }
             """;
         var transport = new StubRemoteHttpTransport(_ => responseJson);
-        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan, 
+        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan,
             transport,
             new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan),
             new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
@@ -78,7 +69,7 @@ public sealed class LauncherApiClientTests
     {
         var transport = new StubRemoteHttpTransport(
             _ => """{"code":503,"data":{"launcher_background_img":null},"message":"service under maintenance"}""");
-        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan, 
+        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan,
             transport,
             new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan),
             new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
@@ -96,7 +87,7 @@ public sealed class LauncherApiClientTests
         // 行为精炼：重试归传输层后，空 envelope 数据由客户端在首次请求后即以
         // InvalidOperationException 终结，不再进入客户端重试预算。
         var transport = new StubRemoteHttpTransport(_ => """{"code":200,"data":null}""");
-        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan, 
+        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan,
             transport,
             new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan),
             new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
@@ -111,7 +102,7 @@ public sealed class LauncherApiClientTests
     public async Task GetRemoteManifestAsync_WhenBodyIsEmpty_ReturnsEmptyManifestFallback()
     {
         var transport = new StubRemoteHttpTransport(_ => null);
-        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan, 
+        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan,
             transport,
             new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan),
             new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
@@ -120,73 +111,5 @@ public sealed class LauncherApiClientTests
 
         Assert.Null(manifest.Source);
         Assert.Empty(manifest.File);
-    }
-
-    [Fact]
-    public async Task DeserializeJsonAsync_WhenStreamedBodyExceedsLimit_ThrowsHttpRequestException()
-    {
-        using var response = new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StreamContent(new SyntheticReadStream(4096, (byte)'A', declaresLength: false))
-            {
-                Headers = { ContentType = new MediaTypeHeaderValue("application/json") }
-            }
-        };
-
-        var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
-            RemoteHttpTransport.DeserializeJsonAsync<LauncherApiEnvelope<BaseConfigResponse>>(
-                response,
-                new Uri("https://example.test/api"),
-                CoreJsonContext.Default.BaseConfigEnvelope,
-                maxBytes: 1024,
-                CancellationToken.None));
-
-        Assert.Contains("exceeds", ex.Message);
-        Assert.Contains("buffered: 4096", ex.Message);
-    }
-
-    [Fact]
-    public async Task DeserializeJsonAsync_WhenBodyIsNotJson_ReportsTheUrlWithoutItsQuery()
-    {
-        // 守卫（AUD-SEC-007）：诊断消息里的 URL 必须去掉查询串。资源面板把玩家 UID 放在查询
-        // 参数上且不发送任何鉴权头，而这条消息会写进恒被导出的 unified.log。
-        using var response = new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent("<html>captive portal</html>", Encoding.UTF8, "application/json")
-        };
-
-        var ex = await Assert.ThrowsAsync<JsonException>(() =>
-            RemoteHttpTransport.DeserializeJsonAsync<LauncherApiEnvelope<BaseConfigResponse>>(
-                response,
-                new Uri("https://example.test/config/get?uid=UID-SECRET-VALUE"),
-                CoreJsonContext.Default.BaseConfigEnvelope,
-                maxBytes: 1024 * 1024,
-                CancellationToken.None));
-
-        Assert.Contains("https://example.test/config/get", ex.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("UID-SECRET-VALUE", ex.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task DeserializeJsonAsync_WhenBodyExceedsLimit_ReportsTheUrlWithoutItsQuery()
-    {
-        using var response = new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StreamContent(new SyntheticReadStream(4096, (byte)'A', declaresLength: false))
-            {
-                Headers = { ContentType = new MediaTypeHeaderValue("application/json") }
-            }
-        };
-
-        var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
-            RemoteHttpTransport.DeserializeJsonAsync<LauncherApiEnvelope<BaseConfigResponse>>(
-                response,
-                new Uri("https://example.test/config/get?uid=UID-SECRET-VALUE"),
-                CoreJsonContext.Default.BaseConfigEnvelope,
-                maxBytes: 1024,
-                CancellationToken.None));
-
-        Assert.Contains("https://example.test/config/get", ex.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("UID-SECRET-VALUE", ex.Message, StringComparison.Ordinal);
     }
 }

@@ -413,6 +413,38 @@ public sealed class FileDownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadAsync_WhenResumedBodyExceedsRemainingBytes_DiscardsPartialAndRetriesFromZero()
+    {
+        await File.WriteAllBytesAsync(TempFilePath, DefaultBytes[..4]);
+        var expectedHash = await ComputeExpectedHashAsync(DefaultBytes);
+        var progress = new List<long>();
+        var attempts = 0;
+        using var transport = new StubDownloadTransport((_, _) =>
+        {
+            if (++attempts > 1)
+            {
+                return OkBytes(DefaultBytes);
+            }
+
+            // Content-Range 匹配，未声明 Content-Length，只有逐块计数能识别超限。
+            var content = new StreamContent(new SyntheticReadStream(DefaultBytes.Length, declaresLength: false));
+            content.Headers.ContentRange = new ContentRangeHeaderValue(4, DefaultBytes.Length - 1, DefaultBytes.Length);
+            return new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = content };
+        });
+        var control = CreateControl(transport,
+            progress: (count, _) => { progress.Add(count); return Task.CompletedTask; },
+            reset: _ => { progress.Add(0); return Task.CompletedTask; });
+
+        var outcome = await CreateService().DownloadAsync(
+            CreateRequest(TempFilePath, DefaultBytes.Length, expectedHash), control, CancellationToken.None);
+
+        Assert.Equal(DownloadOutcome.Transferred(expectedHash), outcome);
+        Assert.Equal([4, null], transport.RangeStarts);
+        Assert.Equal([0L, DefaultBytes.Length], progress);
+        Assert.Equal(DefaultBytes, await File.ReadAllBytesAsync(TempFilePath));
+    }
+
+    [Fact]
     public async Task DownloadAsync_WhenServerResponds416_DeletesTempFileResetsProgressAndRetriesFullDownload()
     {
         var targetPath = TempFilePath;

@@ -78,7 +78,7 @@ internal sealed class LauncherUpdateDownloader
         try
         {
             buffer = await RemoteBodyReader.ReadAllAsync(
-                (chunk, ct) => stream.ReadAsync(chunk.AsMemory(), ct).AsTask(),
+                stream.ReadAsync,
                 MaxTextAssetBytes,
                 body.DeclaredContentLength,
                 cancellationToken).ConfigureAwait(false);
@@ -90,7 +90,6 @@ internal sealed class LauncherUpdateDownloader
 
         using (buffer)
         {
-            buffer.Position = 0;
             using var reader = new StreamReader(
                 buffer,
                 Encoding.UTF8,

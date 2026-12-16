@@ -1,14 +1,12 @@
 using System;
 using System.Buffers;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
 
@@ -70,39 +68,28 @@ internal sealed class FileDownloadService : IFileDownloadService
 
     /// <inheritdoc />
     public long GetExistingDownloadedSize(string targetTempPath, long expectedSize) =>
-        StatExistingBytes(targetTempPath, expectedSize);
+        InspectTempFile(targetTempPath, expectedSize).ResumableBytes;
 
-    /// <summary>
-    /// The single implementation of the .tmp length semantics shared by the
-    /// resume decisions in <see cref="DownloadAsync"/> and by batch-level
-    /// progress seeding: 0 when the file is absent or larger than expected.
-    /// </summary>
-    private static long StatExistingBytes(string targetTempPath, long expectedSize)
+    // 进度预估和实际续传共用同一判定，每次尝试只取一次长度。超长文件不能抵扣，且必须重下。
+    private static (long ResumableBytes, bool Oversized) InspectTempFile(string targetTempPath, long expectedSize)
     {
         if (expectedSize <= 0 || !File.Exists(targetTempPath))
         {
-            return 0;
+            return (0, false);
         }
 
         var length = new FileInfo(targetTempPath).Length;
-        return length <= expectedSize ? length : 0;
+        return length <= expectedSize ? (length, false) : (0, true);
     }
 
+    /// <inheritdoc />
     public async Task<DownloadOutcome> DownloadAsync(
         FileDownloadRequest request,
         FileDownloadOperationControl control,
         CancellationToken cancellationToken)
     {
         var targetTempPath = request.TargetTempPath;
-        var cdnConfig = request.CdnConfig;
-        var source = request.Source;
-        var expectedSize = request.ExpectedSize;
-        var expectedHash = request.ExpectedHash;
         var filePath = request.FilePath;
-        var transport = control.Transport;
-        var pauseAwaiter = control.WaitWhilePausedAsync;
-        var onProgressAsync = control.ReportProgressAsync;
-        var onProgressResetAsync = control.ReportProgressResetAsync;
         var targetDirectory = Path.GetDirectoryName(targetTempPath);
         if (!string.IsNullOrWhiteSpace(targetDirectory))
         {
@@ -118,175 +105,42 @@ internal sealed class FileDownloadService : IFileDownloadService
                 await retryDelayAsync(ComputeRetryDelay(retryIndex - 1), cancellationToken).ConfigureAwait(false);
             }
 
-            var retryType = RetryDomainOrder[retryIndex];
-            var downloadUrl = BuildDownloadUrl(ResolveRetryDomain(cdnConfig, retryType), source, filePath);
+            var domain = ResolveRetryDomain(request.CdnConfig, RetryDomainOrder[retryIndex]);
+            var downloadUri = new Uri(BuildDownloadUrl(domain, request.Source, filePath));
 
             try
             {
-                var existingLength = StatExistingBytes(targetTempPath, expectedSize);
-                if (expectedSize > 0 && existingLength == expectedSize)
+                var (existingLength, oversized) = InspectTempFile(targetTempPath, request.ExpectedSize);
+                if (request.ExpectedSize > 0 && existingLength == request.ExpectedSize)
                 {
-                    // 上次会话已下满但未验证：显式 AlreadyComplete，
-                    // 调用方在安装阶段自行校验。
+                    // 上次会话已下满但未验证，安装阶段仍需校验。
                     return DownloadOutcome.AlreadyComplete();
                 }
 
-                var declaredLength = File.Exists(targetTempPath)
-                    ? new FileInfo(targetTempPath).Length
-                    : 0;
-                if (declaredLength > expectedSize && expectedSize > 0)
+                if (oversized)
                 {
                     File.Delete(targetTempPath);
-                    existingLength = 0;
-                    await onProgressResetAsync(cancellationToken).ConfigureAwait(false);
+                    await control.ReportProgressResetAsync(cancellationToken).ConfigureAwait(false);
                 }
 
-                var initialUri = new Uri(downloadUrl);
-                using var response = await transport.SendAsync(
-                    initialUri,
-                    uri =>
-                    {
-                        var request = new HttpRequestMessage(HttpMethod.Get, uri);
-                        if (existingLength > 0)
-                        {
-                            request.Headers.Range = new RangeHeaderValue(existingLength, null);
-                        }
-
-                        return request;
-                    },
-                    cancellationToken).ConfigureAwait(false);
-                if (response.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
+                var crc64 = await TransferAsync(
+                    downloadUri, request, control, existingLength, cancellationToken).ConfigureAwait(false);
+                if (crc64 == request.ExpectedHash)
                 {
-                    if (File.Exists(targetTempPath))
-                    {
-                        File.Delete(targetTempPath);
-                        await onProgressResetAsync(cancellationToken).ConfigureAwait(false);
-                    }
-
-                    response.EnsureSuccessStatusCode();
+                    return DownloadOutcome.Transferred(crc64);
                 }
-
-                response.EnsureSuccessStatusCode();
-
-                var fileMode = FileMode.Create;
-                // A resume request answered with 200 means the server ignored Range and sent
-                // the whole body: the file must be rebuilt from zero and the batch counters
-                // seeded from the old length must resample before the new bytes are added.
-                var restartProgressFromZero = existingLength > 0;
-                if (existingLength > 0 && response.StatusCode == System.Net.HttpStatusCode.PartialContent)
-                {
-                    var contentRange = response.Content.Headers.ContentRange;
-                    if (contentRange?.Unit != "bytes"
-                        || contentRange.From != existingLength
-                        || contentRange.Length is { } contentLength
-                        && contentLength != expectedSize)
-                    {
-                        throw new InvalidDataException(
-                            $"Invalid Content-Range for resumed download: {filePath}.");
-                    }
-
-                    fileMode = FileMode.Append;
-                    restartProgressFromZero = false;
-                }
-
-                var maxBodyBytes = expectedSize > 0
-                    ? (fileMode == FileMode.Append ? expectedSize - existingLength : expectedSize)
-                    : -1;
-                if (maxBodyBytes >= 0
-                    && response.Content.Headers.ContentLength is { } declaredBodyLength
-                    && declaredBodyLength > maxBodyBytes)
-                {
-                    throw new InvalidDataException(
-                        $"Response Content-Length {declaredBodyLength} exceeds expected size {maxBodyBytes} for {filePath}.");
-                }
-
-                string crc64;
-                var computeIncrementalCrc = fileMode == FileMode.Create && crc64Service is Crc64Service;
-                var incrementalCrc = Crc64Service.InitialValue;
-                long writtenBytes = 0;
-                long receivedBytes = 0;
-                // Rented rather than allocated: the buffer sits inside the retry loop, so a fresh
-                // 256 KiB array per attempt (>85 KiB LOH threshold) would put every download into
-                // the large object heap up to RetryDomainOrder.Length times per file — same LOH
-                // concern ICrc64Service already solves with the shared pool.
-                var buffer = ArrayPool<byte>.Shared.Rent(1024 * 256);
-                var idleReadCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                try
-                {
-                    await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                    await using var output = new FileStream(
-                        targetTempPath,
-                        fileMode,
-                        FileAccess.Write,
-                        FileShare.Read,
-                        bufferSize: 1,
-                        FileOptions.Asynchronous);
-                    if (restartProgressFromZero)
-                    {
-                        // FileMode.Create already truncated the .tmp when the stream opened, so
-                        // this resample sees zero and the full body counted below lands on a
-                        // cleared slate instead of on top of the old bytes (AUD-DL-002).
-                        await onProgressResetAsync(cancellationToken).ConfigureAwait(false);
-                    }
-
-                    while (true)
-                    {
-                        await pauseAwaiter().ConfigureAwait(false);
-                        cancellationToken.ThrowIfCancellationRequested();
-
-                        ResponseBodyReader.EnsureLinkedCtsLive(ref idleReadCts, cancellationToken);
-                        var read = await ReadResponseBodyAsync(responseStream, buffer, idleReadCts, cancellationToken).ConfigureAwait(false);
-                        if (read == 0) break;
-                        if (maxBodyBytes >= 0 && receivedBytes + read > maxBodyBytes)
-                        {
-                            throw new InvalidDataException(
-                                $"Response body exceeded expected size {maxBodyBytes} for {filePath}.");
-                        }
-                        receivedBytes += read;
-                        if (computeIncrementalCrc)
-                        {
-                            incrementalCrc = Crc64Service.Update(incrementalCrc, buffer.AsSpan(0, read));
-                            writtenBytes += read;
-                        }
-                        await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                        await onProgressAsync(read, cancellationToken).ConfigureAwait(false);
-                    }
-
-                    await output.FlushAsync(cancellationToken).ConfigureAwait(false);
-                    if (computeIncrementalCrc)
-                    {
-                        control.ReportVerificationProgress?.Invoke(0, writtenBytes);
-                        if (writtenBytes > 0)
-                        {
-                            control.ReportVerificationProgress?.Invoke(writtenBytes, writtenBytes);
-                        }
-
-                        crc64 = Crc64Service.Finalize(incrementalCrc);
-                    }
-                    else
-                    {
-                        crc64 = await crc64Service.ComputeFileAsync(targetTempPath, null, control.ReportVerificationProgress, cancellationToken).ConfigureAwait(false);
-                    }
-                }
-                finally
-                {
-                    idleReadCts.Dispose();
-                    ArrayPool<byte>.Shared.Return(buffer);
-                }
-
-                if (crc64 == expectedHash) return DownloadOutcome.Transferred(crc64);
 
                 var downloadedLength = new FileInfo(targetTempPath).Length;
                 File.Delete(targetTempPath);
-                await onProgressResetAsync(cancellationToken).ConfigureAwait(false);
+                await control.ReportProgressResetAsync(cancellationToken).ConfigureAwait(false);
 
                 await diagnostics.MessageAsync(
                     "FileDownload",
                     $"CRC64 mismatch after download{Environment.NewLine}" +
                     $"file: {filePath}{Environment.NewLine}" +
-                    $"expected: {expectedHash}{Environment.NewLine}" +
+                    $"expected: {request.ExpectedHash}{Environment.NewLine}" +
                     $"actual:   {crc64}{Environment.NewLine}" +
-                    $"size: {downloadedLength} / expected: {expectedSize}",
+                    $"size: {downloadedLength} / expected: {request.ExpectedSize}",
                     CancellationToken.None);
 
                 if (retryIndex >= RetryDomainOrder.Length - 1)
@@ -303,36 +157,16 @@ internal sealed class FileDownloadService : IFileDownloadService
                 var failure = ex is OperationCanceledException
                     ? new HttpRequestException($"Download request timed out: {filePath}.", ex)
                     : ex;
-                if (failure is InvalidDataException)
+                // 只丢弃内容不合法的临时文件。网络中断保留续传进度，本地 I/O 失败不进入重试。
+                if (failure is InvalidDataException && TryDiscardInvalidFile(targetTempPath))
                 {
-                    // Only content-level failures invalidate the .tmp (CRC64 mismatch or an
-                    // invalid Content-Range): discard it and resample progress. Network
-                    // failures — and network body reads cut short by the peer — keep the
-                    // resumable bytes. Local disk failures never reach this filter.
-                    var deleted = false;
-                    try
-                    {
-                        if (File.Exists(targetTempPath))
-                        {
-                            File.Delete(targetTempPath);
-                            deleted = true;
-                        }
-                    }
-                    catch
-                    {
-                        // Best-effort cleanup; preserve the original transfer exception.
-                    }
-
-                    if (deleted)
-                    {
-                        await onProgressResetAsync(cancellationToken).ConfigureAwait(false);
-                    }
+                    await control.ReportProgressResetAsync(cancellationToken).ConfigureAwait(false);
                 }
 
                 await diagnostics.WarningAsync(
                     "FileDownload",
                     $"Transfer attempt {retryIndex + 1}/{RetryDomainOrder.Length} failed: " +
-                    $"file={filePath}, host={new Uri(downloadUrl).Host}, " +
+                    $"file={filePath}, host={downloadUri.Host}, " +
                     $"error={failure.GetType().Name}: {failure.Message}",
                     CancellationToken.None).ConfigureAwait(false);
                 lastError = failure;
@@ -347,23 +181,176 @@ internal sealed class FileDownloadService : IFileDownloadService
         throw new HttpRequestException($"Download failed: {filePath}", lastError);
     }
 
+    private static bool TryDiscardInvalidFile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch
+        {
+            // 清理失败时保留原始传输异常。
+            return false;
+        }
+    }
+
+    private async Task<string> TransferAsync(
+        Uri initialUri,
+        FileDownloadRequest request,
+        FileDownloadOperationControl control,
+        long existingLength,
+        CancellationToken cancellationToken)
+    {
+        using var response = await control.Transport.SendAsync(
+            initialUri,
+            uri =>
+            {
+                var message = new HttpRequestMessage(HttpMethod.Get, uri);
+                if (existingLength > 0)
+                {
+                    message.Headers.Range = new RangeHeaderValue(existingLength, null);
+                }
+
+                return message;
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && File.Exists(request.TargetTempPath))
+        {
+            File.Delete(request.TargetTempPath);
+            await control.ReportProgressResetAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        response.EnsureSuccessStatusCode();
+        var (mode, maxBodyBytes) = ValidateResponse(response, request, existingLength);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var reader = new ResponseBodyReader(stream, idleReadTimeout);
+        await using var output = new FileStream(
+            request.TargetTempPath, mode, FileAccess.Write, FileShare.Read, bufferSize: 1, FileOptions.Asynchronous);
+        if (existingLength > 0 && mode == FileMode.Create)
+        {
+            // 服务器忽略 Range。必须在截断旧文件之后、写入新字节之前重新统计批次进度。
+            await control.ReportProgressResetAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await WriteAndHashAsync(
+            reader, output, request, control, mode, maxBodyBytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>仅允许匹配当前偏移的部分响应追加写入。校验声明长度后才能打开或截断临时文件。</summary>
+    private static (FileMode Mode, long MaxBodyBytes) ValidateResponse(
+        HttpResponseMessage response,
+        FileDownloadRequest request,
+        long existingLength)
+    {
+        var append = existingLength > 0 && response.StatusCode == HttpStatusCode.PartialContent;
+        if (append)
+        {
+            var range = response.Content.Headers.ContentRange;
+            if (range?.Unit != "bytes"
+                || range.From != existingLength
+                || (range.Length is { } length && length != request.ExpectedSize))
+            {
+                throw new InvalidDataException($"Invalid Content-Range for resumed download: {request.FilePath}.");
+            }
+        }
+
+        var maxBodyBytes = request.ExpectedSize > 0
+            ? request.ExpectedSize - (append ? existingLength : 0)
+            : -1;
+        if (maxBodyBytes >= 0 && response.Content.Headers.ContentLength is { } declared && declared > maxBodyBytes)
+        {
+            throw new InvalidDataException(
+                $"Response Content-Length {declared} exceeds expected size {maxBodyBytes} for {request.FilePath}.");
+        }
+
+        return (append ? FileMode.Append : FileMode.Create, maxBodyBytes);
+    }
+
+    private async Task<string> WriteAndHashAsync(
+        ResponseBodyReader reader,
+        FileStream output,
+        FileDownloadRequest request,
+        FileDownloadOperationControl control,
+        FileMode mode,
+        long maxBodyBytes,
+        CancellationToken cancellationToken)
+    {
+        // 仅全量写入能在传输时计算完整 CRC。续传还需要校验已有的文件前缀。
+        var computeIncrementalCrc = mode == FileMode.Create && crc64Service is Crc64Service;
+        var incrementalCrc = Crc64Service.InitialValue;
+        long writtenBytes = 0;
+        var buffer = ArrayPool<byte>.Shared.Rent(256 * 1024);
+        try
+        {
+            while (true)
+            {
+                await control.WaitWhilePausedAsync().ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var read = await ReadResponseBodyAsync(reader, buffer, cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                if (maxBodyBytes >= 0 && read > maxBodyBytes - writtenBytes)
+                {
+                    throw new InvalidDataException(
+                        $"Response body exceeded expected size {maxBodyBytes} for {request.FilePath}.");
+                }
+
+                if (computeIncrementalCrc)
+                {
+                    incrementalCrc = Crc64Service.Update(incrementalCrc, buffer.AsSpan(0, read));
+                }
+
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                writtenBytes += read;
+                await control.ReportProgressAsync(read, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+        if (!computeIncrementalCrc)
+        {
+            return await crc64Service.ComputeFileAsync(
+                request.TargetTempPath, null, control.ReportVerificationProgress, cancellationToken).ConfigureAwait(false);
+        }
+
+        control.ReportVerificationProgress?.Invoke(0, writtenBytes);
+        if (writtenBytes > 0)
+        {
+            control.ReportVerificationProgress?.Invoke(writtenBytes, writtenBytes);
+        }
+
+        return Crc64Service.Finalize(incrementalCrc);
+    }
+
     /// <summary>
     /// Reads one body chunk, tagging peer-side <see cref="IOException"/> failures as
     /// network failures so the retry filter keeps them in the resume domain. Local
-    /// disk IO comes from the <see cref="FileStream"/> writes in <see cref="DownloadAsync"/>
+    /// disk IO comes from the <see cref="FileStream"/> writes in <see cref="WriteAndHashAsync"/>
     /// and is never tagged.
     /// </summary>
-    private async ValueTask<int> ReadResponseBodyAsync(
-        Stream responseStream,
-        byte[] buffer,
-        CancellationTokenSource idleReadCts,
+    private static async ValueTask<int> ReadResponseBodyAsync(
+        ResponseBodyReader reader,
+        Memory<byte> buffer,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await ResponseBodyReader
-                .ReadAsync(responseStream, buffer, idleReadCts, cancellationToken, idleReadTimeout)
-                .ConfigureAwait(false);
+            return await reader.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException networkFailure)
         {

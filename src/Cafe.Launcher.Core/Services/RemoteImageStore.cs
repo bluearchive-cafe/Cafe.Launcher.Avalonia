@@ -248,7 +248,7 @@ internal sealed class RemoteImageStore : IRemoteImageStore
             // 停顿预算由传输层的流包装承担：每次读取都有空闲上限，
             // 静默断流会以 HttpRequestException 浮出而不是永久挂起。
             output = await RemoteBodyReader.ReadAllAsync(
-                (chunk, token) => input.ReadAsync(chunk.AsMemory(), token).AsTask(),
+                input.ReadAsync,
                 MaxImageBytes,
                 remote.DeclaredContentLength,
                 ct).ConfigureAwait(false);

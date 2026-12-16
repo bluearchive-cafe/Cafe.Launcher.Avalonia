@@ -1,5 +1,4 @@
-﻿using System.Net.Http;
-using Cafe.Launcher.UI.Services;
+using System.Net.Http;
 using Cafe.Launcher.Testing;
 using Cafe.Launcher.Core.Services;
 
@@ -15,12 +14,11 @@ public sealed class ResponseBodyReaderTests
     public async Task ReadAsync_WhenStreamNeverProducesBytes_ThrowsHttpRequestExceptionAndKeepsCallerTokenLive()
     {
         using var callerCts = new CancellationTokenSource();
+        using var stream = ScriptedReadStream.Stalled();
+        using var reader = new ResponseBodyReader(stream, TimeSpan.FromMilliseconds(50));
 
-        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => ResponseBodyReader.ReadAsync(
-            ScriptedReadStream.Stalled(),
-            new byte[16],
-            callerCts.Token,
-            TimeSpan.FromMilliseconds(50)));
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(
+            () => reader.ReadAsync(new byte[16], callerCts.Token).AsTask());
 
         Assert.Contains("stalled", exception.Message, StringComparison.Ordinal);
         // 预算超时不得污染调用方的取消令牌：上层重试仍可复用该令牌继续请求。
@@ -31,11 +29,9 @@ public sealed class ResponseBodyReaderTests
     public async Task ReadAsync_WhenCallerCancels_ThrowsOperationCanceledException()
     {
         using var callerCts = new CancellationTokenSource();
-        var readTask = ResponseBodyReader.ReadAsync(
-            ScriptedReadStream.Stalled(),
-            new byte[16],
-            callerCts.Token,
-            TimeSpan.FromSeconds(30));
+        using var stream = ScriptedReadStream.Stalled();
+        using var reader = new ResponseBodyReader(stream);
+        var readTask = reader.ReadAsync(new byte[16], callerCts.Token).AsTask();
 
         callerCts.Cancel();
 
@@ -45,66 +41,27 @@ public sealed class ResponseBodyReaderTests
     [Fact]
     public async Task ReadAsync_WhenStreamYieldsBytes_ReturnsReadCount()
     {
-        var read = await ResponseBodyReader.ReadAsync(
-            ScriptedReadStream.DeliveringOnce(5),
-            new byte[16],
-            CancellationToken.None,
-            TimeSpan.FromSeconds(1));
+        using var stream = ScriptedReadStream.DeliveringOnce(5);
+        using var reader = new ResponseBodyReader(stream);
+
+        var read = await reader.ReadAsync(new byte[16], CancellationToken.None);
 
         Assert.Equal(5, read);
     }
 
     [Fact]
-    public async Task ReadAsync_WithReusableLinkedCts_WhenChunkSucceedsThenStalls_ThrowsHttpRequestExceptionAndKeepsCallerTokenLive()
+    public async Task ReadAsync_WhenChunkSucceedsThenStalls_AppliesIdleTimeoutAgain()
     {
         using var callerCts = new CancellationTokenSource();
-        var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(callerCts.Token);
-        try
-        {
-            using var stream = ScriptedReadStream.StallingAfter("abcdefgh"u8.ToArray(), deliveredBytes: 4);
-            var buffer = new byte[16];
+        using var stream = ScriptedReadStream.StallingAfter("abcdefgh"u8.ToArray(), deliveredBytes: 4);
+        using var reader = new ResponseBodyReader(stream, TimeSpan.FromMilliseconds(50));
+        var buffer = new byte[16];
 
-            var firstRead = await ResponseBodyReader.ReadAsync(
-                stream,
-                buffer,
-                linkedCts,
-                callerCts.Token,
-                TimeSpan.FromMilliseconds(50));
-            Assert.Equal(4, firstRead);
+        Assert.Equal(4, await reader.ReadAsync(buffer, callerCts.Token));
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(
+            () => reader.ReadAsync(buffer, callerCts.Token).AsTask());
 
-            ResponseBodyReader.EnsureLinkedCtsLive(ref linkedCts, callerCts.Token);
-            var exception = await Assert.ThrowsAsync<HttpRequestException>(async () =>
-                await ResponseBodyReader.ReadAsync(
-                    stream,
-                    buffer,
-                    linkedCts,
-                    callerCts.Token,
-                    TimeSpan.FromMilliseconds(50)));
-
-            Assert.Contains("stalled", exception.Message, StringComparison.Ordinal);
-            Assert.False(callerCts.IsCancellationRequested);
-        }
-        finally
-        {
-            linkedCts.Dispose();
-        }
-    }
-
-    [Fact]
-    public async Task ReadAsync_WithReusableLinkedCts_WhenCallerCancels_ThrowsOperationCanceledException()
-    {
-        using var callerCts = new CancellationTokenSource();
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(callerCts.Token);
-
-        var readTask = ResponseBodyReader.ReadAsync(
-            ScriptedReadStream.Stalled(),
-            new byte[16],
-            linkedCts,
-            callerCts.Token,
-            TimeSpan.FromSeconds(30)).AsTask();
-
-        callerCts.Cancel();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => readTask);
+        Assert.Contains("stalled", exception.Message, StringComparison.Ordinal);
+        Assert.False(callerCts.IsCancellationRequested);
     }
 }

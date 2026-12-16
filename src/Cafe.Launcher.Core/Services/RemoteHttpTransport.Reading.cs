@@ -1,15 +1,14 @@
 using System;
 using System.Globalization;
 using System.IO;
-using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Core.Services;
+
 internal sealed partial class RemoteHttpTransport
 {
     /// <summary>
@@ -22,27 +21,8 @@ internal sealed partial class RemoteHttpTransport
     internal const int MaxBufferedJsonBytes = 64 * 1024 * 1024;
 
     /// <summary>
-    /// Buffers a remote HTTP response body and deserializes it as JSON. When
-    /// the body is not valid JSON (a CDN error page, compressed bytes served
-    /// with a 200 status and no <c>Content-Encoding</c>, or a binary blob),
-    /// throws a <see cref="JsonException"/> carrying the request URL, status
-    /// code, content type and a hex/ASCII preview of the first bytes so the
-    /// failure is actionable in logs. This replaces the opaque
-    /// <c>ExpectedStartOfValueNotFound, 0x8B</c> message that the strict
-    /// <see cref="Utf8JsonReader"/> emits on the first invalid byte, which
-    /// carries no request context. Manifests and API envelopes are small
-    /// metadata payloads, so buffering into memory is safe.
-    /// </summary>
-    internal static Task<T?> DeserializeJsonAsync<T>(
-        HttpResponseMessage response,
-        Uri? requestUri,
-        JsonTypeInfo<T> jsonTypeInfo,
-        CancellationToken cancellationToken) =>
-        DeserializeJsonAsync<T>(response, requestUri, jsonTypeInfo, MaxBufferedJsonBytes, cancellationToken);
-
-    /// <summary>
     /// Buffers and deserializes a JSON body under two budgets: the per-read idle
-    /// budget (<paramref name="idleReadTimeout"/>) and, when set, a total
+    /// budget (<paramref name="idleReadTimeout"/>) and a total
     /// wall-clock budget for the body (<paramref name="totalReadTimeout"/>). The
     /// idle budget alone cannot bound a body that keeps arriving one byte at a
     /// time; the total budget converts that into a retryable
@@ -57,100 +37,62 @@ internal sealed partial class RemoteHttpTransport
         TimeSpan? idleReadTimeout = null,
         TimeSpan? totalReadTimeout = null)
     {
-        if (totalReadTimeout is not { } total)
-        {
-            return await ReadJsonBodyAsync<T>(
-                    response, requestUri, jsonTypeInfo, maxBytes, idleReadTimeout, cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        using var budget = new CancellationTokenSource(total);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, budget.Token);
+        // JSON 的总时限覆盖打开正文、读取和反序列化。流式接口则从交付流时开始计时。
+        var total = totalReadTimeout ?? DefaultTotalBodyTimeout;
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(total);
+        var token = budget.Token;
         try
         {
-            return await ReadJsonBodyAsync<T>(
-                    response, requestUri, jsonTypeInfo, maxBytes, idleReadTimeout, linked.Token)
-                .ConfigureAwait(false);
+            await using var stream = await OpenBodyAsync(response.Content, token).ConfigureAwait(false);
+            using var reader = new ResponseBodyReader(stream, idleReadTimeout);
+            using var buffer = await BufferJsonAsync(reader, response, requestUri, maxBytes, token).ConfigureAwait(false);
+            try
+            {
+                return await JsonSerializer.DeserializeAsync(buffer, jsonTypeInfo, token).ConfigureAwait(false);
+            }
+            catch (JsonException ex)
+            {
+                throw BuildRemoteJsonException(requestUri, response, buffer, ex);
+            }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            // 总预算触发时调用方令牌仍然有效：报「超过总时长」而不是取消，
-            // 让既有重试/提示路径接手（与逐次停顿预算的归因一致）。
-            throw new HttpRequestException(
-                $"Remote response body exceeded the total read budget of {ResponseBodyReader.FormatTimeout(total)}.");
+            throw ResponseBodyReader.CreateTotalTimeoutException(total);
         }
     }
 
-    private static async Task<T?> ReadJsonBodyAsync<T>(
-        HttpResponseMessage response,
-        Uri? requestUri,
-        JsonTypeInfo<T> jsonTypeInfo,
-        int maxBytes,
-        TimeSpan? idleReadTimeout,
-        CancellationToken cancellationToken)
+    private static async Task<Stream> OpenBodyAsync(HttpContent content, CancellationToken cancellationToken)
     {
-        Stream networkStream;
         try
         {
-            networkStream = await response.Content
-                .ReadAsStreamAsync(cancellationToken)
-                .ConfigureAwait(false);
+            return await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsBodyReadTransportFailure(ex))
         {
             throw WrapBodyReadFailure(ex);
         }
+    }
 
-        await using (networkStream)
+    private static async Task<MemoryStream> BufferJsonAsync(
+        ResponseBodyReader reader,
+        HttpResponseMessage response,
+        Uri? requestUri,
+        int maxBytes,
+        CancellationToken cancellationToken)
+    {
+        try
         {
-            MemoryStream buffer;
-            var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            try
-            {
-                buffer = await RemoteBodyReader.ReadAllAsync(
-                    (chunk, ct) =>
-                    {
-                        ResponseBodyReader.EnsureLinkedCtsLive(ref idleCts, ct);
-                        return ResponseBodyReader.ReadAsync(networkStream, chunk, idleCts, ct, idleReadTimeout).AsTask();
-                    },
-                    maxBytes,
-                    response.Content.Headers.ContentLength,
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch (RemoteBodyTooLargeException tooLarge)
-            {
-                // 声明长度可判时两个字段都是声明值，流式越界时长度为零、声明为空——与分块读取
-                // 尚未拿到 Content-Length 的事实一致。
-                throw BuildResponseTooLargeException(
-                    requestUri,
-                    response,
-                    tooLarge.ActualBytes,
-                    tooLarge.DeclaredBytes);
-            }
-            catch (Exception ex) when (IsBodyReadTransportFailure(ex))
-            {
-                throw WrapBodyReadFailure(ex);
-            }
-            finally
-            {
-                idleCts.Dispose();
-            }
-
-            using (buffer)
-            {
-                buffer.Position = 0;
-
-                try
-                {
-                    return await JsonSerializer
-                        .DeserializeAsync<T>(buffer, jsonTypeInfo, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch (JsonException ex)
-                {
-                    throw BuildRemoteJsonException(requestUri, response, buffer, ex);
-                }
-            }
+            return await RemoteBodyReader.ReadAllAsync(
+                reader.ReadAsync, maxBytes, response.Content.Headers.ContentLength, cancellationToken).ConfigureAwait(false);
+        }
+        catch (RemoteBodyTooLargeException ex)
+        {
+            throw BuildResponseTooLargeException(requestUri, response, maxBytes, ex);
+        }
+        catch (Exception ex) when (IsBodyReadTransportFailure(ex))
+        {
+            throw WrapBodyReadFailure(ex);
         }
     }
 
@@ -182,18 +124,18 @@ internal sealed partial class RemoteHttpTransport
     private static HttpRequestException BuildResponseTooLargeException(
         Uri? requestUri,
         HttpResponseMessage response,
-        long actualBytes,
-        long? declaredBytes)
+        int maxBytes,
+        RemoteBodyTooLargeException error)
     {
         var invariant = CultureInfo.InvariantCulture;
-        var declared = declaredBytes.HasValue
-            ? declaredBytes.Value.ToString(invariant)
+        var declared = error.DeclaredBytes.HasValue
+            ? error.DeclaredBytes.Value.ToString(invariant)
             : "unknown";
         // The oversized body is a deterministic answer for this URI: mark it so the retry
         // predicate does not treat it as a transient connection failure (AUD-NET-001).
         return RemoteHttpRequestService.CreateDeterministicFailure(
-            $"Remote response exceeds the {MaxBufferedJsonBytes.ToString(invariant)}-byte limit "
-            + $"(declared: {declared}, buffered: {actualBytes.ToString(invariant)}). "
+            $"Remote response exceeds the {maxBytes.ToString(invariant)}-byte limit "
+            + $"(declared: {declared}, buffered: {error.ActualBytes.ToString(invariant)}). "
             + $"url: {DescribeUri(requestUri)} | "
             + $"status: {((int)response.StatusCode).ToString(invariant)} {response.ReasonPhrase} | "
             + $"content-type: {response.Content.Headers.ContentType?.ToString() ?? "(none)"}");
@@ -211,8 +153,9 @@ internal sealed partial class RemoteHttpTransport
         var hex = snapshotLength > 0
             ? Convert.ToHexString(buffer.GetBuffer(), 0, snapshotLength)
             : "(empty)";
-        var preview = BuildAsciiPreview(new ReadOnlySpan<byte>(buffer.GetBuffer(), 0, snapshotLength));
-        var encodingHint = DetectCompression(new ReadOnlySpan<byte>(buffer.GetBuffer(), 0, snapshotLength));
+        var snapshot = buffer.GetBuffer().AsSpan(0, snapshotLength);
+        var preview = BuildAsciiPreview(snapshot);
+        var encodingHint = DetectCompression(snapshot);
         var invariant = CultureInfo.InvariantCulture;
 
         var message =
@@ -269,44 +212,16 @@ internal sealed partial class RemoteHttpTransport
 
         return "";
     }
-    /// <summary>
-    /// A response body stream that routes every read through the idle-read stall
-    /// budget and releases the response message and its lease when disposed.
-    /// When a total budget is supplied, it runs from hand-off to disposal and
-    /// caps a body that keeps trickling bytes inside the idle budget
-    /// (AUD-NET-002); downloads leave it unset because they are sized by content,
-    /// not by metadata expectations. Synchronous reads are rejected — pooled
-    /// HTTP content streams disallow them anyway, and the budgets are only
-    /// defined for async reads.
-    /// </summary>
-    private sealed class OwnedRemoteResponseBodyStream : Stream
-    {
-        private readonly Stream content;
-        private readonly HttpResponseMessage response;
-        private readonly HttpClientLease lease;
-        private readonly TimeSpan? idleReadTimeout;
-        private readonly TimeSpan? totalBodyTimeout;
-        private readonly CancellationTokenSource? totalBudget;
-        private CancellationTokenSource? reusableReadCts;
-        private CancellationToken reusableCallerToken;
 
-        public OwnedRemoteResponseBodyStream(
-            Stream content,
-            HttpResponseMessage response,
-            HttpClientLease lease,
-            TimeSpan? idleReadTimeout,
-            TimeSpan? totalBodyTimeout)
-        {
-            this.content = content;
-            this.response = response;
-            this.lease = lease;
-            this.idleReadTimeout = idleReadTimeout;
-            this.totalBodyTimeout = totalBodyTimeout;
-            if (totalBodyTimeout is { } total)
-            {
-                totalBudget = new CancellationTokenSource(total);
-            }
-        }
+    /// <summary>成功交付后由调用方释放响应和租约，正文的逐次读取不重新发起请求。</summary>
+    private sealed class OwnedRemoteResponseBodyStream(
+        Stream content,
+        LeasedResponse response,
+        TimeSpan? idleReadTimeout,
+        TimeSpan? totalBodyTimeout) : Stream
+    {
+        private readonly ResponseBodyReader reader = new(content, idleReadTimeout, totalBodyTimeout);
+        private bool disposed;
 
         public override bool CanRead => true;
 
@@ -326,52 +241,14 @@ internal sealed partial class RemoteHttpTransport
             Memory<byte> buffer,
             CancellationToken cancellationToken = default)
         {
-            var timeout = idleReadTimeout ?? ResponseBodyReader.DefaultIdleReadTimeout;
-            var linked = EnsureReusableReadCts(cancellationToken);
-            linked.CancelAfter(timeout);
             try
             {
-                return await content.ReadAsync(buffer, linked.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                if (totalBudget?.IsCancellationRequested == true)
-                {
-                    throw new HttpRequestException(
-                        "Remote response body exceeded the total read budget of "
-                        + $"{ResponseBodyReader.FormatTimeout(totalBodyTimeout!.Value)}.");
-                }
-
-                throw new HttpRequestException(
-                    $"Remote response body stalled: no bytes within {ResponseBodyReader.FormatTimeout(timeout)}.");
+                return await reader.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (IsBodyReadTransportFailure(ex))
             {
                 throw WrapBodyReadFailure(ex);
             }
-            finally
-            {
-                linked.CancelAfter(Timeout.InfiniteTimeSpan);
-            }
-        }
-
-        private CancellationTokenSource EnsureReusableReadCts(CancellationToken cancellationToken)
-        {
-            var canReuse = reusableReadCts is not null
-                && reusableCallerToken == cancellationToken
-                && (!reusableReadCts.IsCancellationRequested
-                    || cancellationToken.IsCancellationRequested
-                    || totalBudget?.IsCancellationRequested == true);
-            if (!canReuse)
-            {
-                reusableReadCts?.Dispose();
-                reusableCallerToken = cancellationToken;
-                reusableReadCts = totalBudget is null
-                    ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
-                    : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, totalBudget.Token);
-            }
-
-            return reusableReadCts!;
         }
 
         public override int Read(byte[] buffer, int offset, int count) =>
@@ -391,13 +268,12 @@ internal sealed partial class RemoteHttpTransport
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            if (disposing && !disposed)
             {
-                reusableReadCts?.Dispose();
-                totalBudget?.Dispose();
-                content.Dispose();
+                disposed = true;
+                reader.Dispose();
+                // HttpContent 持有 ReadAsStreamAsync 返回的流，释放响应即释放该流。
                 response.Dispose();
-                lease.Dispose();
             }
 
             base.Dispose(disposing);
@@ -405,14 +281,17 @@ internal sealed partial class RemoteHttpTransport
 
         public override async ValueTask DisposeAsync()
         {
-            reusableReadCts?.Dispose();
-            totalBudget?.Dispose();
-            await content.DisposeAsync().ConfigureAwait(false);
-            response.Dispose();
-            lease.Dispose();
-            await base.DisposeAsync().ConfigureAwait(false);
-            GC.SuppressFinalize(this);
+            try
+            {
+                if (!disposed)
+                {
+                    await content.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                await base.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
-
 }

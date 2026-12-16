@@ -18,33 +18,16 @@ internal sealed class RemoteBodyTooLargeException(long actualBytes, long? declar
 }
 
 /// <summary>
-/// 把远程响应正文读进内存，并施加字节上限。
+/// 将 JSON、图片和更新文本读入有界缓冲。先检查声明长度，再按实际读取量检查，
+/// 避免缺失或不准确的 Content-Length 绕过上限。超限由各调用方映射成自己的失败结果。
 /// </summary>
-/// <remarks>
-/// <para>两道闸门是同一条策略，必须同址：声明长度可判时先拒（省掉一次流读取），否则按分块累计
-/// 并在越界时立刻停手——后一道是必需的，分块传输根本没有 Content-Length 可拒。</para>
-/// <para>此前这套闸门在传输层与图片缓存各写一遍。共用它的理由是它是「响应体不能被读爆」这条
-/// 不变量，而不是省几行：一处修好、另一处漏改，是这类上限最容易出的错。</para>
-/// <para>调用方对「过大」的对外表达不同（传输层要带 URI、状态与响应头预览的
-/// <c>HttpRequestException</c>，图片缓存只要一句 <see cref="InvalidDataException"/>），
-/// 因此这里只负责判定，映射由调用方做。</para>
-/// </remarks>
 internal static class RemoteBodyReader
 {
-    /// <summary>分块读的块大小：与调用方原先各自的取值一致。</summary>
     private const int ChunkBytes = 64 * 1024;
 
-    /// <summary>
-    /// 读尽 <paramref name="readAsync"/> 的产出；超过 <paramref name="maxBytes"/> 时抛出
-    /// <see cref="RemoteBodyTooLargeException"/>，且已读缓冲由本方法释放。
-    /// </summary>
-    /// <param name="readAsync">
-    /// 单次读取。缓冲区由本方法提供，调用方决定它落到哪个流上——传输层要在读外面套停顿预算
-    /// (<c>ResponseBodyReader.ReadAsync</c>)，图片缓存走传输层流包装自带的预算。
-    /// </param>
-    /// <param name="declaredBytes">响应声明的正文长度；未声明传 null。</param>
+    /// <summary>成功返回可从头读取的缓冲，失败时由本方法释放缓冲。</summary>
     public static async Task<MemoryStream> ReadAllAsync(
-        Func<byte[], CancellationToken, Task<int>> readAsync,
+        Func<Memory<byte>, CancellationToken, ValueTask<int>> readAsync,
         int maxBytes,
         long? declaredBytes,
         CancellationToken cancellationToken)
@@ -56,12 +39,7 @@ internal static class RemoteBodyReader
             throw new RemoteBodyTooLargeException(declared, declared);
         }
 
-        var initialCapacity = declaredBytes is > 0 && maxBytes > 0
-            ? (int)Math.Min(declaredBytes.Value, maxBytes)
-            : 0;
-        var buffer = initialCapacity > 0
-            ? new MemoryStream(initialCapacity)
-            : new MemoryStream();
+        var buffer = new MemoryStream(declaredBytes is > 0 ? (int)declaredBytes.Value : 0);
         var chunk = ArrayPool<byte>.Shared.Rent(ChunkBytes);
         try
         {
@@ -70,6 +48,7 @@ internal static class RemoteBodyReader
                 var read = await readAsync(chunk, cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
+                    buffer.Position = 0;
                     return buffer;
                 }
 

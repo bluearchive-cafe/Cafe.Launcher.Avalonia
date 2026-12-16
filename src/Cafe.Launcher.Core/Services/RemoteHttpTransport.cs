@@ -1,7 +1,5 @@
 using System;
-using System.Globalization;
 using System.IO;
-using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -237,13 +235,10 @@ internal sealed partial class RemoteHttpTransport : IRemoteHttpTransport
         CancellationToken cancellationToken = default)
     {
         var policy = Normalize(uri, options);
-        return await RetryPolicy.ExecuteWithRetryAsync(
-            async ct => await SendJsonOnceAsync(uri, jsonTypeInfo, policy, ct).ConfigureAwait(false),
-            policy.MaxAttempts,
-            i => policy.Backoff!(i),
-            cancellationToken,
-            ex => IsRetryable(policy.RetryScope, ex),
-            delayAsync).ConfigureAwait(false);
+        return await ExecuteWithRetryAsync(
+            policy,
+            ct => SendJsonOnceAsync(uri, jsonTypeInfo, policy, ct),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -253,39 +248,20 @@ internal sealed partial class RemoteHttpTransport : IRemoteHttpTransport
         CancellationToken cancellationToken = default)
     {
         var policy = Normalize(uri, options);
-        var (lease, response) = await RetryPolicy.ExecuteWithRetryAsync(
-            async ct => await SendStreamAttemptAsync(uri, policy, ct).ConfigureAwait(false),
-            policy.MaxAttempts,
-            i => policy.Backoff!(i),
-            cancellationToken,
-            ex => IsRetryable(policy.RetryScope, ex),
-            delayAsync).ConfigureAwait(false);
-        Stream content;
+        var response = await ExecuteWithRetryAsync(
+            policy, ct => SendOnceAsync(uri, policy, ct), cancellationToken).ConfigureAwait(false);
+
         try
         {
-            content = await response.Content
-                .ReadAsStreamAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsBodyReadTransportFailure(ex))
-        {
-            response.Dispose();
-            lease.Dispose();
-            throw WrapBodyReadFailure(ex);
+            var content = await OpenBodyAsync(response.Message.Content, cancellationToken).ConfigureAwait(false);
+            var length = response.Message.Content.Headers.ContentLength;
+            var stream = new OwnedRemoteResponseBodyStream(content, response, idleReadTimeout, policy.TotalBodyTimeout);
+            return new RemoteBody(stream, length);
         }
         catch
         {
             response.Dispose();
-            lease.Dispose();
             throw;
         }
-        return new RemoteBody(
-            new OwnedRemoteResponseBodyStream(
-                content,
-                response,
-                lease,
-                idleReadTimeout,
-                policy.TotalBodyTimeout),
-            response.Content.Headers.ContentLength);
     }
 }

@@ -1,6 +1,4 @@
 using System;
-using System.Globalization;
-using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -10,8 +8,34 @@ using System.Threading.Tasks;
 using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Core.Services;
+
 internal sealed partial class RemoteHttpTransport
 {
+    /// <summary>响应和连接租约一起移交，关闭正文后才能释放租约。</summary>
+    private readonly struct LeasedResponse(HttpClientLease lease, HttpResponseMessage message) : IDisposable
+    {
+        public HttpResponseMessage Message { get; } = message;
+
+        public void Dispose()
+        {
+            using (lease)
+            {
+                Message.Dispose();
+            }
+        }
+    }
+
+    private Task<T> ExecuteWithRetryAsync<T>(
+        RemoteRequestOptions policy,
+        Func<CancellationToken, Task<T>> attempt,
+        CancellationToken cancellationToken) =>
+        RetryPolicy.ExecuteWithRetryAsync(
+            attempt,
+            policy.MaxAttempts,
+            i => policy.Backoff!(i),
+            cancellationToken,
+            ex => IsRetryable(policy.RetryScope, ex),
+            delayAsync);
 
     private async Task<T?> SendJsonOnceAsync<T>(
         Uri uri,
@@ -19,56 +43,48 @@ internal sealed partial class RemoteHttpTransport
         RemoteRequestOptions policy,
         CancellationToken cancellationToken)
     {
-        using var lease = await LeaseAsync(policy, cancellationToken).ConfigureAwait(false);
-        using var response = await SendAsync(uri, policy, lease, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        return await DeserializeJsonAsync<T>(
-                response,
-                uri,
-                jsonTypeInfo,
-                MaxBufferedJsonBytes,
-                cancellationToken,
-                idleReadTimeout,
-                policy.TotalBodyTimeout ?? defaultTotalBodyTimeout).ConfigureAwait(false);
+        using var response = await SendOnceAsync(uri, policy, cancellationToken).ConfigureAwait(false);
+        return await DeserializeJsonAsync(
+            response.Message,
+            uri,
+            jsonTypeInfo,
+            MaxBufferedJsonBytes,
+            cancellationToken,
+            idleReadTimeout,
+            policy.TotalBodyTimeout ?? defaultTotalBodyTimeout).ConfigureAwait(false);
     }
 
-    private async Task<(HttpClientLease Lease, HttpResponseMessage Response)> SendStreamAttemptAsync(
+    // 两种请求都在成功取得响应头后转交所有权。JSON 在重试范围内读完正文，
+    // 流式请求只重试到响应头，后续由调用方持有流。
+    private async Task<LeasedResponse> SendOnceAsync(
         Uri uri,
         RemoteRequestOptions policy,
         CancellationToken cancellationToken)
     {
-        var lease = await LeaseAsync(policy, cancellationToken).ConfigureAwait(false);
+        var lease = await createLeaseAsync(
+            policy.ProxyMode ?? resolveProxyMode(), policy.Timeout, cancellationToken).ConfigureAwait(false);
         HttpResponseMessage? response = null;
         try
         {
-            response = await SendAsync(uri, policy, lease, cancellationToken).ConfigureAwait(false);
+            response = await RemoteHttpRequestService.SendAsync(
+                lease.Client,
+                uri,
+                current => BuildRequest(current, policy),
+                urlValidator,
+                cancellationToken,
+                connectionProxy: lease.ConnectionProxy).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
+            return new LeasedResponse(lease, response);
         }
         catch
         {
-            response?.Dispose();
-            lease.Dispose();
+            using (lease)
+            {
+                response?.Dispose();
+            }
             throw;
         }
-
-        return (lease, response);
     }
-
-    private Task<HttpClientLease> LeaseAsync(RemoteRequestOptions policy, CancellationToken cancellationToken) =>
-        createLeaseAsync(policy.ProxyMode ?? resolveProxyMode(), policy.Timeout, cancellationToken);
-
-    private async Task<HttpResponseMessage> SendAsync(
-        Uri uri,
-        RemoteRequestOptions policy,
-        HttpClientLease lease,
-        CancellationToken cancellationToken) =>
-        await RemoteHttpRequestService.SendAsync(
-            lease.Client,
-            uri,
-            current => BuildRequest(current, policy),
-            urlValidator,
-            cancellationToken,
-            connectionProxy: lease.ConnectionProxy).ConfigureAwait(false);
 
     private static HttpRequestMessage BuildRequest(Uri uri, RemoteRequestOptions policy)
     {
@@ -133,5 +149,4 @@ internal sealed partial class RemoteHttpTransport
 
     private static bool ProducedNoResponse(Exception exception) =>
         exception is HttpRequestException { StatusCode: null } or TaskCanceledException;
-
 }

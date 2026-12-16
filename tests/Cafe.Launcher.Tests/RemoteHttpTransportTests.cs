@@ -436,6 +436,48 @@ public sealed partial class RemoteHttpTransportTests
         Assert.Empty(backoffs);
     }
 
+    [Theory]
+    [InlineData(true, "4096")]
+    [InlineData(false, "unknown")]
+    public async Task DeserializeJsonAsync_WhenBodyExceedsLimit_ReportsLimitWithoutQuery(
+        bool declaresLength, string expectedDeclaration)
+    {
+        using var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new SyntheticReadStream(4096, (byte)'A', declaresLength))
+        };
+        if (declaresLength)
+        {
+            response.Content.Headers.ContentLength = 4096;
+        }
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            RemoteHttpTransport.DeserializeJsonAsync(
+                response,
+                new Uri("https://example.test/config/get?uid=UID-SECRET-VALUE"),
+                SampleJsonContext.Default.SamplePayload,
+                maxBytes: 1024,
+                CancellationToken.None));
+
+        Assert.Contains("exceeds the 1024-byte limit", error.Message, StringComparison.Ordinal);
+        Assert.Contains($"declared: {expectedDeclaration}, buffered: 4096", error.Message, StringComparison.Ordinal);
+        Assert.Contains("https://example.test/config/get", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("UID-SECRET-VALUE", error.Message, StringComparison.Ordinal);
+        Assert.True(RemoteHttpRequestService.IsDeterministicFailure(error));
+    }
+
+    [Fact]
+    public async Task GetJsonAsync_WhenBodyIsNotJson_ReportsTheUrlWithoutItsQuery()
+    {
+        var transport = CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("<html>captive portal</html>")));
+        var uri = new Uri("https://example.test/config/get?uid=UID-SECRET-VALUE");
+
+        var error = await Assert.ThrowsAsync<JsonException>(() => GetJsonAsync(transport, uri));
+
+        Assert.Contains("https://example.test/config/get", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("UID-SECRET-VALUE", error.Message, StringComparison.Ordinal);
+    }
+
     // ---- Stream contract ----
 
     [Fact]
@@ -517,6 +559,55 @@ public sealed partial class RemoteHttpTransportTests
     }
 
     [Fact]
+    public async Task GetStreamAsync_WhenReadTokenChanges_OnlyCurrentTokenCanCancelTheRead()
+    {
+        var transport = CreateTransport(ScriptedHandler.WithStream(
+            () => ScriptedReadStream.StallingAfter("abc"u8.ToArray(), deliveredBytes: 2)));
+        await using var body = (await transport.GetStreamAsync(ImageUri)).Content;
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        var buffer = new byte[1];
+
+        Assert.Equal(1, await body.ReadAsync(buffer, first.Token));
+        first.Cancel();
+        Assert.Equal(1, await body.ReadAsync(buffer, second.Token));
+        var pending = body.ReadAsync(buffer, second.Token).AsTask();
+        second.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OpenBodyAsync_WhenStreamCreationFails_WrapsErrorAndReleasesResponse(bool json)
+    {
+        var failure = new IOException("Connection closed before the first read.");
+        var content = new FailingContent(failure);
+        var transport = CreateTransport(new ScriptedHandler(
+            () => new HttpResponseMessage(HttpStatusCode.OK) { Content = content }));
+
+        var error = json
+            ? await Assert.ThrowsAsync<HttpRequestException>(() => GetJsonAsync(transport))
+            : await Assert.ThrowsAsync<HttpRequestException>(() => transport.GetStreamAsync(ImageUri));
+
+        Assert.Same(failure, error.InnerException);
+        Assert.True(content.Disposed);
+    }
+
+    [Fact]
+    public async Task GetJsonAsync_WhenBodyStallsBeforeTotalTimeout_ReportsIdleTimeout()
+    {
+        var transport = CreateTransport(
+            ScriptedHandler.WithStream(ScriptedReadStream.Stalled),
+            idleReadTimeout: TimeSpan.FromMilliseconds(50));
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => GetJsonAsync(transport));
+
+        Assert.Contains("stalled", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task GetStreamAsync_WhenBodyStalls_ThrowsInsteadOfHanging()
     {
         var transport = CreateTransport(
@@ -573,6 +664,37 @@ public sealed partial class RemoteHttpTransportTests
         var body = (await CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("hello"))).GetStreamAsync(ImageUri)).Content;
         await body.DisposeAsync();
         await Assert.ThrowsAnyAsync<ObjectDisposedException>(() => body.ReadAsync(new Memory<byte>(new byte[16])).AsTask());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetStreamAsync_WhenBodyFailsAfterHandoff_ReleasesLeaseOnDisposalWithoutRetry(bool disposeAsync)
+    {
+        var failure = new IOException("Connection closed during read.");
+        var handler = ScriptedHandler.WithStream(() => ScriptedReadStream.ThrowingAfter([], 0, failure));
+        using var client = new HttpClient(handler);
+        var transport = new RemoteHttpTransport(
+            (_, _, _) => Task.FromResult(new HttpClientLease(client, ownsClient: true)),
+            RemoteHttpUrlValidator.CreateForTesting(),
+            ProxyModes.Direct);
+        var body = (await transport.GetStreamAsync(ImageUri, RetryOptions(RemoteRetryScope.Network))).Content;
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => body.ReadAsync(new byte[1]).AsTask());
+        Assert.Same(failure, error.InnerException);
+        Assert.Equal(1, handler.RequestCount);
+        client.CancelPendingRequests();
+
+        if (disposeAsync)
+        {
+            await body.DisposeAsync();
+        }
+        else
+        {
+            body.Dispose();
+        }
+
+        Assert.Throws<ObjectDisposedException>(client.CancelPendingRequests);
     }
 
     [Fact]
@@ -758,6 +880,29 @@ public sealed partial class RemoteHttpTransportTests
 
         private static string? ReadHeader(HttpRequestMessage request, string name) =>
             request.Headers.TryGetValues(name, out var values) ? string.Join(",", values) : null;
+    }
+
+    private sealed class FailingContent(IOException failure) : HttpContent
+    {
+        public bool Disposed { get; private set; }
+
+        protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken) =>
+            Task.FromException<Stream>(failure);
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            throw new NotSupportedException();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            Disposed |= disposing;
+            base.Dispose(disposing);
+        }
     }
 
     private sealed class DripStream(TimeSpan interval) : Stream
