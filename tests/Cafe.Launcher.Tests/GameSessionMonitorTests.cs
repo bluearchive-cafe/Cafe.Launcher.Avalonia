@@ -508,26 +508,35 @@ public sealed class GameSessionMonitorTests
     }
 
     [Fact]
-    public void EndTerminationAndMarkExited_AfterDispose_DoNotRestartPollingOrRaiseStateChanged()
+    public async Task EndTerminationAndMarkExited_AfterDispose_DoNotRestartPollingOrRaiseStateChanged()
     {
         var scanCalls = 0;
         var stateChangedCalls = 0;
+        var delayStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var monitor = CreateMonitor(
             new FakeTracker { HasLive = false },
-            Probe(() => { scanCalls++; return FamilyRuns(); }),
-            CountingDelay(1));
+            Probe(() => { Interlocked.Increment(ref scanCalls); return FamilyRuns(); }),
+            (_, token) =>
+            {
+                var delay = Task.Delay(Timeout.InfiniteTimeSpan, token);
+                delayStarted.TrySetResult();
+                return delay;
+            });
+
         monitor.BeginSession(GameRuntimeRunners.Native, Family);
+        // 等首轮扫描结束并停在可取消的轮询间隔，避免把已排队的扫描误判为释放后重启。
+        await delayStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         monitor.BeginTermination();
-        monitor.StateChanged += () => stateChangedCalls++;
+        monitor.StateChanged += () => Interlocked.Increment(ref stateChangedCalls);
 
         monitor.Dispose();
-        var scansAtDispose = scanCalls;
         monitor.EndTermination(terminated: false);
         monitor.EndTermination(terminated: true);
         monitor.MarkExitedIfRunning();
 
-        Assert.Equal(0, stateChangedCalls);
-        Assert.Equal(scansAtDispose, scanCalls);
+        await TestWait.HoldsForAsync(TestWait.PollInterval * 5, () => Volatile.Read(ref scanCalls) == 1,
+            "释放后不得在首轮扫描之外重新发起扫描");
+        Assert.Equal(0, Volatile.Read(ref stateChangedCalls));
     }
 
     private static GameSessionMonitor CreateMonitor(
