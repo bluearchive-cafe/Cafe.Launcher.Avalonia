@@ -39,7 +39,7 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
         this.beforeTempValidation = beforeTempValidation;
     }
 
-    /// <summary>读取安装状态；文件缺失或损坏时返回 <c>NotInstalled</c> 态而非抛错。</summary>
+    /// <inheritdoc />
     public async Task<LocalInstallationState> ReadAsync(
         string gamePath,
         CancellationToken cancellationToken = default)
@@ -173,7 +173,7 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
         }
     }
 
-    /// <summary>删除安装状态文件并返回卸载前的最终状态快照。</summary>
+    /// <inheritdoc />
     public async Task<LocalInstallationState> DeleteAsync(
         string gamePath,
         CancellationToken cancellationToken = default)

@@ -214,7 +214,7 @@
 ## 11. 文件与文档
 
 - 全仓文本文件（含 C#、XAML、工程/props/targets、YAML、JSON、Markdown、PowerShell 及 `native/libmpv/COPYING*`）统一使用 UTF-8/LF，`coverage.ps1` 保留其 UTF-8 BOM 例外。`.editorconfig` 与 `.gitattributes` 必须一致（受 `LineEndingPolicyContractTests` 守护）。
-- 文档按[开发指南「文档职责」](docs/DEVELOPMENT.md#文档职责)维护：现行规则更新所属来源，其他入口引用。用户可见行为变更时，在配套 `cafe-docs` 工作区可用或发布前同步中英文用户文档（保留旧链接与章节锚点）；本仓库独立迭代可先完成实现并在交付说明中注明待同步项。历史计划与研究记录保留事实时间；审计发现只维护在 [CODEBASE_AUDIT.md](CODEBASE_AUDIT.md)。
+- 文档按[开发指南「文档职责」](docs/DEVELOPMENT.md#文档职责)维护：现行规则更新所属来源，其他入口引用。用户可见行为变更遵循[配套用户文档站同步要求](docs/DEVELOPMENT.md#配套用户文档站)。历史计划与研究记录保留事实时间；审计发现只维护在 [CODEBASE_AUDIT.md](CODEBASE_AUDIT.md)。
 
 ## 12. 工具链与依赖
 

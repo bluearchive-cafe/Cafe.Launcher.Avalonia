@@ -273,30 +273,26 @@ public sealed class UnifiedLogger : IDisposable
     /// </summary>
     public LogEventLevel MinimumLevel => levelSwitch.MinimumLevel;
 
+    internal static LogEventLevel ToSerilog(LogEntrySeverity severity) => severity switch
+    {
+        LogEntrySeverity.Verbose => LogEventLevel.Verbose,
+        LogEntrySeverity.Debug => LogEventLevel.Debug,
+        LogEntrySeverity.Info => LogEventLevel.Information,
+        LogEntrySeverity.Warn => LogEventLevel.Warning,
+        LogEntrySeverity.Error => LogEventLevel.Error,
+        LogEntrySeverity.Fatal => LogEventLevel.Fatal,
+        _ => LogEventLevel.Information
+    };
+
     internal void Log(
         LogEntrySeverity severity,
         string title,
         string? message = null,
-        Exception? exception = null,
-        CancellationToken cancellationToken = default)
+        Exception? exception = null)
     {
-        // Note: cancellationToken is checked here to support the caller's
-        // cancellation needs, but logging is inherently fire-and-forget.
-        // If the caller has already been cancelled, their diagnostic about
-        // why they were cancelled is the most valuable log entry to keep.
         try
         {
-            var level = severity switch
-            {
-                LogEntrySeverity.Verbose => LogEventLevel.Verbose,
-                LogEntrySeverity.Debug => LogEventLevel.Debug,
-                LogEntrySeverity.Info => LogEventLevel.Information,
-                LogEntrySeverity.Warn => LogEventLevel.Warning,
-                LogEntrySeverity.Error => LogEventLevel.Error,
-                LogEntrySeverity.Fatal => LogEventLevel.Fatal,
-                _ => LogEventLevel.Information
-            };
-
+            var level = ToSerilog(severity);
             var msg = title;
             if (!string.IsNullOrEmpty(message))
                 msg += "\n" + message;
@@ -308,12 +304,6 @@ public sealed class UnifiedLogger : IDisposable
                 .ForContext("LogTitle", title)
                 .ForContext("LogMessage", message)
                 .Write(level, exception, LiteralMessageTemplate, msg);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // Cancelled by caller — expected during shutdown.
-            // Suppress the OperationCanceledException here since logging
-            // must never crash the app.
         }
         catch
         {
@@ -328,7 +318,8 @@ public sealed class UnifiedLogger : IDisposable
         Exception? exception = null,
         CancellationToken cancellationToken = default)
     {
-        Log(severity, title, message, exception, cancellationToken);
+        // Keep diagnostics even when the operation being logged was cancelled.
+        Log(severity, title, message, exception);
         return Task.CompletedTask;
     }
 

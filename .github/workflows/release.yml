@@ -37,7 +37,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -270,27 +270,7 @@ jobs:
 
       - name: Prepare changelog
         if: github.event_name == 'push'
-        env:
-          Ref: ${{ github.ref }}
-        run: |
-          if (Test-Path "CHANGELOG_RELEASE.md") {
-            Copy-Item "CHANGELOG_RELEASE.md" "changelog.md"
-            Write-Host "Using maintained CHANGELOG_RELEASE.md"
-          } else {
-            $lastTag = git describe --tags --abbrev=0 "$env:Ref^" 2>$null
-            $parameters = @{
-              CurrentRef = "$env:Ref^"
-              OutputPath = "changelog.md"
-            }
-            if ($lastTag) {
-              Write-Host "Last tag: $lastTag"
-              $parameters.PreviousTag = $lastTag
-            } else {
-              Write-Host "No previous tag — using all commits"
-            }
-            ./scripts/New-ReleaseChangelog.ps1 @parameters
-            Write-Host "Fallback changelog generated"
-          }
+        run: Copy-Item "CHANGELOG_RELEASE.md" "changelog.md"
 
       - name: Verify release banner
         if: github.event_name == 'push'

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Prepare a release: bump version, generate changelog, create tag, and push.
+    Prepare a release: bump version, validate changelog, create tag, and push.
     The actual build and GitHub Release creation in both the source and
     distribution repositories is handled by CI (release.yml).
 
@@ -8,7 +8,7 @@
     This script automates the local portion of the release workflow:
     1. Reads the current version from src/Cafe.Launcher/Cafe.Launcher.csproj (<VersionPrefix>)
     2. Computes the new version based on the bump type
-    3. Generates a Markdown changelog from git log since the last tag
+    3. Checks the version heading in CHANGELOG_RELEASE.md
     4. Writes the new version back to the .csproj
     5. Commits the version bump
     6. Creates an annotated tag
@@ -36,7 +36,7 @@
 
 .EXAMPLE
     .\release.ps1 patch
-    Bump from 1.0.0 to 1.0.1, generate changelog, commit, tag, and push.
+    Bump from 1.0.0 to 1.0.1, validate changelog, commit, tag, and push.
 
 .EXAMPLE
     .\release.ps1 minor -DryRun
@@ -75,7 +75,6 @@ $ArchPkgbuildPath = Join-Path $ScriptDir $ArchPkgbuildRelativePath
 $ArchSrcinfoRelativePath = "installer/linux/arch/.SRCINFO"
 $ArchSrcinfoPath = Join-Path $ScriptDir $ArchSrcinfoRelativePath
 $ChangelogFile = Join-Path $ScriptDir "CHANGELOG_RELEASE.md"
-$ChangelogScript = Join-Path $ScriptDir "scripts/New-ReleaseChangelog.ps1"
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
 function Write-Step([string]$message) {
@@ -145,12 +144,6 @@ if (-not (Test-Path $CsprojPath)) {
     exit 1
 }
 Write-OK "$CsprojName found"
-
-if (-not (Test-Path $ChangelogScript)) {
-    Write-Fail "Shared changelog generator not found at $ChangelogScript"
-    exit 1
-}
-Write-OK "Shared changelog generator found"
 
 # Working tree check — only flag modifications to tracked files, not untracked (??) or ignored (!!)
 if (-not $Force) {
@@ -225,69 +218,25 @@ if (-not $Force) {
 }
 Write-OK "Tag $tagName is available"
 
-# ── Prepare changelog ───────────────────────────────────────────────────────
-Write-Step "Preparing changelog"
-
-# Determine prerelease status (tag name contains hyphen = prerelease)
+Write-Step "Checking release notes"
 $isPrerelease = $tagName -match '-'
 
-$lastTag = git -C $ScriptDir describe --tags --abbrev=0 2>$null
-if ($LASTEXITCODE -ne 0) {
-    $lastTag = $null
-}
-
-if ($lastTag) {
-    Write-OK "Last tag: $lastTag"
-} else {
-    Write-OK "No previous tag found — using all commits"
-}
-
 $expectedChangelogHeading = "## v$newVersion"
-if (Test-Path $ChangelogFile) {
-    $changelog = Get-Content $ChangelogFile -Raw
-    if ([string]::IsNullOrWhiteSpace($changelog)) {
-        throw "$ChangelogFile is empty"
-    }
-
-    if ($changelog -notmatch "(?m)^\s*$([regex]::Escape($expectedChangelogHeading))\s*$") {
-        throw "$ChangelogFile does not contain the expected heading '$expectedChangelogHeading'. Update the release notes or remove the file to use automatic generation."
-    }
-
-    Write-OK "Using existing changelog without modifying it: $ChangelogFile"
-} else {
-    $changelogParameters = @{
-        CurrentRef = "HEAD"
-        PassThru = $true
-    }
-    if ($lastTag) {
-        $changelogParameters.PreviousTag = $lastTag
-    }
-    if (-not $DryRun) {
-        $changelogParameters.OutputPath = $ChangelogFile
-    }
-    $changelog = & $ChangelogScript @changelogParameters
-
-    if (-not $DryRun) {
-        Write-OK "No maintained changelog found; generated $ChangelogFile"
-    }
+$changelog = Get-Content -LiteralPath $ChangelogFile -Raw
+if ([string]::IsNullOrWhiteSpace($changelog)) {
+    throw "$ChangelogFile is empty"
+}
+if ($changelog -notmatch "(?m)^\s*$([regex]::Escape($expectedChangelogHeading))\s*$") {
+    throw "$ChangelogFile does not contain the expected heading '$expectedChangelogHeading'. Update the release notes."
 }
 
 if ($DryRun) {
-    Write-Host ""
-    Write-Host "─── Changelog Preview ────────────────────────────────────────" -ForegroundColor DarkGray
     Write-Host $changelog
-    Write-Host "─────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
-    Write-Host ""
-}
-
-# ── Dry run exit ────────────────────────────────────────────────────────────
-if ($DryRun) {
     Write-Host ""
     Write-Step "Dry run summary"
     Write-Host "  Version:       $currentVersion → $newVersion"
     Write-Host "  Tag:           $tagName"
     Write-Host "  Prerelease:    $isPrerelease"
-    Write-Host "  Commits since: $($lastTag ?? 'initial')"
     Write-Host "  Changelog:     preview above"
     Write-Host "  Would modify:  $CsprojName, PKGBUILD, .SRCINFO"
     Write-Host "  Would commit:  chore: bump version to $tagName"

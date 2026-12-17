@@ -15,8 +15,6 @@ internal interface IGameOperationJourneyHost
     void Present(GameOperationPresentation update);
     /// <summary>Requests shell refresh and reports whether it was handled.</summary>
     Task<bool> RefreshAsync(GameOperationsRefreshMode mode);
-    /// <summary>Opens the shared log surface.</summary>
-    Task ShowLogViewerAsync();
 }
 
 /// <summary>Presentation facts emitted by an operation journey; each case has its own required payload.</summary>

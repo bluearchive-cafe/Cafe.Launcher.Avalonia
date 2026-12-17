@@ -33,12 +33,7 @@ public static class TestRepository
     /// <summary>本地化资源目录（.resx 随表现层归 UI 工程）。</summary>
     public static string ResourcesPath => ApplicationResourcesRoot.Value;
 
-    /// <summary>仓库根下的路径。</summary>
-    public static string InRepository(params string[] segments) => Combine(Root, segments);
-
     public static string InHost(params string[] segments) => Combine(HostPath, segments);
-
-    public static string InCore(params string[] segments) => Combine(CorePath, segments);
 
     public static string InPresentation(params string[] segments) => Combine(PresentationPath, segments);
 

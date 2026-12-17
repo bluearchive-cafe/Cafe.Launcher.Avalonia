@@ -82,7 +82,7 @@ public sealed class ModalHostViewModelTests
         host.Open(ModalKind.ResourcePanelSourceConfirmation, content);
 
         // 对话框类没有对应的 Is*Interactive 属性：它自身的输入拦截由全屏遮罩承担，
-        // ModalHost 只需保证下层主叠层全部让出交互权（见 AGENTS.md 的模态隔离条款）。
+        // ModalHost 只需保证下层主叠层全部让出交互权（见 CONTEXT.md「设计系统」）。
         Assert.False(host.IsBaseLayerInteractive);
         Assert.False(host.IsResourcePanelInteractive);
         Assert.Equal(ModalKind.ResourcePanelSourceConfirmation, host.Top?.Kind);

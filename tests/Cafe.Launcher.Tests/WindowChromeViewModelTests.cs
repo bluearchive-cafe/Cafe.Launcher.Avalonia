@@ -306,7 +306,6 @@ public sealed class WindowChromeViewModelTests : IDisposable
         context.ViewModel.ShutdownRequested += () => shutdown = true;
 
         context.ViewModel.CloseCommand.Execute(null);
-        context.ViewModel.RequestClose();
         context.ViewModel.RequestShutdown();
 
         Assert.False(closed);

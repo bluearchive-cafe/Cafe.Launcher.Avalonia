@@ -344,9 +344,6 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         return true;
     }
 
-    Task IGameOperationJourneyHost.ShowLogViewerAsync() =>
-        AsyncEvent.InvokeSequentiallyAsync(OpenLogViewerRequested);
-
     [RelayCommand]
     private async Task StartGameAsync()
     {

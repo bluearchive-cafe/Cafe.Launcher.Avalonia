@@ -21,7 +21,7 @@
 
 - 格式：`Launcher.<Family>.<Role>[.<State>]`，点分层、字符串键、PascalCase 段。示例：`Launcher.Color.Primary`、`Launcher.Spacing.Md`、`Launcher.Motion.Duration.Normal`、`Launcher.Elevation.Shadow.Md`。不设别名层，全部消费方与 `UiStyleContractTests` 同步。
 - 引用规则：**静态 token 一律 `{StaticResource}`**；仅主题变体/运行时覆盖（scheme 角色、Dark/Light 分档）用 `{DynamicResource}`。
-- 原始色值只允许出现在 `App.axaml` 的 token 定义处。**Avalonia `BoxShadow` 限制**：`BoxShadow` 是无 `TypeConverter` 的结构体，无法在 `Setter` 处经 `{StaticResource}` 做运行时转换；阴影值集中在 `Launcher.Elevation.Shadow.*` 声明并受契约守护，消费点暂用字面量加注释引用。
+- 原始色值只允许出现在 `App.axaml` 的 token 定义处。阴影值集中在 `Launcher.Elevation.Shadow.*`，样式通过 `BoxShadowsExtension` 将字符串资源解析为 `BoxShadows`，见 `Views/Styles/DialogSurface.axaml`。
 
 ### 2.2 家族清单
 
@@ -63,7 +63,7 @@
 - **角色集**：primary/secondary/tertiary + 各自 `On*`/`*Container`/`On*Container`（`PrimaryContainer`/`OnPrimaryContainer` 于 2026-08-26 补齐，占位+运行时覆盖）；surface 族（Surface/SurfaceVariant/Container 档）、outline 族、error 族（映射现有 Danger/DangerSoft/危险图标底）；业务色 Success/Warning/Info（Toast 等，不参与动态色）。**落地范围声明**：`SurfaceVariant`/`OutlineVariant` 由业务 token 承担（hairline 用 `Color.Card.Border`，ADR-013 M3 修正 2）；可见实心表面 = 对话框覆盖层的**表面配色族** `Dialog.Background/Header/Footer/Close.Hover/Close.Pressed`（`Header` 仅供首次设置向导自绘头部使用）（品牌蓝调时五键恒复位为声明默认值，种子跟随时整套随 scheme 中性表面梯度染色——Background/Header/Footer=`SurfaceContainerHigh`，Close.Hover/Pressed 为 `OnSurface` 的预混状态层；2026-08-28 由仅 `Dialog.Background` 扩展为全族并防残留——Q13/Q23 两决策合流）；`Surface/OnSurface/Outline` 保留为语义角色（`Outline` 由 `dialog-card` 的 1 DIP 装饰描边使用；`Surface/OnSurface` 为未来表面预留）。
 - **on-color 按亮度计算**（P1 必修）：`Launcher.Color.OnPrimary` 不硬编码白；按背景色相对亮度选黑/白（浅种子时用深 on-color），写入 `ColorUtils` 并测试锁定。
 - **选中容器三态前景**：`OnSecondaryContainer`、`.Hover`、`.Pressed` 分别与 `SecondaryContainer` 同状态配对。保留方案原前景；若该状态不足 4.5:1，先回退同方案 `OnSurface`，仍不足时选对比度更高的纯黑／白。背景继续按方案原前景预混 8%／16%，避免修复文字时改变状态层强度；每次主题／策略切换重建全部配对。
-- **实现**：`ThemeApplier.ApplyScheme`（`Services/ThemeApplier.cs`）接收 seed/variant/theme/neutralStrategy 并原位覆盖资源画刷；`MaterialColorMapper`（`Helpers/MaterialColorMapper.cs`）承载 ArgbColor↔Avalonia Color/Brush 转换；`MaterialSchemeGenerator`（`Services/MaterialSchemeGenerator.cs`）基于 `Shirasagi0012.MaterialColorUtilities` 核心包（不引入第三方 Avalonia Token 集成包，固定 `Spec2021 × Platform.Phone`）生成 8 变体方案；`ColorUtils`（`Helpers/ColorUtils.cs`）承载归一化与 on-color 计算。`Launcher.Color.Info` 为固定业务色，不随动态色漂移；主题模式切换时按 `ActualThemeVariant` 重放 scheme。
+- **实现**：`ThemeApplier.ApplyScheme`（`Services/ThemeApplier.cs`）接收 seed/variant/theme/neutralStrategy 并原位覆盖资源画刷；`MaterialColorMapper`（`Helpers/MaterialColorMapper.cs`）承载 ArgbColor↔Avalonia Color/Brush 转换；`MaterialSchemeGenerator`（`Services/MaterialSchemeGenerator.cs`）基于 `Shirasagi0012.MaterialColorUtilities` 核心包（不引入第三方 Avalonia Token 集成包，固定 `Spec2021 × Platform.Phone`）生成 8 变体方案；`ColorUtils`（`Helpers/ColorUtils.cs`）负责颜色解析、明暗调整与前景对比度计算。`Launcher.Color.Info` 为固定业务色，不随动态色漂移；主题模式切换时按 `ActualThemeVariant` 重放 scheme。
 
 - （2026-11-07）`ThemeApplier` 原位更新已有方案画刷时同时同步 `Color` 与 `Opacity`，保留画刷实例；生成颜色中的 alpha 不再乘以静态占位画刷的旧透明度。`Primary.Soft` 的有效 alpha 为 `0x24`（约 14%），分段按钮、设置下拉和其他消费者共用该修正；`Primary.Border` 与 `FocusRing` 同样不保留过时的额外透明度。
 

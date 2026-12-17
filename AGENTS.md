@@ -34,19 +34,17 @@ keep this router pointing at it.
 
 - Keep changes inside the existing assembly and feature boundaries.
 - Add focused regression tests for behavior changes; use the shared test facilities.
-- Run focused checks while iterating, then `pwsh ./verify.ps1` before requesting review and report what passed and what was not verified.
 - Builds treat warnings as errors. Build the updater separately; `build.ps1` builds only the launcher host graph.
 - Use PowerShell 7 (`pwsh`) for repository scripts, including from Bash. Prefer `test.ps1` so the five-minute hang guard stays enabled.
 - Do not add remote telemetry. Diagnostic logs stay local.
-- Update the owning document in the same change. For user-visible behavior, sync `docs/cafe-launcher/` and `docs/en/cafe-launcher/` in the companion `cafe-docs` workspace (keeping existing anchors, validated with `npm ci` and `npm run docs:build`) when that workspace is available or before release; standalone in-repo iterations may defer docs sync if called out in the handoff.
 - Commit with Conventional Commits; the description and body may be Chinese. `release.ps1` commits, tags, and pushes; run it only for an intended release.
 
 ## Working loop
 
 1. Read the routed contracts and inspect the affected code and tests.
 2. Make the smallest change that satisfies the contract; do not add new rules to this router.
-3. Run the affected checks, then `pwsh ./verify.ps1`.
-4. Update the owning documents and this router if a workflow entry point changed.
+3. Run focused checks, then `pwsh ./verify.ps1` before review. Report what passed and what was not verified.
+4. Update the owning documents in the same change. Follow [documentation ownership](docs/DEVELOPMENT.md#文档职责) for user-visible changes. Update this router when a workflow entry point changes.
 
 Keep historical ADR and research evidence dated. Generated third-party notices, release
 notes, and the audit ledger follow their own maintenance workflows; a prose rewrite does

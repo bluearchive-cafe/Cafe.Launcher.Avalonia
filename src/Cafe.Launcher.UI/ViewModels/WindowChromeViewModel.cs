@@ -230,14 +230,6 @@ internal partial class WindowChromeViewModel : ObservableObject
         return Task.CompletedTask;
     }
 
-    public void RequestClose()
-    {
-        if (!operations.IsUninstallExecuting)
-        {
-            CloseRequested?.Invoke();
-        }
-    }
-
     public void RequestShutdown()
     {
         if (!operations.IsUninstallExecuting)

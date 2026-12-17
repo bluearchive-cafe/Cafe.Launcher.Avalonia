@@ -23,7 +23,6 @@ jobs:
         shell: pwsh
 
     env:
-      Project_Path: src/Cafe.Launcher/Cafe.Launcher.csproj
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1
@@ -102,12 +101,6 @@ jobs:
           RestoreLockedMode: 'false'
         run: .\test.ps1 -Configuration Release -Suite Unit
 
-      - name: Publish (Release, win-x64)
-        env:
-          # RID-specific publish restores a different graph from the committed RID-less lock.
-          RestoreLockedMode: 'false'
-        run: dotnet publish $env:Project_Path -c Release -r win-x64 -p:BackgroundVideoRid=win-x64 -o publish
-
       # 键已存在时 save 是空操作，测试失败也必须走到这里，否则缓存只在绿灯时更新。
       - name: Save NuGet cache
         if: always()
@@ -123,11 +116,7 @@ jobs:
   # Release 声明），再用 release.yml 相同的方式装上来源证明校验过的 Inno Setup 7，并由
   # 发布同款脚本真的编译一次安装器。
   #
-  # 与 build 作业并行而不是接在它后面：接在后面会直接给每次 PR 加数分钟墙钟时间；并行时
-  # 总时长取两者的较大值（通常仍是 build 作业）。代价是本作业重复一次 win-x64 发布——ISCC
-  # 的 Source 需要真实发布目录，Test-WindowsPublishOutput.ps1 也会据此校验主程序、更新助手
-  # 与钉住哈希的 libmpv。缓存只读不写：同一条目的写入留给 build 作业的 if: always() 保存，
-  # 两个作业同时写同一个键只会有一个生效，另一个收到「缓存已存在」警告。
+  # 安装器使用此作业发布的主程序和更新助手。NuGet 缓存只由并行的 build 作业写入。
   installer-compile:
     name: Updater and installer compile
     runs-on: windows-latest

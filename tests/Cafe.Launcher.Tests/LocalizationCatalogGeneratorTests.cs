@@ -96,14 +96,44 @@ public sealed class LocalizationCatalogGeneratorTests
         Assert.Equal("stale catalog", File.ReadAllText(path));
     }
 
+    [Fact]
+    public async Task LocalizationContract_SingleSourceFilePassesButAnAdditionalEmptyDirectoryFails()
+    {
+        using var directory = TestDirectory.Create();
+        var source = Directory.CreateDirectory(directory.Sub("Source")).FullName;
+        var empty = Directory.CreateDirectory(directory.Sub("EmptySource")).FullName;
+        File.WriteAllText(Path.Combine(source, "Example.cs"), "class Example { }");
+
+        // Pass the directories as a PowerShell array, including when there is only one.
+        var probe = directory.Sub("Check.ps1");
+        File.WriteAllText(probe, "param($contract)\n& $contract -SourceDirectories $args");
+        var contract = TestRepository.FromRepositoryRoot("scripts/Test-LocalizationContract.ps1");
+        var valid = await RunScript(probe, contract, source);
+        Assert.True(valid.ExitCode == 0, valid.Output);
+
+        var invalid = await RunScript(probe, contract, source, empty);
+        Assert.NotEqual(0, invalid.ExitCode);
+        Assert.Contains("EmptySource", invalid.Output, StringComparison.Ordinal);
+    }
+
     private static XElement Entry(string key, string value) => new("data", new XAttribute("name", key), new XElement("value", value));
 
-    private static async Task<(int ExitCode, string Output)> RunGenerator(string resources, string output, bool check = false)
+    private static Task<(int ExitCode, string Output)> RunGenerator(string resources, string output, bool check = false)
     {
-        var start = new ProcessStartInfo("pwsh") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        foreach (var argument in new[] { "-NoProfile", "-File", TestRepository.FromRepositoryRoot("scripts/Generate-LocalizationCatalog.ps1"), "-ResourcesDirectory", resources, "-OutputDirectory", output })
+        var generator = TestRepository.FromRepositoryRoot("scripts/Generate-LocalizationCatalog.ps1");
+        string[] arguments = ["-ResourcesDirectory", resources, "-OutputDirectory", output];
+        return RunScript(generator, check ? [.. arguments, "-Check"] : arguments);
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunScript(string script, params string[] arguments)
+    {
+        var start = new ProcessStartInfo("pwsh")
+        {
+            ArgumentList = { "-NoProfile", "-File", script },
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
+        };
+        foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
-        if (check) start.ArgumentList.Add("-Check");
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();

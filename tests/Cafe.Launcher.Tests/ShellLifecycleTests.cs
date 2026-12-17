@@ -286,7 +286,7 @@ public sealed class ShellLifecycleTests : IDisposable
 
         ShowExitNotice(fixture.Dialogs, "unwire-guard-before");
         fixture.Dialogs.DismissNoticeCommand.Execute(null);
-        await ((IGameOperationJourneyHost)fixture.Operations).ShowLogViewerAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        await fixture.Operations.ViewTaskLogCommand.ExecuteAsync(null);
         Assert.Equal((1, true), (windowShutdownCount, fixture.LogViewer.IsVisible));
 
         fixture.Lifecycle.Unwire();
@@ -294,7 +294,7 @@ public sealed class ShellLifecycleTests : IDisposable
 
         ShowExitNotice(fixture.Dialogs, "unwire-guard-after");
         fixture.Dialogs.DismissNoticeCommand.Execute(null);
-        await ((IGameOperationJourneyHost)fixture.Operations).ShowLogViewerAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        await fixture.Operations.ViewTaskLogCommand.ExecuteAsync(null);
         Assert.Equal((1, false), (windowShutdownCount, fixture.LogViewer.IsVisible));
     }
 

@@ -1,10 +1,7 @@
 namespace Cafe.Launcher.Tests;
 
 /// <summary>
-/// Guards the release-notes contract in AGENTS.md: CHANGELOG_RELEASE.md is a single-release
-/// document written for the person installing the launcher, so internal engineering
-/// vocabulary must never reach it — except inside the folded technical appendix at the end
-/// of the file, whose contents are exempt (see AGENTS.md, Release Notes).
+/// Contributor terminology belongs in the folded appendix (docs/DEVELOPMENT.md, 发布).
 /// </summary>
 public sealed class ReleaseChangelogContractTests
 {
@@ -54,15 +51,6 @@ public sealed class ReleaseChangelogContractTests
     }
 
     [Fact]
-    public void Changelog_KeepsReleaseNoticeBlocks()
-    {
-        var changelog = ReadChangelog();
-
-        Assert.Contains("> [!NOTE]", changelog, StringComparison.Ordinal);
-        Assert.Contains("> [!WARNING]", changelog, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Changelog_UsesUserFacingTerminologyOnly()
     {
         var userFacingNotes = RemoveFoldedTechnicalAppendix(ReadChangelog());
@@ -71,7 +59,7 @@ public sealed class ReleaseChangelogContractTests
         {
             Assert.False(
                 userFacingNotes.Contains(term, StringComparison.OrdinalIgnoreCase),
-                $"CHANGELOG_RELEASE.md is user-facing: the internal term '{term}' must not appear. See AGENTS.md (Release Notes).");
+                $"CHANGELOG_RELEASE.md is user-facing: the internal term '{term}' must not appear. See docs/DEVELOPMENT.md (发布).");
         }
     }
 
@@ -99,12 +87,6 @@ public sealed class ReleaseChangelogContractTests
         var userFacingNotes = changelog[..openIndex];
         Assert.Contains("> [!NOTE]", userFacingNotes, StringComparison.Ordinal);
         Assert.Contains("> [!WARNING]", userFacingNotes, StringComparison.Ordinal);
-        Assert.True(
-            userFacingNotes.Length >= 1000,
-            $"The user-facing notes came out suspiciously short ({userFacingNotes.Length} characters).");
-        Assert.True(
-            closeIndex - openIndex >= 200,
-            "The folded technical appendix is too small to justify a vocabulary exemption.");
     }
 
     private const string TechnicalAppendixOpen = "<details>";

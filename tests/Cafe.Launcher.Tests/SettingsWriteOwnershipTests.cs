@@ -99,7 +99,6 @@ public sealed class SettingsWriteOwnershipTests
     [InlineData("/// <c>LauncherSettingsService.NormalizeSettings</c>")]
     public void HolderPattern_IgnoresDocumentationMentions(string source)
     {
-        // 只在注释里提一句不算持有：这两种形态在 Models/ 与 AGENTS.md 里到处都是。
         Assert.DoesNotMatch(HolderPattern, source);
     }
 

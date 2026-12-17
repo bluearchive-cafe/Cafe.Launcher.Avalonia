@@ -167,24 +167,6 @@ public partial class MainWindowViewModelTests
     }
 
     [Fact]
-    public void NormalizeAccentColorForUi_WhenColorIsPaleAndLowSaturation_IncreasesContrast()
-    {
-        var source = Color.FromRgb(0xC9, 0xCD, 0xD8);
-        var normalized = ColorUtils.NormalizeAccentColorForUi(source);
-
-        Assert.NotEqual(source, normalized);
-        Assert.True(GetPerceivedSaturation(normalized) >= 0.22d);
-        Assert.True(GetRelativeLuminance(normalized) < GetRelativeLuminance(source));
-    }
-
-    [Fact]
-    public void NormalizeAccentColorForUi_WhenColorAlreadyHasStrongContrast_KeepsOriginalColor()
-    {
-        var source = Color.FromRgb(0x20, 0x50, 0xD8);
-        Assert.Equal(source, ColorUtils.NormalizeAccentColorForUi(source));
-    }
-
-    [Fact]
     public async Task SelectedThemeColorPaletteIndex_WhenSettingsVisible_MarksSettingsDirtyAndUpdatesSelection()
     {
         using var vm = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()));
@@ -275,17 +257,5 @@ public partial class MainWindowViewModelTests
         }
 
         return buffer;
-    }
-
-    private static double GetPerceivedSaturation(Color color)
-    {
-        var max = Math.Max(color.R, Math.Max(color.G, color.B));
-        return max == 0 ? 0 : 1d - (Math.Min(color.R, Math.Min(color.G, color.B)) / (double)max);
-    }
-
-    private static double GetRelativeLuminance(Color color)
-    {
-        static double Lin(byte ch) => (ch / 255d) is var v && v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-        return (0.2126 * Lin(color.R)) + (0.7152 * Lin(color.G)) + (0.0722 * Lin(color.B));
     }
 }

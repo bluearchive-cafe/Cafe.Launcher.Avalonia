@@ -1,9 +1,5 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.UI.Services.GameRuntime;
 using Cafe.Launcher.Core.Services.GameRuntime;
 
 namespace Cafe.Launcher.Testing;
@@ -33,14 +29,4 @@ internal static class TestGameProcessTracker
     /// </summary>
     public static GameProcessTracker Running(params string[] runningExeNames) =>
         new((_, _) => Task.FromResult<IReadOnlyList<string>>(runningExeNames));
-
-    /// <summary>
-    /// 只在调用方请求的名字集合命中 <paramref name="match"/> 时报「在跑」——用于证明闸门的判据
-    /// 确实来自配置声明的家族名，而不是替身自说自话。
-    /// </summary>
-    public static GameProcessTracker RunningWhenKnownFamilyContains(string match) =>
-        new((query, _) => Task.FromResult<IReadOnlyList<string>>(
-            query.KnownExeNames
-                .Where(name => name.Contains(match, StringComparison.OrdinalIgnoreCase))
-                .ToList()));
 }

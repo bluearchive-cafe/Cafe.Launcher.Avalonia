@@ -62,17 +62,6 @@ function Resolve-Iscc {
         return $fromPath.Source
     }
 
-    $innoSixCandidates = @(
-        (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"),
-        (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe")
-    )
-
-    foreach ($candidate in $innoSixCandidates) {
-        if (Test-Path -LiteralPath $candidate) {
-            return $candidate
-        }
-    }
-
     throw "Inno Setup compiler (ISCC.exe) was not found. Install Inno Setup 7.x and add it to PATH."
 }
 

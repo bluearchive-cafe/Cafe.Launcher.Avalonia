@@ -722,7 +722,5 @@ public sealed class GameOperationJourneyTests
             if (RefreshException is not null) throw RefreshException;
             return RefreshCompletion?.Task ?? Task.FromResult(true);
         }
-
-        public Task ShowLogViewerAsync() => Task.CompletedTask;
     }
 }

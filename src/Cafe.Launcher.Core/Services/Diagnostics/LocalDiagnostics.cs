@@ -102,18 +102,7 @@ internal sealed class LocalDiagnostics : ILauncherDiagnostics, IDisposable
     public LogEntrySeverity MinimumLevel => FromSerilog(logger.MinimumLevel);
 
     /// <inheritdoc />
-    public void SetMinimumLevel(LogEntrySeverity severity) => logger.SetMinimumLevel(ToSerilog(severity));
-
-    private static LogEventLevel ToSerilog(LogEntrySeverity severity) => severity switch
-    {
-        LogEntrySeverity.Verbose => LogEventLevel.Verbose,
-        LogEntrySeverity.Debug => LogEventLevel.Debug,
-        LogEntrySeverity.Info => LogEventLevel.Information,
-        LogEntrySeverity.Warn => LogEventLevel.Warning,
-        LogEntrySeverity.Error => LogEventLevel.Error,
-        LogEntrySeverity.Fatal => LogEventLevel.Fatal,
-        _ => LogEventLevel.Information
-    };
+    public void SetMinimumLevel(LogEntrySeverity severity) => logger.SetMinimumLevel(UnifiedLogger.ToSerilog(severity));
 
     private static LogEntrySeverity FromSerilog(LogEventLevel level) => level switch
     {

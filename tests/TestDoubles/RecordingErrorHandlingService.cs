@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using Cafe.Launcher.UI.Services;
 
@@ -25,12 +24,6 @@ public sealed class RecordingErrorHandlingService : IErrorHandlingService
     /// <summary>按调用顺序记录的全部错误。</summary>
     public List<HandledError> Handled { get; } = [];
 
-    /// <summary>与 <see cref="Handled"/> 同序的呈现选项。</summary>
-    public IEnumerable<ErrorHandlingOptions?> HandledOptions => Handled.Select(handled => handled.Options);
-
-    /// <summary>已请求的关键错误，按发生顺序。</summary>
-    public List<CriticalErrorInfo> CriticalErrors { get; } = [];
-
     public int HandleErrorCount => Handled.Count;
 
     public string? LastContext => Handled.Count == 0 ? null : Handled[^1].Context;
@@ -47,12 +40,5 @@ public sealed class RecordingErrorHandlingService : IErrorHandlingService
 
     public Task HandleCriticalErrorAsync(string context, Exception exception) => Task.CompletedTask;
 
-    public event Action<CriticalErrorInfo>? CriticalErrorRequested;
-
-    /// <summary>触发关键错误事件，供窗口/对话框接线的用例驱动该分支。</summary>
-    public void RaiseCriticalError(CriticalErrorInfo info)
-    {
-        CriticalErrors.Add(info);
-        CriticalErrorRequested?.Invoke(info);
-    }
+    public event Action<CriticalErrorInfo>? CriticalErrorRequested { add { } remove { } }
 }

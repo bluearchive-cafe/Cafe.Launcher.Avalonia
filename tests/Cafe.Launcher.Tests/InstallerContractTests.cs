@@ -335,7 +335,7 @@ public sealed class InstallerContractTests
     {
         var script = ReadProjectFile("scripts/New-WindowsInstaller.ps1");
         AssertOrdered(script, "$innoSevenCandidates", "Get-Command ISCC.exe", "Inno Setup 6 on PATH must not override Inno Setup 7.");
-        AssertOrdered(script, "Get-Command ISCC.exe", "$innoSixCandidates", "Inno Setup 6 remains the final local fallback.");
+        Assert.DoesNotContain(@"Inno Setup 6\ISCC.exe", script, StringComparison.OrdinalIgnoreCase);
 
         var minimum = Version.Parse(MatchGroup(script, @"\[version\]""(?<v>\d+\.\d+)""", "v"));
         foreach (var doc in new[] { "README.md", "AGENTS.md", "PROJECT_CONVENTIONS.md" })

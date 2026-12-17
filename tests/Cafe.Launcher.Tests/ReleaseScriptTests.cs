@@ -43,34 +43,16 @@ public sealed class ReleaseScriptTests
     }
 
     [Fact]
-    public void ReleaseScript_PreservesMaintainedChangelog()
+    public void Release_RequiresMaintainedChangelog()
     {
         var script = File.ReadAllText(TestRepository.FromRepositoryRoot("release.ps1"));
-
-        Assert.Contains("if (Test-Path $ChangelogFile)", script, StringComparison.Ordinal);
-        Assert.Contains(
-            "Using existing changelog without modifying it",
-            script,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "does not contain the expected heading",
-            script,
-            StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ReleaseWorkflow_PrefersMaintainedChangelog()
-    {
         var workflow = File.ReadAllText(TestRepository.FromRepositoryRoot(".github/workflows/release.yml"));
 
-        Assert.Contains(
-            "if (Test-Path \"CHANGELOG_RELEASE.md\")",
-            workflow,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Copy-Item \"CHANGELOG_RELEASE.md\" \"changelog.md\"",
-            workflow,
-            StringComparison.Ordinal);
+        Assert.Contains("Get-Content -LiteralPath $ChangelogFile -Raw", script, StringComparison.Ordinal);
+        Assert.Contains("does not contain the expected heading", script, StringComparison.Ordinal);
+        Assert.Contains("Copy-Item \"CHANGELOG_RELEASE.md\" \"changelog.md\"", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("New-ReleaseChangelog", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("New-ReleaseChangelog", workflow, StringComparison.Ordinal);
     }
 
     [Theory]
