@@ -12,4 +12,7 @@ public interface ILauncherSettingsService
 {
     /// <summary>读取已保存设置；文件缺失或损坏时返回默认值。</summary>
     Task<LauncherSettings> ReadAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>返回同一次读取的设置与编辑许可。首次读取暂时失败时，默认值只能用于显示。</summary>
+    Task<(LauncherSettings Settings, bool CanEdit)> ReadForEditingAsync(CancellationToken cancellationToken = default);
 }

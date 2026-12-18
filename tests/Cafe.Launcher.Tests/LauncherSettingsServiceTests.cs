@@ -327,6 +327,22 @@ public sealed class LauncherSettingsServiceTests : IDisposable
         Assert.Throws<ArgumentNullException>(() => new LauncherSettingsService(null!));
 
     [Fact]
+    public async Task GetSavedSnapshot_WhenFirstReadRecoversInvalidField_BacksUpBeforePublishingSnapshot()
+    {
+        const string Original = """{"enableHttp2":false,"themeMode":42}""";
+        await File.WriteAllTextAsync(settingsPath, Original);
+        using var service = CreateService();
+
+        var snapshot = service.GetSavedSnapshot();
+
+        Assert.False(snapshot.EnableHttp2);
+        Assert.Equal(ThemeModes.System, snapshot.ThemeMode);
+        Assert.Equal(Original, await File.ReadAllTextAsync(backupPath));
+        Assert.Equal(Original, await File.ReadAllTextAsync(settingsPath));
+        Assert.Empty(Directory.EnumerateFiles(tempDir, "*.tmp"));
+    }
+
+    [Fact]
     public async Task GetSavedSnapshot_ColdStartConcurrentWithSaveAsync_SerializesHydration()
     {
         for (var i = 0; i < 8; i++)

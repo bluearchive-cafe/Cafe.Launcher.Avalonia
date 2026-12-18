@@ -53,52 +53,63 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
 
     private string SettingsBackupPath => dataRoot.SettingsBackupPath;
 
-    public async Task<LauncherSettings> ReadAsync(CancellationToken cancellationToken = default)
+    public async Task<LauncherSettings> ReadAsync(CancellationToken cancellationToken = default) =>
+        (await ReadForEditingAsync(cancellationToken).ConfigureAwait(false)).Settings;
+
+    public async Task<(LauncherSettings Settings, bool CanEdit)> ReadForEditingAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return (await ReadSnapshotAsync(useCache: false, cancellationToken).ConfigureAwait(false), true);
+        }
+        catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
+        {
+            // 临时不可读时沿用最后一次可靠快照。冷启动的临时默认值不能成为后续写入的基底。
+            var snapshot = TryGetCachedSnapshot();
+            if (diagnostics is not null)
+            {
+                await diagnostics.ErrorAsync("Settings", snapshot is null
+                    ? "Reading settings.json failed; defaults were applied."
+                    : "Reading settings.json failed; the last saved settings were retained.",
+                    exception, CancellationToken.None).ConfigureAwait(false);
+            }
+
+            return (snapshot ?? CreateDefaultSettings(), snapshot is not null);
+        }
+    }
+
+    /// <summary>局部写入只能从已保存的快照派生。首次读取失败时让写入方重试，避免覆盖尚未读到的设置。</summary>
+    internal Task<LauncherSettings> GetSnapshotForUpdateAsync(CancellationToken cancellationToken) =>
+        ReadSnapshotAsync(useCache: true, cancellationToken);
+
+    private async Task<LauncherSettings> ReadSnapshotAsync(bool useCache, CancellationToken cancellationToken)
     {
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!File.Exists(SettingsPath))
+            if (useCache && TryGetCachedSnapshot() is { } snapshot)
             {
-                var defaults = CreateDefaultSettings();
-                UpdateCachedSnapshot(defaults);
-                return defaults;
+                return snapshot;
             }
 
+            string json;
             try
             {
-                var json = await File.ReadAllTextAsync(SettingsPath, cancellationToken).ConfigureAwait(false);
-                var result = ParseSettings(json);
-                if (result.StructureProblem is not null || result.DegradedFields.Count > 0)
-                {
-                    await ReportSettingsRecoveryAsync(result).ConfigureAwait(false);
-                }
-
-                UpdateCachedSnapshot(result.Settings);
-                return result.Settings;
+                json = await File.ReadAllTextAsync(SettingsPath, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception exception) when (StorageFailure.IsRecoverableOrInvalidJson(exception))
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
-                if (exception is JsonException)
-                {
-                    // A truncated document is still evidence: keep a copy before a later save
-                    // replaces it, so a "my settings were reset" report has something to inspect.
-                    await CopySettingsFileToBackupAsync().ConfigureAwait(false);
-                }
-
-                if (diagnostics is not null)
-                {
-                    await diagnostics.ErrorAsync(
-                        "Settings",
-                        "Reading settings.json failed; defaults were applied.",
-                        exception,
-                        CancellationToken.None).ConfigureAwait(false);
-                }
-
-                var defaults = CreateDefaultSettings();
-                UpdateCachedSnapshot(defaults);
-                return defaults;
+                return CacheSnapshot(CreateDefaultSettings());
             }
+
+            var result = ReadAndRecoverSettings(json);
+            if (diagnostics is not null && result.RecoveryMessage is { } message)
+            {
+                await diagnostics.ErrorAsync("Settings", message, result.ParseError ?? new InvalidDataException(message),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+
+            return CacheSnapshot(result.Settings);
         }
         finally
         {
@@ -118,12 +129,9 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
     /// </summary>
     internal LauncherSettings GetSavedSnapshot()
     {
-        lock (snapshotLock)
+        if (TryGetCachedSnapshot() is { } snapshot)
         {
-            if (cachedSnapshot is not null)
-            {
-                return cachedSnapshot.DeepClone();
-            }
+            return snapshot;
         }
 
         // 冷启动首次惰性水合经 writeLock 串行化，避免与并发 SaveAsync/ReadAsync 竞争磁盘文件；
@@ -131,20 +139,20 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         writeLock.Wait();
         try
         {
-            lock (snapshotLock)
+            if (TryGetCachedSnapshot() is { } loaded)
             {
-                if (cachedSnapshot is not null)
-                {
-                    return cachedSnapshot.DeepClone();
-                }
+                return loaded;
             }
 
-            var loaded = ReadSnapshotSynchronously();
-            lock (snapshotLock)
-            {
-                cachedSnapshot ??= loaded.DeepClone();
-                return cachedSnapshot.DeepClone();
-            }
+            return CacheSnapshot(ReadAndRecoverSettings(File.ReadAllText(SettingsPath)).Settings);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return CacheSnapshot(CreateDefaultSettings());
+        }
+        catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
+        {
+            return CreateDefaultSettings();
         }
         finally
         {
@@ -152,30 +160,43 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         }
     }
 
-    private void UpdateCachedSnapshot(LauncherSettings settings)
+    private LauncherSettings? TryGetCachedSnapshot()
+    {
+        lock (snapshotLock)
+        {
+            return cachedSnapshot?.DeepClone();
+        }
+    }
+
+    private LauncherSettings CacheSnapshot(LauncherSettings settings)
     {
         lock (snapshotLock)
         {
             cachedSnapshot = settings.DeepClone();
         }
+
+        return settings;
     }
 
-    private LauncherSettings ReadSnapshotSynchronously()
+    /// <summary>两种读取入口都在持有 writeLock 时先备份损坏的原文件，再发布可供写入的快照。</summary>
+    private SettingsReadResult ReadAndRecoverSettings(string json)
     {
-        if (!File.Exists(SettingsPath))
-        {
-            return CreateDefaultSettings();
-        }
-
+        SettingsReadResult result;
         try
         {
-            var json = File.ReadAllText(SettingsPath);
-            return ParseSettings(json).Settings;
+            result = ParseSettings(json);
         }
-        catch (Exception exception) when (StorageFailure.IsRecoverableOrInvalidJson(exception))
+        catch (JsonException exception)
         {
-            return CreateDefaultSettings();
+            result = new SettingsReadResult(CreateDefaultSettings(), [], "contains invalid JSON", exception);
         }
+
+        if (result.StructureProblem is not null || result.DegradedFields.Count > 0)
+        {
+            CopySettingsFileToBackup();
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -252,47 +273,17 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         node is null ? "null" : node.GetValueKind().ToString();
 
     /// <summary>
-    /// Backs up the file that could not be read as written and records one diagnostic entry.
-    /// Both are side effects of recovery, so they complete even when the refresh that triggered
-    /// the read has already been cancelled.
-    /// </summary>
-    private async Task ReportSettingsRecoveryAsync(SettingsReadResult result)
-    {
-        await CopySettingsFileToBackupAsync().ConfigureAwait(false);
-        if (diagnostics is null)
-        {
-            return;
-        }
-
-        var message = result.StructureProblem is not null
-            ? $"settings.json {result.StructureProblem}; defaults were applied."
-            : $"settings.json contained invalid values for {string.Join(", ", result.DegradedFields)}; those values were reset to defaults.";
-
-        await diagnostics.ErrorAsync(
-            "Settings",
-            message,
-            new InvalidDataException(message),
-            CancellationToken.None).ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// Copies the unreadable file to <see cref="SettingsBackupPath"/> through the same
     /// temporary-file-then-replace sequence as atomic writes, so an interrupted copy can never
     /// leave a half-written backup. Best effort: a failed backup must not turn a recoverable
     /// load into a failed one.
     /// </summary>
-    private async Task CopySettingsFileToBackupAsync()
+    private void CopySettingsFileToBackup()
     {
         var temporaryPath = $"{SettingsBackupPath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            await using (var source = File.OpenRead(SettingsPath))
-            await using (var destination = File.Create(temporaryPath))
-            {
-                await source.CopyToAsync(destination, CancellationToken.None).ConfigureAwait(false);
-                await destination.FlushAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-
+            File.Copy(SettingsPath, temporaryPath);
             File.Move(temporaryPath, SettingsBackupPath, overwrite: true);
         }
         catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
@@ -337,7 +328,15 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
     private sealed record SettingsReadResult(
         LauncherSettings Settings,
         IReadOnlyList<string> DegradedFields,
-        string? StructureProblem);
+        string? StructureProblem,
+        Exception? ParseError = null)
+    {
+        public string? RecoveryMessage => StructureProblem is not null
+            ? $"settings.json {StructureProblem}; defaults were applied."
+            : DegradedFields.Count > 0
+                ? $"settings.json contained invalid values for {string.Join(", ", DegradedFields)}; those values were reset to defaults."
+                : null;
+    }
 
     /// <summary>
     /// Writes <paramref name="settings"/> and returns the normalized value that was written, so a
@@ -355,8 +354,7 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
                 normalized,
                 CoreStorageJsonContext.Default.LauncherSettings,
                 cancellationToken).ConfigureAwait(false);
-            UpdateCachedSnapshot(normalized);
-            return normalized;
+            return CacheSnapshot(normalized);
         }
         finally
         {

@@ -258,6 +258,84 @@ public sealed class SavedSettingsWriterTests : IDisposable
         Assert.False(persisted.ShowRemoteContentCard);
     }
 
+    [Fact]
+    public async Task UpdateAsync_AfterTransientReadFailure_PreservesOtherSettings()
+    {
+        using var service = new LauncherSettingsService(tempDir.DataRoot);
+        using var writer = new SavedSettingsWriter(service);
+        var expected = await writer.ReplaceAsync(new LauncherSettings { GamePath = tempDir.Sub("game") });
+
+        using (File.Open(service.SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var fallback = await service.ReadAsync();
+            Assert.Equal(expected.GamePath, fallback.GamePath);
+            fallback.GamePath = "";
+            Assert.Equal(expected.GamePath, service.GetSavedSnapshot().GamePath);
+        }
+
+        await writer.UpdateAsync(s => s.ResourcePanelUid = "ABCDEFGH");
+        var persisted = await service.ReadAsync();
+        Assert.Equal("ABCDEFGH", persisted.ResourcePanelUid);
+        Assert.Equal(expected.GamePath, persisted.GamePath);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WriteAsync_WhenColdReadFails_DoesNotDeriveFromTemporaryDefaultsAndCanRetry(bool replace)
+    {
+        using var service = new LauncherSettingsService(tempDir.DataRoot);
+        using var writer = new SavedSettingsWriter(service);
+        const string Original = """{"enableHttp2":false}""";
+        await File.WriteAllTextAsync(service.SettingsPath, Original);
+        var calls = 0;
+        LauncherSettings Change(LauncherSettings settings)
+        {
+            calls++;
+            settings.ResourcePanelUid = "ABCDEFGH";
+            return settings;
+        }
+
+        Task<LauncherSettings> WriteAsync() => replace
+            ? writer.ReplaceAsync(Change)
+            : writer.UpdateAsync(settings => Change(settings));
+
+        using (File.Open(service.SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.True((await service.ReadAsync()).EnableHttp2);
+            Assert.True(service.GetSavedSnapshot().EnableHttp2);
+            await Assert.ThrowsAnyAsync<IOException>(WriteAsync);
+            Assert.Equal(0, calls);
+        }
+
+        Assert.Equal(Original, await File.ReadAllTextAsync(service.SettingsPath));
+        Assert.False(File.Exists(tempDir.DataRoot.SettingsBackupPath));
+        await WriteAsync();
+        Assert.Equal(1, calls);
+        var saved = await service.ReadAsync();
+        Assert.False(saved.EnableHttp2);
+        Assert.Equal("ABCDEFGH", saved.ResourcePanelUid);
+    }
+
+    [Theory]
+    [InlineData("{", ThemeModes.System)]
+    [InlineData("[]", ThemeModes.System)]
+    [InlineData("""{"themeMode":"dark","enableHttp2":"true"}""", ThemeModes.Dark)]
+    public async Task UpdateAsync_WhenFirstAccessRecoversInvalidSettings_PreservesOriginalAndValidFields(
+        string original, string expectedTheme)
+    {
+        using var service = new LauncherSettingsService(tempDir.DataRoot);
+        using var writer = new SavedSettingsWriter(service);
+        await File.WriteAllTextAsync(service.SettingsPath, original);
+
+        await writer.UpdateAsync(s => s.ResourcePanelUid = "ABCDEFGH");
+
+        Assert.Equal(original, await File.ReadAllTextAsync(tempDir.DataRoot.SettingsBackupPath));
+        var saved = await service.ReadAsync();
+        Assert.Equal(expectedTheme, saved.ThemeMode);
+        Assert.Equal("ABCDEFGH", saved.ResourcePanelUid);
+    }
+
     private SavedSettingsTestRig CreateRig() =>
         new(tempDir.Sub(LauncherPaths.LauncherSettingsFileName));
 

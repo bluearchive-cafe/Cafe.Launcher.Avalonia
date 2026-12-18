@@ -334,6 +334,9 @@ public sealed class LauncherPresentationSessionTests
         public bool ObservedCancel { get; private set; }
         public void Release() => release.TrySetResult();
 
+        public async Task<(LauncherSettings Settings, bool CanEdit)> ReadForEditingAsync(CancellationToken cancellationToken = default) =>
+            (await ReadAsync(cancellationToken), true);
+
         public async Task<LauncherSettings> ReadAsync(CancellationToken cancellationToken = default)
         {
             if (cancellationToken != shutdownToken) return LauncherSettings.CreateDefaults();

@@ -22,7 +22,7 @@ public interface ISavedSettingsWriter
 {
     /// <summary>
     /// 在已保存设置上施加一次改动（资源面板来源与 UID、游戏路径、窗口几何）。
-    /// 基底来自 Core 持有的已保存快照而非重新读盘：所有写入方都走这里，两者不会分叉。
+    /// 基底来自 Core 持有的已保存快照。首次加载时文件暂不可读则写入失败，避免用临时默认值覆盖原文件。
     /// </summary>
     Task<LauncherSettings> UpdateAsync(
         Action<LauncherSettings> change,
@@ -87,9 +87,8 @@ internal sealed class SavedSettingsWriter : ISavedSettingsWriter, IDisposable
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        return PersistAsync(() =>
+        return ReplaceAsync(next =>
         {
-            var next = settingsService.GetSavedSnapshot();
             change(next);
             return next;
         }, cancellationToken);
@@ -101,7 +100,7 @@ internal sealed class SavedSettingsWriter : ISavedSettingsWriter, IDisposable
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        return PersistAsync(() => settings, cancellationToken);
+        return PersistAsync(() => ValueTask.FromResult(settings), cancellationToken);
     }
 
     public Task<LauncherSettings> ReplaceAsync(
@@ -110,16 +109,21 @@ internal sealed class SavedSettingsWriter : ISavedSettingsWriter, IDisposable
     {
         ArgumentNullException.ThrowIfNull(derive);
 
-        return PersistAsync(() => derive(settingsService.GetSavedSnapshot()), cancellationToken);
+        return PersistAsync(async () =>
+        {
+            var snapshot = await settingsService.GetSnapshotForUpdateAsync(cancellationToken).ConfigureAwait(false);
+            return derive(snapshot);
+        }, cancellationToken);
     }
 
     /// <summary>串行化读取基底、修改、落盘与观察者同步；磁盘锁不能保护锁外的快照与 UI 调度。</summary>
-    private async Task<LauncherSettings> PersistAsync(Func<LauncherSettings> createSettings, CancellationToken cancellationToken)
+    private async Task<LauncherSettings> PersistAsync(Func<ValueTask<LauncherSettings>> createSettings, CancellationToken cancellationToken)
     {
         await transactionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var persisted = await settingsService.SaveAsync(createSettings(), cancellationToken).ConfigureAwait(false);
+            var settings = await createSettings().ConfigureAwait(false);
+            var persisted = await settingsService.SaveAsync(settings, cancellationToken).ConfigureAwait(false);
             // 落盘是提交点：此后即使调用方取消，也必须把同一值交回全部观察者，才能放行下一笔事务。
             foreach (var observer in observers)
             {
