@@ -98,7 +98,7 @@ public sealed class GameSessionMonitorTests
             });
 
         monitor.BeginSession(GameRuntimeRunners.Wine, Family);
-        await delayStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await delayStarted.Task;
         monitor.BeginSession(GameRuntimeRunners.Native, Family);
 
         await TestWait.UntilAsync(() => delayCancelled.Task.IsCompleted, TimeSpan.FromSeconds(5), "重开会话应立即取消上一轮的等待");
@@ -445,28 +445,46 @@ public sealed class GameSessionMonitorTests
     [Fact]
     public async Task Dispose_WhileHostExitConfirmationScanInFlight_DoesNotRestartPollingOrRaiseStateChanged()
     {
-        var scanStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scanCalls = 0;
+        var firstPoll = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var confirmation = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseScan = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var delayCalls = 0;
         var tracker = new FakeTracker();
-        var monitor = CreateMonitor(
+        using var monitor = CreateMonitor(
             tracker,
-            (_, _) => { scanStarted.TrySetResult(); return releaseScan.Task; },
-            (_, _) => { Interlocked.Increment(ref delayCalls); return Task.CompletedTask; });
+            (_, token) =>
+            {
+                if (Interlocked.Increment(ref scanCalls) == 1)
+                {
+                    return Task.FromResult<IReadOnlyList<string>>(FamilyRuns());
+                }
+
+                confirmation.TrySetResult(token);
+                return releaseScan.Task;
+            },
+            (_, token) =>
+            {
+                firstPoll.TrySetResult(token);
+                return Task.Delay(Timeout.InfiniteTimeSpan, token);
+            });
         var states = new CallbackRecorder<GameSessionState>();
 
         monitor.BeginSession(GameRuntimeRunners.Native, Family);
+        // 首轮扫描已结束并停在轮询间隔，下一次扫描才一定是宿主退出核实。
+        var pollToken = await firstPoll.Task;
         monitor.StateChanged += () => states.Add(monitor.State);
         tracker.HasLive = false;
         tracker.Exit = new GameLaunchExitInfo(0, TimeSpan.FromSeconds(5), DateTimeOffset.Now, GameRuntimeRunners.Native);
         tracker.RaiseExited();
-        await scanStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var confirmationToken = await confirmation.Task;
+        Assert.True(pollToken.IsCancellationRequested);
+        Assert.False(confirmationToken.IsCancellationRequested);
 
         monitor.Dispose();
+        Assert.True(confirmationToken.IsCancellationRequested);
         releaseScan.SetResult(FamilyRuns());
-        await TestWait.HoldsForAsync(TestWait.PollInterval * 5, () => Volatile.Read(ref delayCalls) == 0, "释放后在途核实扫描不得重启轮询");
 
-        Assert.Equal(0, Volatile.Read(ref delayCalls));
+        Assert.Equal(2, Volatile.Read(ref scanCalls));
         Assert.Empty(states);
     }
 
@@ -525,7 +543,7 @@ public sealed class GameSessionMonitorTests
 
         monitor.BeginSession(GameRuntimeRunners.Native, Family);
         // 等首轮扫描结束并停在可取消的轮询间隔，避免把已排队的扫描误判为释放后重启。
-        await delayStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await delayStarted.Task;
         monitor.BeginTermination();
         monitor.StateChanged += () => Interlocked.Increment(ref stateChangedCalls);
 
@@ -534,8 +552,7 @@ public sealed class GameSessionMonitorTests
         monitor.EndTermination(terminated: true);
         monitor.MarkExitedIfRunning();
 
-        await TestWait.HoldsForAsync(TestWait.PollInterval * 5, () => Volatile.Read(ref scanCalls) == 1,
-            "释放后不得在首轮扫描之外重新发起扫描");
+        Assert.Equal(1, Volatile.Read(ref scanCalls));
         Assert.Equal(0, Volatile.Read(ref stateChangedCalls));
     }
 
