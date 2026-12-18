@@ -154,25 +154,82 @@ public sealed class AssemblySplitContractTests
     }
 
     [Fact]
-    public void CorePublicImplementationsOutsideModels_AreTheDeclaredSet()
+    public void CorePublicSurface_IsTheDeclaredSet()
     {
+        // 宿主和 UI 共享的配置、模型、服务契约及工具。新增公开类型须说明跨程序集用途。
         string[] declared =
         [
-            // 进程限时查询供会话看护和维护操作共用，百分比门控供下载和卸载共用。
-            "AtomicJsonFileStore", "BoundedProcessScan", "CrashOriginExtensions", "DirectoryDeletionPlan", "DirectorySizeProbe",
-            "DirectoryTreeDeleter", "DirectoryWriteProbe", "FileSizeFormatter", "GameCompatibilityPaths",
-            "GamePathValidator", "GameProcessNames", "HttpClientLease", "InstallDirectoryContent", "LauncherAgreement",
-            "LauncherConstants", "LauncherCoreServiceCollectionExtensions", "LauncherDataRoot", "LauncherLog",
-            "LauncherPaths", "LauncherProfiles", "LauncherUpdateCheckResult", "LinuxProcessScanner",
-            "LinuxProcessSnapshot", "LogEntryReader", "PercentProgressGate", "ProcessService", "RemoteHttpRequestService",
-            "ShellFolderOpener", "StorageFailure", "UnifiedLogger"
+            // Cafe.Launcher.Core
+            "LauncherBuildIdentity",
+            // Cafe.Launcher.Core.Composition
+            "LauncherCoreServiceCollectionExtensions",
+            // Cafe.Launcher.Core.Constants
+            "LauncherAgreement", "LauncherConstants", "LauncherPaths", "LauncherProfiles",
+            // Cafe.Launcher.Core.Helpers
+            "AtomicJsonFileStore", "DirectoryDeletionPlan", "DirectoryDeletionProgress", "DirectoryDeletionResult",
+            "DirectoryDeletionTarget", "DirectorySizeProbe", "DirectoryTreeDeleter", "DirectoryWriteProbe",
+            "FileSizeFormatter", "GamePathValidator", "HttpClientLease", "PercentProgressGate", "StorageFailure",
+            // Cafe.Launcher.Core.Models
+            "AfterLaunchBehaviors", "AiHelpCustomerComplaint", "BackgroundFits", "BackgroundSources",
+            "BaseConfigResponse", "BestHttpCookie", "BestHttpCookieLibrary", "CdnConfigResponse", "CloseBehaviors",
+            "DownloadSpeedLimits", "DownloadStopReason", "GameConfigResponse", "GameDownloadResult",
+            "GameLaunchResult", "GameLaunchTargetStatus", "GameLauncherConfig", "GameOperation",
+            "GameOperationAdmission", "GameOperationAttempt", "GameOperationDecision", "GameOperationErrorCode",
+            "GameOperationKind", "GameOperationProgress", "GameOperationStage", "GameOperationsRefreshMode",
+            "GameProcessBlock", "GameRuntimeRunners", "GameRuntimeSettings", "GameShortcutResult",
+            "GameShortcutStatus", "GameUninstallResult", "InstallationConfigResponse", "LaunchCheckModes",
+            "LauncherApiEnvelope`1", "LauncherLanguages", "LauncherProductProfile", "LauncherReleaseNotesResponse",
+            "LauncherReleaseResponse", "LauncherRemoteState", "LauncherRuntimeState", "LauncherSettings",
+            "LauncherStatusSnapshot", "LocalInstallationFile", "LocalInstallationState",
+            "LocalInstallationStateCommit", "LocalInstallationStateKind", "LocalManifest", "LogLevels",
+            "ManifestFile", "ManifestUrlResponse", "ManifestValidationResult", "ManifestValidationStatus",
+            "MotionModes", "NeutralColorStrategies", "NewsListData", "NewsListEnvelope", "NewsRowItem",
+            "NewsTypeItem", "NoticeDetailItem", "NoticeTypeItem", "OperationsBannerItem",
+            "OperationsResourceResponse", "PatchUrlGroups", "ProxyModes", "ReleaseFile", "RemoteManifest",
+            "ResourcePanelUidSources", "SettingsModel", "SocialMediaResourceItem", "SocialMediaResourceResponse",
+            "StatusDetailModes", "ThemeColorExtractionAlgorithms", "ThemeColorModes", "ThemeColorVariants",
+            "ThemeModes", "UninstallFootprint", "UninstallProgress", "UninstallScope", "UninstallStage",
+            "UpdateChannels", "YostarGameProfile",
+            // Cafe.Launcher.Core.Services
+            "DiskSpaceCheckResult", "DownloadOutcome", "DownloadOutcomeKind", "FileDownloadOperationControl",
+            "FileDownloadRequest", "GameOperationStopIntent", "IBestHttpCookieLibraryReader", "ICrc64Service",
+            "IDiskSpaceService", "IDownloadTransport", "IDownloadTransportSource", "IFileDownloadService",
+            "IGameInstallationPath", "ILauncherSelfUpdateService", "ILauncherSettingsService",
+            "ILauncherStatusSnapshotService", "ILauncherUpdateService", "ILocalInstallationStateStore",
+            "INoticeStateStore", "IRemoteHttpTransport", "IRemoteImageStore", "ISavedSettingsObserver",
+            "ISavedSettingsWriter", "ISystemAnimationSettingsProvider", "LauncherDataRoot",
+            "LauncherUpdateCheckResult", "RemoteBody", "RemoteHttpRequestService", "RemoteRequestOptions",
+            "RemoteRetryScope", "ShellFolderOpener",
+            // Cafe.Launcher.Core.Services.Diagnostics
+            "CrashOrigin", "CrashOriginExtensions", "ExportWindow", "GraphicsInfo", "IGraphicsInfoProbe",
+            "ILauncherDiagnostics", "LauncherLog", "LinuxProcessSnapshot", "LogEntryReader", "LogEntrySeverity",
+            "LogExportOptions", "LogExportRangePreset", "LogRecord", "UnifiedLogger",
+            // Cafe.Launcher.Core.Services.GameDownload
+            "IGameDownloadService", "InstallDirectoryContent",
+            // Cafe.Launcher.Core.Services.GameRuntime
+            "BoundedProcessScan", "CompatibilityFindingCode", "GameCompatibilityPaths", "GameEnvironmentFailure",
+            "GameLaunchExitInfo", "GameLaunchRequest", "GameProcess", "GameProcessNames",
+            "GameProcessTerminationResult", "GameProcessTerminationStatus", "GameRunnerAvailability",
+            "GameRunnerAvailabilityStatus", "GameRunnerDefinition", "GameRuntimeConfiguration",
+            "GameRuntimeDiagnosticSnapshot", "GameRuntimeEnvironmentStyle", "GameRuntimeLaunchFailure",
+            "GameRuntimeLaunchResult", "GameRuntimeStatusEntry", "GameShortcutDisplayNames", "IGameLaunchService",
+            "IGameProcessTracker", "IGameRuntime", "IGameShortcutService", "IGameUninstallService",
+            "IProcessLauncher", "IProtonBuildDiscovery", "LinuxProcessScanner", "ProcessService", "ProtonBuild",
+            "RunningGameQuery", "RuntimeProbeFailureKind", "RuntimeProbeResult", "UnixGameProcessQuery",
+            "UnixProcessMatch", "UnixProcessMatchSignal", "UnixProcessRecord",
+            // Cafe.Launcher.Core.Services.Update
+            "ILauncherUpdateApplier", "ILauncherUpdateHostInfoProvider", "LauncherSelfUpdateFailureKind",
+            "LauncherSelfUpdatePreparation", "LauncherSelfUpdatePreparationStatus", "LauncherUpdateDownloadResult",
+            "LauncherUpdateDownloadStatus", "LauncherUpdateHostInfo", "LauncherUpdateInAppAvailability",
+            "LauncherUpdateProgress", "LauncherUpdateTarget"
         ];
-        var modelsSegment = $"{Path.DirectorySeparatorChar}Models{Path.DirectorySeparatorChar}";
-        var actual = FindDeclaredNames(
-            SourceFiles(TestRepository.CorePath).Where(p => !p.Contains(modelsSegment, StringComparison.OrdinalIgnoreCase)),
-            @"^public\s+(?:(?:sealed|abstract|static|partial|readonly|unsafe)\s+)*class\s+(?<name>\w+)");
-
-        Assert.Equal(declared.OrderBy(n => n, StringComparer.Ordinal).ToArray(), actual);
+        // 只约束顶层类型。直接检查程序集，覆盖 Models、接口、枚举和记录结构体。
+        var actual = typeof(LauncherBuildIdentity).Assembly.GetExportedTypes()
+            .Where(type => type.IsPublic)
+            .Select(type => type.Name)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(declared.Order(StringComparer.Ordinal).ToArray(), actual);
     }
 
     [Fact]
