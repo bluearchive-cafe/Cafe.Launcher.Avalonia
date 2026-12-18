@@ -112,4 +112,41 @@ public sealed class LauncherApiClientTests
         Assert.Null(manifest.Source);
         Assert.Empty(manifest.File);
     }
+
+    [Theory]
+    [InlineData("""{"size":"abc"}""")]
+    [InlineData("""{"size":"-1"}""")]
+    [InlineData("""{"size":"9223372036854775808"}""")]
+    [InlineData("""{"size":""}""")]
+    [InlineData("""{"size":null}""")]
+    [InlineData("""{"path":"a.bin","hash":"0"}""")]
+    [InlineData("null")]
+    public async Task GetRemoteManifestAsync_WhenFileSizeIsInvalid_ThrowsInvalidDataException(string fileJson)
+    {
+        var transport = new StubRemoteHttpTransport(
+            _ => $$"""{"source":"s","file":[{{fileJson}}]}""");
+        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan,
+            transport,
+            new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan),
+            new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
+
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () => client.GetRemoteManifestAsync("https://example.com/manifest.json"));
+    }
+
+    [Fact]
+    public async Task GetRemoteManifestAsync_WhenFileSizeIsZero_AcceptsEmptyFile()
+    {
+        var transport = new StubRemoteHttpTransport(
+            _ => """{"source":"s","file":[{"path":"empty.bin","hash":"0","size":"0"}]}""");
+        var client = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan,
+            transport,
+            new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan),
+            new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
+
+        var manifest = await client.GetRemoteManifestAsync("https://example.com/manifest.json");
+
+        var file = Assert.Single(manifest.File);
+        Assert.Equal(0, file.SizeBytes);
+    }
 }

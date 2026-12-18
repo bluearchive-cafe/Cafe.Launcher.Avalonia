@@ -531,6 +531,24 @@ public sealed class GameDownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallOrUpdateAsync_WhenManifestSizeIsMissing_RejectsBeforeTransfer()
+    {
+        var (gamePath, settings) = await SetupGameWorkspaceAsync();
+        var api = CreateApiClient(new StubRemoteHttpTransport(uri =>
+            uri.AbsolutePath.Contains("/api/launcher/game/config/json", StringComparison.Ordinal)
+                ? """{"code":200,"data":{"url":"https://manifest.example.invalid/manifest.json"}}"""
+                : """{"source":"s","file":[{"path":"missing-size.bin","hash":"0"}]}"""));
+        var downloader = new StubFileDownloadService();
+        using var service = CreateService(api, settings, DefaultStatePath, downloader);
+        var snapshot = CreateSnapshot(gamePath, LauncherRuntimeState.NotInstalled);
+
+        Assert.Null(await service.GetInstallDownloadSizeAsync(snapshot, CancellationToken.None));
+        Assert.IsType<GameDownloadResult.NetworkFailed>(await service.InstallOrUpdateAsync(snapshot, _ => { }));
+        Assert.Equal(0, downloader.InvocationCount);
+        Assert.False(File.Exists(DefaultStatePath));
+    }
+
+    [Fact]
     public async Task InstallOrUpdateAsync_WhenDiskSpaceIsInsufficient_DoesNotStartDownloads()
     {
         var (gamePath, settings) = await SetupGameWorkspaceAsync();

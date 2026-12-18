@@ -203,6 +203,22 @@ public sealed class ManifestValidationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ValidateAsync_WhenRemoteSizeIsMissing_AllowsLaunchWithoutClaimingDamage()
+    {
+        var apiClient = CreateApiClient(new StubRemoteHttpTransport(uri =>
+            uri.AbsolutePath.Contains("/api/launcher/game/config/json", StringComparison.Ordinal)
+                ? """{"code":200,"data":{"url":"https://manifest.example.invalid/manifest.json"}}"""
+                : """{"file":[{"path":"remote.bin","hash":"0"}]}"""));
+
+        var result = await CreateService(apiClient).ValidateAsync(
+            tempDir, CreateRemoteLocalState(), LaunchCheckModes.RemoteManifest, PatchUrlGroups.Official);
+
+        Assert.True(result.Success);
+        Assert.Equal(ManifestValidationStatus.RemoteUnavailable, result.Status);
+        Assert.False(result.HasDamagedFiles);
+    }
+
+    [Fact]
     public async Task ValidateAsync_WhenRemoteManifestContainsEscapingPath_ThrowsInvalidOperationException()
     {
         var apiClient = CreateApiClient(new StubRemoteHttpTransport(uri =>

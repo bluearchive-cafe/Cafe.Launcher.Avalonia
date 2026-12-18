@@ -73,7 +73,7 @@ internal sealed class FileDownloadService : IFileDownloadService
     // 进度预估和实际续传共用同一判定，每次尝试只取一次长度。超长文件不能抵扣，且必须重下。
     private static (long ResumableBytes, bool Oversized) InspectTempFile(string targetTempPath, long expectedSize)
     {
-        if (expectedSize <= 0 || !File.Exists(targetTempPath))
+        if (expectedSize < 0 || !File.Exists(targetTempPath))
         {
             return (0, false);
         }
@@ -88,6 +88,11 @@ internal sealed class FileDownloadService : IFileDownloadService
         FileDownloadOperationControl control,
         CancellationToken cancellationToken)
     {
+        if (request.ExpectedSize < 0)
+        {
+            throw new InvalidDataException($"Invalid expected size {request.ExpectedSize} for {request.FilePath}.");
+        }
+
         var targetTempPath = request.TargetTempPath;
         var filePath = request.FilePath;
         var targetDirectory = Path.GetDirectoryName(targetTempPath);
@@ -261,10 +266,8 @@ internal sealed class FileDownloadService : IFileDownloadService
             }
         }
 
-        var maxBodyBytes = request.ExpectedSize > 0
-            ? request.ExpectedSize - (append ? existingLength : 0)
-            : -1;
-        if (maxBodyBytes >= 0 && response.Content.Headers.ContentLength is { } declared && declared > maxBodyBytes)
+        var maxBodyBytes = request.ExpectedSize - (append ? existingLength : 0);
+        if (response.Content.Headers.ContentLength is { } declared && declared > maxBodyBytes)
         {
             throw new InvalidDataException(
                 $"Response Content-Length {declared} exceeds expected size {maxBodyBytes} for {request.FilePath}.");
@@ -300,7 +303,7 @@ internal sealed class FileDownloadService : IFileDownloadService
                     break;
                 }
 
-                if (maxBodyBytes >= 0 && read > maxBodyBytes - writtenBytes)
+                if (read > maxBodyBytes - writtenBytes)
                 {
                     throw new InvalidDataException(
                         $"Response body exceeded expected size {maxBodyBytes} for {request.FilePath}.");

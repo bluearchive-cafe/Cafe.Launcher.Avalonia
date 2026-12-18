@@ -551,4 +551,53 @@ public sealed class FileDownloadServiceTests : IDisposable
 
     private static string[] ExpectedHostSequence() =>
         FileDownloadService.RetryDomainOrder.Select(t => t == 0 ? BackupHost : PrimaryHost).ToArray();
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DownloadAsync_WhenEmptyFileGetsNonemptyBody_WritesNoBytes(bool declaresLength)
+    {
+        var emptyHash = await ComputeExpectedHashAsync([]);
+        using var transport = new StubDownloadTransport((_, _) => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = declaresLength
+                ? new ByteArrayContent(DefaultBytes)
+                : new StreamContent(new SyntheticReadStream(DefaultBytes.Length, declaresLength: false))
+        });
+        long written = 0;
+        var control = CreateControl(transport, progress: (count, _) =>
+        {
+            written += count;
+            return Task.CompletedTask;
+        });
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateService().DownloadAsync(
+            CreateRequest(TempFilePath, 0, emptyHash), control, CancellationToken.None));
+        Assert.Equal(0, written);
+        Assert.False(File.Exists(TempFilePath));
+    }
+
+    [Fact]
+    public async Task DownloadAsync_WhenExpectedSizeIsNegative_RejectsBeforeRequestOrDiskWrite()
+    {
+        using var transport = new StubDownloadTransport((_, _) => OkBytes(DefaultBytes));
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateService().DownloadAsync(
+            CreateRequest(TempFilePath, -1, "0"), CreateControl(transport), CancellationToken.None));
+        Assert.Empty(transport.RequestedUris);
+        Assert.False(File.Exists(TempFilePath));
+    }
+
+    [Fact]
+    public async Task DownloadAsync_WhenEmptyFileGetsEmptyBody_ReplacesOversizedTempAndVerifiesHash()
+    {
+        await File.WriteAllBytesAsync(TempFilePath, DefaultBytes);
+        var emptyHash = await ComputeExpectedHashAsync([]);
+        using var transport = new StubDownloadTransport((_, _) => OkBytes([]));
+        var outcome = await CreateService().DownloadAsync(
+            CreateRequest(TempFilePath, 0, emptyHash), CreateControl(transport), CancellationToken.None);
+
+        Assert.Equal(DownloadOutcome.Transferred(emptyHash), outcome);
+        Assert.Empty(await File.ReadAllBytesAsync(TempFilePath));
+        Assert.Null(Assert.Single(transport.RangeStarts));
+    }
 }

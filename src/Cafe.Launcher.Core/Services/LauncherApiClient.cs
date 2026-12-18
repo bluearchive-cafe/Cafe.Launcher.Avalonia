@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
@@ -186,7 +187,21 @@ internal sealed class LauncherApiClient
                 Timeout = RequestTimeout
             },
             cancellationToken).ConfigureAwait(false);
-        return manifest ?? new RemoteManifest();
+        var result = manifest ?? new RemoteManifest();
+        if (result.File is null)
+        {
+            throw new InvalidDataException("Remote manifest has a null file list.");
+        }
+
+        foreach (var file in result.File)
+        {
+            if (file is null || !file.TryParseSizeBytes(out _))
+            {
+                throw new InvalidDataException($"Invalid or missing file size in remote manifest for '{file?.Path}'.");
+            }
+        }
+
+        return result;
     }
 
     private async Task<T> GetEnvelopeDataAsync<T>(

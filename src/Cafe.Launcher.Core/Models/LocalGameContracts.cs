@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace Cafe.Launcher.Core.Models;
@@ -46,16 +47,19 @@ public sealed class ManifestFile
     private string? hash = "";
 
     [JsonPropertyName("size")]
-    public string Size { get => size ??= "0"; set => size = value ?? "0"; }
-    private string? size = "0";
+    public string Size { get => size ?? "0"; set => size = value; }
+    private string? size;
 
     /// <summary>
-    /// Size as a parsed long value. Returns 0 for non-parseable input.
-    /// Centralises the <see cref="Helpers.FileSizeFormatter.ParseSize"/> call
-    /// so consumers don't need to parse <see cref="Size"/> individually.
+    /// Size in bytes with the historical zero fallback for display and local manifests.
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public long SizeBytes => long.TryParse(Size, out var s) ? s : 0;
+    public long SizeBytes => TryParseSizeBytes(out var s) ? s : 0;
+
+    // Remote manifests must explicitly declare even a zero-byte file. Reading Size must
+    // never turn a missing or null wire value into a valid declaration.
+    internal bool TryParseSizeBytes(out long bytes) =>
+        long.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out bytes);
 
     [JsonPropertyName("vc")]
     public string? Vc { get; set; }

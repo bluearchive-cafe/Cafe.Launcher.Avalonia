@@ -154,7 +154,7 @@ internal sealed class DownloadSession : IDisposable
             await diagnostics.ErrorAsync("GameDownload", exception, CancellationToken.None).ConfigureAwait(false);
             return new GameDownloadResult.FileOperationFailed(profile.Operation, exception.Message);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException)
         {
             await diagnostics.ErrorAsync("GameDownload", exception, CancellationToken.None).ConfigureAwait(false);
             return new GameDownloadResult.NetworkFailed(profile.Operation, exception.Message);

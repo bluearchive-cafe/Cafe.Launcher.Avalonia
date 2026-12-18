@@ -54,6 +54,7 @@ internal sealed class ManifestValidationService
             catch (Exception exception)
                 when (exception is InvalidOperationException
                     or HttpRequestException
+                    or InvalidDataException
                     or JsonException
                     or TaskCanceledException)
             {
