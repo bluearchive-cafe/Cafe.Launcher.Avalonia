@@ -27,8 +27,9 @@ namespace Cafe.Launcher.UI.Composition;
 public static class LauncherPresentationServiceRegistrations
 {
     /// <summary>
-    /// 登记表现层服务。调用顺序：宿主先 <c>AddLauncherCore</c>（Core 服务先入容器，
-    /// 逆序释放时 UI 先析构），再调用本方法。
+    /// 登记表现层服务。调用顺序：宿主先 <c>AddLauncherCore</c>，再调用本方法；
+    /// 容器构建后最先解析 <see cref="LauncherPresentationSession"/>，由它拉入 UI 与 Core 依赖，
+    /// 从而在 Microsoft DI 按解析逆序释放时先析构表现层、再析构 Core（规范 §7.1 / §7.2）。
     /// </summary>
     /// <param name="launcherDataRoot">组合根解析一次的数据根。</param>
     /// <param name="buildIdentity">宿主注入的构建标识（版本/提交/构建时间/配置）。</param>
@@ -84,12 +85,12 @@ public static class LauncherPresentationServiceRegistrations
         // 同步到编辑器（UI 线程编排留在编辑器里）。
         services.AddSingleton<ISavedSettingsObserver>(sp => sp.GetRequiredService<SettingsEditor>());
         services.AddSingleton<SettingsOptionsViewModel>();
-        // 主题应用器登记在设置外观 VM 之前：容器按登记逆序释放，它的退订要晚于消费它的 VM。
+        // 主题应用器由 SettingsAppearanceViewModel 构造依赖，按解析逆序释放时会晚于消费它的 VM 退订。
         services.AddSingleton<ThemeApplier>();
         services.AddSingleton<SettingsAppearanceViewModel>();
         services.AddSingleton<SettingsGameRuntimeViewModel>();
-        // 会话看护订阅进程跟踪器的退出事件：登记在跟踪器之后，容器逆序释放时看护先于
-        // 跟踪器析构，退订不会落在已释放的订阅源上。诊断缝用来记录扫描超时（AUD-PERF-011）。
+        // 会话看护构造依赖 IGameProcessTracker 并订阅其退出事件：跟踪器先于看护被解析，
+        // 容器按解析逆序释放时看护先于跟踪器析构，退订不会落在已释放的订阅源上。诊断缝用来记录扫描超时（AUD-PERF-011）。
         services.AddSingleton<IGameSessionMonitor, GameSessionMonitor>();
         // 快捷方式本地化显示名由表现层提供给 Core 的 GameShortcutService（ADR-064）。
         services.AddSingleton(sp =>

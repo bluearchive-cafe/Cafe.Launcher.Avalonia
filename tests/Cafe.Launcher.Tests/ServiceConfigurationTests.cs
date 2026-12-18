@@ -416,7 +416,7 @@ public sealed class ServiceConfigurationTests : IDisposable
 
     /// <summary>
     /// 宿主组合根必须最先解析 <see cref="LauncherPresentationSession"/>，由它拉入 UI 与 Core 依赖，
-    /// 避免提前解析 Core 服务导致 Microsoft DI 逆序释放时先析构 Core 后析构表现层。
+    /// 容器按捕获可释放对象的逆序清理，使使用者先于其依赖释放。
     /// </summary>
     [Fact]
     public void HostCompositionRoot_ResolvesPresentationSessionFirst()

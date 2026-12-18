@@ -19,7 +19,7 @@
 2. **Core 边界**：`Cafe.Launcher.Core` 不引用 Avalonia、MarkView、Material Icons 或 UI 资源；不反射入口程序集取版本（消费注入的 `LauncherBuildIdentity`），不自解析进程数据根（`AddLauncherCore` 强制传入 `LauncherDataRoot`）。用户可见文案以稳定 code 或领域结果交由 UI 本地化。
 3. **UI 边界**：`Cafe.Launcher.UI` 承载 Views、Controls、ViewModels、Features、主题、本地化与运行期资产；宿主仅通过生命周期门面 `LauncherPresentationSession` 调用表现层，无服务定位。
 4. **宿主边界**：`Cafe.Launcher` 仅保留入口、组合根、单实例转发、关闭延迟、崩溃报告进程拉起与图标流水线输入。
-5. **注册顺序与公开面**：组合根先 `AddLauncherCore` 再 `AddLauncherPresentationServices`，确保 DI 逆序释放先销毁 UI。生产程序集间不开放 `InternalsVisibleTo`；Core 与 UI 的顶层 public 类型均受显式声明集契约测试守护，优先收回 `internal` 并经接口登记。Core 命名空间收口为 `Cafe.Launcher.Core.*` 并采用显式 `using`。
+5. **注册顺序与公开面**：组合根先 `AddLauncherCore` 再 `AddLauncherPresentationServices`。补充说明（2026-12-18）：宿主首先解析表现层会话，容器先创建其依赖，退出时按捕获可释放对象的逆序清理。生产程序集间不开放 `InternalsVisibleTo`；Core 与 UI 的顶层 public 类型均受显式声明集契约测试守护，优先收回 `internal` 并经接口登记。Core 命名空间收口为 `Cafe.Launcher.Core.*` 并采用显式 `using`。
 
 ## 备选方案与取舍
 

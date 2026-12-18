@@ -40,7 +40,7 @@ public partial class App : Application
             // a single Serilog pipeline for the entire process.
             var serviceCollection = new ServiceCollection();
             var shutdownDeferral = new ShutdownDeferral();
-            // 组合根复用 Program.Main 解析的唯一数据根并先注册 Core；表现层随后注册，容器反向释放时先释放 UI。
+            // 组合根复用 Program.Main 解析的唯一数据根。
             serviceCollection.AddLauncherServices(
                 existingLogger: Program.PreDiLogger,
                 launcherDataRoot: Program.PreDiDataRoot);

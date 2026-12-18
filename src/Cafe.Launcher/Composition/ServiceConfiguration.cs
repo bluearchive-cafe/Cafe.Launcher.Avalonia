@@ -35,7 +35,7 @@ public static class ServiceConfiguration
             ?? LauncherDataRoot.ForCurrentProcess(LauncherProfiles.Cafe.ProductName);
         var buildIdentity = BuildInfo.Identity;
 
-        // Core 服务先入容器：逆序释放时表现层先析构。游戏与产品档案在这里交给容器，
+        // 登记 Core 服务时将游戏与产品档案交给容器，
         // 因此「这是哪款游戏、哪个产品」是本组合根的一个决定，而不是散布在类型里的常量。
         services.AddLauncherCore(
             buildIdentity,

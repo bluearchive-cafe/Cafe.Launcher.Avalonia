@@ -12,15 +12,10 @@ using Cafe.Launcher.Core.Services.Update;
 
 namespace Cafe.Launcher.Core.Composition;
 
-/// <summary>
-/// Registers services owned by the launcher Core boundary. The host must call
-/// this before registering a presentation layer so Microsoft DI releases UI
-/// objects first during shutdown.
-/// </summary>
+/// <summary>宿主在登记表现层服务前调用此入口，集中登记 Core 服务。</summary>
 /// <remarks>
-/// 说准一点：容器按**解析**顺序的逆序释放，而不是登记顺序。今天这条契约成立，是因为表现层
-/// 门面是第一个被解析的服务、Core 服务都作为它的依赖随后解析上来；换成一个先解析 Core 服务
-/// 的调用点，释放顺序就会跟着变。这不是「注册时排好序就一劳永逸」的保证。
+/// 宿主首先解析表现层会话，容器先创建其依赖，再创建使用它们的对象。
+/// 容器按捕获可释放对象的逆序清理，因此使用者先于其依赖释放。
 /// </remarks>
 public static class LauncherCoreServiceCollectionExtensions
 {
