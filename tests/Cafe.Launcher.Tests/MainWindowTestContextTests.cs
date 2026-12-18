@@ -78,6 +78,8 @@ public sealed class MainWindowTestContextTests
         using var secondContext = secondScope.CreateContext();
         using var secondViewModel = secondContext.ViewModel;
 
+        firstViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings());
+        firstViewModel.Settings.Editor.Current.EnableHttp2 = false;
         await firstViewModel.Settings.SaveSettingsCommand.ExecuteAsync(null);
 
         Assert.True(File.Exists(firstScope.Directory.DataRoot.SettingsPath));

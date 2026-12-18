@@ -67,7 +67,6 @@ internal sealed class ShellLifecycle : IDisposable
     private bool isBusy;
     private bool isMotionReduced = true;
     private bool motionSettingsApplied;
-    private bool settingsSnapshotInitialized;
     private int startupUpdateCheckTriggered;
     private LauncherStatusSnapshot? currentSnapshot;
     private readonly ShellSelfUpdateFlow selfUpdateFlow;
@@ -197,7 +196,7 @@ internal sealed class ShellLifecycle : IDisposable
     /// <summary>Reapplies the system motion preference when the user chose the system option.</summary>
     public void RefreshSystemMotionPreference()
     {
-        if (!settingsSnapshotInitialized)
+        if (!motionSettingsApplied || !settings.Editor.HasSnapshot)
         {
             return;
         }
@@ -244,10 +243,9 @@ internal sealed class ShellLifecycle : IDisposable
         shell.IsBusy = true;
         try
         {
-            var settingsForLanguage = await settingsService.ReadAsync(refreshToken);
+            var (settingsForLanguage, canEdit) = await settingsService.ReadForEditingAsync(refreshToken);
             refreshToken.ThrowIfCancellationRequested();
-            var refreshedSettings = settings.Editor.TryRefreshSnapshot(settingsForLanguage);
-            settingsSnapshotInitialized = true;
+            var refreshedSettings = canEdit && settings.Editor.TryRefreshSnapshot(settingsForLanguage);
             ApplyMotionSettings(settingsForLanguage);
             ApplyLanguage(settingsForLanguage.Language);
             if (refreshedSettings)
@@ -494,7 +492,12 @@ internal sealed class ShellLifecycle : IDisposable
 
     private void ApplySettingsSnapshot(LauncherSettings savedSettings)
     {
-        settings.ApplyLauncherSettings(savedSettings);
+        // 远端结果可能携带临时默认值。首次编辑基底只能由可靠的本地读取或已提交的写入提供。
+        if (settings.Editor.HasSnapshot)
+        {
+            settings.ApplyLauncherSettings(savedSettings);
+        }
+
         resourcePanel.ApplySettings(savedSettings);
         ApplyMotionSettings(savedSettings);
     }

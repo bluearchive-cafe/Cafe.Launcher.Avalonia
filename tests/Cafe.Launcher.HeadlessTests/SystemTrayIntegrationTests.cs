@@ -10,6 +10,9 @@ public sealed class SystemTrayIntegrationTests
     {
         using var context = new TrayContext();
         Assert.False(context.Platform.Text.CanStartGame);
+        Assert.False(context.Platform.Text.CanOpenSettings);
+        context.Platform.OpenSettings?.Invoke();
+        Assert.False(context.ViewModel.WindowChrome.IsSettingsVisible);
         context.Ready();
         Assert.True(context.Platform.Text.CanStartGame);
 
@@ -214,6 +217,7 @@ public sealed class SystemTrayIntegrationTests
 
         public void Ready()
         {
+            ViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings());
             ViewModel.Operations.ApplySnapshot(new LauncherStatusSnapshot
             {
                 RuntimeState = LauncherRuntimeState.Ready

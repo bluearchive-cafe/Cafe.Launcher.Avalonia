@@ -39,6 +39,9 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObs
 
     public LauncherSettings Current => current;
 
+    /// <summary>构造时的占位默认值不能用作编辑和保存的基底。</summary>
+    public bool HasSnapshot { get; private set; }
+
     /// <summary>
     /// Whether <see cref="Current"/> differs from the last saved snapshot — the state identity
     /// defined by <see cref="LauncherSettings.HasSameSettingsState"/>. Recomputed whenever a field
@@ -66,7 +69,7 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObs
     /// <summary>Adopts a refreshed snapshot when there is no edit or preview to preserve.</summary>
     public bool TryRefreshSnapshot(LauncherSettings settings)
     {
-        if (isDirty)
+        if (HasSnapshot && isDirty)
         {
             return false;
         }
@@ -78,7 +81,13 @@ internal sealed class SettingsEditor : INotifyPropertyChanged, ISavedSettingsObs
     public void ApplySnapshot(LauncherSettings settings)
     {
         snapshot = settings.DeepClone();
+        var firstSnapshot = !HasSnapshot;
+        HasSnapshot = true;
         ResetDraft();
+        if (firstSnapshot)
+        {
+            OnPropertyChanged(nameof(HasSnapshot));
+        }
     }
 
     public void Commit(Action<LauncherSettings> apply)

@@ -35,6 +35,8 @@ public sealed partial class MainWindowHeadlessTests
             configure?.Invoke(services);
         });
         var viewModel = provider.GetRequiredService<MainWindowViewModel>();
+        // 无头窗口不启动宿主，显式交付一份本地快照后才允许打开设置。
+        viewModel.Settings.Editor.ApplySnapshot(viewModel.Settings.Editor.GetSavedSnapshot());
         viewModel.Shell.ApplyLanguage(
             LauncherLanguages.English,
             hasSnapshot: false);

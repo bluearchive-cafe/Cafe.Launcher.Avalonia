@@ -316,6 +316,8 @@ public sealed class SettingsCategoryTests
     public async Task SaveSettingsCommand_AwaitsFollowThroughCompletion()
     {
         using var scope = CreateSettingsViewModel();
+        scope.ViewModel.LoadFromSnapshot(new LauncherSettings());
+        scope.ViewModel.Editor.Current.Language = LauncherLanguages.Japanese;
         var (started, release) = BlockFollowThrough(scope.ViewModel);
 
         var saveTask = scope.ViewModel.SaveSettingsCommand.ExecuteAsync(null);

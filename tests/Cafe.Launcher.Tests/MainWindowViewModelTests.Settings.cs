@@ -550,4 +550,65 @@ public partial class MainWindowViewModelTests
             return snapshot;
         }
     }
+
+    [Fact]
+    public async Task InitializeAsync_WhenFirstReadIsLocked_WaitsForReliableSettingsBeforeEnablingEdits()
+    {
+        var snapshot = CreateSnapshot();
+        using var saved = new SavedSettingsTestRig(tempDir.DataRoot);
+        await File.WriteAllTextAsync(saved.SettingsService.SettingsPath, """{"enableHttp2":false}""");
+        using var vm = await CreateViewModelAsync(new SettingsBackedCoreService(saved.SettingsService, snapshot), saved);
+
+        using (File.Open(saved.SettingsService.SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            await vm.InitializeAsync();
+        }
+
+        Assert.False(vm.WindowChrome.ToggleSettingsCommand.CanExecute(null));
+        vm.Settings.Editor.Current.ResourcePanelUid = "ABCDEFGH";
+        await vm.Settings.SaveSettingsCommand.ExecuteAsync(null);
+        Assert.False((await saved.SettingsService.ReadAsync()).EnableHttp2);
+
+        await vm.RefreshCommand.ExecuteAsync(null);
+        Assert.True(vm.WindowChrome.ToggleSettingsCommand.CanExecute(null));
+        Assert.False(vm.Settings.Editor.Current.EnableHttp2);
+        Assert.False(vm.Settings.IsSettingsDirty);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_BeforeFirstLocalSnapshot_CannotOpenOrSavePlaceholderSettings()
+    {
+        var snapshot = CreateSnapshot();
+        using var saved = new SavedSettingsTestRig(tempDir.DataRoot);
+        // 模拟已有设置文件，但编辑器还未收到首次快照。
+        await saved.SettingsService.SaveAsync(snapshot.Settings);
+        using var vm = await CreateViewModelAsync(new SettingsBackedCoreService(saved.SettingsService, snapshot), saved);
+
+        var toggle = vm.WindowChrome.ToggleSettingsCommand;
+        Assert.False(toggle.CanExecute(null));
+        toggle.Execute(null);
+        Assert.False(vm.WindowChrome.IsSettingsVisible);
+
+        vm.Settings.Editor.Current.EnableHttp2 = false;
+        Assert.False(vm.Settings.SaveSettingsCommand.CanExecute(null));
+        await vm.Settings.SaveSettingsCommand.ExecuteAsync(null);
+        var before = await saved.SettingsService.ReadAsync();
+        Assert.Equal(snapshot.Settings.GamePath, before.GamePath);
+        Assert.True(before.EnableHttp2);
+
+        await vm.InitializeAsync();
+        Assert.True(toggle.CanExecute(null));
+        toggle.Execute(null);
+        Assert.True(vm.WindowChrome.IsSettingsVisible);
+        Assert.False(vm.Settings.IsSettingsDirty);
+        Assert.Equal(before.GamePath, vm.Settings.Editor.Current.GamePath);
+        Assert.True(vm.Settings.Editor.Current.EnableHttp2);
+
+        vm.Settings.Editor.Current.EnableHttp2 = false;
+        Assert.True(vm.Settings.SaveSettingsCommand.CanExecute(null));
+        await SaveSettingsAsync(vm);
+        var persisted = await saved.SettingsService.ReadAsync();
+        Assert.False(persisted.EnableHttp2);
+        Assert.Equal(before.GamePath, persisted.GamePath);
+    }
 }

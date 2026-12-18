@@ -125,7 +125,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
 
     public bool IsSettingsDirty => editor.IsDirty;
 
-    public bool CanSaveSettings => IsSettingsDirty && !IsSaving;
+    public bool CanSaveSettings => editor.HasSnapshot && IsSettingsDirty && !IsSaving;
 
     /// <summary>Localized action label; saving is visible even while the button is disabled.</summary>
     public string SaveButtonText => localizer.T(IsSaving ? LocalizationKeys.SettingsSaving : LocalizationKeys.Save);
@@ -233,6 +233,11 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     [RelayCommand(CanExecute = nameof(CanSaveSettings))]
     private async Task SaveSettingsAsync()
     {
+        if (!CanSaveSettings)
+        {
+            return;
+        }
+
         LauncherSettings settings;
         IsSaving = true;
         try

@@ -23,6 +23,7 @@ internal sealed class SystemTrayActions : ISystemTrayActions, IDisposable
         viewModel.ModalHost.PropertyChanged += OnPresentationChanged;
         viewModel.Settings.PropertyChanged += OnPresentationChanged;
         viewModel.Operations.StartGameCommand.CanExecuteChanged += OnCommandChanged;
+        viewModel.WindowChrome.ToggleSettingsCommand.CanExecuteChanged += OnCommandChanged;
         sessionMonitor.StateChanged += OnSessionChanged;
     }
 
@@ -60,6 +61,7 @@ internal sealed class SystemTrayActions : ISystemTrayActions, IDisposable
     public bool CanExit => !disposed && !viewModel.Operations.IsUninstallExecuting;
 
     public bool CanOpenSettings => !disposed && !viewModel.Settings.IsSaving
+        && viewModel.WindowChrome.ToggleSettingsCommand.CanExecute(null)
         && (viewModel.ModalHost.IsBaseLayerInteractive || viewModel.ModalHost.IsSettingsInteractive);
 
     /// <inheritdoc/>
@@ -123,6 +125,7 @@ internal sealed class SystemTrayActions : ISystemTrayActions, IDisposable
         viewModel.ModalHost.PropertyChanged -= OnPresentationChanged;
         viewModel.Settings.PropertyChanged -= OnPresentationChanged;
         viewModel.Operations.StartGameCommand.CanExecuteChanged -= OnCommandChanged;
+        viewModel.WindowChrome.ToggleSettingsCommand.CanExecuteChanged -= OnCommandChanged;
         sessionMonitor.StateChanged -= OnSessionChanged;
     }
 }

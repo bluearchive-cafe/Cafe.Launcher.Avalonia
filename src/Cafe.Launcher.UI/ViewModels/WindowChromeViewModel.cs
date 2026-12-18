@@ -77,10 +77,12 @@ internal partial class WindowChromeViewModel : ObservableObject
         this.openDirectory = openDirectory;
     }
 
-    [RelayCommand]
+    private bool CanToggleSettings => IsSettingsVisible || settings.Editor.HasSnapshot;
+
+    [RelayCommand(CanExecute = nameof(CanToggleSettings))]
     private void ToggleSettings()
     {
-        if (settings.IsSaving)
+        if (!CanToggleSettings || settings.IsSaving)
         {
             return;
         }

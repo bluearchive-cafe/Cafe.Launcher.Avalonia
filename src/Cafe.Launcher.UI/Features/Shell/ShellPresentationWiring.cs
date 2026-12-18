@@ -133,6 +133,9 @@ internal sealed class ShellPresentationWiring : IDisposable
         startup.Wire();
 
         Attach(
+            () => settings.Editor.PropertyChanged += OnEditorPropertyChanged,
+            () => settings.Editor.PropertyChanged -= OnEditorPropertyChanged);
+        Attach(
             () => settings.Editor.CurrentPropertyChanged += OnSettingPropertyChanged,
             () => settings.Editor.CurrentPropertyChanged -= OnSettingPropertyChanged);
         Attach(
@@ -202,6 +205,14 @@ internal sealed class ShellPresentationWiring : IDisposable
     private void OpenLogViewer() => family.LogViewer.OpenCommand.Execute(null);
 
     private void OnUpdateAvailableConfirmed(string url) => family.WindowChrome.OpenExternalUrl(url);
+
+    private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SettingsEditor.HasSnapshot))
+        {
+            family.WindowChrome.ToggleSettingsCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     private void OnSettingPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
