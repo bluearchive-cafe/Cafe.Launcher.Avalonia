@@ -32,7 +32,8 @@
     Commit and tag locally but do not push to origin.
 
 .PARAMETER Force
-    Skip safety checks: allow dirty working tree, allow overwriting existing tags.
+    Allow a dirty working tree and tag replacement. Never force the branch.
+    A remote tag may only be replaced if it still matches the preflight check.
 
 .EXAMPLE
     .\release.ps1 patch
@@ -216,7 +217,11 @@ if (-not $Force) {
         exit 1
     }
 }
-Write-OK "Tag $tagName is available"
+
+if (-not $SkipPush -and -not $DryRun) {
+    . (Join-Path $ScriptDir "scripts/ReleasePush.ps1")
+    $pushArguments = Get-ReleasePushArguments -Repository $ScriptDir -TagName $tagName -Force:$Force
+}
 
 Write-Step "Checking release notes"
 $isPrerelease = $tagName -match '-'
@@ -335,11 +340,10 @@ Write-OK "Tagged: $tagName"
 # ── Push ────────────────────────────────────────────────────────────────────
 if ($SkipPush) {
     Write-Warn "Skipping push (-SkipPush). Commit and tag are local only."
-    Write-Host "  To push manually: git push origin HEAD && git push origin $tagName"
+    Write-Host "  To push manually: git push --atomic origin HEAD refs/tags/$tagName"
 } else {
     Write-Step "Pushing to origin"
-    Invoke-External "git" @("-C", $ScriptDir, "push", "origin", "HEAD") "git push HEAD" | Out-Null
-    Invoke-External "git" @("-C", $ScriptDir, "push", "origin", $tagName) "git push $tagName" | Out-Null
+    Invoke-External "git" $pushArguments "git push --atomic origin HEAD refs/tags/$tagName" | Out-Null
     Write-OK "Pushed commit and tag to origin"
 }
 

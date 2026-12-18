@@ -147,6 +147,8 @@ fix(settings): 修复切换语言后法律信息不显示
 
 只有明确发布时运行 `release.ps1 <semver>`。脚本要求 `CHANGELOG_RELEASE.md` 已包含目标版本的标题，核对通过后更新版本文件、提交、打标签并推送。预发布修复递增预发布号，例如 `1.1.0-beta.7` → `1.1.0-beta.8`。
 
+脚本在改写版本文件前检查本地和远端同名标签，用一次原子推送更新分支和标签。默认遇到冲突即停止。`-Force` 允许工作区有改动和替换同名标签，远端标签必须仍指向预检时的对象，分支始终要求快进。`-DryRun` 只预览，`-SkipPush` 只在本地提交并打标签，两者均跳过远端检查。
+
 [CHANGELOG_RELEASE.md](../CHANGELOG_RELEASE.md) 只维护本次版本。正文面向安装使用者，使用已出现在界面上的术语描述可见变化；审计、测试、CI 和架构细节放入提交或末尾唯一的 `<details>` 技术附录。保留 `> [!NOTE]` 与 `> [!WARNING]`。应用内查看器忽略原始 HTML 块，因此附录外仍须有普通说明句。
 
 发布横幅以成品 PNG 交付，放在 `docs/assets/release-banners/<tag>.png`；历史横幅保留原名。画布为 16:9，宽 1920–2400 像素；在发布说明中引用对应标签下的原始图片地址。提交前检查文字、清晰度和裁切，并运行 `ReleaseChangelogContractTests` 与 `ReleaseBannerContractTests`。
