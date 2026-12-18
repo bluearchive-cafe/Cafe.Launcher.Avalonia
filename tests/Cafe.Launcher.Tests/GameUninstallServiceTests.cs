@@ -29,6 +29,28 @@ public sealed class GameUninstallServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UninstallAsync_WhenCheckpointLocked_WarnsAndPreventsReinstallationOnResume()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Uses Windows sharing rules.");
+        var (gamePath, store, snapshot) = await SetupInstalledGameAsync();
+        var diagnostics = new RecordingDiagnostics();
+        var shortcut = new TestGameShortcutService();
+        var service = CreateService(store, shortcut, diagnostics: diagnostics);
+        await new DownloadCheckpointStore(tempDir.DataRoot).SaveAsync(new DownloadTaskState { GamePath = gamePath });
+
+        using (File.Open(tempDir.DataRoot.DownloadStatePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var result = await service.UninstallAsync(snapshot, UninstallScope.GameDirectory, _ => { });
+            Assert.True(result.Success);
+            Assert.False(Directory.Exists(gamePath));
+            Assert.Equal(1, shortcut.DeleteCallCount);
+            Assert.Contains(diagnostics.Warnings, message => message.Contains("resume marker", StringComparison.Ordinal));
+        }
+
+        Assert.Null(await new DownloadCheckpointStore(tempDir.DataRoot).LoadAsync());
+    }
+
+    [Fact]
     public async Task UninstallAsync_WhenDeletingUnmanagedResources_ReportsProgressAndFinishesAfterShortcutCleanup()
     {
         var gamePath = CreateGameDirectory();

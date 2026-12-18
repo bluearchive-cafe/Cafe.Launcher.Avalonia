@@ -118,16 +118,7 @@ internal sealed class GameUninstallService : IGameUninstallService
             var removal = await Task.Run(() => plan.Delete(ReportDeletion, cancellationToken), cancellationToken)
                 .ConfigureAwait(false);
             progress(new UninstallProgress(UninstallStage.Cleanup, 95));
-            try
-            {
-                checkpointStore.Clear();
-            }
-            catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
-            {
-                await diagnostics.WarningAsync("GameUninstall",
-                    $"Failed to clear the download resume marker: {exception.Message}", CancellationToken.None)
-                    .ConfigureAwait(false);
-            }
+            await checkpointStore.TryClearAsync(diagnostics, "GameUninstall").ConfigureAwait(false);
 
             await DeleteDesktopShortcutAsync(snapshot).ConfigureAwait(false);
             var keptPrefixPath = ResolveKeptPrefixPath(snapshot, gamePath, scope);

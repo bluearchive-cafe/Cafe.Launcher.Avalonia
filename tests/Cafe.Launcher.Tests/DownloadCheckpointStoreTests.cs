@@ -85,4 +85,70 @@ public sealed class DownloadCheckpointStoreTests
         Assert.False(File.Exists(path + ".tmp"));
         directory.Dispose();
     }
+
+    [Fact]
+    public async Task Clear_WhenCheckpointIsLocked_ReportsFailureAndDiscardsAcrossRestarts()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Uses Windows sharing rules.");
+        using var directory = TestDirectory.Create();
+        var store = new DownloadCheckpointStore(directory.DataRoot);
+        await store.SaveAsync(new DownloadTaskState
+        {
+            GamePath = directory.Sub("game"),
+            Version = "1.0.0",
+            Basis = "manifest.json",
+            PatchUrlGroup = PatchUrlGroups.Cafe
+        });
+
+        using (File.Open(directory.DataRoot.DownloadStatePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.ThrowsAny<IOException>(store.Clear);
+            Assert.True(File.Exists(directory.DataRoot.DownloadDiscardMarkerPath));
+            Assert.Null(await new DownloadCheckpointStore(directory.DataRoot).LoadAsync());
+        }
+
+        Assert.Null(await new DownloadCheckpointStore(directory.DataRoot).LoadAsync());
+        Assert.False(File.Exists(directory.DataRoot.DownloadStatePath));
+        Assert.False(File.Exists(directory.DataRoot.DownloadDiscardMarkerPath));
+    }
+
+    [Fact]
+    public async Task Clear_WhenDiscardMarkerAlsoFails_SuppressesResumeUntilCleanupSucceeds()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Uses Windows sharing rules.");
+        using var directory = TestDirectory.Create();
+        var root = directory.DataRoot;
+        var store = new DownloadCheckpointStore(root);
+        await store.SaveAsync(new DownloadTaskState { Version = "1.0" });
+        Directory.CreateDirectory(root.DownloadDiscardMarkerPath);
+        using (File.Open(root.DownloadStatePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var error = Assert.ThrowsAny<IOException>(store.Clear);
+            Assert.Contains(root.DownloadDiscardMarkerPath, error.Message, StringComparison.Ordinal);
+            Assert.Null(await store.LoadAsync());
+        }
+
+        Directory.Delete(root.DownloadDiscardMarkerPath);
+        Assert.Null(await store.LoadAsync());
+        Assert.False(File.Exists(root.DownloadStatePath));
+    }
+
+    [Fact]
+    public async Task SaveAsync_ReplacesDiscardedCheckpointBeforeEnablingResume()
+    {
+        using var directory = TestDirectory.Create();
+        var root = directory.DataRoot;
+        var store = new DownloadCheckpointStore(root);
+        await store.SaveAsync(new DownloadTaskState { Version = "1.0" });
+        await File.WriteAllTextAsync(root.DownloadDiscardMarkerPath, "");
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        var next = new DownloadTaskState { Version = "2.0" };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.SaveAsync(next, canceled.Token));
+        Assert.True(File.Exists(root.DownloadDiscardMarkerPath));
+        await store.SaveAsync(next);
+        Assert.False(File.Exists(root.DownloadDiscardMarkerPath));
+        Assert.Equal("2.0", (await new DownloadCheckpointStore(root).LoadAsync())?.Version);
+    }
 }

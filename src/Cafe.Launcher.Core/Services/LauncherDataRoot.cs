@@ -70,6 +70,9 @@ public sealed class LauncherDataRoot
     /// <summary><c>download_state.json</c>：可续传下载的检查点。</summary>
     public string DownloadStatePath => Path.Combine(Root, LauncherPaths.DownloadStateFileName);
 
+    /// <summary>正式检查点暂时无法删除时，禁止自动续传的标记。</summary>
+    internal string DownloadDiscardMarkerPath => DownloadStatePath + ".discard";
+
     /// <summary><c>shown_notices.json</c>：已读公告的指纹集合。</summary>
     public string NoticeStatePath => Path.Combine(Root, LauncherPaths.NoticeStateFileName);
 

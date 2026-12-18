@@ -51,7 +51,7 @@ internal static class DownloadSessionFactory
             || !string.Equals(statePath, settingsPath, GamePathValidator.PathComparison)
             || !string.Equals(state.PatchUrlGroup, snapshot.Settings.PatchUrlGroup, StringComparison.Ordinal))
         {
-            checkpointStore.Clear();
+            await checkpointStore.TryClearAsync(context.Diagnostics, "GameDownload").ConfigureAwait(false);
             return null;
         }
 

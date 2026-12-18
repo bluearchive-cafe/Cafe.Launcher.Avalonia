@@ -505,6 +505,34 @@ public sealed class GameDownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Stop_WhenCheckpointIsLocked_ReportsFailureAndDoesNotResumeAfterRestart()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Uses Windows sharing rules.");
+        var (gamePath, settings) = await SetupGameWorkspaceAsync();
+        var snapshot = CreateSnapshot(gamePath, LauncherRuntimeState.NotInstalled);
+        var fileBytes = Encoding.UTF8.GetBytes("stopped-content");
+        var api = CreateManifestApiClient(await CreateManifestFileAsync("data/file.bin", fileBytes));
+        var (downloader, started, _, _) = CreateControlledDownloader(fileBytes);
+        var diagnostics = new RecordingDiagnostics();
+        using var service = CreateService(api, settings, DefaultStatePath, downloader, diagnostics: diagnostics);
+        var operation = service.InstallOrUpdateAsync(snapshot, _ => { });
+        await started.Task;
+
+        using (File.Open(DefaultStatePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            service.Stop(DownloadStopReason.UserRequested);
+            service.Stop(DownloadStopReason.ApplicationExit);
+            var result = await operation;
+            Assert.IsType<GameDownloadResult.FileOperationFailed>(result);
+            Assert.Contains(diagnostics.Warnings, message => message.Contains("resume marker", StringComparison.Ordinal));
+        }
+
+        using var next = CreateService(api, settings, DefaultStatePath, new StubFileDownloadService());
+        Assert.Null(await next.ResumePersistedAsync(snapshot, _ => { }));
+        Assert.False(File.Exists(DefaultStatePath));
+    }
+
+    [Fact]
     public async Task Stop_WhenApplicationExitStopSurfacesAsNetworkException_KeepsCheckpoint()
     {
         var (gamePath, settings) = await SetupGameWorkspaceAsync();
@@ -1120,6 +1148,25 @@ public sealed class GameDownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ResumePersistedAsync_WhenStaleCheckpointLocked_WarnsAndSkipsIt()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Uses Windows sharing rules.");
+        await new DownloadCheckpointStore(tempDir.DataRoot).SaveAsync(
+            new DownloadTaskState { GamePath = DefaultGamePath, Version = "0.9.0", Basis = "manifest.json" });
+        var diagnostics = new RecordingDiagnostics();
+        using var service = CreateService(CreateManifestApiClient(), new LauncherSettingsService(tempDir.DataRoot),
+            DefaultStatePath, diagnostics: diagnostics);
+        using (File.Open(DefaultStatePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Null(await service.ResumePersistedAsync(CreateSnapshot(DefaultGamePath), _ => { }));
+            Assert.Contains(diagnostics.Warnings, message => message.Contains("resume marker", StringComparison.Ordinal));
+        }
+
+        Assert.Null(await new DownloadCheckpointStore(tempDir.DataRoot).LoadAsync());
+        Assert.False(File.Exists(DefaultStatePath));
+    }
+
+    [Fact]
     public async Task ResumePersistedAsync_WhenStateDoesNotMatchCurrentVersion_ClearsDownloadState()
     {
         await File.WriteAllTextAsync(DefaultStatePath, JsonSerializer.Serialize(new DownloadTaskState
@@ -1210,7 +1257,7 @@ public sealed class GameDownloadServiceTests : IDisposable
         string downloadStateFilePath,
         IFileDownloadService? fileDownloadService = null,
         DiskSpaceService? diskSpaceService = null,
-        LocalDiagnostics? diagnostics = null,
+        ILauncherDiagnostics? diagnostics = null,
         GameProcessTracker? processTracker = null)
     {
         diagnostics ??= new LocalDiagnostics();

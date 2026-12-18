@@ -105,6 +105,29 @@ internal sealed class DownloadSession : IDisposable
     /// </remarks>
     public async Task<GameDownloadResult> RunAsync()
     {
+        GameDownloadResult result;
+        Exception? cleanupFailure = null;
+        try
+        {
+            result = await RunCoreAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            if (ShouldDiscardCheckpointAtExit)
+            {
+                cleanupFailure = await checkpointStore.TryClearAsync(diagnostics, "GameDownload").ConfigureAwait(false);
+            }
+        }
+
+        // A user stop promises to discard the checkpoint. Preserve the primary result
+        // for already committed installs and other failures, which have separate causes.
+        return result is GameDownloadResult.Stopped && cleanupFailure is not null
+            ? new GameDownloadResult.FileOperationFailed(profile.Operation, cleanupFailure.Message)
+            : result;
+    }
+
+    private async Task<GameDownloadResult> RunCoreAsync()
+    {
         var activeToken = CancellationTokenSource.Token;
         var operationKind = profile.Kind;
         string? gamePath = null;
@@ -166,13 +189,6 @@ internal sealed class DownloadSession : IDisposable
                 exception,
                 CancellationToken.None);
             return new GameDownloadResult.UnexpectedFailure(profile.Operation, exception.Message);
-        }
-        finally
-        {
-            if (ShouldDiscardCheckpointAtExit)
-            {
-                checkpointStore.Clear();
-            }
         }
     }
 

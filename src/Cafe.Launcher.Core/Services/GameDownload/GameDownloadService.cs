@@ -13,36 +13,52 @@ namespace Cafe.Launcher.Core.Services.GameDownload;
 /// <summary>
 /// Presentation-free contract for game download, update, repair, pause, and persisted-resume operations.
 /// </summary>
+/// <remarks>
+/// After a stop or cancellation, <see cref="IsRunning"/> can become <see langword="false"/> while
+/// checkpoint handling and resource cleanup are still running. Before shutdown or a new operation,
+/// await the original task returned by
+/// <see cref="InstallOrUpdateAsync"/>, <see cref="RepairAsync"/>, or <see cref="ResumePersistedAsync"/>.
+/// </remarks>
 public interface IGameDownloadService
 {
+    /// <summary>True while a registered session is active, including when paused.</summary>
     bool IsRunning { get; }
 
+    /// <summary>True while the active session has requested a cooperative pause.</summary>
     bool IsPaused { get; }
 
+    /// <summary>Signals registration or removal of the active session. Re-read <see cref="IsRunning"/>.</summary>
     event Action? IsRunningChanged;
 
+    /// <summary>Estimates a fresh installation without starting a session or writing a checkpoint.</summary>
     Task<long?> GetInstallDownloadSizeAsync(LauncherStatusSnapshot snapshot, CancellationToken cancellationToken);
 
+    /// <summary>Runs an admitted installation or update through checkpoint cleanup.</summary>
     Task<GameDownloadResult> InstallOrUpdateAsync(
         GameOperationAttempt attempt,
         Action<GameOperationProgress> progress,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Runs an admitted repair through checkpoint cleanup.</summary>
     Task<GameDownloadResult> RepairAsync(
         GameOperationAttempt attempt,
         Action<GameOperationProgress> progress,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Resumes a matching checkpoint, returning null if no session should start.</summary>
     Task<GameDownloadResult?> ResumePersistedAsync(
         LauncherStatusSnapshot snapshot,
         Action<GameOperationProgress> progress,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Requests cancellation. Only application exit preserves the checkpoint for automatic resume.</summary>
     [SuppressMessage("Naming", "CA1716:Identifiers should not match keywords", Justification = "Matches game operation verb used across C#-only launcher assemblies.")]
     void Stop(DownloadStopReason reason);
 
+    /// <summary>Requests a cooperative pause of active transfers.</summary>
     void Pause();
 
+    /// <summary>Releases the pause on an active session.</summary>
     [SuppressMessage("Naming", "CA1716:Identifiers should not match keywords", Justification = "Matches game operation verb used across C#-only launcher assemblies.")]
     void Resume();
 }
