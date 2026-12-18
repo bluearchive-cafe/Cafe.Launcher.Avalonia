@@ -244,6 +244,9 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     private PixelSize GetPhysicalSize() =>
         windowMetrics?.GetPhysicalClientSize() ?? BackgroundImageDecoder.FallbackTarget;
 
+    /// <summary>Whether at least one background selection has been applied (initial load or preview).</summary>
+    public bool HasAppliedSelection => hasAppliedSelection;
+
     /// <summary>
     /// Whether the displayed selection already represents these source settings. A presentation-only
     /// preview must finish a source change if it cancelled the preview that was still loading it.

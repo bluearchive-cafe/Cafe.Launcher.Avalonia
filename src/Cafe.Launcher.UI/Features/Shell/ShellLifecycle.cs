@@ -482,6 +482,11 @@ internal sealed class ShellLifecycle : IDisposable
                     ColorUtils.ParseColorOrDefault(snapshot.Settings.CustomThemeColor));
             }
         }
+        else if (!background.HasAppliedSelection && settings.PendingAppearancePreview.IsCompleted)
+        {
+            // 首次等待远端期间可能已经编辑了非外观字段。只补上缺失的背景，不打断已显示或在途的预览。
+            await background.UpdateBackgroundImageAsync(settings.Editor.GetSnapshot(), snapshot, refreshCoordinator.LifetimeToken);
+        }
 
         shell.ApplySnapshot(snapshot);
         operations.ApplySnapshot(snapshot);

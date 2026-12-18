@@ -551,6 +551,61 @@ public partial class MainWindowViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InitializeAsync_WhenEditingDuringRemoteLoad_ShowsSavedVideoUnlessAlreadyPreviewing(bool previewVideo)
+    {
+        var snapshot = CreateSnapshot();
+        var path = tempDir.Sub("saved.mp4");
+        await File.WriteAllBytesAsync(path, []);
+        var draftPath = tempDir.Sub("draft.mp4");
+        await File.WriteAllBytesAsync(draftPath, []);
+        snapshot.Settings.BackgroundSource = BackgroundSources.Custom;
+        snapshot.Settings.CustomBackgroundPath = path;
+        snapshot.Settings.EnableHttp2 = false;
+        using var saved = await SeedSettingsAsync(snapshot.Settings);
+        var core = new BlockingSecondLoadCoreService(snapshot);
+        // 让首次初始化恰好停在测试替身的阻塞调用。
+        await core.LoadAsync();
+        using var vm = await CreateViewModelAsync(core, saved);
+
+        var pending = vm.InitializeAsync();
+        await core.SecondLoadStarted.Task;
+        try
+        {
+            Assert.True(vm.WindowChrome.ToggleSettingsCommand.CanExecute(null));
+            vm.WindowChrome.ToggleSettingsCommand.Execute(null);
+            vm.Settings.Editor.Current.EnableHttp2 = true;
+            if (previewVideo)
+            {
+                vm.Settings.Editor.Current.CustomBackgroundPath = draftPath;
+                await vm.Settings.PendingAppearancePreview.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.Equal(draftPath, vm.Background.BackgroundVideoPath);
+            }
+        }
+        finally
+        {
+            core.ReleaseSecondLoad.TrySetResult();
+            await pending;
+        }
+
+        Assert.True(vm.Settings.IsSettingsDirty);
+        Assert.Equal(previewVideo ? draftPath : path, vm.Background.BackgroundVideoPath);
+        if (previewVideo)
+        {
+            await vm.WindowChrome.DiscardSettingsChangesCommand.ExecuteAsync(null);
+        }
+        else
+        {
+            vm.Settings.Editor.Current.EnableHttp2 = false;
+            vm.WindowChrome.ToggleSettingsCommand.Execute(null);
+        }
+
+        Assert.False(vm.WindowChrome.IsSettingsVisible);
+        Assert.Equal(path, vm.Background.BackgroundVideoPath);
+    }
+
     [Fact]
     public async Task InitializeAsync_WhenFirstReadIsLocked_WaitsForReliableSettingsBeforeEnablingEdits()
     {

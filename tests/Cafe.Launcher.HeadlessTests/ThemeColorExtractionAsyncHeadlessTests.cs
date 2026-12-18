@@ -46,9 +46,12 @@ public sealed class ThemeColorExtractionAsyncHeadlessTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RefreshThemeColorPaletteFromCurrentBackgroundAsync_WhenVideoArtworkPending_SaveWaitsForArtworkOrFallback(bool unavailable)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CommitPaletteAsync_WhenVideoArtworkPending_WaitsForArtworkOrFallbackEvenIfSettingsOpened(
+        bool unavailable, bool openSettings)
     {
         using var context = HeadlessTestHost.CreateContext();
         using var previous = HeadlessTestHost.WriteSolidPngBitmap(context.Directory.Path, "previous.png", Brushes.Red, 64, 64);
@@ -71,6 +74,13 @@ public sealed class ThemeColorExtractionAsyncHeadlessTests
         };
         context.Appearance.Editor.Current.ThemeColorMode = ThemeColorModes.Wallpaper;
         await background.UpdateBackgroundImageAsync(settings, null, CancellationToken.None);
+        if (openSettings)
+        {
+            var extraction = context.Appearance.PendingThemeRefresh;
+            context.Provider.GetRequiredService<SettingsViewModel>().LoadFromSnapshot(settings);
+            Assert.Same(extraction, context.Appearance.PendingThemeRefresh);
+        }
+
         var saving = context.Appearance.CommitPaletteAsync();
         Assert.False(saving.IsCompleted);
         Assert.Equal(previousSeed, Assert.Single(context.Appearance.ThemeColorPaletteItems).ColorHex);

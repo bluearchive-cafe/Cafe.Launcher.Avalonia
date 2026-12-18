@@ -101,22 +101,24 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
     public void Open(LauncherSettings settings)
     {
         IsAdvancedColorExpanded = false;
-        if (settings.ThemeColorMode == ThemeColorModes.Wallpaper && ThemeColorPaletteItems.Count > 0)
+        // 打开设置没有更换壁纸。保留已显示的色板和仍在等待视频封面或首帧的取色。
+        var keepPalette = !themePaletteRefresh.Pending.IsCompleted
+            || (settings.ThemeColorMode == ThemeColorModes.Wallpaper && ThemeColorPaletteItems.Count > 0);
+        LoadCore(settings, keepPalette);
+        if (!keepPalette)
         {
-            // 当前壁纸的预览可能比已保存色板更新。保留它，直到用户保存才写回草稿。
-            var preview = settings.DeepClone();
-            CopyPaletteTo(preview);
-            Load(preview);
-            return;
+            _ = RefreshThemeColorPaletteFromCurrentBackgroundAsync(markDirty: false);
         }
-
-        Load(settings);
-        _ = RefreshThemeColorPaletteFromCurrentBackgroundAsync(markDirty: false);
     }
 
     public void Load(LauncherSettings settings)
     {
         themePaletteRefresh.Cancel();
+        LoadCore(settings, keepPalette: false);
+    }
+
+    private void LoadCore(LauncherSettings settings, bool keepPalette)
+    {
         var previous = suppressEditorUpdates;
         suppressEditorUpdates = true;
         try
@@ -130,9 +132,10 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
             IsBackgroundFitSelected = settings.BackgroundFit == BackgroundFits.Uniform;
             SelectedBackgroundFillColor = ColorUtils.ParseColorOrDefault(settings.BackgroundFillColor);
             IsCustomBackgroundSelected = settings.BackgroundSource == BackgroundSources.Custom;
-            ReplaceThemeColorPalette(
-                settings.ThemeColorPalette,
-                settings.SelectedThemeColorPaletteIndex);
+            if (!keepPalette || ThemeColorPaletteItems.Count == 0)
+            {
+                ReplaceThemeColorPalette(settings.ThemeColorPalette, settings.SelectedThemeColorPaletteIndex);
+            }
         }
         finally
         {
