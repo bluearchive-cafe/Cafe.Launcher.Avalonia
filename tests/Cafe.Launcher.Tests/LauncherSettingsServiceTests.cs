@@ -60,6 +60,63 @@ public sealed class LauncherSettingsServiceTests : IDisposable
         Assert.Equal((true, true, true, false, ""), (s.EnableHttp2, s.EnableStartupUpdateCheck, s.ShowRemoteContentCard, s.RememberWindowPositionAndSize, s.ResourcePanelUid));
         Assert.Empty(s.ThemeColorPalette);
         Assert.Equal(((int?)null, (int?)null, (double?)null, (double?)null), (s.WindowPositionX, s.WindowPositionY, s.WindowWidth, s.WindowHeight));
+        Assert.Equal(
+            (GameWindowModes.Fullscreen, GameWindowSizeModes.Custom, "1280", "720"),
+            (s.GameWindowMode, s.GameWindowSizeMode, s.GameWindowWidth, s.GameWindowHeight));
+    }
+
+    [Fact]
+    public async Task GameWindowSettings_RoundTripAndFallBackForLegacyOrInvalidValues()
+    {
+        var saved = await SaveAndReadAsync(new LauncherSettings
+        {
+            GameWindowMode = GameWindowModes.Windowed,
+            GameWindowSizeMode = GameWindowSizeModes.FollowLauncher,
+            GameWindowWidth = "1600",
+            GameWindowHeight = "900"
+        });
+        Assert.Equal(
+            (GameWindowModes.Windowed, GameWindowSizeModes.FollowLauncher, "1600", "900"),
+            (saved.GameWindowMode, saved.GameWindowSizeMode, saved.GameWindowWidth, saved.GameWindowHeight));
+
+        var legacy = await ReadFromJsonAsync("""{"gamePath":"D:\\Games"}""");
+        Assert.Equal(
+            (GameWindowModes.Fullscreen, GameWindowSizeModes.Custom, "1280", "720"),
+            (legacy.GameWindowMode, legacy.GameWindowSizeMode, legacy.GameWindowWidth, legacy.GameWindowHeight));
+
+        var invalidTypes = await ReadFromJsonAsync(
+            """{"gameWindowMode":"windowed","gameWindowSizeMode":"invalid","gameWindowWidth":null,"gameWindowHeight":12}""");
+        Assert.Equal(
+            (GameWindowModes.Windowed, GameWindowSizeModes.Custom, "1280", "720"),
+            (invalidTypes.GameWindowMode, invalidTypes.GameWindowSizeMode, invalidTypes.GameWindowWidth, invalidTypes.GameWindowHeight));
+
+        var invalidModes = await ReadFromJsonAsync("""{"gameWindowMode":"bogus","gameWindowSizeMode":"bogus"}""");
+        Assert.Equal(
+            (GameWindowModes.Fullscreen, GameWindowSizeModes.Custom),
+            (invalidModes.GameWindowMode, invalidModes.GameWindowSizeMode));
+    }
+
+    [Fact]
+    public async Task LegacyLaunchGameWindowedFlag_MigratesOnlyWhenNewModeFieldIsAbsent()
+    {
+        Assert.Equal(GameWindowModes.Windowed, (await ReadFromJsonAsync("""{"launchGameWindowed":true}""")).GameWindowMode);
+        Assert.Equal(GameWindowModes.Fullscreen, (await ReadFromJsonAsync("""{"launchGameWindowed":false}""")).GameWindowMode);
+        Assert.Equal(GameWindowModes.Fullscreen, (await ReadFromJsonAsync("""{"gameWindowMode":"default"}""")).GameWindowMode);
+        Assert.Equal(
+            GameWindowModes.Minimized,
+            (await ReadFromJsonAsync("""{"launchGameWindowed":true,"gameWindowMode":"minimized"}""")).GameWindowMode);
+    }
+
+    [Theory]
+    [InlineData("\"100\"", "\"99999\"", "640", "4320")]
+    [InlineData("\"abc\"", "\"\"", "1280", "720")]
+    [InlineData("\"-5\"", "\"10\"", "640", "360")]
+    [InlineData("\" 1920 \"", "\" 1080 \"", "1920", "1080")]
+    public async Task GameWindowDimensions_NormalizeClampAndTrimOnRead(string widthJson, string heightJson, string expectedWidth, string expectedHeight)
+    {
+        var settings = await ReadFromJsonAsync($$"""{"gameWindowWidth":{{widthJson}},"gameWindowHeight":{{heightJson}}}""");
+
+        Assert.Equal((expectedWidth, expectedHeight), (settings.GameWindowWidth, settings.GameWindowHeight));
     }
 
     [Fact]
@@ -153,6 +210,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
             HashSet<string> expectedNames = new(StringComparer.Ordinal)
             {
                 "gamePath", "launchCheckMode", "proxyMode", "closeBehavior", "afterLaunchBehavior", "language", "themeMode", "motionMode",
+                "gameWindowMode", "gameWindowSizeMode", "gameWindowWidth", "gameWindowHeight",
                 "themeColorMode", "themeColorExtractionAlgorithm", "themeColorVariant", "neutralColorStrategy", "customThemeColor",
                 "themeColorPalette", "selectedThemeColorPaletteIndex", "downloadSpeedLimit", "enableHttp2", "allowBlockedNetworkAddresses",
                 "enableStartupUpdateCheck", "showRemoteContentCard", "rememberWindowPositionAndSize", "windowPositionX", "windowPositionY",

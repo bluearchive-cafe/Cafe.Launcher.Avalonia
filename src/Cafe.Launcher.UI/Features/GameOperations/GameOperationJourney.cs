@@ -42,8 +42,10 @@ internal sealed partial class GameOperationJourney : IDisposable
     private readonly ILauncherDiagnostics diagnostics;
     private readonly IErrorHandlingService errorHandling;
     private readonly IGameOperationJourneyHost host;
+    private readonly IGameWindowStateService? gameWindowStateService;
 
     private readonly ActivityLifetime lifetime = new();
+    private readonly CancellationTokenSource windowStateCancellation = new();
     private int stopRequested;
     private long uninstallRequestId;
 
@@ -66,8 +68,13 @@ internal sealed partial class GameOperationJourney : IDisposable
         return pending;
     }
 
-    /// <summary>释放后取消生命周期令牌；在飞操作的租约仍会正常释放。</summary>
-    public void Dispose() => lifetime.Dispose();
+    /// <summary>释放后取消生命周期令牌与在途的窗口状态看护；在飞操作的租约仍会正常释放。</summary>
+    public void Dispose()
+    {
+        windowStateCancellation.Cancel();
+        windowStateCancellation.Dispose();
+        lifetime.Dispose();
+    }
 
     private IDisposable? TryBeginOperation() => lifetime.TryBegin();
 
@@ -87,7 +94,8 @@ internal sealed partial class GameOperationJourney : IDisposable
         ILauncherDiagnostics diagnostics,
         IErrorHandlingService errorHandling,
         Func<TimeSpan, Task> delayAsync,
-        IGameOperationJourneyHost host)
+        IGameOperationJourneyHost host,
+        IGameWindowStateService? gameWindowStateService = null)
     {
         this.executor = executor;
         this.shortcutService = shortcutService;
@@ -101,6 +109,7 @@ internal sealed partial class GameOperationJourney : IDisposable
         this.diagnostics = diagnostics;
         this.errorHandling = errorHandling;
         this.host = host;
+        this.gameWindowStateService = gameWindowStateService;
     }
 
     /// <summary>Gets whether a download or repair workflow is currently running.</summary>

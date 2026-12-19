@@ -140,7 +140,10 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<ShellViewModel>(),
             sp.GetRequiredService<DialogsViewModel>(),
             sp.GetRequiredService<IErrorHandlingService>(),
-            sp.GetRequiredService<PresentationEnvironment>().DelayBeforeWindowActionAsync));
+            sp.GetRequiredService<PresentationEnvironment>().DelayBeforeWindowActionAsync,
+            sp.GetRequiredService<IWindowMetricsService>(),
+            sp.GetRequiredService<ILauncherSettingsService>(),
+            sp.GetRequiredService<IGameWindowStateService>()));
         services.AddSingleton<IGameOperationActivity>(sp =>
             sp.GetRequiredService<GameOperationsViewModel>());
         services.AddSingleton(sp => new ToastHostViewModel(

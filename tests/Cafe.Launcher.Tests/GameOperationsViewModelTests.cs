@@ -219,6 +219,19 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task StartGameCommand_WhenSavedSettingsChanged_UsesLatestSavedSettingsForLaunch()
+    {
+        var saved = new LauncherSettings { GameWindowMode = GameWindowModes.Minimized };
+        var ctx = CreateContext(settingsService: new StubLauncherSettingsService(saved));
+        ctx.Backend.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
+
+        Assert.Equal(GameWindowModes.Minimized, ctx.Backend.LastLaunchSnapshot?.Settings.GameWindowMode);
+    }
+
+    [Fact]
     public async Task StartGameCommand_WhenAfterLaunchBehaviorExits_RaisesExitInsteadOfMinimize()
     {
         var ctx = CreateContext();
@@ -1291,7 +1304,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
 
     private string NextDataRoot() => tempDir.Sub(Guid.NewGuid().ToString("N"));
 
-    private TestContext CreateContext(LocalDiagnostics? diagnostics = null)
+    private TestContext CreateContext(LocalDiagnostics? diagnostics = null, ILauncherSettingsService? settingsService = null)
     {
         diagnostics ??= new LocalDiagnostics();
         var localizer = new LocalizationService();
@@ -1310,7 +1323,8 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var shortcutService = new TestGameShortcutService();
         var viewModel = new GameOperationsViewModel(
             backend, shortcutService, sessionMonitor, localizer, toastService, diagnostics, shell, dialogs,
-            new ErrorHandlingService(localizer, diagnostics, toastService), _ => Task.CompletedTask);
+            new ErrorHandlingService(localizer, diagnostics, toastService), _ => Task.CompletedTask,
+            windowMetrics: null, settingsService: settingsService);
         return new TestContext(viewModel, backend, sessionMonitor, shortcutService, shell, dialogs, toastService, localizer);
     }
 
@@ -1332,4 +1346,13 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         DialogsViewModel Dialogs,
         ToastService ToastService,
         LocalizationService Localizer);
+
+    private sealed class StubLauncherSettingsService(LauncherSettings settings) : ILauncherSettingsService
+    {
+        public Task<LauncherSettings> ReadAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(settings);
+
+        public Task<(LauncherSettings Settings, bool CanEdit)> ReadForEditingAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult((settings, true));
+    }
 }

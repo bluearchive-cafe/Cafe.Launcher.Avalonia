@@ -64,7 +64,8 @@ internal sealed class GameLaunchService : IGameLaunchService
             GameId: gameProfile.RuntimeId,
             ExecutablePath: target.ExecutablePath,
             WorkingDirectory: target.WorkingDirectory,
-            Arguments: target.Arguments);
+            Arguments: GameWindowLaunchArguments.Build(
+                target.Arguments, snapshot.Settings, snapshot.LauncherClientWidth, snapshot.LauncherClientHeight));
 
         GameRuntimeLaunchResult launchResult;
         try

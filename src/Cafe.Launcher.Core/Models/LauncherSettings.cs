@@ -15,6 +15,26 @@ public sealed class LauncherSettings : SettingsModel
     [JsonPropertyName("launchCheckMode")]
     public string LaunchCheckMode { get; set => SetProperty(ref field, value); } = LaunchCheckModes.LocalManifest;
 
+    /// <summary>
+    /// How the game window starts: fullscreen, maximized, windowed, or minimized.
+    /// Fullscreen appends a fullscreen argument, while the other modes append windowed-mode
+    /// arguments in memory; the official parameters are never rewritten.
+    /// </summary>
+    [JsonPropertyName("gameWindowMode")]
+    public string GameWindowMode { get; set => SetProperty(ref field, value); } = GameWindowModes.Fullscreen;
+
+    /// <summary>Source of the game window dimensions when windowed: custom settings or the launcher client area.</summary>
+    [JsonPropertyName("gameWindowSizeMode")]
+    public string GameWindowSizeMode { get; set => SetProperty(ref field, value); } = GameWindowSizeModes.Custom;
+
+    /// <summary>Window width in pixels used by windowed launch; normalized to a decimal integer string.</summary>
+    [JsonPropertyName("gameWindowWidth")]
+    public string GameWindowWidth { get; set => SetProperty(ref field, value); } = "1280";
+
+    /// <summary>Window height in pixels used by windowed launch; normalized to a decimal integer string.</summary>
+    [JsonPropertyName("gameWindowHeight")]
+    public string GameWindowHeight { get; set => SetProperty(ref field, value); } = "720";
+
     [JsonPropertyName("proxyMode")]
     public string ProxyMode { get; set => SetProperty(ref field, value); } = ProxyModes.Auto;
 
@@ -162,6 +182,10 @@ public sealed class LauncherSettings : SettingsModel
     {
         GamePath = other.GamePath;
         LaunchCheckMode = other.LaunchCheckMode;
+        GameWindowMode = other.GameWindowMode;
+        GameWindowSizeMode = other.GameWindowSizeMode;
+        GameWindowWidth = other.GameWindowWidth;
+        GameWindowHeight = other.GameWindowHeight;
         ProxyMode = other.ProxyMode;
         CloseBehavior = other.CloseBehavior;
         AfterLaunchBehavior = other.AfterLaunchBehavior;
@@ -218,6 +242,10 @@ public sealed class LauncherSettings : SettingsModel
     [
         (nameof(GamePath), settings => settings.GamePath),
         (nameof(LaunchCheckMode), settings => settings.LaunchCheckMode),
+        (nameof(GameWindowMode), settings => settings.GameWindowMode),
+        (nameof(GameWindowSizeMode), settings => settings.GameWindowSizeMode),
+        (nameof(GameWindowWidth), settings => settings.GameWindowWidth),
+        (nameof(GameWindowHeight), settings => settings.GameWindowHeight),
         (nameof(ProxyMode), settings => settings.ProxyMode),
         (nameof(CloseBehavior), settings => settings.CloseBehavior),
         (nameof(AfterLaunchBehavior), settings => settings.AfterLaunchBehavior),

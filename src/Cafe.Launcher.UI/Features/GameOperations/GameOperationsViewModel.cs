@@ -38,6 +38,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     private readonly ToastService toastService;
     private readonly DialogsViewModel dialogs;
     private readonly ShellViewModel shell;
+    private readonly IWindowMetricsService? windowMetrics;
+    private readonly ILauncherSettingsService? settingsService;
     private LauncherStatusSnapshot? currentSnapshot;
     private long runningStateVersion;
     private long sessionStateVersion;
@@ -162,13 +164,18 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         ShellViewModel shell,
         DialogsViewModel dialogs,
         IErrorHandlingService errorHandling,
-        Func<TimeSpan, Task>? delayAsync = null)
+        Func<TimeSpan, Task>? delayAsync = null,
+        IWindowMetricsService? windowMetrics = null,
+        ILauncherSettingsService? settingsService = null,
+        IGameWindowStateService? gameWindowStateService = null)
     {
         this.executor = executor;
         this.localizer = localizer;
         this.toastService = toastService;
         this.dialogs = dialogs;
         this.shell = shell;
+        this.windowMetrics = windowMetrics;
+        this.settingsService = settingsService;
         shell.PropertyChanged += OnShellTaskStateChanged;
         this.sessionMonitor = sessionMonitor;
         InstallButtonText = localizer.T(LocalizationKeys.InstallGame);
@@ -181,7 +188,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             diagnostics,
             errorHandling,
             delayAsync ?? Task.Delay,
-            this);
+            this,
+            gameWindowStateService);
         journey.IsRunningChanged += OnInstallationIsRunningChanged;
         sessionMonitor.StateChanged += OnGameSessionStateChanged;
         dialogs.RepairConfirm.Confirmed += RepairAsync;
@@ -348,7 +356,18 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     private async Task StartGameAsync()
     {
         if (currentSnapshot is not null)
+        {
+            if (settingsService is not null)
+            {
+                // Settings saved while a shell refresh is still in flight must govern this launch.
+                currentSnapshot.Settings = await settingsService.ReadAsync();
+            }
+
+            var clientSize = windowMetrics?.GetPhysicalClientSize();
+            currentSnapshot.LauncherClientWidth = clientSize?.Width;
+            currentSnapshot.LauncherClientHeight = clientSize?.Height;
             await journey.StartGameAsync(currentSnapshot);
+        }
     }
 
     [RelayCommand]

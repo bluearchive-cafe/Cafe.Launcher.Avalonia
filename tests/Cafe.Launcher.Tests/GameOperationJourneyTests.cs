@@ -134,6 +134,41 @@ public sealed class GameOperationJourneyTests
         Assert.Equal(snapshot.LocalGame.GamePath, ctx.SessionMonitor.LastBeginSessionInstallDirectory);
     }
 
+    [Theory]
+    [InlineData(GameWindowModes.Maximized)]
+    [InlineData(GameWindowModes.Minimized)]
+    public async Task StartGameAsync_WhenWindowStateMode_AppliesStateWithKnownGameProcesses(string mode)
+    {
+        var windowStates = new RecordingGameWindowStateService();
+        var ctx = CreateContext(windowStates);
+        ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch("native", ["BlueArchive"]);
+        var snapshot = CreateSnapshot(gamePath: "game-path");
+        snapshot.Settings.GameWindowMode = mode;
+
+        await ctx.Journey.StartGameAsync(snapshot);
+
+        var call = Assert.Single(windowStates.Calls);
+        Assert.Equal(mode, call.WindowMode);
+        Assert.Equal((IReadOnlyList<string>)["BlueArchive"], call.Query.KnownExeNames);
+        Assert.Equal("game-path", call.Query.InstallDirectory);
+    }
+
+    [Theory]
+    [InlineData(GameWindowModes.Fullscreen)]
+    [InlineData(GameWindowModes.Windowed)]
+    public async Task StartGameAsync_WhenModeNeedsNoWindowStateAction_DoesNotCallWindowStateService(string mode)
+    {
+        var windowStates = new RecordingGameWindowStateService();
+        var ctx = CreateContext(windowStates);
+        ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
+        var snapshot = CreateSnapshot();
+        snapshot.Settings.GameWindowMode = mode;
+
+        await ctx.Journey.StartGameAsync(snapshot);
+
+        Assert.Empty(windowStates.Calls);
+    }
+
     [Fact]
     public async Task StartGameAsync_WhenLaunchFails_MonitorIsNotToldAboutASession()
     {
@@ -649,7 +684,7 @@ public sealed class GameOperationJourneyTests
         Settings = new LauncherSettings { AfterLaunchBehavior = afterLaunchBehavior }
     };
 
-    private static JourneyTestContext CreateContext()
+    private static JourneyTestContext CreateContext(IGameWindowStateService? gameWindowStateService = null)
     {
         var executor = StubGameOperationExecutor.Succeeding();
         var host = new RecordingJourneyHost();
@@ -659,7 +694,7 @@ public sealed class GameOperationJourneyTests
         var sessionMonitor = new FakeGameSessionMonitor();
         var journey = new GameOperationJourney(
             executor, new TestGameShortcutService(), sessionMonitor, localizer, toastService,
-            new LocalDiagnostics(), errorHandling, _ => Task.CompletedTask, host);
+            new LocalDiagnostics(), errorHandling, _ => Task.CompletedTask, host, gameWindowStateService);
         return new JourneyTestContext(journey, executor, host, errorHandling, toastService, localizer, sessionMonitor);
     }
 
@@ -721,6 +756,17 @@ public sealed class GameOperationJourneyTests
             RefreshRequests.Add(mode);
             if (RefreshException is not null) throw RefreshException;
             return RefreshCompletion?.Task ?? Task.FromResult(true);
+        }
+    }
+
+    private sealed class RecordingGameWindowStateService : IGameWindowStateService
+    {
+        public List<(string WindowMode, RunningGameQuery Query)> Calls { get; } = [];
+
+        public Task ApplyAsync(string windowMode, RunningGameQuery query, CancellationToken cancellationToken = default)
+        {
+            Calls.Add((windowMode, query));
+            return Task.CompletedTask;
         }
     }
 }

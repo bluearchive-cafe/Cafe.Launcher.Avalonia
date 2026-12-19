@@ -40,6 +40,9 @@ public sealed partial class UiStyleContractTests
             ["SettingsGameSection"] =
             [
                 "Settings.GamePathDisplay", "Settings.Editor.Current.LaunchCheckMode",
+                "Settings.Editor.Current.GameWindowMode", "Settings.Editor.Current.GameWindowSizeMode",
+                "Settings.Editor.Current.GameWindowWidth", "Settings.Editor.Current.GameWindowHeight",
+                "Settings.IsGameWindowedModeSelected", "Settings.IsGameWindowCustomSizeSelected",
                 "Settings.Editor.Current.GameRuntime.RunnerPath", "Settings.Editor.Current.GameRuntime.PrefixPath",
                 "Settings.Editor.Current.GameRuntime.ProtonPath", "Settings.GameRuntime.ChoosePrefixPathCommand",
                 "Settings.GameRuntime.ChooseProtonPathCommand", "Settings.GameRuntime.HasBuilds",

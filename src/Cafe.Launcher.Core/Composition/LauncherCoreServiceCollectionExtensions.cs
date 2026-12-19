@@ -151,6 +151,8 @@ public static class LauncherCoreServiceCollectionExtensions
             sp.GetRequiredService<PrefixMetadataStore>()));
         services.TryAddSingleton<ManifestValidationService>();
         services.TryAddSingleton<IGameLaunchService, GameLaunchService>();
+        services.TryAddSingleton<IGameWindowStateService>(sp =>
+            new GameWindowStateService(sp.GetService<ILauncherDiagnostics>()));
         // 下载写入、续传读取与卸载清理必须使用同一份检查点。
         services.TryAddSingleton<DownloadCheckpointStore>();
         services.TryAddSingleton<IGameShortcutService, GameShortcutService>();

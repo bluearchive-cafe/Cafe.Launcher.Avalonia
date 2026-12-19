@@ -101,8 +101,8 @@ public sealed partial class MainWindowHeadlessTests
         }
 
         Assert.Equal(theme, context.Window.ActualThemeVariant);
-        // The Linux-only runtime selector is hidden on Windows; all other ten choices are exercised.
-        var expected = OperatingSystem.IsLinux() ? 11 : 10;
+        // The Linux-only runtime selector is hidden on Windows; the window-mode selector adds one choice.
+        var expected = OperatingSystem.IsLinux() ? 12 : 11;
         for (var index = 0; index < scales.Length; index++)
         {
             Assert.True(visitsByScale[index] == expected,

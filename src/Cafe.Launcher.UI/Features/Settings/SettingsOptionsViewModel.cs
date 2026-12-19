@@ -46,6 +46,20 @@ internal sealed class SettingsOptionsViewModel(LocalizationService localizer)
         new() { Code = LaunchCheckModes.None, DisplayNameKey = LocalizationKeys.LaunchCheckNone }
     ];
 
+    public ObservableCollection<SettingOption> GameWindowMode { get; } =
+    [
+        new() { Code = GameWindowModes.Fullscreen, DisplayNameKey = LocalizationKeys.GameWindowModeFullscreen },
+        new() { Code = GameWindowModes.Maximized, DisplayNameKey = LocalizationKeys.GameWindowModeMaximized },
+        new() { Code = GameWindowModes.Windowed, DisplayNameKey = LocalizationKeys.GameWindowModeWindowed },
+        new() { Code = GameWindowModes.Minimized, DisplayNameKey = LocalizationKeys.GameWindowModeMinimized }
+    ];
+
+    public ObservableCollection<SettingOption> GameWindowSizeMode { get; } =
+    [
+        new() { Code = GameWindowSizeModes.FollowLauncher, DisplayNameKey = LocalizationKeys.GameWindowSizeFollowLauncher },
+        new() { Code = GameWindowSizeModes.Custom, DisplayNameKey = LocalizationKeys.GameWindowSizeCustom }
+    ];
+
     // Native is intentionally absent: the runtime section only renders on Linux,
     // where native PE execution can never work (see the cross-platform runtime design).
     public ObservableCollection<SettingOption> GameRuntimeRunner { get; } =
@@ -123,6 +137,8 @@ internal sealed class SettingsOptionsViewModel(LocalizationService localizer)
             ThemeColorExtractionAlgorithm,
             ThemeColorVariant,
             LaunchCheckMode,
+            GameWindowMode,
+            GameWindowSizeMode,
             GameRuntimeRunner,
             ProxyMode,
             AfterLaunchBehavior,

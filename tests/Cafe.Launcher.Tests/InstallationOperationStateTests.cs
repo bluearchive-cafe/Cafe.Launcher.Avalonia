@@ -31,6 +31,20 @@ public sealed class InstallationOperationStateTests : IDisposable
                 TestGameProcessTracker.None(), new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess())));
     }
 
+    private static async Task<(GameLaunchResult Result, GameLaunchRequest? Request)> LaunchWithCaptureAsync(LauncherStatusSnapshot snapshot)
+    {
+        GameLaunchRequest? launchedRequest = null;
+        var runtime = new StubLaunchRuntime(request =>
+        {
+            launchedRequest = request;
+            return new GameRuntimeLaunchResult(true, "native", null,
+                new GameRuntimeDiagnosticSnapshot("native", null, null, null, null,
+                    request.GameId, request.ExecutablePath, request.WorkingDirectory), []);
+        });
+        var result = await CreateLaunchService(runtime).StartAsync(snapshot);
+        return (result, launchedRequest);
+    }
+
     private static GameRunnerDefinition UmuDef() =>
         new("umu", IsSupportedPlatform: true, RequiredPlatformName: "Linux", DisplayName: "UMU",
             ExecutableName: "umu-run", VersionArgument: "--version", EnvironmentStyle: GameRuntimeEnvironmentStyle.Umu);
@@ -137,6 +151,83 @@ public sealed class InstallationOperationStateTests : IDisposable
         Assert.Equal(Path.Combine(gamePath, "BlueArchive.exe"), launchedRequest?.ExecutablePath);
         Assert.Equal(gamePath, launchedRequest?.WorkingDirectory);
         Assert.Equal(["BlueArchive", "BlueArchiveClient"], launch.KnownExeNames);
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenFullscreenMode_AppendsBorderlessFullscreenSwitchWithoutMutatingConfiguredArguments()
+    {
+        var gamePath = CreateGameDir(createExe: true);
+        var snapshot = ReadySnapshot(gamePath);
+        snapshot.LocalGame.GameConfig!.Params = ["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0"];
+        snapshot.Settings.GameWindowWidth = "1600";
+        snapshot.Settings.GameWindowHeight = "900";
+        var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);
+
+        Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
+        Assert.Equal(
+            ["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0", "-screen-fullscreen", "1", "-window-mode", "borderless"],
+            launchedRequest!.Arguments);
+        Assert.Equal(
+            ["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0"],
+            snapshot.LocalGame.GameConfig.Params);
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenWindowedWithCustomSize_AppendsWindowArgumentsOnlyToInMemoryRequest()
+    {
+        var gamePath = CreateGameDir(createExe: true);
+        var snapshot = ReadySnapshot(gamePath);
+        snapshot.LocalGame.GameConfig!.Params = ["BlueArchive.exe"];
+        snapshot.Settings.GameWindowMode = GameWindowModes.Windowed;
+        snapshot.Settings.GameWindowSizeMode = GameWindowSizeModes.Custom;
+        snapshot.Settings.GameWindowWidth = "1600";
+        snapshot.Settings.GameWindowHeight = "900";
+        snapshot.LauncherClientWidth = 1920;
+        snapshot.LauncherClientHeight = 1080;
+        var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);
+
+        Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
+        Assert.Equal(
+            ["BlueArchive.exe", "-screen-fullscreen", "0", "-screen-width", "1600", "-screen-height", "900"],
+            launchedRequest!.Arguments);
+        Assert.Equal(["BlueArchive.exe"], snapshot.LocalGame.GameConfig.Params);
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenWindowedFollowsLauncher_UsesCapturedLauncherClientSize()
+    {
+        var gamePath = CreateGameDir(createExe: true);
+        var snapshot = ReadySnapshot(gamePath);
+        snapshot.LocalGame.GameConfig!.Params = ["BlueArchive.exe"];
+        snapshot.Settings.GameWindowMode = GameWindowModes.Windowed;
+        snapshot.Settings.GameWindowSizeMode = GameWindowSizeModes.FollowLauncher;
+        snapshot.LauncherClientWidth = 1366;
+        snapshot.LauncherClientHeight = 768;
+        var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);
+
+        Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
+        Assert.Equal(
+            ["BlueArchive.exe", "-screen-fullscreen", "0", "-screen-width", "1366", "-screen-height", "768"],
+            launchedRequest!.Arguments);
+    }
+
+    [Theory]
+    [InlineData(GameWindowModes.Maximized)]
+    [InlineData(GameWindowModes.Minimized)]
+    public async Task StartAsync_WhenModeNeedsPostLaunchWindowAction_AppendsOnlyWindowedSwitch(string mode)
+    {
+        var gamePath = CreateGameDir(createExe: true);
+        var snapshot = ReadySnapshot(gamePath);
+        snapshot.LocalGame.GameConfig!.Params = ["BlueArchive.exe"];
+        snapshot.Settings.GameWindowMode = mode;
+        snapshot.Settings.GameWindowWidth = "1600";
+        snapshot.Settings.GameWindowHeight = "900";
+        snapshot.LauncherClientWidth = 1920;
+        snapshot.LauncherClientHeight = 1080;
+        var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);
+
+        Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
+        Assert.Equal(["BlueArchive.exe", "-screen-fullscreen", "0"], launchedRequest!.Arguments);
     }
 
     [Theory]

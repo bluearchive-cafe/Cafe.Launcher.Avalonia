@@ -94,6 +94,9 @@ internal sealed class StubGameOperationExecutor : IGameOperationExecutor
     /// <summary>Launch 的返回结果，默认模拟目标不可用。</summary>
     public GameLaunchResult LaunchResult { get; set; } = new GameLaunchResult.TargetUnavailable(GameLaunchTargetStatus.ExecutableNameEmpty, "");
 
+    /// <summary>最近一次 Launch 收到的快照。</summary>
+    public LauncherStatusSnapshot? LastLaunchSnapshot { get; private set; }
+
     /// <summary>设置后 Launch 同步抛出该异常，用于验证旅程的错误处理路径。</summary>
     public Exception? LaunchException { get; set; }
 
@@ -156,6 +159,7 @@ internal sealed class StubGameOperationExecutor : IGameOperationExecutor
         CancellationToken cancellationToken = default)
     {
         var snapshot = attempt.SnapshotFor(GameOperation.Launch);
+        LastLaunchSnapshot = snapshot;
         LaunchCallCount++;
         if (LaunchException is not null)
         {

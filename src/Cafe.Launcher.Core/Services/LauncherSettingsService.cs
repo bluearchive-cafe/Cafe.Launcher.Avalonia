@@ -11,6 +11,7 @@ using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core;
 
 namespace Cafe.Launcher.Core.Services;
@@ -309,6 +310,13 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         {
             settings.LaunchCheckMode = legacyLaunchCheckMode;
         }
+
+        // 旧版“窗口化启动”开关在改为窗口模式下拉后仍按其开启含义迁移。
+        if (!root.ContainsKey("gameWindowMode")
+            && TryGetBool(root, "launchGameWindowed") == true)
+        {
+            settings.GameWindowMode = GameWindowModes.Windowed;
+        }
     }
 
     private static string? TryGetString(JsonObject root, string propertyName)
@@ -317,6 +325,15 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
             && node is JsonValue value
             && value.TryGetValue<string>(out var text)
                 ? text
+                : null;
+    }
+
+    private static bool? TryGetBool(JsonObject root, string propertyName)
+    {
+        return root.TryGetPropertyValue(propertyName, out var node)
+            && node is JsonValue value
+            && value.TryGetValue<bool>(out var flag)
+                ? flag
                 : null;
     }
 
@@ -376,6 +393,12 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
             "None" => LaunchCheckModes.None,
             _ => settings.LaunchCheckMode
         };
+        // 中间版本的“跟随游戏设置”代码按当前的“全屏”语义接手。
+        settings.GameWindowMode = settings.GameWindowMode switch
+        {
+            "default" => GameWindowModes.Fullscreen,
+            _ => settings.GameWindowMode
+        };
 
         foreach (var (getter, setter, isValid, fallback) in SettingValidations)
         {
@@ -404,6 +427,10 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         settings.ResourcePanelUid = settings.ResourcePanelUid?.Trim() ?? "";
 
         settings.GameRuntime ??= new GameRuntimeSettings();
+        settings.GameWindowWidth = GameWindowLaunchArguments.NormalizeDimension(
+            settings.GameWindowWidth, GameWindowLaunchArguments.MinWidth, GameWindowLaunchArguments.MaxWidth, GameWindowLaunchArguments.DefaultWidth);
+        settings.GameWindowHeight = GameWindowLaunchArguments.NormalizeDimension(
+            settings.GameWindowHeight, GameWindowLaunchArguments.MinHeight, GameWindowLaunchArguments.MaxHeight, GameWindowLaunchArguments.DefaultHeight);
         // Native execution cannot work on Linux; a persisted "native" there (legacy or
         // hand-edited) would leave the runner dropdown with no matching selection.
         settings.GameRuntime.Runner = settings.GameRuntime.Runner switch
@@ -448,6 +475,12 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         (s => s.LaunchCheckMode, (s, v) => s.LaunchCheckMode = v,
             v => v is LaunchCheckModes.LocalManifest or LaunchCheckModes.RemoteManifest or LaunchCheckModes.None,
             LaunchCheckModes.LocalManifest),
+        (s => s.GameWindowMode, (s, v) => s.GameWindowMode = v,
+            v => v is GameWindowModes.Fullscreen or GameWindowModes.Maximized or GameWindowModes.Windowed or GameWindowModes.Minimized,
+            GameWindowModes.Fullscreen),
+        (s => s.GameWindowSizeMode, (s, v) => s.GameWindowSizeMode = v,
+            v => v is GameWindowSizeModes.Custom or GameWindowSizeModes.FollowLauncher,
+            GameWindowSizeModes.Custom),
         (s => s.ProxyMode, (s, v) => s.ProxyMode = v,
             v => v is ProxyModes.Direct or ProxyModes.Auto or ProxyModes.System,
             ProxyModes.Auto),

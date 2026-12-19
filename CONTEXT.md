@@ -47,7 +47,7 @@
 
 **MangoHud**是 Linux 运行环境的可选性能叠层。`gameRuntime.enableMangoHud` 默认关闭，遵循设置草稿的保存与放弃语义，只在 Linux 显示。开启时仅向 Wine / UMU 游戏子进程设置 `MANGOHUD=1`，不修改启动器进程环境；关闭时保留继承的外部配置。依赖用户自行安装的 Vulkan 层，覆盖 Vulkan/DXVK，不自动安装或提供 OpenGL 注入。
 
-**启动目标**从本地安装状态解析，再通过磁盘验证，包含可执行文件名、完整路径、工作目录和参数。启动与游戏快捷方式使用同一个结果，远端配置不参与目标解析。Linux 游戏快捷方式经启动器 `--launch-game` 进入完整流程；AppImage 使用可持久访问的镜像文件路径，不保存临时挂载点。生成的 `.desktop` 按字符串值与 `Exec` 参数两层规则转义路径，字面 `%` 不作为字段码解析。
+**启动目标**从本地安装状态解析，再通过磁盘验证，包含可执行文件名、完整路径、工作目录和参数。启动与游戏快捷方式使用同一个结果，远端配置不参与目标解析。已保存设置选择游戏窗口模式（`gameWindowMode`：`fullscreen` 全屏且默认 / `maximized` / `windowed` / `minimized`；旧 `launchGameWindowed: true` 在缺少新字段时迁移为 `windowed`，中间版本的 `default` 归一化为 `fullscreen`）时，`fullscreen` 在内存中的进程参数末尾追加 `-screen-fullscreen 1` 与 `-window-mode borderless`（无边框全屏窗口，避免独占全屏锁定 Windows 键），以覆盖游戏自身保存的窗口状态；其他模式追加 `-screen-fullscreen 0`，均不改写 `game-launcher-config.json` 或其中的 `params`。`windowed` 还会追加 `-screen-width` / `-screen-height`：尺寸来源（`gameWindowSizeMode`）为 `followLauncher` 时取启动瞬间启动器客户区的物理像素（缺失时回退自定义宽高），为 `custom` 时取持久化的整数字符串 `gameWindowWidth` / `gameWindowHeight`（超出 640×360–7680×4320 时限制到边界，无效值回退 1280×720）。`maximized` / `minimized` 在启动成功后等待游戏进程家族中类名为 `UnityWndClass` 的可见主窗口出现（避开同进程的辅助小窗），再经系统窗口 API 分别最大化（保留标题栏）或最小化到任务栏；只操作窗口，不注入或修改游戏进程。启动动作读取最新已保存设置，不依赖可能滞后完成的壳刷新。Windows 桌面快捷方式直接指向游戏目录的 `run.bat`，不经过这条追加与窗口状态路径；Linux 游戏快捷方式经启动器 `--launch-game` 进入完整流程；AppImage 使用可持久访问的镜像文件路径，不保存临时挂载点。生成的 `.desktop` 按字符串值与 `Exec` 参数两层规则转义路径，字面 `%` 不作为字段码解析。
 
 ### 游戏进程家族
 
