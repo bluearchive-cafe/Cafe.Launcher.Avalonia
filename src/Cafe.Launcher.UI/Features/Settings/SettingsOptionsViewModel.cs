@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -9,8 +10,9 @@ using Cafe.Launcher.Core.Models;
 namespace Cafe.Launcher.UI.Features.Settings;
 
 /// <summary>设置页的选项集合与随语言变化的显示名。</summary>
-internal sealed class SettingsOptionsViewModel(LocalizationService localizer)
+internal sealed class SettingsOptionsViewModel(LocalizationService localizer, bool? isWindowsPlatform = null)
 {
+
     public ObservableCollection<ThemeColorOption> ThemeColor { get; } =
     [
         new() { Code = ThemeColorModes.Default, DisplayNameKey = LocalizationKeys.ThemeColorDefault },
@@ -44,6 +46,31 @@ internal sealed class SettingsOptionsViewModel(LocalizationService localizer)
         new() { Code = LaunchCheckModes.LocalManifest, DisplayNameKey = LocalizationKeys.LaunchCheckLocalManifest },
         new() { Code = LaunchCheckModes.RemoteManifest, DisplayNameKey = LocalizationKeys.LaunchCheckRemoteManifest },
         new() { Code = LaunchCheckModes.None, DisplayNameKey = LocalizationKeys.LaunchCheckNone }
+    ];
+
+    public ObservableCollection<SettingOption> GameWindowMode { get; } =
+        BuildGameWindowModes(isWindowsPlatform ?? OperatingSystem.IsWindows());
+
+    private static ObservableCollection<SettingOption> BuildGameWindowModes(bool isWindows)
+    {
+        var modes = new ObservableCollection<SettingOption>
+        {
+            new() { Code = GameWindowModes.Default, DisplayNameKey = LocalizationKeys.GameWindowModeDefault },
+            new() { Code = GameWindowModes.Fullscreen, DisplayNameKey = LocalizationKeys.GameWindowModeFullscreen },
+            new() { Code = GameWindowModes.Windowed, DisplayNameKey = LocalizationKeys.GameWindowModeWindowed }
+        };
+        if (isWindows)
+        {
+            modes.Add(new() { Code = GameWindowModes.Maximized, DisplayNameKey = LocalizationKeys.GameWindowModeMaximized });
+            modes.Add(new() { Code = GameWindowModes.Minimized, DisplayNameKey = LocalizationKeys.GameWindowModeMinimized });
+        }
+        return modes;
+    }
+
+    public ObservableCollection<SettingOption> GameWindowSizeMode { get; } =
+    [
+        new() { Code = GameWindowSizeModes.FollowLauncher, DisplayNameKey = LocalizationKeys.GameWindowSizeFollowLauncher },
+        new() { Code = GameWindowSizeModes.Custom, DisplayNameKey = LocalizationKeys.GameWindowSizeCustom }
     ];
 
     // Native is intentionally absent: the runtime section only renders on Linux,
@@ -123,6 +150,8 @@ internal sealed class SettingsOptionsViewModel(LocalizationService localizer)
             ThemeColorExtractionAlgorithm,
             ThemeColorVariant,
             LaunchCheckMode,
+            GameWindowMode,
+            GameWindowSizeMode,
             GameRuntimeRunner,
             ProxyMode,
             AfterLaunchBehavior,

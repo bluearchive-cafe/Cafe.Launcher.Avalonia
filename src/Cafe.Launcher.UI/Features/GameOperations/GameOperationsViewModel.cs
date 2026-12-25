@@ -38,6 +38,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     private readonly ToastService toastService;
     private readonly DialogsViewModel dialogs;
     private readonly ShellViewModel shell;
+    private readonly IWindowMetricsService? windowMetrics;
+    private readonly ILauncherSettingsService? settingsService;
     private LauncherStatusSnapshot? currentSnapshot;
     private long runningStateVersion;
     private long sessionStateVersion;
@@ -162,13 +164,18 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         ShellViewModel shell,
         DialogsViewModel dialogs,
         IErrorHandlingService errorHandling,
-        Func<TimeSpan, Task>? delayAsync = null)
+        Func<TimeSpan, Task>? delayAsync = null,
+        IWindowMetricsService? windowMetrics = null,
+        ILauncherSettingsService? settingsService = null,
+        IGameWindowStateService? gameWindowStateService = null)
     {
         this.executor = executor;
         this.localizer = localizer;
         this.toastService = toastService;
         this.dialogs = dialogs;
         this.shell = shell;
+        this.windowMetrics = windowMetrics;
+        this.settingsService = settingsService;
         shell.PropertyChanged += OnShellTaskStateChanged;
         this.sessionMonitor = sessionMonitor;
         InstallButtonText = localizer.T(LocalizationKeys.InstallGame);
@@ -181,7 +188,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             diagnostics,
             errorHandling,
             delayAsync ?? Task.Delay,
-            this);
+            this,
+            gameWindowStateService);
         journey.IsRunningChanged += OnInstallationIsRunningChanged;
         sessionMonitor.StateChanged += OnGameSessionStateChanged;
         dialogs.RepairConfirm.Confirmed += RepairAsync;
@@ -347,8 +355,29 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     [RelayCommand]
     private async Task StartGameAsync()
     {
-        if (currentSnapshot is not null)
-            await journey.StartGameAsync(currentSnapshot);
+        if (currentSnapshot is { } snapshot)
+        {
+            // 复制一份快照再写入启动瞬间的设置与窗口尺寸，不污染其他回调共享的 currentSnapshot。
+            var launchSnapshot = new LauncherStatusSnapshot
+            {
+                Settings = settingsService is not null
+                    ? await settingsService.ReadAsync()
+                    : snapshot.Settings,
+                LocalGame = snapshot.LocalGame,
+                Remote = snapshot.Remote,
+                RuntimeState = snapshot.RuntimeState,
+                CheckedAt = snapshot.CheckedAt
+            };
+            if (snapshot.Settings.GameWindowMode == GameWindowModes.Windowed
+                && launchSnapshot.Settings.GameWindowSizeMode == GameWindowSizeModes.FollowLauncher)
+            {
+                var clientSize = windowMetrics?.GetPhysicalClientSize();
+                launchSnapshot.LauncherClientWidth = clientSize?.Width;
+                launchSnapshot.LauncherClientHeight = clientSize?.Height;
+            }
+
+            await journey.StartGameAsync(launchSnapshot);
+        }
     }
 
     [RelayCommand]

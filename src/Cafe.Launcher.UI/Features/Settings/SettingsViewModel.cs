@@ -104,6 +104,8 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
             // Current 实例会被整体替换（保存后草稿换成归一化值），展示值须随之重算。
             OnPropertyChanged(nameof(GamePathDisplay));
             OnPropertyChanged(nameof(HasGamePathChanges));
+            OnPropertyChanged(nameof(IsGameWindowedModeSelected));
+            OnPropertyChanged(nameof(IsGameWindowCustomSizeSelected));
         }
     }
 
@@ -113,6 +115,12 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         {
             OnPropertyChanged(nameof(GamePathDisplay));
             OnPropertyChanged(nameof(HasGamePathChanges));
+        }
+
+        if (e.PropertyName is nameof(LauncherSettings.GameWindowMode) or nameof(LauncherSettings.GameWindowSizeMode))
+        {
+            OnPropertyChanged(nameof(IsGameWindowedModeSelected));
+            OnPropertyChanged(nameof(IsGameWindowCustomSizeSelected));
         }
 
         if (AppearancePreview.ForChange(e.PropertyName) is { } preview)
@@ -143,6 +151,13 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
 
     /// <summary>Maintenance always targets the applied installation, so it waits for path edits to settle.</summary>
     public bool HasGamePathChanges => editor.HasGamePathChanges;
+
+    /// <summary>窗口化时显示尺寸来源；其他模式忽略尺寸设置。</summary>
+    public bool IsGameWindowedModeSelected => editor.Current.GameWindowMode == GameWindowModes.Windowed;
+
+    /// <summary>仅在窗口化并选择自定义宽高时显示宽度/高度输入框。</summary>
+    public bool IsGameWindowCustomSizeSelected =>
+        IsGameWindowedModeSelected && editor.Current.GameWindowSizeMode == GameWindowSizeModes.Custom;
 
     [ObservableProperty]
     private bool isUnsavedChangesVisible;

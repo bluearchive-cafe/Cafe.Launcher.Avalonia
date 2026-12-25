@@ -725,6 +725,59 @@ public sealed partial class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
+    public void SettingsGame_WindowModeDraft_ShowsConditionalSizeControlsAndDiscardRestoresSavedValues()
+    {
+        using var context = CreateContext();
+        OpenSettings(context, SettingsCategoryCodes.Game);
+        var settings = context.ViewModel.Settings;
+        var section = context.Single<SettingsGameSection>();
+        var modeSelect = section.GetVisualDescendants().OfType<ComboBox>()
+            .Single(combo => ReferenceEquals(combo.ItemsSource, settings.Options.GameWindowMode));
+
+        Assert.Equal(GameWindowModes.Default, settings.Editor.Current.GameWindowMode);
+        Assert.Equal(GameWindowModes.Default, Assert.IsType<SettingOption>(modeSelect.SelectedItem).Code);
+        Assert.Equal(OperatingSystem.IsWindows() ? 5 : 3, settings.Options.GameWindowMode.Count);
+
+        modeSelect.SelectedItem = settings.Options.GameWindowMode.Single(o => o.Code == GameWindowModes.Windowed);
+        context.Flush();
+        Assert.Equal(GameWindowModes.Windowed, settings.Editor.Current.GameWindowMode);
+        var sizeSourceSelect = section.GetVisualDescendants().OfType<ComboBox>()
+            .Single(combo => ReferenceEquals(combo.ItemsSource, settings.Options.GameWindowSizeMode));
+        var widthInput = section.GetVisualDescendants().OfType<TextBox>()
+            .Single(input => AutomationProperties.GetName(input) == context.ViewModel.Shell.I18n[LocalizationKeys.GameWindowWidth]);
+        var heightInput = section.GetVisualDescendants().OfType<TextBox>()
+            .Single(input => AutomationProperties.GetName(input) == context.ViewModel.Shell.I18n[LocalizationKeys.GameWindowHeight]);
+        Assert.True(sizeSourceSelect.IsEffectivelyVisible);
+        Assert.True(widthInput.IsEffectivelyVisible);
+        Assert.True(heightInput.IsEffectivelyVisible);
+        Assert.Equal(("1280", "720"), (widthInput.Text, heightInput.Text));
+        Assert.True(settings.IsSettingsDirty);
+
+        sizeSourceSelect.SelectedItem = settings.Options.GameWindowSizeMode.Single(o => o.Code == GameWindowSizeModes.FollowLauncher);
+        context.Flush();
+        Assert.Equal(GameWindowSizeModes.FollowLauncher, settings.Editor.Current.GameWindowSizeMode);
+        Assert.False(widthInput.IsEffectivelyVisible);
+        Assert.False(heightInput.IsEffectivelyVisible);
+
+        sizeSourceSelect.SelectedItem = settings.Options.GameWindowSizeMode.Single(o => o.Code == GameWindowSizeModes.Custom);
+        context.Flush();
+        Assert.True(widthInput.IsEffectivelyVisible);
+        widthInput.Text = "1600";
+        heightInput.Text = "900";
+        context.Flush();
+        Assert.Equal(("1600", "900"), (settings.Editor.Current.GameWindowWidth, settings.Editor.Current.GameWindowHeight));
+
+        context.ViewModel.WindowChrome.DiscardSettingsChangesCommand.Execute(null);
+        context.Flush();
+        Assert.Equal(GameWindowModes.Default, settings.Editor.Current.GameWindowMode);
+        Assert.Equal(GameWindowSizeModes.Custom, settings.Editor.Current.GameWindowSizeMode);
+        Assert.Equal(("1280", "720"), (settings.Editor.Current.GameWindowWidth, settings.Editor.Current.GameWindowHeight));
+        Assert.False(settings.IsSettingsDirty);
+        Assert.False(sizeSourceSelect.IsEffectivelyVisible);
+        Assert.False(widthInput.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
     public async Task SettingsGame_InstalledProtonSelectionAndManualPathStaySynchronized()
     {
         using var context = CreateContext();

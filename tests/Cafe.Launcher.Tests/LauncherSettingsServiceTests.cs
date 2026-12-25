@@ -60,6 +60,82 @@ public sealed class LauncherSettingsServiceTests : IDisposable
         Assert.Equal((true, true, true, false, ""), (s.EnableHttp2, s.EnableStartupUpdateCheck, s.ShowRemoteContentCard, s.RememberWindowPositionAndSize, s.ResourcePanelUid));
         Assert.Empty(s.ThemeColorPalette);
         Assert.Equal(((int?)null, (int?)null, (double?)null, (double?)null), (s.WindowPositionX, s.WindowPositionY, s.WindowWidth, s.WindowHeight));
+        Assert.Equal(
+            (GameWindowModes.Default, GameWindowSizeModes.Custom, "1280", "720"),
+            (s.GameWindowMode, s.GameWindowSizeMode, s.GameWindowWidth, s.GameWindowHeight));
+    }
+
+    [Fact]
+    public async Task GameWindowSettings_RoundTripAndFallBackForLegacyOrInvalidValues()
+    {
+        var saved = await SaveAndReadAsync(new LauncherSettings
+        {
+            GameWindowMode = GameWindowModes.Windowed,
+            GameWindowSizeMode = GameWindowSizeModes.FollowLauncher,
+            GameWindowWidth = "1600",
+            GameWindowHeight = "900"
+        });
+        Assert.Equal(
+            (GameWindowModes.Windowed, GameWindowSizeModes.FollowLauncher, "1600", "900"),
+            (saved.GameWindowMode, saved.GameWindowSizeMode, saved.GameWindowWidth, saved.GameWindowHeight));
+
+        var legacy = await ReadFromJsonAsync("""{"gamePath":"D:\\Games"}""");
+        Assert.Equal(
+            (GameWindowModes.Default, GameWindowSizeModes.Custom, "1280", "720"),
+            (legacy.GameWindowMode, legacy.GameWindowSizeMode, legacy.GameWindowWidth, legacy.GameWindowHeight));
+
+        var invalidTypes = await ReadFromJsonAsync(
+            """{"gameWindowMode":"windowed","gameWindowSizeMode":"invalid","gameWindowWidth":null,"gameWindowHeight":12}""");
+        Assert.Equal(
+            (GameWindowModes.Windowed, GameWindowSizeModes.Custom, "1280", "720"),
+            (invalidTypes.GameWindowMode, invalidTypes.GameWindowSizeMode, invalidTypes.GameWindowWidth, invalidTypes.GameWindowHeight));
+
+        var invalidModes = await ReadFromJsonAsync("""{"gameWindowMode":"bogus","gameWindowSizeMode":"bogus"}""");
+        Assert.Equal(
+            (GameWindowModes.Default, GameWindowSizeModes.Custom),
+            (invalidModes.GameWindowMode, invalidModes.GameWindowSizeMode));
+    }
+
+    [Fact]
+    public async Task LegacyLaunchGameWindowedFlag_MigratesOnlyWhenNewModeFieldIsAbsent()
+    {
+        Assert.Equal(GameWindowModes.Windowed, (await ReadFromJsonAsync("""{"launchGameWindowed":true}""", isWindowsPlatform: () => true)).GameWindowMode);
+        Assert.Equal(GameWindowModes.Default, (await ReadFromJsonAsync("""{"launchGameWindowed":false}""", isWindowsPlatform: () => true)).GameWindowMode);
+        Assert.Equal(GameWindowModes.Default, (await ReadFromJsonAsync("""{"gameWindowMode":"default"}""", isWindowsPlatform: () => true)).GameWindowMode);
+        Assert.Equal(
+            GameWindowModes.Minimized,
+            (await ReadFromJsonAsync("""{"launchGameWindowed":true,"gameWindowMode":"minimized"}""", isWindowsPlatform: () => true)).GameWindowMode);
+        Assert.Equal(
+            GameWindowModes.Default,
+            (await ReadFromJsonAsync("""{"gameWindowMode":"minimized"}""", isWindowsPlatform: () => false)).GameWindowMode);
+    }
+
+    [Fact]
+    public async Task GameWindowPostLaunchModes_FallBackToDefaultOutsideWindows()
+    {
+        using var nonWindows = CreateService(isLinuxPlatform: () => true, isWindowsPlatform: () => false);
+        foreach (var mode in new[] { GameWindowModes.Maximized, GameWindowModes.Minimized })
+        {
+            var settings = await nonWindows.ReadAsync();
+            settings.GameWindowMode = mode;
+            var saved = await nonWindows.SaveAsync(settings);
+            Assert.Equal(GameWindowModes.Default, saved.GameWindowMode);
+        }
+
+        var kept = await nonWindows.SaveAsync(new LauncherSettings { GameWindowMode = GameWindowModes.Windowed });
+        Assert.Equal(GameWindowModes.Windowed, kept.GameWindowMode);
+    }
+
+    [Theory]
+    [InlineData("\"100\"", "\"99999\"", "640", "4320")]
+    [InlineData("\"abc\"", "\"\"", "1280", "720")]
+    [InlineData("\"-5\"", "\"10\"", "640", "360")]
+    [InlineData("\" 1920 \"", "\" 1080 \"", "1920", "1080")]
+    public async Task GameWindowDimensions_NormalizeClampAndTrimOnRead(string widthJson, string heightJson, string expectedWidth, string expectedHeight)
+    {
+        var settings = await ReadFromJsonAsync($$"""{"gameWindowWidth":{{widthJson}},"gameWindowHeight":{{heightJson}}}""");
+
+        Assert.Equal((expectedWidth, expectedHeight), (settings.GameWindowWidth, settings.GameWindowHeight));
     }
 
     [Fact]
@@ -153,6 +229,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
             HashSet<string> expectedNames = new(StringComparer.Ordinal)
             {
                 "gamePath", "launchCheckMode", "proxyMode", "closeBehavior", "afterLaunchBehavior", "language", "themeMode", "motionMode",
+                "gameWindowMode", "gameWindowSizeMode", "gameWindowWidth", "gameWindowHeight",
                 "themeColorMode", "themeColorExtractionAlgorithm", "themeColorVariant", "neutralColorStrategy", "customThemeColor",
                 "themeColorPalette", "selectedThemeColorPaletteIndex", "downloadSpeedLimit", "enableHttp2", "allowBlockedNetworkAddresses",
                 "enableStartupUpdateCheck", "showRemoteContentCard", "rememberWindowPositionAndSize", "windowPositionX", "windowPositionY",
@@ -388,8 +465,11 @@ public sealed class LauncherSettingsServiceTests : IDisposable
             (s.GameRuntime.Runner, s.GameRuntime.RunnerPath, s.GameRuntime.PrefixPath, s.GameRuntime.ProtonPath));
     }
 
-    private LauncherSettingsService CreateService(ILauncherDiagnostics? diagnostics = null, Func<bool>? isLinuxPlatform = null) =>
-        new(TestDataRoot.ForFile(settingsPath), diagnostics, isLinuxPlatform: isLinuxPlatform);
+    private LauncherSettingsService CreateService(
+        ILauncherDiagnostics? diagnostics = null,
+        Func<bool>? isLinuxPlatform = null,
+        Func<bool>? isWindowsPlatform = null) =>
+        new(TestDataRoot.ForFile(settingsPath), diagnostics, isLinuxPlatform: isLinuxPlatform, isWindowsPlatform: isWindowsPlatform);
 
     private async Task<LauncherSettings> SaveAndReadAsync(LauncherSettings settings)
     {
@@ -404,10 +484,13 @@ public sealed class LauncherSettingsServiceTests : IDisposable
         return await service.ReadAsync();
     }
 
-    private async Task<LauncherSettings> ReadFromJsonAsync(string json, ILauncherDiagnostics? diagnostics = null)
+    private async Task<LauncherSettings> ReadFromJsonAsync(
+        string json,
+        ILauncherDiagnostics? diagnostics = null,
+        Func<bool>? isWindowsPlatform = null)
     {
         await File.WriteAllTextAsync(settingsPath, json);
-        using var service = CreateService(diagnostics);
+        using var service = CreateService(diagnostics, isWindowsPlatform: isWindowsPlatform);
         return await service.ReadAsync();
     }
 

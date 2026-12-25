@@ -79,6 +79,51 @@ public sealed class ProcessServiceTests
     }
 
     [Fact]
+    public void FindMatchingProcessIdsBySnapshot_ExcludesForeignPathsDeadProcessesAndSelf()
+    {
+        var group = Process.GetProcesses()
+            .GroupBy(p => p.ProcessName)
+            .FirstOrDefault(g => g.Select(p => p.Id).Distinct().Count() >= 4);
+        if (group is null)
+        {
+            return; // 极端精简环境下没有至少 4 个同名进程，跳过。
+        }
+
+        var sample = group.Take(4).ToArray();
+        using var root = TestDirectory.Create();
+        var installDir = Path.Combine(root.Path, "YostarGames", "BlueArchive_JP");
+        var foreignExe = Path.Combine(root.Path, "Steam", "BlueArchive", "BlueArchive.exe");
+        var byPid = sample.ToDictionary(p => p.Id);
+        // sample[0] 自身（excludedProcessId）、sample[1] 安装目录外同名、sample[2] 僵尸进程、sample[3] 路径不可读但属于家族。
+        var perPidProbes = new Dictionary<int, ProcessImagePathProbe>
+        {
+            [sample[1].Id] = ProcessImagePathProbe.Found(foreignExe),
+            [sample[2].Id] = ProcessImagePathProbe.Found(Path.Combine(installDir, "BlueArchive.exe")),
+            [sample[3].Id] = ProcessImagePathProbe.Unreadable()
+        };
+        try
+        {
+            var pids = ProcessService.FindMatchingProcessIdsBySnapshot(
+                [sample[0].ProcessName],
+                installDir,
+                () => byPid.Values.Select(p => Process.GetProcessById(p.Id)).ToArray(),
+                process => perPidProbes.TryGetValue(process.Id, out var probe) ? probe : ProcessImagePathProbe.Unreadable(),
+                process => process.Id == sample[2].Id,
+                excludedProcessId: sample[0].Id,
+                CancellationToken.None).ToArray();
+
+            Assert.Equal([sample[3].Id], pids);
+        }
+        finally
+        {
+            foreach (var p in sample)
+            {
+                p.Dispose();
+            }
+        }
+    }
+
+    [Fact]
     public void TerminateBySnapshot_ExcludesForeignProcessAndKillsOwnedOrProtectedProcesses()
     {
         using var root = TestDirectory.Create();

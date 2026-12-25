@@ -44,4 +44,13 @@ public sealed class LauncherStatusSnapshot
     public LauncherRuntimeState RuntimeState { get; set; }
 
     public DateTimeOffset CheckedAt { get; set; }
+
+    /// <summary>
+    /// Launcher window client-area width in physical pixels captured right before a launch.
+    /// Presentation-owned, not persisted; used when the game window follows the launcher size.
+    /// </summary>
+    public int? LauncherClientWidth { get; set; }
+
+    /// <inheritdoc cref="LauncherClientWidth"/>
+    public int? LauncherClientHeight { get; set; }
 }

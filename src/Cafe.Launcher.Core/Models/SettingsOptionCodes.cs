@@ -61,6 +61,23 @@ public static class GameRuntimeRunners
     public const string Wine = "wine";
 }
 
+/// <summary>游戏窗口启动模式代码。</summary>
+public static class GameWindowModes
+{
+    public const string Default = "default";
+    public const string Fullscreen = "fullscreen";
+    public const string Maximized = "maximized";
+    public const string Windowed = "windowed";
+    public const string Minimized = "minimized";
+}
+
+/// <summary>窗口化启动时窗口宽高的来源代码。</summary>
+public static class GameWindowSizeModes
+{
+    public const string Custom = "custom";
+    public const string FollowLauncher = "followLauncher";
+}
+
 /// <summary>游戏启动前文件校验模式代码。</summary>
 public static class LaunchCheckModes
 {

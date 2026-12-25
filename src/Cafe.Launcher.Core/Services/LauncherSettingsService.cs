@@ -11,6 +11,7 @@ using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core;
 
 namespace Cafe.Launcher.Core.Services;
@@ -30,23 +31,26 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
     private readonly ILauncherDiagnostics? diagnostics;
     private readonly LauncherBuildIdentity? buildIdentity;
     private readonly Func<bool> isLinuxPlatform;
+    private readonly Func<bool> isWindowsPlatform;
     private LauncherSettings? cachedSnapshot;
 
     /// <summary>
-    /// <paramref name="isLinuxPlatform"/> 仅供测试注入平台判定；生产用运行时平台。
+    /// <paramref name="isLinuxPlatform"/> 与 <paramref name="isWindowsPlatform"/> 仅供测试注入平台判定；生产用运行时平台。
     /// <paramref name="buildIdentity"/> 决定首次落盘默认值的发布渠道（预发布→Beta）。
     /// </summary>
     public LauncherSettingsService(
         LauncherDataRoot dataRoot,
         ILauncherDiagnostics? diagnostics = null,
         Func<bool>? isLinuxPlatform = null,
-        LauncherBuildIdentity? buildIdentity = null)
+        LauncherBuildIdentity? buildIdentity = null,
+        Func<bool>? isWindowsPlatform = null)
     {
         ArgumentNullException.ThrowIfNull(dataRoot);
         this.dataRoot = dataRoot;
         this.diagnostics = diagnostics;
         this.buildIdentity = buildIdentity;
         this.isLinuxPlatform = isLinuxPlatform ?? OperatingSystem.IsLinux;
+        this.isWindowsPlatform = isWindowsPlatform ?? OperatingSystem.IsWindows;
     }
 
     public string SettingsPath => dataRoot.SettingsPath;
@@ -309,6 +313,13 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         {
             settings.LaunchCheckMode = legacyLaunchCheckMode;
         }
+
+        // 旧版“窗口化启动”开关在改为窗口模式下拉后仍按其开启含义迁移。
+        if (!root.ContainsKey("gameWindowMode")
+            && TryGetBool(root, "launchGameWindowed") == true)
+        {
+            settings.GameWindowMode = GameWindowModes.Windowed;
+        }
     }
 
     private static string? TryGetString(JsonObject root, string propertyName)
@@ -317,6 +328,15 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
             && node is JsonValue value
             && value.TryGetValue<string>(out var text)
                 ? text
+                : null;
+    }
+
+    private static bool? TryGetBool(JsonObject root, string propertyName)
+    {
+        return root.TryGetPropertyValue(propertyName, out var node)
+            && node is JsonValue value
+            && value.TryGetValue<bool>(out var flag)
+                ? flag
                 : null;
     }
 
@@ -376,7 +396,6 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
             "None" => LaunchCheckModes.None,
             _ => settings.LaunchCheckMode
         };
-
         foreach (var (getter, setter, isValid, fallback) in SettingValidations)
         {
             var current = getter(settings);
@@ -404,6 +423,16 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         settings.ResourcePanelUid = settings.ResourcePanelUid?.Trim() ?? "";
 
         settings.GameRuntime ??= new GameRuntimeSettings();
+        settings.GameWindowWidth = GameWindowLaunchArguments.NormalizeDimension(
+            settings.GameWindowWidth, GameWindowLaunchArguments.MinWidth, GameWindowLaunchArguments.MaxWidth, GameWindowLaunchArguments.DefaultWidth);
+        settings.GameWindowHeight = GameWindowLaunchArguments.NormalizeDimension(
+            settings.GameWindowHeight, GameWindowLaunchArguments.MinHeight, GameWindowLaunchArguments.MaxHeight, GameWindowLaunchArguments.DefaultHeight);
+        // 最大化/最小化依赖 Windows 窗口 API；其他平台回退到跟随游戏设置，避免只追加窗口化参数却不调整窗口。
+        if (!isWindowsPlatform()
+            && settings.GameWindowMode is GameWindowModes.Maximized or GameWindowModes.Minimized)
+        {
+            settings.GameWindowMode = GameWindowModes.Default;
+        }
         // Native execution cannot work on Linux; a persisted "native" there (legacy or
         // hand-edited) would leave the runner dropdown with no matching selection.
         settings.GameRuntime.Runner = settings.GameRuntime.Runner switch
@@ -448,6 +477,12 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         (s => s.LaunchCheckMode, (s, v) => s.LaunchCheckMode = v,
             v => v is LaunchCheckModes.LocalManifest or LaunchCheckModes.RemoteManifest or LaunchCheckModes.None,
             LaunchCheckModes.LocalManifest),
+        (s => s.GameWindowMode, (s, v) => s.GameWindowMode = v,
+            v => v is GameWindowModes.Default or GameWindowModes.Fullscreen or GameWindowModes.Maximized or GameWindowModes.Windowed or GameWindowModes.Minimized,
+            GameWindowModes.Default),
+        (s => s.GameWindowSizeMode, (s, v) => s.GameWindowSizeMode = v,
+            v => v is GameWindowSizeModes.Custom or GameWindowSizeModes.FollowLauncher,
+            GameWindowSizeModes.Custom),
         (s => s.ProxyMode, (s, v) => s.ProxyMode = v,
             v => v is ProxyModes.Direct or ProxyModes.Auto or ProxyModes.System,
             ProxyModes.Auto),

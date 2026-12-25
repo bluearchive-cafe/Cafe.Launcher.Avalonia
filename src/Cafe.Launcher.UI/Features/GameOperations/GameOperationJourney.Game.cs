@@ -41,6 +41,7 @@ internal sealed partial class GameOperationJourney
                     started.Outcome.RunnerId ?? "",
                     started.KnownExeNames,
                     snapshot.LocalGame.GamePath);
+                StartGameWindowStateAction(snapshot, started);
                 await ApplyAfterLaunchBehaviorAsync(snapshot.Settings.AfterLaunchBehavior);
             }
             else
@@ -66,6 +67,54 @@ internal sealed partial class GameOperationJourney
                 }
             }
         });
+    }
+
+    /// <summary>
+    /// Maximized/minimized modes need the game window to exist before the OS can apply the state;
+    /// run that watcher in the background so the launch flow and toasts never wait for the window.
+    /// </summary>
+    private void StartGameWindowStateAction(LauncherStatusSnapshot snapshot, GameLaunchResult.RuntimeCompleted started)
+    {
+        if (gameWindowStateService is not { } service
+            || snapshot.Settings.GameWindowMode is not (GameWindowModes.Maximized or GameWindowModes.Minimized)
+            || windowStateCancellation.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var query = new RunningGameQuery(started.KnownExeNames, snapshot.LocalGame.GamePath);
+        var token = windowStateCancellation.Token;
+        lock (windowStateSync)
+        {
+            if (windowStateCancellation.IsCancellationRequested)
+            {
+                return;
+            }
+            windowStateTask = ApplyGameWindowStateAsync(service, snapshot.Settings.GameWindowMode, query, token);
+        }
+    }
+
+    private async Task ApplyGameWindowStateAsync(
+        IGameWindowStateService service,
+        string windowMode,
+        RunningGameQuery query,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await service.ApplyAsync(windowMode, query, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Launcher shutdown cancels the bounded window watcher without user-facing noise.
+        }
+        catch (Exception exception)
+        {
+            await diagnostics.WarningAsync(
+                "GameLaunch",
+                "Applying the game window state failed: " + exception.Message,
+                CancellationToken.None);
+        }
     }
 
     /// <summary>
