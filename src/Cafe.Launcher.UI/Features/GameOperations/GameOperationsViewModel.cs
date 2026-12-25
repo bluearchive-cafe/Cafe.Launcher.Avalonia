@@ -355,18 +355,28 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     [RelayCommand]
     private async Task StartGameAsync()
     {
-        if (currentSnapshot is not null)
+        if (currentSnapshot is { } snapshot)
         {
-            if (settingsService is not null)
+            // 复制一份快照再写入启动瞬间的设置与窗口尺寸，不污染其他回调共享的 currentSnapshot。
+            var launchSnapshot = new LauncherStatusSnapshot
             {
-                // Settings saved while a shell refresh is still in flight must govern this launch.
-                currentSnapshot.Settings = await settingsService.ReadAsync();
+                Settings = settingsService is not null
+                    ? await settingsService.ReadAsync()
+                    : snapshot.Settings,
+                LocalGame = snapshot.LocalGame,
+                Remote = snapshot.Remote,
+                RuntimeState = snapshot.RuntimeState,
+                CheckedAt = snapshot.CheckedAt
+            };
+            if (snapshot.Settings.GameWindowMode == GameWindowModes.Windowed
+                && launchSnapshot.Settings.GameWindowSizeMode == GameWindowSizeModes.FollowLauncher)
+            {
+                var clientSize = windowMetrics?.GetPhysicalClientSize();
+                launchSnapshot.LauncherClientWidth = clientSize?.Width;
+                launchSnapshot.LauncherClientHeight = clientSize?.Height;
             }
 
-            var clientSize = windowMetrics?.GetPhysicalClientSize();
-            currentSnapshot.LauncherClientWidth = clientSize?.Width;
-            currentSnapshot.LauncherClientHeight = clientSize?.Height;
-            await journey.StartGameAsync(currentSnapshot);
+            await journey.StartGameAsync(launchSnapshot);
         }
     }
 

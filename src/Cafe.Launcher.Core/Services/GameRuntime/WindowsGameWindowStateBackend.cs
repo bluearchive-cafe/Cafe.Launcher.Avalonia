@@ -21,7 +21,7 @@ internal sealed class WindowsGameWindowStateBackend : IGameWindowStateBackend
             return 0;
         }
 
-        var processIds = FindCandidateProcessIds(query.KnownExeNames);
+        var processIds = FindCandidateProcessIds(query);
         if (processIds.Count == 0)
         {
             return 0;
@@ -130,35 +130,19 @@ internal sealed class WindowsGameWindowStateBackend : IGameWindowStateBackend
         return length > 0 ? new string(buffer, 0, length) : "";
     }
 
-    private static HashSet<int> FindCandidateProcessIds(IReadOnlyList<string> knownExeNames)
+    private static HashSet<int> FindCandidateProcessIds(RunningGameQuery query)
     {
-        var matches = new HashSet<int>();
-        var processes = Process.GetProcesses();
-        foreach (var process in processes)
+        try
         {
-            try
-            {
-                if (process.Id != Environment.ProcessId
-                    && GameProcessNames.BelongsToFamily(process.ProcessName, knownExeNames))
-                {
-                    matches.Add(process.Id);
-                }
-            }
-            catch (InvalidOperationException)
-            {
-                // Exited between enumeration and access; it cannot own the window we need.
-            }
-            catch (Win32Exception)
-            {
-                // Process became inaccessible; skip it and keep the rest of the family.
-            }
-            finally
-            {
-                process.Dispose();
-            }
+            // 复用运行中门禁的同一份家族归属规则（排除僵尸进程与安装目录外的同名进程），
+            // 避免把最大化/最小化施加到 Steam 国际服等其他同名游戏窗口上。
+            return ProcessService.FindMatchingProcessIds(query);
         }
-
-        return matches;
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or System.Security.SecurityException)
+        {
+            // 整体枚举失败时宁可本次不调整窗口，也不能冒然对未核实的同名进程窗口动手。
+            return [];
+        }
     }
 
     private delegate bool EnumWindowsProc(nint window, nint parameter);

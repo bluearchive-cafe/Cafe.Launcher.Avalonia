@@ -734,8 +734,9 @@ public sealed partial class MainWindowHeadlessTests
         var modeSelect = section.GetVisualDescendants().OfType<ComboBox>()
             .Single(combo => ReferenceEquals(combo.ItemsSource, settings.Options.GameWindowMode));
 
-        Assert.Equal(GameWindowModes.Fullscreen, settings.Editor.Current.GameWindowMode);
-        Assert.Equal(GameWindowModes.Fullscreen, Assert.IsType<SettingOption>(modeSelect.SelectedItem).Code);
+        Assert.Equal(GameWindowModes.Default, settings.Editor.Current.GameWindowMode);
+        Assert.Equal(GameWindowModes.Default, Assert.IsType<SettingOption>(modeSelect.SelectedItem).Code);
+        Assert.Equal(OperatingSystem.IsWindows() ? 5 : 3, settings.Options.GameWindowMode.Count);
 
         modeSelect.SelectedItem = settings.Options.GameWindowMode.Single(o => o.Code == GameWindowModes.Windowed);
         context.Flush();
@@ -768,7 +769,7 @@ public sealed partial class MainWindowHeadlessTests
 
         context.ViewModel.WindowChrome.DiscardSettingsChangesCommand.Execute(null);
         context.Flush();
-        Assert.Equal(GameWindowModes.Fullscreen, settings.Editor.Current.GameWindowMode);
+        Assert.Equal(GameWindowModes.Default, settings.Editor.Current.GameWindowMode);
         Assert.Equal(GameWindowSizeModes.Custom, settings.Editor.Current.GameWindowSizeMode);
         Assert.Equal(("1280", "720"), (settings.Editor.Current.GameWindowWidth, settings.Editor.Current.GameWindowHeight));
         Assert.False(settings.IsSettingsDirty);

@@ -210,6 +210,7 @@ public enum LocalizationKeys
     GameShortcutUnsupported,
     GameWindowHeight,
     GameWindowMode,
+    GameWindowModeDefault,
     GameWindowModeDescription,
     GameWindowModeFullscreen,
     GameWindowModeMaximized,

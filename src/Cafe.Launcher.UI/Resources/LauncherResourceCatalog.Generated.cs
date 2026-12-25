@@ -218,6 +218,7 @@ internal static class LauncherResourceCatalog
         "gameShortcutUnsupported",
         "gameWindowHeight",
         "gameWindowMode",
+        "gameWindowModeDefault",
         "gameWindowModeDescription",
         "gameWindowModeFullscreen",
         "gameWindowModeMaximized",

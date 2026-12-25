@@ -154,11 +154,25 @@ public sealed class InstallationOperationStateTests : IDisposable
     }
 
     [Fact]
+    public async Task StartAsync_WhenFollowGameMode_DoesNotAppendWindowArguments()
+    {
+        var gamePath = CreateGameDir(createExe: true);
+        var snapshot = ReadySnapshot(gamePath);
+        snapshot.LocalGame.GameConfig!.Params = ["BlueArchive.exe"];
+        snapshot.Settings.GameWindowMode = GameWindowModes.Default;
+        var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);
+
+        Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
+        Assert.Equal(["BlueArchive.exe"], launchedRequest!.Arguments);
+    }
+
+    [Fact]
     public async Task StartAsync_WhenFullscreenMode_AppendsBorderlessFullscreenSwitchWithoutMutatingConfiguredArguments()
     {
         var gamePath = CreateGameDir(createExe: true);
         var snapshot = ReadySnapshot(gamePath);
         snapshot.LocalGame.GameConfig!.Params = ["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0"];
+        snapshot.Settings.GameWindowMode = GameWindowModes.Fullscreen;
         snapshot.Settings.GameWindowWidth = "1600";
         snapshot.Settings.GameWindowHeight = "900";
         var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);

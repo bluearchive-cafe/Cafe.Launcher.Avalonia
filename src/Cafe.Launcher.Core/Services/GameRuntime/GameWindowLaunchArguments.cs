@@ -28,16 +28,26 @@ internal static class GameWindowLaunchArguments
     /// Returns the configured launch arguments with an in-memory screen-mode switch appended.
     /// Fullscreen forces <c>-screen-fullscreen 1</c> with <c>-window-mode borderless</c> to override
     /// the game's own window state without exclusive fullscreen (which can capture the Windows key);
-    /// the other supported modes append <c>-screen-fullscreen 0</c>, plus dimensions for windowed
-    /// mode. Unknown modes return the configured arguments unchanged.
+    /// windowed appends <c>-screen-fullscreen 0</c> plus dimensions; maximized and minimized (Windows only)
+    /// append <c>-screen-fullscreen 0</c>. Follow-game, unknown, or non-Windows post-launch modes
+    /// return the configured arguments unchanged.
     /// </summary>
     internal static IReadOnlyList<string> Build(
         IReadOnlyList<string> configuredArguments,
         LauncherSettings settings,
         int? launcherClientWidth = null,
-        int? launcherClientHeight = null)
+        int? launcherClientHeight = null,
+        bool? isWindowsPlatform = null)
     {
-        if (settings.GameWindowMode is not (GameWindowModes.Fullscreen or GameWindowModes.Maximized or GameWindowModes.Windowed or GameWindowModes.Minimized))
+        var onWindows = isWindowsPlatform ?? OperatingSystem.IsWindows();
+        var mode = settings.GameWindowMode;
+        var appendsArguments = mode switch
+        {
+            GameWindowModes.Fullscreen or GameWindowModes.Windowed => true,
+            GameWindowModes.Maximized or GameWindowModes.Minimized => onWindows,
+            _ => false
+        };
+        if (!appendsArguments)
         {
             return configuredArguments;
         }

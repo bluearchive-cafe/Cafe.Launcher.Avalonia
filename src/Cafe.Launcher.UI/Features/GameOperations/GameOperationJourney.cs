@@ -46,16 +46,19 @@ internal sealed partial class GameOperationJourney : IDisposable
 
     private readonly ActivityLifetime lifetime = new();
     private readonly CancellationTokenSource windowStateCancellation = new();
+    private readonly Lock windowStateSync = new();
+    private Task windowStateTask = Task.CompletedTask;
     private int stopRequested;
     private long uninstallRequestId;
 
     /// <summary>关闭开始后不再接收新操作，已请求停止的任务仍须完成其 finally 与呈现收尾。</summary>
     public bool IsShuttingDown => lifetime.IsShuttingDown;
 
-    /// <summary>封闭入口、按进程退出意图停止下载，并异步等待所有已进入的下载旅程完成。</summary>
-    public Task PrepareForShutdownAsync()
+    /// <summary>封闭入口、取消窗口状态看护、按进程退出意图停止下载，并等待所有已进入的旅程收尾完成。</summary>
+    public async Task PrepareForShutdownAsync()
     {
         Task pending = lifetime.BeginShutdown();
+        windowStateCancellation.Cancel();
 
         // 停止只做一次：重复的停机请求只等同一个排空任务。Cancel 会同步触发回调，
         // 也不能用 IsDownloadRunning 判断是否需要等待：用户停止会先摘除会话，
@@ -65,14 +68,21 @@ internal sealed partial class GameOperationJourney : IDisposable
             executor.Stop(DownloadStopReason.ApplicationExit);
         }
 
-        return pending;
+        Task windowState;
+        lock (windowStateSync)
+        {
+            windowState = windowStateTask;
+        }
+        await Task.WhenAll(pending, windowState).ConfigureAwait(false);
     }
 
     /// <summary>释放后取消生命周期令牌与在途的窗口状态看护；在飞操作的租约仍会正常释放。</summary>
     public void Dispose()
     {
-        windowStateCancellation.Cancel();
-        windowStateCancellation.Dispose();
+        if (!windowStateCancellation.IsCancellationRequested)
+        {
+            windowStateCancellation.Cancel();
+        }
         lifetime.Dispose();
     }
 

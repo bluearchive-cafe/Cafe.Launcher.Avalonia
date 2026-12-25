@@ -61,7 +61,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
         Assert.Empty(s.ThemeColorPalette);
         Assert.Equal(((int?)null, (int?)null, (double?)null, (double?)null), (s.WindowPositionX, s.WindowPositionY, s.WindowWidth, s.WindowHeight));
         Assert.Equal(
-            (GameWindowModes.Fullscreen, GameWindowSizeModes.Custom, "1280", "720"),
+            (GameWindowModes.Default, GameWindowSizeModes.Custom, "1280", "720"),
             (s.GameWindowMode, s.GameWindowSizeMode, s.GameWindowWidth, s.GameWindowHeight));
     }
 
@@ -81,7 +81,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
 
         var legacy = await ReadFromJsonAsync("""{"gamePath":"D:\\Games"}""");
         Assert.Equal(
-            (GameWindowModes.Fullscreen, GameWindowSizeModes.Custom, "1280", "720"),
+            (GameWindowModes.Default, GameWindowSizeModes.Custom, "1280", "720"),
             (legacy.GameWindowMode, legacy.GameWindowSizeMode, legacy.GameWindowWidth, legacy.GameWindowHeight));
 
         var invalidTypes = await ReadFromJsonAsync(
@@ -92,7 +92,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
 
         var invalidModes = await ReadFromJsonAsync("""{"gameWindowMode":"bogus","gameWindowSizeMode":"bogus"}""");
         Assert.Equal(
-            (GameWindowModes.Fullscreen, GameWindowSizeModes.Custom),
+            (GameWindowModes.Default, GameWindowSizeModes.Custom),
             (invalidModes.GameWindowMode, invalidModes.GameWindowSizeMode));
     }
 
@@ -100,11 +100,27 @@ public sealed class LauncherSettingsServiceTests : IDisposable
     public async Task LegacyLaunchGameWindowedFlag_MigratesOnlyWhenNewModeFieldIsAbsent()
     {
         Assert.Equal(GameWindowModes.Windowed, (await ReadFromJsonAsync("""{"launchGameWindowed":true}""")).GameWindowMode);
-        Assert.Equal(GameWindowModes.Fullscreen, (await ReadFromJsonAsync("""{"launchGameWindowed":false}""")).GameWindowMode);
-        Assert.Equal(GameWindowModes.Fullscreen, (await ReadFromJsonAsync("""{"gameWindowMode":"default"}""")).GameWindowMode);
+        Assert.Equal(GameWindowModes.Default, (await ReadFromJsonAsync("""{"launchGameWindowed":false}""")).GameWindowMode);
+        Assert.Equal(GameWindowModes.Default, (await ReadFromJsonAsync("""{"gameWindowMode":"default"}""")).GameWindowMode);
         Assert.Equal(
             GameWindowModes.Minimized,
             (await ReadFromJsonAsync("""{"launchGameWindowed":true,"gameWindowMode":"minimized"}""")).GameWindowMode);
+    }
+
+    [Fact]
+    public async Task GameWindowPostLaunchModes_FallBackToDefaultOutsideWindows()
+    {
+        using var nonWindows = CreateService(isLinuxPlatform: () => true, isWindowsPlatform: () => false);
+        foreach (var mode in new[] { GameWindowModes.Maximized, GameWindowModes.Minimized })
+        {
+            var settings = await nonWindows.ReadAsync();
+            settings.GameWindowMode = mode;
+            var saved = await nonWindows.SaveAsync(settings);
+            Assert.Equal(GameWindowModes.Default, saved.GameWindowMode);
+        }
+
+        var kept = await nonWindows.SaveAsync(new LauncherSettings { GameWindowMode = GameWindowModes.Windowed });
+        Assert.Equal(GameWindowModes.Windowed, kept.GameWindowMode);
     }
 
     [Theory]
@@ -446,8 +462,11 @@ public sealed class LauncherSettingsServiceTests : IDisposable
             (s.GameRuntime.Runner, s.GameRuntime.RunnerPath, s.GameRuntime.PrefixPath, s.GameRuntime.ProtonPath));
     }
 
-    private LauncherSettingsService CreateService(ILauncherDiagnostics? diagnostics = null, Func<bool>? isLinuxPlatform = null) =>
-        new(TestDataRoot.ForFile(settingsPath), diagnostics, isLinuxPlatform: isLinuxPlatform);
+    private LauncherSettingsService CreateService(
+        ILauncherDiagnostics? diagnostics = null,
+        Func<bool>? isLinuxPlatform = null,
+        Func<bool>? isWindowsPlatform = null) =>
+        new(TestDataRoot.ForFile(settingsPath), diagnostics, isLinuxPlatform: isLinuxPlatform, isWindowsPlatform: isWindowsPlatform);
 
     private async Task<LauncherSettings> SaveAndReadAsync(LauncherSettings settings)
     {

@@ -76,22 +76,35 @@ internal sealed partial class GameOperationJourney
     private void StartGameWindowStateAction(LauncherStatusSnapshot snapshot, GameLaunchResult.RuntimeCompleted started)
     {
         if (gameWindowStateService is not { } service
-            || snapshot.Settings.GameWindowMode is not (GameWindowModes.Maximized or GameWindowModes.Minimized))
+            || snapshot.Settings.GameWindowMode is not (GameWindowModes.Maximized or GameWindowModes.Minimized)
+            || windowStateCancellation.IsCancellationRequested)
         {
             return;
         }
 
         var query = new RunningGameQuery(started.KnownExeNames, snapshot.LocalGame.GamePath);
-        _ = ApplyGameWindowStateAsync(service, snapshot.Settings.GameWindowMode, query);
+        var token = windowStateCancellation.Token;
+        lock (windowStateSync)
+        {
+            if (windowStateCancellation.IsCancellationRequested)
+            {
+                return;
+            }
+            windowStateTask = ApplyGameWindowStateAsync(service, snapshot.Settings.GameWindowMode, query, token);
+        }
     }
 
-    private async Task ApplyGameWindowStateAsync(IGameWindowStateService service, string windowMode, RunningGameQuery query)
+    private async Task ApplyGameWindowStateAsync(
+        IGameWindowStateService service,
+        string windowMode,
+        RunningGameQuery query,
+        CancellationToken cancellationToken)
     {
         try
         {
-            await service.ApplyAsync(windowMode, query, windowStateCancellation.Token);
+            await service.ApplyAsync(windowMode, query, cancellationToken);
         }
-        catch (OperationCanceledException) when (windowStateCancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // Launcher shutdown cancels the bounded window watcher without user-facing noise.
         }

@@ -154,6 +154,7 @@ public sealed class GameOperationJourneyTests
     }
 
     [Theory]
+    [InlineData(GameWindowModes.Default)]
     [InlineData(GameWindowModes.Fullscreen)]
     [InlineData(GameWindowModes.Windowed)]
     public async Task StartGameAsync_WhenModeNeedsNoWindowStateAction_DoesNotCallWindowStateService(string mode)
@@ -759,14 +760,48 @@ public sealed class GameOperationJourneyTests
         }
     }
 
+    [Fact]
+    public async Task PrepareForShutdownAsync_CancelsAndAwaitsInFlightGameWindowStateAction()
+    {
+        var windowStates = new RecordingGameWindowStateService { BlockUntilCancelled = true };
+        var ctx = CreateContext(windowStates);
+        ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch("native", ["BlueArchive"]);
+        var snapshot = CreateSnapshot(gamePath: "game-path");
+        snapshot.Settings.GameWindowMode = GameWindowModes.Maximized;
+
+        await ctx.Journey.StartGameAsync(snapshot);
+        Assert.True(windowStates.Started.Wait(TimeSpan.FromSeconds(5)));
+
+        await ctx.Journey.PrepareForShutdownAsync();
+
+        Assert.True(windowStates.WasCancelled);
+    }
+
     private sealed class RecordingGameWindowStateService : IGameWindowStateService
     {
         public List<(string WindowMode, RunningGameQuery Query)> Calls { get; } = [];
+        public bool BlockUntilCancelled { get; init; }
+        public ManualResetEventSlim Started { get; } = new(false);
+        public bool WasCancelled { get; private set; }
 
-        public Task ApplyAsync(string windowMode, RunningGameQuery query, CancellationToken cancellationToken = default)
+        public async Task ApplyAsync(string windowMode, RunningGameQuery query, CancellationToken cancellationToken = default)
         {
             Calls.Add((windowMode, query));
-            return Task.CompletedTask;
+            if (!BlockUntilCancelled)
+            {
+                return;
+            }
+
+            Started.Set();
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                WasCancelled = true;
+                throw;
+            }
         }
     }
 }

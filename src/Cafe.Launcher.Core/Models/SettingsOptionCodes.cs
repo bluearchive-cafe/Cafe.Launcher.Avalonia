@@ -64,6 +64,7 @@ public static class GameRuntimeRunners
 /// <summary>游戏窗口启动模式代码。</summary>
 public static class GameWindowModes
 {
+    public const string Default = "default";
     public const string Fullscreen = "fullscreen";
     public const string Maximized = "maximized";
     public const string Windowed = "windowed";

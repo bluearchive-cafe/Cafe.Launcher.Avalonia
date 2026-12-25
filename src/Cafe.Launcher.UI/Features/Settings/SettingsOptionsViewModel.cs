@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -9,8 +10,9 @@ using Cafe.Launcher.Core.Models;
 namespace Cafe.Launcher.UI.Features.Settings;
 
 /// <summary>设置页的选项集合与随语言变化的显示名。</summary>
-internal sealed class SettingsOptionsViewModel(LocalizationService localizer)
+internal sealed class SettingsOptionsViewModel(LocalizationService localizer, bool? isWindowsPlatform = null)
 {
+
     public ObservableCollection<ThemeColorOption> ThemeColor { get; } =
     [
         new() { Code = ThemeColorModes.Default, DisplayNameKey = LocalizationKeys.ThemeColorDefault },
@@ -47,12 +49,23 @@ internal sealed class SettingsOptionsViewModel(LocalizationService localizer)
     ];
 
     public ObservableCollection<SettingOption> GameWindowMode { get; } =
-    [
-        new() { Code = GameWindowModes.Fullscreen, DisplayNameKey = LocalizationKeys.GameWindowModeFullscreen },
-        new() { Code = GameWindowModes.Maximized, DisplayNameKey = LocalizationKeys.GameWindowModeMaximized },
-        new() { Code = GameWindowModes.Windowed, DisplayNameKey = LocalizationKeys.GameWindowModeWindowed },
-        new() { Code = GameWindowModes.Minimized, DisplayNameKey = LocalizationKeys.GameWindowModeMinimized }
-    ];
+        BuildGameWindowModes(isWindowsPlatform ?? OperatingSystem.IsWindows());
+
+    private static ObservableCollection<SettingOption> BuildGameWindowModes(bool isWindows)
+    {
+        var modes = new ObservableCollection<SettingOption>
+        {
+            new() { Code = GameWindowModes.Default, DisplayNameKey = LocalizationKeys.GameWindowModeDefault },
+            new() { Code = GameWindowModes.Fullscreen, DisplayNameKey = LocalizationKeys.GameWindowModeFullscreen },
+            new() { Code = GameWindowModes.Windowed, DisplayNameKey = LocalizationKeys.GameWindowModeWindowed }
+        };
+        if (isWindows)
+        {
+            modes.Add(new() { Code = GameWindowModes.Maximized, DisplayNameKey = LocalizationKeys.GameWindowModeMaximized });
+            modes.Add(new() { Code = GameWindowModes.Minimized, DisplayNameKey = LocalizationKeys.GameWindowModeMinimized });
+        }
+        return modes;
+    }
 
     public ObservableCollection<SettingOption> GameWindowSizeMode { get; } =
     [

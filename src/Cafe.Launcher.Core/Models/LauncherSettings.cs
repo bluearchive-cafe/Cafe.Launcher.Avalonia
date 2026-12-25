@@ -16,12 +16,12 @@ public sealed class LauncherSettings : SettingsModel
     public string LaunchCheckMode { get; set => SetProperty(ref field, value); } = LaunchCheckModes.LocalManifest;
 
     /// <summary>
-    /// How the game window starts: fullscreen, maximized, windowed, or minimized.
-    /// Fullscreen appends a fullscreen argument, while the other modes append windowed-mode
-    /// arguments in memory; the official parameters are never rewritten.
+    /// How the game window starts: follow game (default), fullscreen, maximized, windowed, or minimized.
+    /// Non-default modes append window-mode arguments in memory; the official parameters are never rewritten.
+    /// Maximized and minimized are only applied on Windows.
     /// </summary>
     [JsonPropertyName("gameWindowMode")]
-    public string GameWindowMode { get; set => SetProperty(ref field, value); } = GameWindowModes.Fullscreen;
+    public string GameWindowMode { get; set => SetProperty(ref field, value); } = GameWindowModes.Default;
 
     /// <summary>Source of the game window dimensions when windowed: custom settings or the launcher client area.</summary>
     [JsonPropertyName("gameWindowSizeMode")]

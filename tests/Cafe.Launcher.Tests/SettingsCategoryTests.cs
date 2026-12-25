@@ -94,6 +94,12 @@ public sealed class SettingsCategoryTests
         options.RefreshDisplayNames();
 
         Assert.Equal(CategoryCodes, options.SettingsCategories.Select(o => o.Code));
+        Assert.Equal(
+            [GameWindowModes.Default, GameWindowModes.Fullscreen, GameWindowModes.Windowed, GameWindowModes.Maximized, GameWindowModes.Minimized],
+            new SettingsOptionsViewModel(localizer, isWindowsPlatform: true).GameWindowMode.Select(o => o.Code));
+        Assert.Equal(
+            [GameWindowModes.Default, GameWindowModes.Fullscreen, GameWindowModes.Windowed],
+            new SettingsOptionsViewModel(localizer, isWindowsPlatform: false).GameWindowMode.Select(o => o.Code));
         Assert.All(options.SettingsCategories, o => Assert.False(string.IsNullOrWhiteSpace(o.DisplayName)));
         Assert.Equal(
             [

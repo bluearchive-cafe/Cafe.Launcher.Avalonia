@@ -109,6 +109,52 @@ public static class ProcessService
             cancellationToken);
     }
 
+    /// <summary>
+    /// 按与运行中门禁完全一致的家族规则（跳过僵尸/已退出进程、排除安装目录之外可读的同名进程、排除自身 PID）
+    /// 返回命中进程的 PID 集合，供需要只操作本游戏进程窗口的调用方使用。整体枚举失败时抛给调用方决定回退策略。
+    /// </summary>
+    internal static HashSet<int> FindMatchingProcessIds(
+        RunningGameQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (!OperatingSystem.IsWindows() || query.KnownExeNames is null || query.KnownExeNames.Count == 0)
+        {
+            return [];
+        }
+
+        return FindMatchingProcessIdsBySnapshot(
+            query.KnownExeNames,
+            query.InstallDirectory,
+            Process.GetProcesses,
+            WindowsProcessImageProbe.CreateProber(),
+            IsDeadSnapshotProcess,
+            Environment.ProcessId,
+            cancellationToken);
+    }
+
+    internal static HashSet<int> FindMatchingProcessIdsBySnapshot(
+        IReadOnlyList<string> knownNames,
+        string? installDirectory,
+        Func<Process[]> enumerateProcesses,
+        Func<Process, ProcessImagePathProbe> probeImagePath,
+        Func<Process, bool> isDeadProcess,
+        int excludedProcessId,
+        CancellationToken cancellationToken)
+    {
+        var ids = new HashSet<int>();
+        return ScanMatchingSnapshotProcesses(
+            knownNames,
+            installDirectory,
+            enumerateProcesses,
+            probeImagePath,
+            isDeadProcess,
+            excludedProcessId,
+            (process, _) => ids.Add(process.Id),
+            () => ids,
+            cancellationToken);
+    }
+
     /// <summary>按系统快照终止属于安装目录的存活名字家族进程（区分路径命中、不可读与进程已退出）。</summary>
     internal static GameProcessTerminationResult TerminateBySnapshot(
         IReadOnlyList<string> knownNames,

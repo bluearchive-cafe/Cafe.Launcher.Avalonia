@@ -63,7 +63,8 @@
 | **Motion** | The launcher's animation behavior: Follow system, Full motion, or Reduced motion. It governs interface animation, automatic banner rotation and video background playback. | Animation setting, effects |
 | **Close behavior** | What the launcher's close button does: minimize to tray or exit. It does not define what the operating system's own close gesture does. | Window close setting, exit setting |
 | **After game launch** | What the launcher does once the game starts: keep the window open, minimize to tray, or exit the launcher. | Launch completed action, post-launch behavior |
-| **Game window mode** | How the game window starts when launched: fullscreen (appends fullscreen and borderless-window arguments in memory), windowed, maximized, or minimized. Maximized and minimized are applied through OS window operations after the game window's Unity main window appears; game files and the game process are not changed. | Window mode dropdown, borderless launch |
+| **Game window mode** | How the game window starts when launched: follow game settings (default, appends nothing), fullscreen (appends fullscreen and borderless-window arguments in memory), windowed, or (Windows only) maximized and minimized. Maximized and minimized are applied through OS window operations after the game's Unity main window appears; game files and the game process are not changed. | Window mode dropdown, borderless launch |
+| **Follow game settings** | The default game window mode, which leaves the game's own window mode untouched by adding no launch arguments. | Default window mode |
 | **Windowed launch** | The windowed game window mode, which appends Unity windowed-mode arguments to the launch command only; game files and the shared installation configuration are not changed. | Window mode, borderless launch |
 | **Window size** | Width × height in pixels used when starting the game in a window. | Resolution, display size |
 | **Window size source** | Whether the windowed game window follows the launcher's client area captured at launch or uses a custom width and height. | Resolution source |
@@ -144,6 +145,7 @@
 | Reduced motion | 减少动态效果 | 減少動態效果 | モーションを減らす |
 | Close behavior | 关闭行为 | 關閉行為 | 閉じる動作 |
 | After game launch | 游戏启动后的行为 | 遊戲啟動後的行為 | ゲーム起動後の動作 |
+| Follow game settings | 跟随游戏设置 | 跟隨遊戲設定 | ゲームの設定に従う |
 | Windowed launch | 窗口化启动 | 視窗化啟動 | ウィンドウモードで起動 |
 | Window size | 窗口尺寸 | 視窗尺寸 | ウィンドウサイズ |
 | Game window mode | 游戏窗口模式 | 遊戲視窗模式 | ゲームウィンドウのモード |

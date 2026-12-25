@@ -30,6 +30,31 @@ public sealed class GameWindowLaunchArgumentsTests
         Assert.Same(configured, arguments);
     }
 
+    [Theory]
+    [InlineData(GameWindowModes.Default, true)]
+    [InlineData(GameWindowModes.Default, false)]
+    [InlineData(GameWindowModes.Maximized, false)]
+    [InlineData(GameWindowModes.Minimized, false)]
+    public void Build_ForDefaultOrNonWindowsPostLaunchMode_ReturnsConfiguredArgumentsUnchanged(string mode, bool isWindows)
+    {
+        var configured = new[] { "BlueArchive.exe", "-op", "full" };
+
+        Assert.Same(configured, GameWindowLaunchArguments.Build(configured, new LauncherSettings { GameWindowMode = mode }, isWindowsPlatform: isWindows));
+    }
+
+    [Theory]
+    [InlineData(GameWindowModes.Maximized)]
+    [InlineData(GameWindowModes.Minimized)]
+    public void Build_ForWindowsPostLaunchMode_AppendsWindowedSwitchOnly(string mode)
+    {
+        var arguments = GameWindowLaunchArguments.Build(
+            ["BlueArchive.exe"],
+            new LauncherSettings { GameWindowMode = mode },
+            isWindowsPlatform: true);
+
+        Assert.Equal(["BlueArchive.exe", "-screen-fullscreen", "0"], arguments);
+    }
+
     [Fact]
     public void Build_WhenWindowedWithCustomSize_AppendsSwitchAndConfiguredDimensions()
     {

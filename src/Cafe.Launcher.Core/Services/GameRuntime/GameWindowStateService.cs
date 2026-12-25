@@ -36,10 +36,10 @@ internal interface IGameWindowStateBackend
 /// </summary>
 internal sealed class GameWindowStateService : IGameWindowStateService
 {
-    internal static TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
-    internal static TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
-    internal static TimeSpan SettleDelay = TimeSpan.FromMilliseconds(1500);
-    internal static TimeSpan StateCheckInterval = TimeSpan.FromMilliseconds(400);
+    internal static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
+    internal static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
+    internal static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(1500);
+    internal static readonly TimeSpan StateCheckInterval = TimeSpan.FromMilliseconds(400);
     internal const int StateApplyAttempts = 6;
 
     private readonly IGameWindowStateBackend backend;
