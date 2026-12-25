@@ -25,6 +25,32 @@ sealed class Program
     private const string ShowWindowSignalName = @"Local\Cafe_Launcher_SI_Show";
 
     /// <summary>
+    /// Debug builds isolate their single-instance endpoints by default so F5 development
+    /// runs do not activate an installed production launcher, and multiple debug instances
+    /// can run side by side. Release builds keep the production identity.
+    /// </summary>
+    internal static string GetSingleInstanceSuffix(string? configuredInstanceName = null)
+    {
+#if DEBUG
+        var suffix = "_Dev";
+        if (!string.IsNullOrWhiteSpace(configuredInstanceName))
+        {
+            var chars = configuredInstanceName.Trim()
+                .Select(ch => char.IsLetterOrDigit(ch) ? ch : '_')
+                .ToArray();
+            var normalized = new string(chars).Trim('_');
+            if (normalized.Length > 0)
+            {
+                suffix += "_" + normalized;
+            }
+        }
+        return suffix;
+#else
+        return string.Empty;
+#endif
+    }
+
+    /// <summary>
     /// Unix 单实例锁的名字（只作锁套接字文件名的哈希键）：.NET 的 <c>Local\</c>
     /// 命名空间在 Unix 上按 POSIX 会话隔离，不能承载跨启动环境的单实例语义（ADR-034），
     /// 因此 Unix 的所有权判定走数据根内的锁套接字，互斥量只在 Windows 使用。
@@ -149,7 +175,8 @@ sealed class Program
 #if VIDEO_RETENTION_TEST
             const string instanceSuffix = "_VideoRetentionTest";
 #else
-            const string instanceSuffix = "";
+            string instanceSuffix = GetSingleInstanceSuffix(
+                Environment.GetEnvironmentVariable("CAFE_LAUNCHER_DEV_INSTANCE"));
 #endif
             using var launchBridge = new CrossProcessLaunchBridge(
                 LaunchGameSignalName + instanceSuffix, ShowWindowSignalName + instanceSuffix, LockSignalName + instanceSuffix, dataRoot);

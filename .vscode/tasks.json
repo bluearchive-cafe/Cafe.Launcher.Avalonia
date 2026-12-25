@@ -3,11 +3,38 @@
     "tasks": [
         {
             "label": "build",
+            "command": "pwsh",
+            "type": "process",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/build.ps1"],
+            "problemMatcher": "$msCompile",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "build (launcher)",
             "command": "dotnet",
             "type": "process",
             "args": [
                 "build",
                 "${workspaceFolder}/src/Cafe.Launcher/Cafe.Launcher.csproj",
+                "-c",
+                "Debug",
+                "/property:GenerateFullPaths=true",
+                "/consoleloggerparameters:NoSummary;ForceNoAlign"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "build (updater)",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "build",
+                "${workspaceFolder}/src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj",
+                "-c",
+                "Debug",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary;ForceNoAlign"
             ],
@@ -35,6 +62,55 @@
                 "--project",
                 "${workspaceFolder}/src/Cafe.Launcher/Cafe.Launcher.csproj"
             ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test: unit",
+            "command": "pwsh",
+            "type": "process",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/test.ps1", "-Suite", "Unit"],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test: headless",
+            "command": "pwsh",
+            "type": "process",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/test.ps1", "-Suite", "Headless"],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test: last failed unit",
+            "command": "pwsh",
+            "type": "process",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/test.ps1", "-Suite", "Unit", "-LastFailed"],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "dev: i18n",
+            "command": "pwsh",
+            "type": "process",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/dev.ps1", "i18n"],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "dev: ui",
+            "command": "pwsh",
+            "type": "process",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/dev.ps1", "ui"],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "dev: updater",
+            "command": "pwsh",
+            "type": "process",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/dev.ps1", "updater"],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "verify",
+            "command": "pwsh",
+            "type": "process",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/verify.ps1"],
             "problemMatcher": "$msCompile"
         }
     ]

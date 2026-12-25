@@ -6,8 +6,11 @@ param(
     [ValidateSet('All', 'Unit', 'Headless')]
     [string]$Suite = 'All',
     # xUnit 原生筛选：完整限定类名或方法名，支持首尾 * 通配符。
-    [string]$FilterClass,
+    # 多个类名可用逗号分隔（转换为 MTP 原生重复 --filter-class 参数）。
+    [string[]]$FilterClass,
     [string]$FilterMethod,
+    # 重跑上次对应套件 TRX 中失败的用例（自动读取 TestResults/Tests/{Suite}.trx）。
+    [switch]$LastFailed,
     # Regenerate golden screenshot baselines instead of comparing:
     # .\test.ps1 -UpdateGolden  ->  runs the Golden tests with CAFE_GOLDEN_UPDATE=1.
     # Commit the refreshed PNGs under tests/Cafe.Launcher.HeadlessTests/Baselines
@@ -19,6 +22,8 @@ $ErrorActionPreference = 'Stop'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:AVALONIA_TELEMETRY_OPTOUT = '1'
 $env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
+
+. "$PSScriptRoot\scripts\TestRerun.ps1"
 
 $resultsRoot = (Join-Path (Join-Path $PSScriptRoot 'TestResults') 'Tests').Replace('\', '/')
 $projects = @(
@@ -32,19 +37,19 @@ $projects = @(
     }
 )
 
-# MTP 的挂起扩展在 5 分钟无测试活动后终止进程树并返回失败；None 保留
-# 原来的不生成 dump 策略。Golden 再生也必须先安装同一个挂起防护。
+# MTP 的挂起检测扩展：5 分钟无测试活动即中止测试宿主，防止死锁永久挂起；None 表示
+# 不生成额外的 dump 文件。Golden 更新也依赖先安装同一个扩展包。
 $hangGuard = @('--hangdump', '--hangdump-timeout', '5m', '--hangdump-type', 'None')
 
 if ($UpdateGolden) {
-    # 基线再生只对无头工程里的 Golden 用例有意义：与显式筛选混用会得到
-    # "看起来跑过了、其实只跑了一条"的结果，宁可直接拒绝。
-    if ($FilterClass -or $FilterMethod) {
-        throw '-UpdateGolden 与筛选参数不能同时使用：基线再生固定跑 Golden 用例。'
+    # 黄金截图只允许重头更新：任何筛选器都会把
+    # "零个测试匹配筛选器"和"实际只更新了一部分"的结果混在一起，直接拒绝。
+    if ($FilterClass -or $FilterMethod -or $LastFailed) {
+        throw '-UpdateGolden 不能与筛选参数或 -LastFailed 同时使用；请让它固定跑 Golden 测试。'
     }
 
     if ($Suite -eq 'Unit') {
-        throw '-UpdateGolden 与 -Suite Unit 不能同时使用：Golden 基线属于无头工程。'
+        throw '-UpdateGolden 不能与 -Suite Unit 同时使用；Golden 测试只在 Headless 套件。'
     }
 
     $env:CAFE_GOLDEN_UPDATE = '1'
@@ -65,20 +70,42 @@ if ($UpdateGolden) {
 
 $selected = if ($Suite -eq 'All') { $projects } else { $projects | Where-Object { $_.Name -eq $Suite } }
 
+if ($LastFailed) {
+    if ($Suite -eq 'All') {
+        throw '-LastFailed 需要明确指定 -Suite Unit 或 -Suite Headless，以便只读取对应套件的 TRX。'
+    }
+    if ($FilterClass -or $FilterMethod) {
+        throw '-LastFailed 不能与 -FilterClass 或 -FilterMethod 同时使用。'
+    }
+
+    $rerunMethods = @(Get-FailedTestMethods -TrxPath (Join-Path $resultsRoot "$Suite.trx"))
+    if ($rerunMethods.Count -eq 0) {
+        Write-Host "No failed tests found in TestResults/Tests/$Suite.trx; nothing to rerun."
+        exit 0
+    }
+
+    $FilterMethod = $rerunMethods
+    Write-Host "Rerunning $($rerunMethods.Count) failed test method(s) from $Suite.trx."
+}
+
 foreach ($projectInfo in $selected) {
     $arguments = @(
         'test', '--project', $projectInfo.Project, '-c', $Configuration,
         '--results-directory', $resultsRoot,
         '--report-trx', '--report-trx-filename', "$($projectInfo.Name).trx"
     )
-    if ($FilterClass) {
-        $arguments += @('--filter-class', $FilterClass)
+    foreach ($classFilter in @($FilterClass | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+        $arguments += @('--filter-class', $classFilter)
     }
-    if ($FilterMethod) {
-        $arguments += @('--filter-method', $FilterMethod)
+    foreach ($methodFilter in @($FilterMethod | Where-Object { $_ })) {
+        $arguments += @('--filter-method', $methodFilter)
     }
 
     $arguments += $hangGuard
     dotnet @arguments
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if ($LASTEXITCODE -ne 0) {
+        $exitCode = $LASTEXITCODE
+        Write-Host "Rerun failed $($projectInfo.Name) tests with: pwsh ./test.ps1 -Suite $($projectInfo.Name) -LastFailed"
+        exit $exitCode
+    }
 }

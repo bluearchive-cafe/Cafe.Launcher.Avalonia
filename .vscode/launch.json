@@ -2,23 +2,33 @@
     "version": "0.2.0",
     "configurations": [
         {
-            // 使用 IntelliSense 找出 C# 调试存在哪些属性
-            // 将悬停用于现有属性的说明
-            // 有关详细信息，请访问 https://github.com/dotnet/vscode-csharp/blob/main/debugger-launchjson.md
-            "name": ".NET Core Launch (console)",
+            "name": "Cafe Launcher (Debug，隔离开发实例)",
             "type": "coreclr",
             "request": "launch",
-            "preLaunchTask": "build",
-            // 如果已更改目标框架，请确保更新程序路径。
+            "preLaunchTask": "build (launcher)",
             "program": "${workspaceFolder}/src/Cafe.Launcher/bin/Debug/net10.0/Cafe.Launcher.dll",
             "args": [],
-            "cwd": "${workspaceFolder}",
-            // 有关“控制台”字段的详细信息，请参阅 https://aka.ms/VSCode-CS-LaunchJson-Console
+            "cwd": "${workspaceFolder}/src/Cafe.Launcher/bin/Debug/net10.0",
+            "console": "internalConsole",
+            "stopAtEntry": false,
+            "env": {
+                "DOTNET_ENVIRONMENT": "Development",
+                "CAFE_LAUNCHER_DEV_INSTANCE": "vscode"
+            }
+        },
+        {
+            "name": "Cafe Launcher (Debug，默认单实例)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build (launcher)",
+            "program": "${workspaceFolder}/src/Cafe.Launcher/bin/Debug/net10.0/Cafe.Launcher.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Cafe.Launcher/bin/Debug/net10.0",
             "console": "internalConsole",
             "stopAtEntry": false
         },
         {
-            "name": ".NET Core Attach",
+            "name": ".NET Attach",
             "type": "coreclr",
             "request": "attach"
         }

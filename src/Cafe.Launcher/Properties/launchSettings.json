@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Cafe.Launcher (Debug 隔离实例)": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "CAFE_LAUNCHER_DEV_INSTANCE": "vscode"
+      }
+    }
+  }
+}

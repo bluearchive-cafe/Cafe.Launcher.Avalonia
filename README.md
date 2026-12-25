@@ -106,7 +106,7 @@ pwsh ./build.ps1
 dotnet run --project ./src/Cafe.Launcher/Cafe.Launcher.csproj
 ```
 
-`build.ps1` 仅构建启动器宿主引用图，独立更新助手需单独构建。完整环境要求、测试与验证流程见[开发指南](docs/DEVELOPMENT.md)。
+`build.ps1` 默认构建启动器宿主引用图；传 `-IncludeUpdater` 可同时构建独立更新助手，或运行 `pwsh ./dev.ps1 updater` 构建助手并跑更新测试。Debug 启动默认使用独立单实例后缀，不会唤醒已安装的生产启动器；VS Code 与 Rider/Visual Studio 调试配置已预置隔离环境变量。完整环境要求、调试隔离、测试与验证流程见[开发指南](docs/DEVELOPMENT.md)。
 
 <details>
 <summary>仓库文档与相关项目索引</summary>

@@ -106,7 +106,7 @@ pwsh ./build.ps1
 dotnet run --project ./src/Cafe.Launcher/Cafe.Launcher.csproj
 ```
 
-`build.ps1` builds only the launcher host graph; build the standalone updater separately. See the [Development guide](docs/DEVELOPMENT.md) for environment setup, testing, and verification.
+`build.ps1` builds the launcher host graph by default; pass `-IncludeUpdater` to also build the standalone updater, or run `pwsh ./dev.ps1 updater` to build it and run update tests. Debug launches use a separate single-instance suffix so they do not activate an installed production launcher, and the checked-in VS Code and launchSettings profiles preset an isolated dev instance. See the [Development guide](docs/DEVELOPMENT.md) (Chinese) for environment setup, debug data isolation, testing, and verification.
 
 <details>
 <summary>Repository documentation and related projects</summary>

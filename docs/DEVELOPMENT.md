@@ -15,11 +15,20 @@ pwsh ./build.ps1
 dotnet run --project ./src/Cafe.Launcher/Cafe.Launcher.csproj
 ```
 
-`build.ps1` 先还原依赖，再以 Debug 构建宿主引用图。它不构建独立更新助手；修改助手时补充：
+`build.ps1` 先还原依赖，再以 Debug 构建宿主引用图。它不默认构建独立更新助手；需要一并构建时传 `pwsh ./build.ps1 -IncludeUpdater`，只改助手时用 `pwsh ./dev.ps1 updater`（构建助手并运行更新相关单元测试）。
+
+### 调试与数据隔离
+
+Debug 构建默认使用独立的单实例标识后缀（`_Dev`，如 `Local\Cafe_Launcher_SI_Dev`），调试或 `dotnet run` 不会唤醒本机已安装的生产启动器，也不会被生产实例拦截。需要同时运行多个 Debug 实例时，设置环境变量 `CAFE_LAUNCHER_DEV_INSTANCE`（例如 `worktree2`），后缀会变为 `_Dev_worktree2`，互斥体与显示/启动信号相互隔离。Release 构建不带后缀，保持与安装器 `AppMutex` 一致的生产契约。
+
+需要隔离设置、日志和缓存等用户数据时，设置 `CAFE_LAUNCHER_TEST_USER_DATA_DIRECTORY`（测试隔离覆盖变量，生产默认不设置）指向浅短目录（路径过深会触发 Unix 域套接字长度上限）：
 
 ```powershell
-dotnet build ./src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj
+$env:CAFE_LAUNCHER_TEST_USER_DATA_DIRECTORY = (Join-Path $env:TEMP 'cafe-dev-data')
+dotnet run --project ./src/Cafe.Launcher/Cafe.Launcher.csproj
 ```
+
+在 VS Code 中打开本仓库后，默认 F5 配置「Cafe Launcher (Debug，隔离开发实例)」先执行 `build (launcher)` 任务，并自动带上 `CAFE_LAUNCHER_DEV_INSTANCE=vscode`；另有「Debug，默认单实例」与 Attach 配置。任务列表还内置了 `build`、`build (updater)`、`test: unit`、`test: headless`、`test: last failed unit`、`dev: i18n`、`dev: ui`、`dev: updater` 和 `verify`。在 Visual Studio / Rider 中调试项目时，`Properties/launchSettings.json` 同样注入了隔离实例环境变量。
 
 Windows x64 首次构建还需要 curl 与 7-Zip，见下方[视频背景运行库与专项验证](#视频背景运行库与专项验证)。
 
@@ -41,7 +50,8 @@ pwsh ./verify.ps1
 | 有意改变视觉 | `pwsh ./test.ps1 -UpdateGolden`，审阅并提交 `tests/Cafe.Launcher.HeadlessTests/Baselines/` 中的 PNG |
 | 资源键、占位符或翻译 | `pwsh ./dev.ps1 i18n`（或在本地构建时传 `-p:UpdateLocalizationCatalog=true` 自动刷新） |
 | 依赖版本或锁文件 | 按[依赖与 CI](#依赖与-ci)执行，并运行 `InstallerContractTests` |
-| 独立更新助手 | `dotnet build ./src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj` |
+| 独立更新助手 | `pwsh ./dev.ps1 updater`（构建助手并跑更新相关单元测试） |
+| 上次失败的用例 | `pwsh ./test.ps1 -Suite Unit -LastFailed` 或 `-Suite Headless -LastFailed` |
 | 播放器生命周期 | 按[视频背景运行库与专项验证](#视频背景运行库与专项验证)执行生产场景复测 |
 | 其他行为变更 | `pwsh ./test.ps1 -Suite Unit -FilterClass '*<Target>Tests'` 等聚焦检查 |
 | 交付前 | `pwsh ./verify.ps1` |
@@ -55,6 +65,10 @@ pwsh ./verify.ps1
 | 按类或方法筛选 | `pwsh ./test.ps1 -Suite Unit -FilterClass '*VersionComparerTests'`；方法用 `-FilterMethod` |
 | 使用发布 CI 配置 | `pwsh ./test.ps1 -Configuration Release` |
 | 检查 UI 样式并运行 Headless | `pwsh ./dev.ps1 ui` |
+| 构建独立更新助手并跑更新相关单元测试 | `pwsh ./dev.ps1 updater` |
+| 同时构建宿主与独立更新助手（Debug） | `pwsh ./build.ps1 -IncludeUpdater` |
+| 重跑上次失败的测试 | `pwsh ./test.ps1 -Suite Unit -LastFailed`（需指定单一 `-Suite`） |
+| 一次指定多个筛选类 | `pwsh ./test.ps1 -Suite Unit -FilterClass '*FooTests,*BarTests'`（逗号分隔） |
 | 刷新本地化目录并检查四语言契约 | `pwsh ./dev.ps1 i18n` |
 | 仅检查四语言键与占位符 | `pwsh ./scripts/Test-LocalizationContract.ps1` |
 | 运行覆盖率门禁 | `pwsh ./coverage.ps1` |
@@ -66,7 +80,7 @@ pwsh ./verify.ps1
 
 验证脚本传给 `dotnet` 的工程路径使用正斜杠，兼容 Windows、macOS 与 Linux；不要把仅 PowerShell 能归一化的反斜杠路径直接传给原生命令。
 
-`test.ps1` 使用原生 Microsoft.Testing.Platform，保留五分钟无活动挂起保护，空筛选返回失败。类名和方法名筛选支持首尾 `*`。直接调用时使用 `dotnet test --project <csproj>` 与 `--filter-class`，并保留挂起保护参数；不要使用 VSTest 筛选参数。运行带 `--no-restore` 的命令前先还原依赖。
+`test.ps1` 使用原生 Microsoft.Testing.Platform，保留五分钟无活动挂起保护，空筛选返回失败。类名和方法名筛选支持首尾 `*`，`-FilterClass` 额外接受逗号分隔的多个模式（展开为多个原生 `--filter-class`）。`-LastFailed` 读取对应套件最近一次 `TestResults/Tests/{Unit|Headless}.trx` 中 `Failed`/`Error`/`Timeout` 的方法并重跑（Theory 多行失败合并到方法级），不能与 `-FilterClass`、`-FilterMethod` 或 `-UpdateGolden` 同用，也不能配 `-Suite All`；未找到失败项时打印说明并以 0 退出。部分测试失败时脚本结尾也会打印对应的 `-LastFailed` 命令。直接调用时使用 `dotnet test --project <csproj>` 与 `--filter-class`，并保留挂起保护参数；不要使用 VSTest 筛选参数。运行带 `--no-restore` 的命令前先还原依赖。
 
 Avalonia 12 的无参 `DispatcherTimer` 绑定创建线程。横幅轮播和游戏任务计时器在 UI 线程创建。轮播 ViewModel 通过 `PresentationEnvironment` 创建并持有计时器，普通单元测试在同一接缝提供手动计时器，Headless 验证真实计时器的线程约束。[Avalonia 12.2.1 源码](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Avalonia.Base/Threading/DispatcherTimer.cs#L12-L18)
 

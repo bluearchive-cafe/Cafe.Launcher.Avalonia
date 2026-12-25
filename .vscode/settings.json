@@ -1,5 +1,7 @@
 {
     "dotnet.defaultSolution": "Cafe.Launcher.slnx",
+    "files.encoding": "utf8",
+    "files.eol": "\n",
     "files.exclude": {
         ".worktrees": true
     },
