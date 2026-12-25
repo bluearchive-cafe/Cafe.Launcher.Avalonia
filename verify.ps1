@@ -25,10 +25,19 @@ else {
     'linux-x64'
 }
 
-dotnet restore ./src/Cafe.Launcher/Cafe.Launcher.csproj -r $releaseRid
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-dotnet build ./src/Cafe.Launcher/Cafe.Launcher.csproj -c Release --no-restore
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# RID restore rewrites packages.lock.json with runtime-specific sections, which breaks locked mode.
+# Restore the exact pre-verify bytes in finally (even on failure or exit) so uncommitted lock edits survive.
+. "$PSScriptRoot/scripts/PackageLockSnapshot.ps1"
+$lockSnapshot = Save-PackageLockSnapshot -RootDirectories @("$PSScriptRoot/src", "$PSScriptRoot/tests")
+try {
+    dotnet restore ./src/Cafe.Launcher/Cafe.Launcher.csproj -r $releaseRid
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    dotnet build ./src/Cafe.Launcher/Cafe.Launcher.csproj -c Release --no-restore
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-dotnet test --project ./tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj -c Release --no-restore --filter-class '*ResxResourceContractTests' --hangdump --hangdump-timeout 5m --hangdump-type None
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    dotnet test --project ./tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj -c Release --no-restore --filter-class '*ResxResourceContractTests' --hangdump --hangdump-timeout 5m --hangdump-type None
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+finally {
+    Restore-PackageLockSnapshot -Snapshot $lockSnapshot
+}

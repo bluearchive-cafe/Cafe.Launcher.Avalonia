@@ -249,9 +249,16 @@ if ($lineRatio -lt $threshold -or $branchRatio -lt $threshold) {
     exit 1
 }
 
-if ($lineRatio -lt $lineBaseline -or $branchRatio -lt $branchBaseline) {
-    Write-Error ("Coverage baseline regressed. Required lines {0:N2}%, branches {1:N2}%; actual lines {2:N2}%, branches {3:N2}%." -f ($lineBaseline * 100), ($branchBaseline * 100), ($lineRatio * 100), ($branchRatio * 100))
-    exit 1
+# Ratchet baselines are measured on Windows (the platform CI enforces); platform-gated branches
+# (e.g. Linux procfs) are structurally unreachable elsewhere, so non-Windows hosts only enforce the floor.
+if ($IsWindows) {
+    if ($lineRatio -lt $lineBaseline -or $branchRatio -lt $branchBaseline) {
+        Write-Error ("Coverage baseline regressed. Required lines {0:N2}%, branches {1:N2}%; actual lines {2:N2}%, branches {3:N2}%." -f ($lineBaseline * 100), ($branchBaseline * 100), ($lineRatio * 100), ($branchRatio * 100))
+        exit 1
+    }
+}
+else {
+    Write-Output "Coverage ratchet baseline check skipped (enforced on Windows only)."
 }
 
 exit 0

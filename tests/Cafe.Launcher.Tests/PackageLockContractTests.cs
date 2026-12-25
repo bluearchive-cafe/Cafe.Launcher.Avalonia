@@ -8,7 +8,7 @@ namespace Cafe.Launcher.Tests;
 ///
 /// 仓库只提交无 RID 的依赖图（原因写在 <c>Directory.Build.props</c>：一个 lock 只能固定一个
 /// 上下文），而 CI 用 <c>RestoreLockedMode=true</c> 还原。本地带 <c>-r</c> 的还原
-/// （<c>verify.ps1</c>、<c>Build-Distribution.ps1</c>）会把 RID 段写回 lock；这样提交上去，CI 会以
+/// （<c>verify.ps1</c> 结束后会恢复，手动 <c>dotnet restore -r</c>、<c>Build-Distribution.ps1</c> 不会）会把 RID 段写回 lock；这样提交上去，CI 会以
 /// NU1004 失败（"Project's runtime identifiers: , lock file's runtime identifiers win-x64"）。
 ///
 /// 判据读的是 **git 索引里的那一份**（也就是提交时会进对象库的内容），不是工作区文件：CI 的
@@ -58,7 +58,7 @@ public sealed class PackageLockContractTests
         Assert.True(inspected >= 5, $"只校验了 {inspected} 个已提交的锁文件，扫描域可能退化了。");
         Assert.True(
             offenders.Count == 0,
-            "提交的 packages.lock.json 含 RID 专属依赖段——本地带 -r 的还原改写后没有还原回去，"
+            "提交的 packages.lock.json 含 RID 专属依赖段——手动带 -r 的还原改写后没有还原回去（verify.ps1 已自动恢复），"
             + "CI 的 locked mode 会以 NU1004 失败。提交前对这些文件执行 git restore：\n"
             + string.Join("\n", offenders));
     }

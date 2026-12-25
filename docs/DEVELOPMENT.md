@@ -31,7 +31,7 @@ Windows x64 首次构建还需要 curl 与 7-Zip，见下方[视频背景运行�
 pwsh ./verify.ps1
 ```
 
-验证顺序为：本地化契约 → Debug 构建 → 两套测试与覆盖率 → 当前平台 RID 还原及 Release 构建 → Release 资源契约。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。
+验证顺序为：本地化契约 → Debug 构建 → 两套测试与覆盖率 → 当前平台 RID 还原及 Release 构建 → Release 资源契约。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。覆盖率棘轮基线在 Windows 强制（非 Windows 只检查 50% 底线）；RID 还原改写的 `packages.lock.json` 会在 `finally` 中按验证前字节自动恢复，无需手动 `git restore`。
 
 ### 按改动类型选择检查
 
@@ -125,7 +125,7 @@ NuGet 版本集中维护在 [Directory.Packages.props](../Directory.Packages.pro
 1. 修改中央版本，运行 `dotnet restore`，检查并提交相应 `packages.lock.json`；`NU1004` 表示锁文件未同步。
 2. 同步[规范 §12 工具链表](../PROJECT_CONVENTIONS.md#12-工具链与依赖)，运行 `InstallerContractTests` 验证版本一致性。
 3. 运行 `pwsh ./scripts/New-ThirdPartyNotices.ps1`，再生全部生产工程的 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)。
-4. 完成验证后检查锁文件差异。`verify.ps1` 和各 RID 打包的 restore 会改写 RID 段，只还原确认由本次验证产生的副作用，保留真实升级和原有工作区改动。
+4. 完成验证后检查锁文件差异。`verify.ps1` 会自动恢复 RID 段改写；手动执行各 RID 打包的 restore 仍会改写 RID 段，此时只还原确认由本次验证产生的副作用，保留真实升级和原有工作区改动。
 
 `.NET SDK` 以 [global.json](../global.json) 为唯一来源：升级时同步各工作流的 `dotnet-version` 与 §12 表，`InstallerContractTests` 会在任一处漂移时失败。libmpv 版本以 `native/libmpv/*.json` 清单为准，§12 表同样受该契约守护。
 
