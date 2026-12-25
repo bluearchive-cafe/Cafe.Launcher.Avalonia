@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Prepare a release: bump version, validate changelog, create tag, and push.
     The actual build and GitHub Release creation in both the source and
@@ -113,23 +113,7 @@ function Invoke-External(
     return $true
 }
 
-function ConvertTo-ArchPackageVersion([string]$version) {
-    $match = [regex]::Match(
-        $version,
-        '^(?<core>[0-9]+\.[0-9]+\.[0-9]+)(?:-(?<prerelease>[0-9A-Za-z.-]+))?(?<metadata>\+[0-9A-Za-z.-]+)?$')
-    if (-not $match.Success) {
-        throw "Cannot convert non-SemVer version '$version' to an Arch pkgver."
-    }
-
-    $result = $match.Groups['core'].Value
-    if ($match.Groups['prerelease'].Success) {
-        $result += $match.Groups['prerelease'].Value.Replace('-', '.')
-    }
-    if ($match.Groups['metadata'].Success) {
-        $result += $match.Groups['metadata'].Value.Replace('-', '.')
-    }
-    return $result
-}
+. (Join-Path $ScriptDir "scripts/ReleaseVersion.ps1")
 
 # ── Prerequisites ───────────────────────────────────────────────────────────
 Write-Step "Checking prerequisites"
@@ -174,35 +158,17 @@ Write-OK "Current version: $currentVersion"
 # ── Compute new version ─────────────────────────────────────────────────────
 Write-Step "Computing new version"
 
-$newVersion = $null
-$semVerPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$'
-
-if ($VersionBump -match $semVerPattern) {
-    # Explicit version
-    $newVersion = $VersionBump
+try {
+    $newVersion = Resolve-ReleaseVersion -CurrentVersion $currentVersion -VersionBump $VersionBump
+}
+catch {
+    Write-Fail $_.Exception.Message
+    exit 1
+}
+if ($VersionBump -eq $newVersion) {
     Write-OK "Explicit version: $newVersion"
 }
 else {
-    if ($VersionBump -notin @("major", "minor", "patch")) {
-        Write-Fail "Unknown bump type '$VersionBump'. Use major, minor, patch, or an exact SemVer value."
-        exit 1
-    }
-
-    if ($currentVersion -notmatch $semVerPattern) {
-        Write-Fail "Could not parse current version '$currentVersion' as major.minor.patch"
-        exit 1
-    }
-
-    $major = [int]$Matches[1]
-    $minor = [int]$Matches[2]
-    $patch = [int]$Matches[3]
-
-    switch ($VersionBump) {
-        "major" { $major++; $minor = 0; $patch = 0 }
-        "minor" { $minor++; $patch = 0 }
-        "patch" { $patch++ }
-    }
-    $newVersion = "$major.$minor.$patch"
     Write-OK "Bump $VersionBump : $currentVersion → $newVersion"
 }
 
@@ -226,14 +192,7 @@ if (-not $SkipPush -and -not $DryRun) {
 Write-Step "Checking release notes"
 $isPrerelease = $tagName -match '-'
 
-$expectedChangelogHeading = "## v$newVersion"
-$changelog = Get-Content -LiteralPath $ChangelogFile -Raw
-if ([string]::IsNullOrWhiteSpace($changelog)) {
-    throw "$ChangelogFile is empty"
-}
-if ($changelog -notmatch "(?m)^\s*$([regex]::Escape($expectedChangelogHeading))\s*$") {
-    throw "$ChangelogFile does not contain the expected heading '$expectedChangelogHeading'. Update the release notes."
-}
+$changelog = Assert-ReleaseChangelog -ChangelogPath $ChangelogFile -NewVersion $newVersion
 
 if ($DryRun) {
     Write-Host $changelog
@@ -255,10 +214,8 @@ $csprojContent = Get-Content $CsprojPath -Raw
 $csprojContent = $csprojContent -replace '<VersionPrefix>[^<]+</VersionPrefix>', "<VersionPrefix>$newVersion</VersionPrefix>"
 
 # Also update AssemblyVersion and FileVersion (numeric major.minor.patch.0)
-if ($newVersion -notmatch $semVerPattern) {
-    throw "Validated version no longer matches SemVer: $newVersion"
-}
-$assemblyVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
+$numericCore = ($newVersion -split '[-+]')[0]
+$assemblyVersion = "$numericCore.0"
 if ($csprojContent -match '<AssemblyVersion>[^<]+</AssemblyVersion>') {
     $csprojContent = $csprojContent -replace '<AssemblyVersion>[^<]+</AssemblyVersion>', "<AssemblyVersion>$assemblyVersion</AssemblyVersion>"
 }
@@ -269,57 +226,21 @@ if ($csprojContent -match '<FileVersion>[^<]+</FileVersion>') {
 Set-Content $CsprojPath -Value $csprojContent -NoNewline
 Write-OK "VersionPrefix updated: $currentVersion → $newVersion"
 
-$archPackageVersion = ConvertTo-ArchPackageVersion $newVersion
-$pkgbuildContent = Get-Content $ArchPkgbuildPath -Raw
-$archVersionChanged = $pkgbuildContent -notmatch "(?m)^_realver=$([regex]::Escape($newVersion))$"
-$pkgbuildContent = $pkgbuildContent -replace '(?m)^_realver=\S+$', "_realver=$newVersion"
-$pkgbuildContent = $pkgbuildContent -replace '(?m)^pkgver=\S+$', "pkgver=$archPackageVersion"
-if ($archVersionChanged) {
-    $pkgbuildContent = $pkgbuildContent -replace '(?m)^pkgrel=\S+$', 'pkgrel=1'
-}
-if ($pkgbuildContent -notmatch "(?m)^_realver=$([regex]::Escape($newVersion))$" -or
-    $pkgbuildContent -notmatch "(?m)^pkgver=$([regex]::Escape($archPackageVersion))$") {
-    throw "Could not stamp the Arch version in $ArchPkgbuildRelativePath."
-}
-Set-Content $ArchPkgbuildPath -Value $pkgbuildContent -NoNewline
-
-$srcinfoContent = Get-Content $ArchSrcinfoPath -Raw
-$srcinfoContent = $srcinfoContent -replace '(?m)^\tpkgver = \S+$', "`tpkgver = $archPackageVersion"
-if ($archVersionChanged) {
-    $srcinfoContent = $srcinfoContent -replace '(?m)^\tpkgrel = \S+$', "`tpkgrel = 1"
-}
-$srcinfoContent = $srcinfoContent -replace '(?m)^\tsource = cafe-launcher-source::git\+.+#tag=v\S+$', "`tsource = cafe-launcher-source::git+https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia.git#tag=v$newVersion"
-if ($srcinfoContent -notmatch "(?m)^`tpkgver = $([regex]::Escape($archPackageVersion))$" -or
-    $srcinfoContent -notmatch "(?m)^`tsource = cafe-launcher-source::git\+https://github\.com/bluearchive-cafe/Cafe\.Launcher\.Avalonia\.git#tag=v$([regex]::Escape($newVersion))$") {
-    throw "Could not stamp the Arch metadata in $ArchSrcinfoRelativePath."
-}
-Set-Content $ArchSrcinfoPath -Value $srcinfoContent -NoNewline
-Write-OK "Arch package pin updated: $newVersion ($archPackageVersion)"
+Set-ArchPackageVersion -Version $newVersion -PkgbuildPath $ArchPkgbuildPath -SrcinfoPath $ArchSrcinfoPath
+Write-OK "Arch package pin updated: $newVersion"
 
 # ── Commit ──────────────────────────────────────────────────────────────────
 Write-Step "Committing version bump"
 
 $commitMsg = "chore: bump version to $tagName"
 $releaseVersionFiles = @($CsprojRelativePath, $ArchPkgbuildRelativePath, $ArchSrcinfoRelativePath)
-Invoke-External "git" (@("-C", $ScriptDir, "add") + $releaseVersionFiles) "git add release version files" | Out-Null
-
-$global:LASTEXITCODE = 0
-& git -C $ScriptDir diff --cached --quiet -- @releaseVersionFiles
-$stagedDiffExitCode = $LASTEXITCODE
-if ($stagedDiffExitCode -eq 1) {
-    Invoke-External "git" (@("-C", $ScriptDir, "commit", "--only", "-m", $commitMsg, "--") + $releaseVersionFiles) "git commit release version files" | Out-Null
+$commitResult = Commit-ReleaseVersionFiles -Repository $ScriptDir -CommitMessage $commitMsg -RelativePaths $releaseVersionFiles
+if ($commitResult -eq 'committed') {
     Write-OK "Committed: $commitMsg"
 }
-elseif ($stagedDiffExitCode -eq 0) {
-    $currentCommit = git -C $ScriptDir rev-parse --short HEAD
-    if ($LASTEXITCODE -ne 0) {
-        throw "Could not resolve current HEAD"
-    }
-
-    Write-OK "Version already committed; using HEAD $currentCommit"
-}
 else {
-    throw "Could not inspect staged version changes (exit code: $stagedDiffExitCode)"
+    $currentCommit = git -C $ScriptDir rev-parse --short HEAD
+    Write-OK "Version already committed; using HEAD $currentCommit"
 }
 
 # ── Tag ─────────────────────────────────────────────────────────────────────

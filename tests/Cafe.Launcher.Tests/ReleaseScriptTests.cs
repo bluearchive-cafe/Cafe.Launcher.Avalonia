@@ -6,41 +6,85 @@ namespace Cafe.Launcher.Tests;
 public sealed class ReleaseScriptTests
 {
     [Fact]
-    public void ReleaseScript_SkipsVersionCommitWhenProjectVersionIsAlreadyCommitted()
+    public async Task ReleaseVersion_CommitOnlyCommitsReleaseFilesAndSkipsWhenUnchanged()
     {
-        var script = File.ReadAllText(TestRepository.FromRepositoryRoot("release.ps1"));
+        using var directory = TestDirectory.Create();
+        var helper = TestRepository.FromRepositoryRoot("scripts/ReleaseVersion.ps1");
+        var script = $$"""
+            $ErrorActionPreference = 'Stop'
+            $PSNativeCommandUseErrorActionPreference = $false
+            . '{{helper}}'
+            git init -b main repo | Out-Null
+            git -C repo config user.name 'Release Test'
+            git -C repo config user.email 'test@example.invalid'
+            Set-Content repo/version.txt '1.0.0'
+            Set-Content repo/notes.txt 'keep'
+            git -C repo add version.txt notes.txt
+            git -C repo commit -m init | Out-Null
 
-        Assert.Contains(
-            "git -C $ScriptDir diff --cached --quiet -- @releaseVersionFiles",
-            script,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Version already committed; using HEAD",
-            script,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "if ($stagedDiffExitCode -eq 1)",
-            script,
-            StringComparison.Ordinal);
-        Assert.Contains("git commit release version files", script, StringComparison.Ordinal);
-        Assert.Contains("\"commit\", \"--only\"", script, StringComparison.Ordinal);
-        Assert.EndsWith("exit 0", script.TrimEnd(), StringComparison.Ordinal);
+            # Unrelated file is already staged by the developer: release commit must not include it.
+            Set-Content repo/notes.txt 'staged by user'
+            git -C repo add notes.txt
+            Set-Content repo/version.txt '1.0.1'
+            $first = Commit-ReleaseVersionFiles -Repository repo -CommitMessage 'bump' -RelativePaths @('version.txt')
+            if ($first -ne 'committed') { throw "Expected committed, got $first" }
+            $uncommittedNotes = git -C repo diff --cached --name-only
+            if ($uncommittedNotes -ne 'notes.txt') { throw "Staged user file was lost or committed: $uncommittedNotes" }
+
+            $second = Commit-ReleaseVersionFiles -Repository repo -CommitMessage 'bump' -RelativePaths @('version.txt')
+            if ($second -ne 'already-committed') { throw "Expected already-committed, got $second" }
+            exit 0
+            """;
+
+        var (exitCode, stdout, stderr) = await RunPwshScriptAsync(script);
+        Assert.True(exitCode == 0, $"Exit={exitCode}\n{stdout}\n{stderr}");
     }
 
     [Fact]
-    public void ReleaseScript_UpdatesArchVersionFilesBeforeCreatingTheTag()
+    public async Task ReleaseVersion_ComputesSemVerStampsArchAndValidatesChangelog()
     {
-        var script = File.ReadAllText(TestRepository.FromRepositoryRoot("release.ps1"));
+        using var directory = TestDirectory.Create();
+        var helper = TestRepository.FromRepositoryRoot("scripts/ReleaseVersion.ps1");
+        var pkgbuild = Path.Combine(directory.Path, "PKGBUILD");
+        var srcinfo = Path.Combine(directory.Path, ".SRCINFO");
+        var changelog = Path.Combine(directory.Path, "CHANGELOG_RELEASE.md");
 
-        Assert.Contains("ConvertTo-ArchPackageVersion", script, StringComparison.Ordinal);
-        Assert.Contains("_realver=$newVersion", script, StringComparison.Ordinal);
-        Assert.Contains("pkgver=$archPackageVersion", script, StringComparison.Ordinal);
-        Assert.Contains("#tag=v$newVersion", script, StringComparison.Ordinal);
-        Assert.Contains("$ArchPkgbuildRelativePath", script, StringComparison.Ordinal);
-        Assert.Contains("$ArchSrcinfoRelativePath", script, StringComparison.Ordinal);
-        Assert.Contains("if ($archVersionChanged)", script, StringComparison.Ordinal);
-        Assert.Contains("'(?m)^pkgrel=\\S+$', 'pkgrel=1'", script, StringComparison.Ordinal);
-        Assert.Contains("\"`tpkgrel = 1\"", script, StringComparison.Ordinal);
+        await File.WriteAllTextAsync(pkgbuild,
+            "_realver=1.6.1\npkgver=1.6.1\npkgrel=2\nsource=(\"$pkgname-source::git+https://example.git#tag=v$_realver\")\n",
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(srcinfo,
+            "pkgbase = cafe-launcher\n\tpkgver = 1.6.1\n\tpkgrel = 2\n\tsource = cafe-launcher-source::git+https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia.git#tag=v1.6.1\n",
+            TestContext.Current.CancellationToken);
+
+        var script = $$"""
+            $ErrorActionPreference = 'Stop'
+            . '{{helper}}'
+            if ((Resolve-ReleaseVersion -CurrentVersion '1.6.1' -VersionBump 'patch') -ne '1.6.2') { throw 'patch failed' }
+            if ((Resolve-ReleaseVersion -CurrentVersion '1.6.1-beta.2' -VersionBump 'minor') -ne '1.7.0') { throw 'minor failed' }
+            if ((Resolve-ReleaseVersion -CurrentVersion '1.6.1' -VersionBump '1.6.1-rc.1') -ne '1.6.1-rc.1') { throw 'explicit failed' }
+            if ((ConvertTo-ArchPackageVersion '1.6.1-beta.2') -ne '1.6.1beta.2') { throw 'arch semver failed' }
+
+            Set-ArchPackageVersion -Version '1.6.2-beta.1' -PkgbuildPath '{{pkgbuild}}' -SrcinfoPath '{{srcinfo}}'
+            $pkg = Get-Content -Raw '{{pkgbuild}}'
+            $info = Get-Content -Raw '{{srcinfo}}'
+            if ($pkg -notmatch '_realver=1\.6\.2-beta\.1' -or $pkg -notmatch 'pkgver=1\.6\.2beta\.1' -or $pkg -notmatch 'pkgrel=1') { throw "PKGBUILD mismatch:`n$pkg" }
+            if ($info -notmatch 'pkgver = 1\.6\.2beta\.1' -or $info -notmatch 'pkgrel = 1' -or $info -notmatch '#tag=v1\.6\.2-beta\.1') { throw "SRCINFO mismatch:`n$info" }
+
+            # Same version keeps pkgrel; missing heading fails.
+            Set-ArchPackageVersion -Version '1.6.2-beta.1' -PkgbuildPath '{{pkgbuild}}' -SrcinfoPath '{{srcinfo}}'
+            Set-Content -LiteralPath '{{changelog}}' -Value "## v1.6.2-beta.1`nnotes"
+            $notes = Assert-ReleaseChangelog -ChangelogPath '{{changelog}}' -NewVersion '1.6.2-beta.1'
+            try {
+                Assert-ReleaseChangelog -ChangelogPath '{{changelog}}' -NewVersion '9.9.9' | Out-Null
+                throw 'Expected missing heading to throw'
+            } catch {
+                if ($_.Exception.Message -notmatch 'does not contain the expected heading') { throw }
+            }
+            exit 0
+            """;
+
+        var (exitCode, stdout, stderr) = await RunPwshScriptAsync(script);
+        Assert.True(exitCode == 0, $"Exit={exitCode}\n{stdout}\n{stderr}");
     }
 
     [Fact]
@@ -147,11 +191,37 @@ public sealed class ReleaseScriptTests
         var script = File.ReadAllText(TestRepository.FromRepositoryRoot("release.ps1"));
         var workflow = File.ReadAllText(TestRepository.FromRepositoryRoot(".github/workflows/release.yml"));
 
-        Assert.Contains("Get-Content -LiteralPath $ChangelogFile -Raw", script, StringComparison.Ordinal);
-        Assert.Contains("does not contain the expected heading", script, StringComparison.Ordinal);
+        Assert.Contains("Assert-ReleaseChangelog", script, StringComparison.Ordinal);
         Assert.Contains("Copy-Item \"CHANGELOG_RELEASE.md\" \"changelog.md\"", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("New-ReleaseChangelog", script, StringComparison.Ordinal);
         Assert.DoesNotContain("New-ReleaseChangelog", workflow, StringComparison.Ordinal);
+    }
+
+    private static async Task<(int ExitCode, string StdOut, string StdErr)> RunPwshScriptAsync(string command)
+    {
+        var startInfo = new ProcessStartInfo("pwsh")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-Command");
+        startInfo.ArgumentList.Add(command);
+        foreach (var key in startInfo.Environment.Keys.Where(key => key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            startInfo.Environment.Remove(key);
+        }
+        startInfo.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        startInfo.Environment["GIT_ALLOW_PROTOCOL"] = "file";
+
+        using var process = Process.Start(startInfo)!;
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var stderrTask = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        return (process.ExitCode, await stdoutTask, await stderrTask);
     }
 
     [Theory]

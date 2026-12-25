@@ -213,7 +213,7 @@
 
 ## 11. 文件与文档
 
-- 全仓文本文件（含 C#、XAML、工程/props/targets、YAML、JSON、Markdown、PowerShell 及 `native/libmpv/COPYING*`）统一使用 UTF-8/LF，`coverage.ps1` 保留其 UTF-8 BOM 例外。`.editorconfig` 与 `.gitattributes` 必须一致（受 `LineEndingPolicyContractTests` 守护）。
+- 全仓文本文件（含 C#、XAML、工程/props/targets、YAML、JSON、Markdown、PowerShell 及 `native/libmpv/COPYING*`）统一使用 UTF-8（无 BOM）/LF。`.ps1` 全部由 PowerShell 7 (`pwsh`) 执行，不兼容 Windows PowerShell 5.1，因此不需要 BOM。`.editorconfig` 与 `.gitattributes` 必须一致，`.ps1` 的无 BOM 与 LF 由 `LineEndingPolicyContractTests` 守护。
 - 文档按[开发指南「文档职责」](docs/DEVELOPMENT.md#文档职责)维护：现行规则更新所属来源，其他入口引用。用户可见行为变更遵循[配套用户文档站同步要求](docs/DEVELOPMENT.md#配套用户文档站)。历史计划与研究记录保留事实时间；审计发现只维护在 [CODEBASE_AUDIT.md](CODEBASE_AUDIT.md)。
 
 ## 12. 工具链与依赖

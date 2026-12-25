@@ -52,6 +52,36 @@ public sealed class LineEndingPolicyContractTests
             + string.Join("\n", missing));
     }
 
+    [Fact]
+    public void PowerShellScripts_AreUtf8WithoutBomAndUseLf()
+    {
+        var root = TestRepository.Root;
+        var scripts = Directory.EnumerateFiles(root, "*.ps1", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !path.Contains($"{Path.DirectorySeparatorChar}.artifacts{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.True(scripts.Length >= 20, $"Only found {scripts.Length} PowerShell scripts; scan scope looks wrong.");
+
+        var offenders = new List<string>();
+        foreach (var script in scripts)
+        {
+            var bytes = File.ReadAllBytes(script);
+            if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            {
+                offenders.Add($"{Path.GetRelativePath(root, script)}: UTF-8 BOM");
+            }
+            if (Encoding.UTF8.GetString(bytes).Contains('\r'))
+            {
+                offenders.Add($"{Path.GetRelativePath(root, script)}: CR line ending");
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "PowerShell scripts must be UTF-8 (no BOM) with LF:\n" + string.Join("\n", offenders));
+    }
+
     /// <summary>Maps each extension named by an editorconfig glob to the end_of_line it declares.</summary>
     private static Dictionary<string, string> ReadEditorConfigLineEndings(string text)
     {

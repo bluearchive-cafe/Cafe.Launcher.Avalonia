@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$ResourcesDirectory = (Join-Path $PSScriptRoot '..\src\Cafe.Launcher.UI\Resources'),
     [ValidateNotNullOrEmpty()]
     [string[]]$SourceDirectories = @(
