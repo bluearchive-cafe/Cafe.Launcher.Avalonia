@@ -196,9 +196,9 @@ internal sealed class LocalDiagnostics : ILauncherDiagnostics, IDisposable
 
     /// <summary>
     /// Asynchronous log write for use inside async methods, including catch/finally blocks.
-    /// Preferred over the blocking <see cref="LogSync(LogEntrySeverity,string,string?)"/>:
-    /// sync-over-async stalls the UI thread whenever the Serilog async sink buffer is full
-    /// or the log file is contended (e.g. held open by the log viewer).
+    /// Preferred over <see cref="LogSync(LogEntrySeverity,string,string?)"/> so callers do not
+    /// block on logging work. Note the Serilog async sink uses non-blocking enqueue
+    /// (bufferSize 10000): when full it drops events and reports via SelfLog rather than stalling.
     /// Falls back to Debug.WriteLine when no logger has been registered yet or after disposal.
     /// </summary>
     public static Task LogAsync(LogEntrySeverity severity, string title, string? message = null)
@@ -209,7 +209,7 @@ internal sealed class LocalDiagnostics : ILauncherDiagnostics, IDisposable
     /// Writes through the DI-resolved UnifiedLogger when available, falling back to
     /// Debug.WriteLine if no DI logger has been registered yet or after disposal.
     /// Inside async methods prefer <see cref="LogAsync(LogEntrySeverity,string,string?)"/>
-    /// to avoid blocking the calling thread on sink backpressure.
+    /// for consistency (enqueue itself is non-blocking).
     /// </summary>
     public static void LogSync(string title, string message)
         => LogSync(LogEntrySeverity.Info, title, message);

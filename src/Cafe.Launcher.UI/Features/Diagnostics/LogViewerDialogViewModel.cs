@@ -277,9 +277,10 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
                 TimestampText = record.TimestampText,
                 SeverityLabel = severityLabel,
                 Title = record.Title,
-                Details = record.Lines.Count > 1
-                    ? string.Join("\n", record.Lines.Skip(1))
-                    : "",
+                Details = string.Join(
+                    "\n",
+                    (record.FirstLineMessage.Length > 0 ? [record.FirstLineMessage] : Array.Empty<string>())
+                        .Concat(record.Lines.Skip(1))),
                 Severity = severity
             });
         }

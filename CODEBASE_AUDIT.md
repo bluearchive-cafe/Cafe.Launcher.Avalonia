@@ -30,7 +30,7 @@
 | ID | 当前取舍 | 重开条件 |
 | --- | --- | --- |
 | `AUD-PERF-009` | 接受为上游渲染栈问题，并用产品行为限制暴露：窗口失焦即暂停视频背景（与隐藏／最小化并列），未采用 `gpu-dumb-mode`。实测（2026-11-10，1080p60 片段，1300×754，GTX 1050 Ti／32.0.15.8157，ANGLE 2.1.1 D3D11）：连续播放私有内存约 0.8 MB/s 线性增长、7 分钟无平台期，增长与 libmpv 执行的 GL pass 数同量级；视频控件存活期间保留窗口级 `BitmapCache`（关窗分离控件时恢复）；32 MB 门槛用于短窗口释放／重建回归与拥有资源归零，不再解释为长时内存有界；证据见[视频实验记录](docs/research/video-background-prototype.md#2026-11-10-逐帧保留定位)。 | 上游修复（mpv 的 GL pass 执行、ANGLE D3D11 后端或显卡驱动）后复测；收到长时会话内存占用或崩溃报告；需要重新宣称长时内存有界时；或更换渲染集成方案（如软件渲染 API 或原生 D3D11 交换链）。 |
-| `AUD-DEP-002` | 单元测试使用中央 `xunit.v3.mtp-v2`（4.0.4），Headless 经 `VersionOverride` 保留 3.2.2：`Avalonia.Headless.XUnit`（12.2.1）使用 xUnit 3.2.2 扩展 API，而 xUnit 4 的 `TestIntrospectionHelper.GetTestCaseDetails` 签名有破坏性变更（2026-11-01 实测抛出 `MissingMethodException`，2026-11-10 复核签名仍不兼容）。两套均经显式 `Microsoft.Testing.Platform.MSBuild` 统一在 MTP 2.5.3。详见 `PROJECT_CONVENTIONS.md` §12 与[MTP 迁移记录](docs/research/mtp-migration.md)。 | `Avalonia.Headless.XUnit` 发布支持 xUnit 4 扩展 API 的版本并通过 Headless 套件验证后，升级 Headless 并把并行化声明迁到 `[assembly: Parallelization(...)]`。 |
+| `AUD-DEP-002` | 单元测试使用中央 `xunit.v3.mtp-v2`（4.0.4），Headless 经 `VersionOverride` 保留 3.2.2：`Avalonia.Headless.XUnit`（12.2.2）使用 xUnit 3.2.2 扩展 API，而 xUnit 4 的 `TestIntrospectionHelper.GetTestCaseDetails` 签名有破坏性变更（2026-11-01 实测抛出 `MissingMethodException`，2026-12-25 对照 12.2.2 tag 源码复核签名仍不兼容）。两套均经显式 `Microsoft.Testing.Platform.MSBuild` 统一在 MTP 2.5.3。详见 `PROJECT_CONVENTIONS.md` §12 与[MTP 迁移记录](docs/research/mtp-migration.md)。 | `Avalonia.Headless.XUnit` 发布支持 xUnit 4 扩展 API 的版本并通过 Headless 套件验证后，升级 Headless 并把并行化声明迁到 `[assembly: Parallelization(...)]`。 |
 | `AUD-ARCH-007` | 系统代理指纹变化会释放旧 handler，使在途下载批次最多失败一轮；下一轮新租约可恢复。引用计数方案并发复杂度更高。 | 出现不可恢复下载失败，或重试无法切换到新 handler。 |
 | `AUD-PERF-001` | 实际更新对约 1.09 GiB 客户端做 CRC64 自愈校验：冷读约 5.9 秒、热读约 0.9 秒；只在真实更新发生，保留内容自愈价值更高。 | 受管理客户端接近 10 GiB，按现有系数冷读将接近 54 秒。 |
 | `AUD-PERF-012` | 修复规划的串行全清单 CRC64 接受为当前规模下的合理成本，不并行化。2026-11-12 真实安装实测（i5-10400F、SATA SSD、157 文件 / 1.09 GiB）：冷扫描 4.32 秒、热扫描 3.25 秒、`ManifestDiffCalculator.CheckHashAsync` 3.55 秒，100 ms 门控下已有 36 次进度回调；安装阶段仍按 CPU 数并行。 | 受管清单接近 10 GiB（冷读约 42 秒），或在慢速存储上实测规划超过约 30 秒，或规划阶段失去百分比回调。 |
@@ -61,8 +61,8 @@
 
 ### 性能与演进备忘
 
-1. **保留既有性能保护**：`LauncherCoreService` 并行发起 6 项远程读取（30 秒预算）；下载并发上限 10、安装校验按 CPU 数钳制到 1–8；`Crc64Service` 使用池化缓冲与 slicing-by-8，并复用下载/规划阶段已验证哈希。
-2. **已知可评估项（非缺陷）**：`LauncherCoreService.LoadAsync` 的 `Task.WhenAll` 同步等待游戏配置与运营展示资源，后续若优化首次可操作时间应先用受控延迟端点实测；`DownloadExecutor` 为整张清单创建异步任务再由信号量限流，若未来清单规模大幅增长再评估固定 worker 队列。
+1. **保留既有性能保护**：`LauncherStatusSnapshotService` 并行发起 6 项远程读取（30 秒预算）；下载并发上限 10（`DownloadExecutor` 以固定上限的 `Parallel.ForEachAsync` worker 执行，不再为整张清单创建热任务与信号量排队，单文件失败收集后统一抛出以保留尽力下完语义）、安装校验按 CPU 数钳制到 1–8；`Crc64Service` 使用池化缓冲与 slicing-by-8，并复用下载/规划阶段已验证哈希。
+2. **已知可评估项（非缺陷）**：`LauncherStatusSnapshotService.LoadAsync` 的 `Task.WhenAll` 同步等待游戏配置与运营展示资源；首屏/后台两段拆分涉及刷新忙碌态、停机屏障与下游快照一致性，未做未实测的结构拆分——后续若优化首次可操作时间应先用受控延迟端点实测运营端点额外延迟。
 3. **单游戏边界**：`YostarGameProfile` / `LauncherProductProfile` 支持换游戏构建，但当前全单例 DI、单一 `GamePath` 与单一检查点表达「单游戏、单会话」，无多游戏并行需求时保持现状。
 
 ## 验证边界

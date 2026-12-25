@@ -28,7 +28,7 @@ $env:CAFE_LAUNCHER_TEST_USER_DATA_DIRECTORY = (Join-Path $env:TEMP 'cafe-dev-dat
 dotnet run --project ./src/Cafe.Launcher/Cafe.Launcher.csproj
 ```
 
-在 VS Code 中打开本仓库后，默认 F5 配置「Cafe Launcher (Debug，隔离开发实例)」先执行 `build (launcher)` 任务，并自动带上 `CAFE_LAUNCHER_DEV_INSTANCE=vscode`；另有「Debug，默认单实例」与 Attach 配置。任务列表还内置了 `build`、`build (updater)`、`test: unit`、`test: headless`、`test: last failed unit`、`dev: i18n`、`dev: ui`、`dev: updater` 和 `verify`。在 Visual Studio / Rider 中调试项目时，`Properties/launchSettings.json` 同样注入了隔离实例环境变量。
+在 VS Code 中打开本仓库后，默认 F5 配置「Cafe Launcher (Debug，隔离开发实例)」先执行 `build (launcher)` 任务，并自动带上 `CAFE_LAUNCHER_DEV_INSTANCE=vscode`；另有「Debug，默认单实例」与 Attach 配置。任务列表还内置了 `build`、`build (updater)`、`test: unit`、`test: headless`、`test: last failed unit`、`test: last failed headless`、`dev: i18n`、`dev: ui`、`dev: updater` 和 `verify`。在 Visual Studio / Rider 中调试项目时，`Properties/launchSettings.json` 同样注入了隔离实例环境变量。
 
 Windows x64 首次构建还需要 curl 与 7-Zip，见下方[视频背景运行库与专项验证](#视频背景运行库与专项验证)。
 
@@ -82,7 +82,7 @@ pwsh ./verify.ps1
 
 `test.ps1` 使用原生 Microsoft.Testing.Platform，保留五分钟无活动挂起保护，空筛选返回失败。类名和方法名筛选支持首尾 `*`，`-FilterClass` 额外接受逗号分隔的多个模式（展开为多个原生 `--filter-class`）。`-LastFailed` 读取对应套件最近一次 `TestResults/Tests/{Unit|Headless}.trx` 中 `Failed`/`Error`/`Timeout` 的方法并重跑（Theory 多行失败合并到方法级），不能与 `-FilterClass`、`-FilterMethod` 或 `-UpdateGolden` 同用，也不能配 `-Suite All`；未找到失败项时打印说明并以 0 退出。部分测试失败时脚本结尾也会打印对应的 `-LastFailed` 命令。直接调用时使用 `dotnet test --project <csproj>` 与 `--filter-class`，并保留挂起保护参数；不要使用 VSTest 筛选参数。运行带 `--no-restore` 的命令前先还原依赖。
 
-Avalonia 12 的无参 `DispatcherTimer` 绑定创建线程。横幅轮播和游戏任务计时器在 UI 线程创建。轮播 ViewModel 通过 `PresentationEnvironment` 创建并持有计时器，普通单元测试在同一接缝提供手动计时器，Headless 验证真实计时器的线程约束。[Avalonia 12.2.1 源码](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Avalonia.Base/Threading/DispatcherTimer.cs#L12-L18)
+Avalonia 12 的无参 `DispatcherTimer` 绑定创建线程。横幅轮播和游戏任务计时器在 UI 线程创建。轮播 ViewModel 通过 `PresentationEnvironment` 创建并持有计时器，普通单元测试在同一接缝提供手动计时器，Headless 验证真实计时器的线程约束。[Avalonia 12.2.2 源码](https://github.com/AvaloniaUI/Avalonia/blob/12.2.2/src/Avalonia.Base/Threading/DispatcherTimer.cs#L12-L18)
 
 Windows CI 的 Debug 阶段通过 `coverage.ps1` 各运行一次 Unit 与 Headless，同时生成 TRX 与 Cobertura 报告。收集失败时直接报错并保留已生成的结果。覆盖率校验的范围、统计口径及门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)，测试设施见[规范 §8](../PROJECT_CONVENTIONS.md#8-测试)。
 

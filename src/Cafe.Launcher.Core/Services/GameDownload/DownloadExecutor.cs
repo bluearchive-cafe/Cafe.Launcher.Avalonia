@@ -95,7 +95,6 @@ internal sealed class DownloadExecutor
         using var transport = await transportSource
             .CreateAsync(proxyMode, cancellationToken)
             .ConfigureAwait(false);
-        using var semaphore = new SemaphoreSlim(MaxParallelDownloads, MaxParallelDownloads);
         var totalSize = fileList.Sum(item => item.SizeBytes);
         var downloadFiles = fileList.Select(file =>
         {
@@ -229,55 +228,80 @@ internal sealed class DownloadExecutor
 
         ReportProgress(progressAccumulator.GetCurrentSnapshot(), paused: false);
 
-        var tasks = downloadFiles.Select(async downloadFile =>
+        // Bounded workers instead of one hot task per manifest entry. Per-file failures are
+        // collected so one failed file never silently skips unrelated files (preserving the
+        // previous Task.WhenAll failure semantics), while caller cancellation stops dispatch.
+        var failures = new ConcurrentQueue<Exception>();
+        try
         {
-            await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                fileActivity.Update(downloadFile.File.Path, downloadFile.ReportedSize, downloadFile.File.SizeBytes, verifying: false);
-                var outcome = await fileDownloadService.DownloadAsync(
-                    new FileDownloadRequest(
-                        downloadFile.TargetPath,
-                        cdnConfig,
-                        source,
-                        downloadFile.File.SizeBytes,
-                        downloadFile.File.Hash,
-                        downloadFile.File.Path),
-                    new FileDownloadOperationControl(
-                        transport,
-                        WaitWhilePausedAsync,
-                        async (bytes, ct) =>
-                        {
-                            if (throttleState is not null && bytes > 0)
-                            {
-                                var delay = throttleState.RecordBytes(bytes);
-                                if (delay > TimeSpan.Zero)
-                                {
-                                    await Task.Delay(delay, ct).ConfigureAwait(false);
-                                }
-                            }
-
-                            RecordFileProgress(downloadFile, bytes);
-                        },
-                        _ =>
-                        {
-                            RecordFileProgress(downloadFile, transferredBytes: 0);
-                            return Task.CompletedTask;
-                        }) { ReportVerificationProgress = fileActivity.ReadProgress(downloadFile.File.Path) },
-                    cancellationToken).ConfigureAwait(false);
-                if (outcome.Kind == DownloadOutcomeKind.Transferred)
+            await Parallel.ForEachAsync(
+                downloadFiles,
+                new ParallelOptions
                 {
-                    verifiedHashes[downloadFile.File.Path] = outcome.Crc64!;
-                }
-                fileActivity.Complete(downloadFile.File.Path);
-            }
-            finally
-            {
-                semaphore.Release();
-            }
-        });
+                    MaxDegreeOfParallelism = MaxParallelDownloads,
+                    CancellationToken = cancellationToken
+                },
+                async (downloadFile, ct) =>
+                {
+                    try
+                    {
+                        fileActivity.Update(downloadFile.File.Path, downloadFile.ReportedSize, downloadFile.File.SizeBytes, verifying: false);
+                        var outcome = await fileDownloadService.DownloadAsync(
+                            new FileDownloadRequest(
+                                downloadFile.TargetPath,
+                                cdnConfig,
+                                source,
+                                downloadFile.File.SizeBytes,
+                                downloadFile.File.Hash,
+                                downloadFile.File.Path),
+                            new FileDownloadOperationControl(
+                                transport,
+                                WaitWhilePausedAsync,
+                                async (bytes, innerCt) =>
+                                {
+                                    if (throttleState is not null && bytes > 0)
+                                    {
+                                        var delay = throttleState.RecordBytes(bytes);
+                                        if (delay > TimeSpan.Zero)
+                                        {
+                                            await Task.Delay(delay, innerCt).ConfigureAwait(false);
+                                        }
+                                    }
 
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+                                    RecordFileProgress(downloadFile, bytes);
+                                },
+                                _ =>
+                                {
+                                    RecordFileProgress(downloadFile, transferredBytes: 0);
+                                    return Task.CompletedTask;
+                                }) { ReportVerificationProgress = fileActivity.ReadProgress(downloadFile.File.Path) },
+                            ct).ConfigureAwait(false);
+                        if (outcome.Kind == DownloadOutcomeKind.Transferred)
+                        {
+                            verifiedHashes[downloadFile.File.Path] = outcome.Crc64!;
+                        }
+                        fileActivity.Complete(downloadFile.File.Path);
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception exception)
+                    {
+                        failures.Enqueue(exception);
+                    }
+                }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+
+        if (failures.TryPeek(out var failure))
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+
         return verifiedHashes;
     }
 

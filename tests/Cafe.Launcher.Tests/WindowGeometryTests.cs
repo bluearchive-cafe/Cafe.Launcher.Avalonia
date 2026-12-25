@@ -76,6 +76,27 @@ public sealed class WindowGeometryTests
     }
 
     [Fact]
+    public void Restore_WhenPositionOutsideWorkingAreas_DropsPositionButKeepsSize()
+    {
+        var settings = new LauncherSettings
+        {
+            RememberWindowPositionAndSize = true,
+            WindowPositionX = 9000,
+            WindowPositionY = 9000,
+            WindowWidth = 1200,
+            WindowHeight = 700
+        };
+        PixelRect[] areas = [new PixelRect(0, 0, 1920, 1040), new PixelRect(-1920, 0, 1920, 1040)];
+
+        Assert.Null(WindowGeometryPolicy.Restore(settings, 1024, 640, areas).Position);
+
+        settings.WindowPositionX = -1500; // visible on the negative-coordinate monitor
+        Assert.Equal(new PixelPoint(-1500, 0), WindowGeometryPolicy.Restore(
+            new LauncherSettings { RememberWindowPositionAndSize = true, WindowPositionX = -1500, WindowPositionY = 0, WindowWidth = 1200, WindowHeight = 700 },
+            1024, 640, areas).Position);
+    }
+
+    [Fact]
     public void ApplyTo_WhenMemoryDisabled_LeavesSettingsUntouched()
     {
         var settings = new LauncherSettings

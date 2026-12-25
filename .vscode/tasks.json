@@ -86,6 +86,13 @@
             "problemMatcher": "$msCompile"
         },
         {
+            "label": "test: last failed headless",
+            "command": "pwsh",
+            "type": "process",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/test.ps1", "-Suite", "Headless", "-LastFailed"],
+            "problemMatcher": "$msCompile"
+        },
+        {
             "label": "dev: i18n",
             "command": "pwsh",
             "type": "process",

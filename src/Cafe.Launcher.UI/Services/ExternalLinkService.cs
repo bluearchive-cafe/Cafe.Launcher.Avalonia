@@ -21,7 +21,7 @@ internal static class ExternalLinkService
 
         if (!TryCreateAllowedUri(url, out var uri))
         {
-            LauncherLog.LogSync("External link blocked by scheme validation", $"url: {url}");
+            LauncherLog.LogSync("ExternalLink", "Scheme validation blocked external link.");
             return;
         }
 
@@ -35,8 +35,24 @@ internal static class ExternalLinkService
         }
         catch (Exception ex)
         {
-            LauncherLog.LogSync("External link failed to open", $"url: {uri.AbsoluteUri}\nexception: {ex.Message}");
+            LauncherLog.LogSync("ExternalLink", $"Failed to open external link ({DescribeUriForLog(uri)}): {ex.GetType().Name}");
         }
+    }
+
+    /// <summary>
+    /// Strips query, fragment and userinfo (and mailto address) before a URL reaches logs,
+    /// because unified logs are included in every diagnostic export.
+    /// </summary>
+    internal static string DescribeUriForLog(Uri? uri)
+    {
+        if (uri is null)
+        {
+            return "unknown";
+        }
+
+        return uri.Scheme == "mailto"
+            ? "mailto"
+            : uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
     }
 
     public static bool TryCreateAllowedUri(string url, out Uri uri)

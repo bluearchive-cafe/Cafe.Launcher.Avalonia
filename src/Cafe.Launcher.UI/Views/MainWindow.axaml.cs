@@ -365,7 +365,8 @@ internal partial class MainWindow : Window
 
     public void ApplySavedWindowState(LauncherSettings settings)
     {
-        var restore = WindowGeometryPolicy.Restore(settings, MinWidth, MinHeight);
+        var workingAreas = Screens?.All.Select(screen => screen.WorkingArea).ToArray();
+        var restore = WindowGeometryPolicy.Restore(settings, MinWidth, MinHeight, workingAreas);
         if (restore.Width is { } width)
         {
             Width = width;

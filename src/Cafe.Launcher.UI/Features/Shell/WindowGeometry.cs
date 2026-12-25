@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Avalonia;
 using Cafe.Launcher.Core.Models;
 
@@ -48,7 +49,8 @@ internal static class WindowGeometryPolicy
     public static WindowGeometryRestore Restore(
         LauncherSettings settings,
         double minWidth,
-        double minHeight)
+        double minHeight,
+        IReadOnlyCollection<PixelRect>? workingAreas = null)
     {
         if (!settings.RememberWindowPositionAndSize)
         {
@@ -68,6 +70,28 @@ internal static class WindowGeometryPolicy
         PixelPoint? position = settings.WindowPositionX is int x && settings.WindowPositionY is int y
             ? new PixelPoint(x, y)
             : null;
+
+        // After a monitor is unplugged or resolution changes, the saved position can lie
+        // outside every work area; fall back to the OS default placement instead of losing
+        // the window off-screen.
+        if (position is { } pos && workingAreas is { Count: > 0 })
+        {
+            var bounds = new PixelRect(pos, new PixelSize((int)(width ?? minWidth), (int)(height ?? minHeight)));
+            var visible = false;
+            foreach (var area in workingAreas)
+            {
+                if (area.Intersects(bounds))
+                {
+                    visible = true;
+                    break;
+                }
+            }
+
+            if (!visible)
+            {
+                position = null;
+            }
+        }
 
         return new WindowGeometryRestore(width, height, position);
     }

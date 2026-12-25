@@ -30,7 +30,17 @@ public sealed class UnifiedLogger : IDisposable
     private readonly string commitSha;
     private readonly string buildConfiguration;
     private readonly Action? onDisposed;
+    private readonly object disposeSync = new();
     private bool disposed;
+
+    // Serilog's SelfLog is a process-wide single slot. Register once and keep a bounded
+    // in-memory tail so Release builds (where Debug.WriteLine is stripped) still capture
+    // sink failures / dropped-event reports without unbounded growth.
+    private static readonly object SelfLogRegistrationSync = new();
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<string> SelfLogEntries = new();
+    private static int selfLogRegistered;
+
+    internal static string[] GetSerilogSelfLogSnapshot() => SelfLogEntries.ToArray();
 
     /// <summary>
     /// 日志目录必须显式给出：进程根由组合根或 ADR-019 保护的 pre-DI 路径解析，
@@ -90,9 +100,7 @@ public sealed class UnifiedLogger : IDisposable
                 bufferSize: 10000)
             .CreateLogger();
 
-        // Route Serilog's own diagnostics to Debug output so sink failures
-        // (e.g. disk full) are visible during development and debugging.
-        Serilog.Debugging.SelfLog.Enable(msg => Debug.WriteLine($"[Serilog.SelfLog] {msg}"));
+        RegisterSelfLogOnce();
     }
 
     // ── diagnostics / testing ──────────────────────────────────────────
@@ -293,17 +301,15 @@ public sealed class UnifiedLogger : IDisposable
         try
         {
             var level = ToSerilog(severity);
-            var msg = title;
-            if (!string.IsNullOrEmpty(message))
-                msg += "\n" + message;
 
-            // Attach structured properties for searchability without changing
-            // the human-readable log line; pass dynamic text through a constant
-            // literal template so braces in messages are never parsed as holes.
+            // The [LogTitle] property already renders the tag in the header; repeating
+            // title inside {Message} made the viewer parse it as part of the message.
+            // Pass dynamic text through a constant literal template so braces in
+            // messages are never parsed as holes.
             serilogLogger
                 .ForContext("LogTitle", title)
                 .ForContext("LogMessage", message)
-                .Write(level, exception, LiteralMessageTemplate, msg);
+                .Write(level, exception, LiteralMessageTemplate, message ?? string.Empty);
         }
         catch
         {
@@ -376,10 +382,38 @@ public sealed class UnifiedLogger : IDisposable
 
     public void Dispose()
     {
-        if (disposed) return;
-        disposed = true;
-        serilogLogger.Dispose();
-        onDisposed?.Invoke();
+        lock (disposeSync)
+        {
+            if (disposed) return;
+            disposed = true;
+            serilogLogger.Dispose();
+            onDisposed?.Invoke();
+        }
         GC.SuppressFinalize(this);
+    }
+
+    private static void RegisterSelfLogOnce()
+    {
+        if (Volatile.Read(ref selfLogRegistered) == 1)
+        {
+            return;
+        }
+
+        lock (SelfLogRegistrationSync)
+        {
+            if (selfLogRegistered == 1)
+            {
+                return;
+            }
+
+            Serilog.Debugging.SelfLog.Enable(msg =>
+            {
+                SelfLogEntries.Enqueue(msg);
+                while (SelfLogEntries.Count > 200 && SelfLogEntries.TryDequeue(out _))
+                {
+                }
+            });
+            Volatile.Write(ref selfLogRegistered, 1);
+        }
     }
 }

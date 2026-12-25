@@ -83,14 +83,47 @@ internal sealed partial class GameOperationJourney
         }
 
         var query = new RunningGameQuery(started.KnownExeNames, snapshot.LocalGame.GamePath);
-        var token = windowStateCancellation.Token;
+        CancellationTokenSource? previousRun;
+        CancellationTokenSource runSource;
+        Task runTask;
         lock (windowStateSync)
         {
             if (windowStateCancellation.IsCancellationRequested)
             {
                 return;
             }
-            windowStateTask = ApplyGameWindowStateAsync(service, snapshot.Settings.GameWindowMode, query, token);
+
+            previousRun = activeWindowStateRun;
+            runSource = CancellationTokenSource.CreateLinkedTokenSource(windowStateCancellation.Token);
+            activeWindowStateRun = runSource;
+            runTask = ApplyGameWindowStateAsync(service, snapshot.Settings.GameWindowMode, query, runSource.Token);
+            windowStateTasks.Add(runTask);
+        }
+
+        _ = runTask.ContinueWith(
+            _ =>
+            {
+                lock (windowStateSync)
+                {
+                    windowStateTasks.Remove(runTask);
+                    if (ReferenceEquals(activeWindowStateRun, runSource))
+                    {
+                        activeWindowStateRun = null;
+                    }
+                }
+                runSource.Dispose();
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+
+        // Supersede an earlier launch's watcher so two watchers never fight over the game window.
+        try
+        {
+            previousRun?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 

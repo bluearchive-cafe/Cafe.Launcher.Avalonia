@@ -23,4 +23,13 @@ public sealed class ExternalLinkServiceTests
 
         Assert.False(result);
     }
+
+    [Fact]
+    public void DescribeUriForLog_StripsQueryFragmentUserInfoAndMailtoAddress()
+    {
+        var uri = new Uri("https://user:pass@example.invalid:8443/callback/path?token=SECRET#frag");
+        Assert.Equal("https://example.invalid:8443", ExternalLinkService.DescribeUriForLog(uri));
+        Assert.Equal("mailto", ExternalLinkService.DescribeUriForLog(new Uri("mailto:support@example.invalid?subject=secret")));
+        Assert.Equal("unknown", ExternalLinkService.DescribeUriForLog(null));
+    }
 }

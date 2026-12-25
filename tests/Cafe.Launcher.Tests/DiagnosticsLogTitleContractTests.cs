@@ -16,7 +16,12 @@ public sealed class DiagnosticsLogTitleContractTests
 
     /// <summary>Static calls, whose first argument is the severity rather than the title.</summary>
     private static readonly Regex StaticTitlePattern = new(
-        @"\bLocalDiagnostics\.Log(?:Async|Sync)\s*\(\s*[A-Za-z_][\w.]*\s*,\s*""((?:[^""\\]|\\.)*)""",
+        @"\b(?:LocalDiagnostics|LauncherLog)\.Log(?:Async|Sync)\s*\(\s*[A-Za-z_][\w.]*\s*,\s*""((?:[^""\\]|\\.)*)""",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>Two-argument <c>LauncherLog.LogSync(title, message)</c> overloads put the title first.</summary>
+    private static readonly Regex StaticTwoArgTitlePattern = new(
+        @"\bLauncherLog\.LogSync\s*\(\s*""((?:[^""\\]|\\.)*)""",
         RegexOptions.CultureInvariant);
 
     /// <summary>
@@ -90,7 +95,7 @@ public sealed class DiagnosticsLogTitleContractTests
         // reports success when both patterns find nothing at all.
         var inspected = EnumerateSourceFiles()
             .Select(File.ReadAllText)
-            .Sum(text => InstanceTitlePattern.Count(text) + StaticTitlePattern.Count(text));
+            .Sum(text => InstanceTitlePattern.Count(text) + StaticTitlePattern.Count(text) + StaticTwoArgTitlePattern.Count(text));
 
         Assert.True(inspected >= 50, $"Only {inspected} diagnostics titles were inspected; the scan pattern has drifted.");
     }
@@ -107,7 +112,8 @@ public sealed class DiagnosticsLogTitleContractTests
         {
             foreach (var match in InstanceTitlePattern
                 .Matches(text)
-                .Concat(StaticTitlePattern.Matches(text)))
+                .Concat(StaticTitlePattern.Matches(text))
+                .Concat(StaticTwoArgTitlePattern.Matches(text)))
             {
                 var title = match.Groups[1].Value;
                 if (!ModuleTagPattern.IsMatch(title))

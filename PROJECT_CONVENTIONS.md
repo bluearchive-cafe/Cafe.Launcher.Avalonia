@@ -125,7 +125,7 @@
 - `LocalDiagnostics` 是唯一入口；只有 `Program.cs` 和 `UnifiedLogger` 自身可直接调 `UnifiedLogger.LogAsync`。
 - 通过构造函数注入 `LocalDiagnostics`，存为 `private readonly` 字段。
 - `title` 是日志行的 `[LogTitle]` 标签，用简短 PascalCase 模块名（如 `GameDownload`、`ApiClient`）；受 `DiagnosticsLogTitleContractTests` 守护。
-- `message` 放上下文：路径、耗时、计数、状态码。不记密钥、盐、Authorization 头或 cookie。
+- `message` 放上下文：路径、耗时、计数、状态码（不重复拼进 `title`，`[LogTitle]` 属性已输出标签；`LogEntryReader` 将标签与首行消息分开解析）。不记密钥、盐、Authorization 头、cookie 或 URL 查询串/fragment（外链日志只记 scheme 与 authority）。
 - 非热路径可用 `LocalDiagnostics.LogSync`。UI 点击路径（如 `GameDownloadService.Stop()`、`DownloadSession.Pause()/Resume()`）不得 sync-over-async 阻塞 UI 线程，改用显式弃等的 `_ = diagnostics.DebugAsync(...)` 并注释意图。
 - 异步上下文用 `await diagnostics.DebugAsync(..., CancellationToken.None)`；日志不传播调用方的取消令牌。
 
@@ -224,11 +224,11 @@
 | 工具/库 | 版本 | 用途 |
 |---|---|---|
 | .NET SDK | 10.0.404 | Runtime / SDK（`global.json` 钉住，`latestFeature` 滚动） |
-| Avalonia / Avalonia.Desktop | 12.2.1 | UI Framework |
-| Avalonia.Controls.ColorPicker | 12.2.1 | 自定义主题色取色器 |
+| Avalonia / Avalonia.Desktop | 12.2.2 | UI Framework |
+| Avalonia.Controls.ColorPicker | 12.2.2 | 自定义主题色取色器 |
 | MarkView.Avalonia | 12.5.0 | 基于 Markdig 的更新说明 Markdown 预览 |
-| Avalonia.Themes.Fluent | 12.2.1 | Fluent 主题 |
-| Avalonia.Headless.XUnit | 12.2.1 | Headless UI testing |
+| Avalonia.Themes.Fluent | 12.2.2 | Fluent 主题 |
+| Avalonia.Headless.XUnit | 12.2.2 | Headless UI testing |
 | AvaloniaUI.DiagnosticsSupport | 2.2.3 | 调试期 UI 诊断（Debug 专用，Release 不分发） |
 | CommunityToolkit.Mvvm | 8.4.2 | MVVM source generators |
 | Material.Icons.Avalonia | 3.0.2 | Icon library |

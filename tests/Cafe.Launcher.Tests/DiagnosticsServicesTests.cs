@@ -17,8 +17,9 @@ public sealed class DiagnosticsServicesTests : IDisposable
         const string payload = """{"key":"value"} {0} {LogTitle} {unclosed""";
         var record = Assert.Single(LogEntryReader.Read(await WriteAndReadLinesAsync(l => l.LogAsync(LogEntrySeverity.Warn, "BraceTitle", payload), subDir: "braces")));
         Assert.Equal("WRN", record.SeverityCode);
-        Assert.StartsWith("[BraceTitle] BraceTitle", record.Title, StringComparison.Ordinal);
-        Assert.Contains(payload, record.Lines);
+        Assert.Equal("BraceTitle", record.Title);
+        Assert.Equal(payload, record.FirstLineMessage);
+        Assert.DoesNotContain("] BraceTitle", string.Join("\n", record.Lines), StringComparison.Ordinal);
 
         Assert.Contains("[DebugTest]", await WriteAndReadAsync(l => l.LogAsync(LogEntrySeverity.Debug, "DebugTest"), Serilog.Events.LogEventLevel.Verbose, "verbose"), StringComparison.Ordinal);
 
@@ -39,7 +40,7 @@ public sealed class DiagnosticsServicesTests : IDisposable
         Assert.Equal(severities.Length, records.Count);
         for (var i = 0; i < severities.Length; i++)
         {
-            Assert.StartsWith($"[Severity-{severities[i]}]", records[i].Title, StringComparison.Ordinal);
+            Assert.Equal($"Severity-{severities[i]}", records[i].Title);
         }
 
         Assert.All(records, r => Assert.NotNull(r.Timestamp));
@@ -227,6 +228,37 @@ public sealed class DiagnosticsServicesTests : IDisposable
         }
 
         return path;
+    }
+
+    [Fact]
+    public void UnifiedLogger_Dispose_IsIdempotentAndThreadSafe()
+    {
+        var callbacks = 0;
+        var logger = new UnifiedLogger(tempDir, buildIdentity: null, onDisposed: () => Interlocked.Increment(ref callbacks));
+
+        Parallel.For(0, 32, _ => logger.Dispose());
+
+        Assert.Equal(1, callbacks);
+    }
+
+    [Fact]
+    public void LogEntryReader_ReadsBracketedHeaderWithMessage_AndLegacyLines()
+    {
+        var records = LogEntryReader.Read(
+            [
+                "2026-06-22T00:27:57.0000000+08:00 [INF] [GameLaunch] Game launched",
+                "second line",
+                "2026-06-22T00:28:00.0000000+08:00 [INF] [Session] Session ended",
+                "2026-06-22T00:29:00.0000000+08:00 [ERR] Legacy title"
+            ]).ToArray();
+
+        Assert.Equal(3, records.Length);
+        Assert.Equal("GameLaunch", records[0].Title);
+        Assert.Equal("Game launched", records[0].FirstLineMessage);
+        Assert.Equal("Session", records[1].Title);
+        Assert.Equal("Session ended", records[1].FirstLineMessage);
+        Assert.Equal("Legacy title", records[2].Title);
+        Assert.Equal("", records[2].FirstLineMessage);
     }
 
     private string WriteAndRead(Action<UnifiedLogger> write, string? subDir = null)

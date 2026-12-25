@@ -78,14 +78,17 @@ if ($LastFailed) {
         throw '-LastFailed 不能与 -FilterClass 或 -FilterMethod 同时使用。'
     }
 
-    $rerunMethods = @(Get-FailedTestMethods -TrxPath (Join-Path $resultsRoot "$Suite.trx"))
+    $rerunMethods = @(Get-FailedTestMethods -TrxPath "$resultsRoot/$Suite.trx")
     if ($rerunMethods.Count -eq 0) {
         Write-Host "No failed tests found in TestResults/Tests/$Suite.trx; nothing to rerun."
         exit 0
     }
 
-    $FilterMethod = $rerunMethods
+    $methodFilters = $rerunMethods
     Write-Host "Rerunning $($rerunMethods.Count) failed test method(s) from $Suite.trx."
+}
+else {
+    $methodFilters = @($FilterMethod | Where-Object { $_ })
 }
 
 foreach ($projectInfo in $selected) {
@@ -97,9 +100,7 @@ foreach ($projectInfo in $selected) {
     foreach ($classFilter in @($FilterClass | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
         $arguments += @('--filter-class', $classFilter)
     }
-    foreach ($methodFilter in @($FilterMethod | Where-Object { $_ })) {
-        $arguments += @('--filter-method', $methodFilter)
-    }
+    $arguments += Get-MethodFilterArguments -Method $methodFilters
 
     $arguments += $hangGuard
     dotnet @arguments

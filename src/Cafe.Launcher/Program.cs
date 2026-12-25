@@ -414,6 +414,9 @@ sealed class Program
             }
 
             fatalCrashService.HandleUnhandledCrash(CrashOrigin.DispatcherUnhandledException, e.Exception);
+            // Process is about to terminate (Handled=false); drain the async sink now so the
+            // fatal entry is not lost if the outer finally never runs. Dispose is idempotent.
+            logger.Dispose();
             e.Handled = false;
         };
     }

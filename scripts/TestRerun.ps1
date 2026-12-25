@@ -8,7 +8,15 @@ function Get-FailedTestMethods {
         return @()
     }
 
-    [xml]$trx = Get-Content -LiteralPath $TrxPath -Raw
+    # MTP streams TRX while tests run; a crashed or hang-aborted host can leave truncated XML.
+    try {
+        [xml]$trx = Get-Content -LiteralPath $TrxPath -Raw
+    }
+    catch {
+        Write-Warning "TRX report is incomplete or unreadable ($TrxPath): $($_.Exception.Message)"
+        return @()
+    }
+
     if ($null -eq $trx.TestRun -or $null -eq $trx.TestRun.Results) {
         return @()
     }
@@ -35,4 +43,17 @@ function Get-FailedTestMethods {
     }
 
     return @($failed | Sort-Object -Unique)
+}
+
+# Emits one native --filter-method per method name. Joining multiple methods into a
+# single space-separated value matches zero tests in xUnit/MTP (exit code 8).
+function Get-MethodFilterArguments {
+    param([string[]]$Method)
+
+    $arguments = @()
+    foreach ($name in @($Method | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })) {
+        $arguments += @('--filter-method', $name)
+    }
+
+    return ,$arguments
 }

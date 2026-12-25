@@ -777,12 +777,43 @@ public sealed class GameOperationJourneyTests
         Assert.True(windowStates.WasCancelled);
     }
 
+    [Fact]
+    public async Task StartGameAsync_WhenSecondLaunchSupersedesWatcher_CancelsOldAndTracksItForShutdown()
+    {
+        var windowStates = new RecordingGameWindowStateService { BlockUntilCancelled = true };
+        var ctx = CreateContext(windowStates);
+        ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch("native", ["BlueArchive"]);
+        var snapshot = CreateSnapshot(gamePath: "game-path");
+        snapshot.Settings.GameWindowMode = GameWindowModes.Maximized;
+
+        await ctx.Journey.StartGameAsync(snapshot);
+        Assert.True(windowStates.Started.Wait(TimeSpan.FromSeconds(5)));
+
+        // Second launch replaces the first watcher before shutdown.
+        await ctx.Journey.StartGameAsync(snapshot);
+        await windowStates.WaitForCallCountAsync(2, TimeSpan.FromSeconds(5));
+
+        // The superseded run must already be cancelled (it unwinds its 30s delay).
+        Assert.True(windowStates.WasCancelled);
+    }
+
     private sealed class RecordingGameWindowStateService : IGameWindowStateService
     {
         public List<(string WindowMode, RunningGameQuery Query)> Calls { get; } = [];
         public bool BlockUntilCancelled { get; init; }
         public ManualResetEventSlim Started { get; } = new(false);
         public bool WasCancelled { get; private set; }
+
+        public async Task WaitForCallCountAsync(int count, TimeSpan timeout)
+        {
+            var deadline = DateTime.UtcNow + timeout;
+            while (Calls.Count < count)
+            {
+                if (DateTime.UtcNow > deadline)
+                    throw new TimeoutException($"Expected {count} calls.");
+                await Task.Delay(20);
+            }
+        }
 
         public async Task ApplyAsync(string windowMode, RunningGameQuery query, CancellationToken cancellationToken = default)
         {

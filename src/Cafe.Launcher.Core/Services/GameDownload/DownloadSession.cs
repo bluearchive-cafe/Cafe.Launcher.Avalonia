@@ -525,8 +525,8 @@ internal sealed class DownloadSession : IDisposable
             pauseTcs ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
-        // 显式弃等而非 LogSync：本方法在 UI 点击路径上，LogSync 的 sync-over-async
-        // 会在 Serilog async sink 背压时卡住 UI 线程；DebugAsync 内部吞掉全部异常，
+        // 显式弃等而非 LogSync：本方法在 UI 点击路径上，保持非阻塞入队语义
+        // （async sink 队列满时丢弃并经 SelfLog 报告而非阻塞）；DebugAsync 内部吞掉全部异常，
         // 弃等的 Task 不会产生未观察异常。
         _ = diagnostics.DebugAsync("GameDownload", "Download paused");
     }

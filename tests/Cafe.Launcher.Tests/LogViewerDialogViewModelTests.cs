@@ -1,4 +1,4 @@
-﻿using Cafe.Launcher.UI.Features.Diagnostics;
+using Cafe.Launcher.UI.Features.Diagnostics;
 using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Testing;
@@ -107,6 +107,20 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
         Assert.Equal("Launcher failed", entry.Title);
         Assert.Equal("text failure", entry.Details);
         Assert.Equal(LogEntrySeverity.Error, entry.Severity);
+    }
+
+    [Fact]
+    public async Task OpenCommand_ShowsFirstLineMessageInDetailsNotInTitle()
+    {
+        await logger.LogAsync(LogEntrySeverity.Info, "GameLaunch", "Game launched");
+        logger.Dispose();
+
+        var viewModel = CreateViewModel();
+        await viewModel.OpenCommand.ExecuteAsync(null);
+
+        var entry = Assert.Single(viewModel.FilteredEntries);
+        Assert.Equal("GameLaunch", entry.Title);
+        Assert.Equal("Game launched", entry.Details);
     }
 
     [Fact]

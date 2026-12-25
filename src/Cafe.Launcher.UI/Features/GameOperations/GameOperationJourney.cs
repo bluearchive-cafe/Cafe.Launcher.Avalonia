@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Cafe.Launcher.Core.Helpers;
 using System.Threading;
 using System.Threading.Tasks;
@@ -47,7 +49,8 @@ internal sealed partial class GameOperationJourney : IDisposable
     private readonly ActivityLifetime lifetime = new();
     private readonly CancellationTokenSource windowStateCancellation = new();
     private readonly Lock windowStateSync = new();
-    private Task windowStateTask = Task.CompletedTask;
+    private readonly List<Task> windowStateTasks = [];
+    private CancellationTokenSource? activeWindowStateRun;
     private int stopRequested;
     private long uninstallRequestId;
 
@@ -68,12 +71,12 @@ internal sealed partial class GameOperationJourney : IDisposable
             executor.Stop(DownloadStopReason.ApplicationExit);
         }
 
-        Task windowState;
+        Task[] windowStates;
         lock (windowStateSync)
         {
-            windowState = windowStateTask;
+            windowStates = windowStateTasks.ToArray();
         }
-        await Task.WhenAll(pending, windowState).ConfigureAwait(false);
+        await Task.WhenAll(new[] { pending }.Concat(windowStates)).ConfigureAwait(false);
     }
 
     /// <summary>释放后取消生命周期令牌与在途的窗口状态看护；在飞操作的租约仍会正常释放。</summary>

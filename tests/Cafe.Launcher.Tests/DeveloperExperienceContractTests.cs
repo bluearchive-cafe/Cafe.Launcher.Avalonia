@@ -52,6 +52,24 @@ public sealed class DeveloperExperienceContractTests
     }
 
     [Fact]
+    public async Task GetFailedTestMethods_AndMethodFilterArguments_HandleTruncatedTrxAndMultipleMethods()
+    {
+        using var directory = TestDirectory.Create();
+        var truncatedPath = Path.Combine(directory.Path, "Truncated.trx");
+        await File.WriteAllTextAsync(truncatedPath, "<TestRun><TestDefinitions><UnitTest", TestContext.Current.CancellationToken);
+
+        var scriptPath = TestRepository.FromRepositoryRoot("scripts/TestRerun.ps1");
+        var command = $"$ErrorActionPreference = 'Stop'; . '{scriptPath}'; " +
+            $"$m = @(Get-FailedTestMethods -TrxPath '{truncatedPath}'); " +
+            "$a = Get-MethodFilterArguments -Method @('Ns.A.T1', 'Ns.B.T2', ' '); " +
+            "Write-Output (@($m.Count, $a.Count, $a[0], $a[1], $a[2], $a[3]) -join '|')";
+        var (exitCode, stdout, stderr) = await RunPwshAsync(command);
+        Assert.True(exitCode == 0, stderr);
+        var lines = stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        Assert.Contains("0|4|--filter-method|Ns.A.T1|--filter-method|Ns.B.T2", lines);
+    }
+
+    [Fact]
     public void DebugSingleInstanceSuffix_SeparatesDevRunsFromProductionAndOtherDevInstances()
     {
 #if DEBUG

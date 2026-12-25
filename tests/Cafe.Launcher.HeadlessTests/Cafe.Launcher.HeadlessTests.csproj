@@ -29,7 +29,7 @@
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Testing.Platform.MSBuild" PrivateAssets="all" />
     <!--
-      Avalonia.Headless.XUnit 12.2.1 uses the xUnit 3.2.2 extensibility API.
+      Avalonia.Headless.XUnit 12.2.2 uses the xUnit 3.2.2 extensibility API.
       xUnit 4.0.4 still changes the xUnit 4 extensibility surface it calls
       (TestIntrospectionHelper.GetTestCaseDetails gained a parameter), so discovery
       would fail with MissingMethodException as it did when 4.0.2 was tested on

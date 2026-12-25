@@ -238,7 +238,7 @@ public sealed class LauncherPresentationSession : IDisposable
         });
     }
 
-    /// <summary>窗口打开后的完整初始化（读已保存设置 → 恢复窗口几何 → 初始化 VM）。</summary>
+    /// <summary>窗口打开后的完整初始化（读已保存设置 → 恢复窗口几何 → 初始化 VM，完成后不重复回拽几何）。</summary>
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
@@ -249,6 +249,8 @@ public sealed class LauncherPresentationSession : IDisposable
             var savedSettings = await settingsService.ReadAsync(cancellationToken);
             window.ApplySavedWindowState(savedSettings);
             await viewModel.InitializeAsync(cancellationToken);
+            // Do not re-apply saved geometry after initialization: it would snap the
+            // window back to the pre-initialization position if the user moved it.
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -281,13 +283,6 @@ public sealed class LauncherPresentationSession : IDisposable
             {
                 // 豁免：诊断管道自身失败的兜底路径，不得再回调诊断。
                 Debug.WriteLine($"Initialization diagnostics failed: {diagnosticsException.Message}");
-            }
-        }
-        finally
-        {
-            if (!cancellationToken.IsCancellationRequested)
-            {
-                window.ApplySavedWindowState(viewModel.Settings.Editor.GetSavedSnapshot());
             }
         }
     }
