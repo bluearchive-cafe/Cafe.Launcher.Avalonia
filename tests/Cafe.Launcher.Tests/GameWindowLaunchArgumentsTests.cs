@@ -129,9 +129,13 @@ public sealed class GameWindowLaunchArgumentsTests
             GameWindowHeight = "900"
         };
 
-        var arguments = GameWindowLaunchArguments.Build(["BlueArchive.exe"], settings, 1920, 1080);
+        var windowsArguments = GameWindowLaunchArguments.Build(
+            ["BlueArchive.exe"], settings, 1920, 1080, isWindowsPlatform: true);
+        var nonWindowsArguments = GameWindowLaunchArguments.Build(
+            ["BlueArchive.exe"], settings, 1920, 1080, isWindowsPlatform: false);
 
-        Assert.Equal(["BlueArchive.exe", "-screen-fullscreen", "0"], arguments);
+        Assert.Equal(["BlueArchive.exe", "-screen-fullscreen", "0"], windowsArguments);
+        Assert.Equal(["BlueArchive.exe"], nonWindowsArguments);
     }
 
     [Theory]

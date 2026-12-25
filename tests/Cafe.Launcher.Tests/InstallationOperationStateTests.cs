@@ -241,7 +241,11 @@ public sealed class InstallationOperationStateTests : IDisposable
         var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);
 
         Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
-        Assert.Equal(["BlueArchive.exe", "-screen-fullscreen", "0"], launchedRequest!.Arguments);
+        Assert.Equal(
+            OperatingSystem.IsWindows()
+                ? ["BlueArchive.exe", "-screen-fullscreen", "0"]
+                : ["BlueArchive.exe"],
+            launchedRequest!.Arguments);
     }
 
     [Theory]

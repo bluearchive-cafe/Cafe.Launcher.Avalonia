@@ -99,12 +99,15 @@ public sealed class LauncherSettingsServiceTests : IDisposable
     [Fact]
     public async Task LegacyLaunchGameWindowedFlag_MigratesOnlyWhenNewModeFieldIsAbsent()
     {
-        Assert.Equal(GameWindowModes.Windowed, (await ReadFromJsonAsync("""{"launchGameWindowed":true}""")).GameWindowMode);
-        Assert.Equal(GameWindowModes.Default, (await ReadFromJsonAsync("""{"launchGameWindowed":false}""")).GameWindowMode);
-        Assert.Equal(GameWindowModes.Default, (await ReadFromJsonAsync("""{"gameWindowMode":"default"}""")).GameWindowMode);
+        Assert.Equal(GameWindowModes.Windowed, (await ReadFromJsonAsync("""{"launchGameWindowed":true}""", isWindowsPlatform: () => true)).GameWindowMode);
+        Assert.Equal(GameWindowModes.Default, (await ReadFromJsonAsync("""{"launchGameWindowed":false}""", isWindowsPlatform: () => true)).GameWindowMode);
+        Assert.Equal(GameWindowModes.Default, (await ReadFromJsonAsync("""{"gameWindowMode":"default"}""", isWindowsPlatform: () => true)).GameWindowMode);
         Assert.Equal(
             GameWindowModes.Minimized,
-            (await ReadFromJsonAsync("""{"launchGameWindowed":true,"gameWindowMode":"minimized"}""")).GameWindowMode);
+            (await ReadFromJsonAsync("""{"launchGameWindowed":true,"gameWindowMode":"minimized"}""", isWindowsPlatform: () => true)).GameWindowMode);
+        Assert.Equal(
+            GameWindowModes.Default,
+            (await ReadFromJsonAsync("""{"gameWindowMode":"minimized"}""", isWindowsPlatform: () => false)).GameWindowMode);
     }
 
     [Fact]
@@ -481,10 +484,13 @@ public sealed class LauncherSettingsServiceTests : IDisposable
         return await service.ReadAsync();
     }
 
-    private async Task<LauncherSettings> ReadFromJsonAsync(string json, ILauncherDiagnostics? diagnostics = null)
+    private async Task<LauncherSettings> ReadFromJsonAsync(
+        string json,
+        ILauncherDiagnostics? diagnostics = null,
+        Func<bool>? isWindowsPlatform = null)
     {
         await File.WriteAllTextAsync(settingsPath, json);
-        using var service = CreateService(diagnostics);
+        using var service = CreateService(diagnostics, isWindowsPlatform: isWindowsPlatform);
         return await service.ReadAsync();
     }
 
