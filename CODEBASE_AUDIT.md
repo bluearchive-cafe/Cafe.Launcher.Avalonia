@@ -61,8 +61,7 @@
 
 ### 性能与演进备忘
 
-1. **保留既有性能保护**：`LauncherStatusSnapshotService` 并行发起 6 项远程读取（30 秒预算）；下载并发上限 10（`DownloadExecutor` 以固定上限的 `Parallel.ForEachAsync` worker 执行，不再为整张清单创建热任务与信号量排队，单文件失败收集后统一抛出以保留尽力下完语义）、安装校验按 CPU 数钳制到 1–8；`Crc64Service` 使用池化缓冲与 slicing-by-8，并复用下载/规划阶段已验证哈希。
-2. **已知可评估项（非缺陷）**：`LauncherStatusSnapshotService.LoadAsync` 的 `Task.WhenAll` 同步等待游戏配置与运营展示资源；首屏/后台两段拆分涉及刷新忙碌态、停机屏障与下游快照一致性，未做未实测的结构拆分——后续若优化首次可操作时间应先用受控延迟端点实测运营端点额外延迟。
+1. **保留既有性能保护**：`LauncherStatusSnapshotService` 将远程读取拆为关键阶段（`game/config`、`cdn/config` + 本地安装状态，首屏交互只等这一阶段）与补充阶段（`base/config`、`operations/resource`、`social/media/resource`、`installation/config` 后台并行补齐，两轮各自 30 秒预算，新一轮刷新与停机取消旧补充任务并排空）；下载并发上限 10（`DownloadExecutor` 以固定上限的 `Parallel.ForEachAsync` worker 执行，不再为整张清单创建热任务与信号量排队，单文件失败收集后统一抛出以保留尽力下完语义）、安装校验按 CPU 数钳制到 1–8；`Crc64Service` 使用池化缓冲与 slicing-by-8，并复用下载/规划阶段已验证哈希。
 3. **单游戏边界**：`YostarGameProfile` / `LauncherProductProfile` 支持换游戏构建，但当前全单例 DI、单一 `GamePath` 与单一检查点表达「单游戏、单会话」，无多游戏并行需求时保持现状。
 
 ## 验证边界

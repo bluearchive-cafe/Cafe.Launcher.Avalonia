@@ -204,6 +204,49 @@ public sealed class ShellRefreshCoordinatorTests
     }
 
     /// <summary>构造带 RunContinuationsAsynchronously 的信号量,避免等待续体吞掉完成信号。</summary>
+    [Fact]
+    public async Task RefreshAsync_WhenBackgroundContinuationStalls_RefreshReturnsImmediatelyAndNextRefreshCancelsIt()
+    {
+        var firstStarted = CreateSignal();
+        var firstCancelled = CreateSignal();
+        var releaseUncooperative = CreateSignal();
+
+        async Task BackgroundAsync(CancellationToken token)
+        {
+            firstStarted.TrySetResult();
+            using var registration = token.Register(() => firstCancelled.TrySetResult());
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            // Simulate a task that only unwinds after its own work finishes.
+            await releaseUncooperative.Task;
+        }
+
+        using var coordinator = new ShellRefreshCoordinator(
+            _ => Task.FromResult(true),
+            CompletedAfterLoad,
+            BackgroundAsync);
+
+        await coordinator.RefreshAsync(resumePersistedDownload: false).WaitAsync(WaitTimeout);
+        await firstStarted.Task.WaitAsync(WaitTimeout);
+
+        // The stalled background continuation does not block the next refresh, which cancels it.
+        await coordinator.RefreshAsync(resumePersistedDownload: false).WaitAsync(WaitTimeout);
+        await firstCancelled.Task.WaitAsync(WaitTimeout);
+
+        var drain = coordinator.BeginShutdown();
+        var shutdownWait = coordinator.WaitForShutdownWorkAsync(drain);
+        Assert.False(shutdownWait.IsCompleted);
+
+        coordinator.CancelLifetime();
+        releaseUncooperative.TrySetResult();
+        await shutdownWait.WaitAsync(WaitTimeout);
+    }
+
     private static TaskCompletionSource CreateSignal() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 

@@ -123,8 +123,74 @@ public sealed class LauncherStatusSnapshotServiceTests : IDisposable
         Assert.Equal(expectedPath, snapshot.LocalGame.GamePath);
     }
 
+    [Fact]
+    public async Task LoadEssentialAsync_DoesNotRequestOrWaitForSupplementalEndpoints()
+    {
+        var transport = new GatedRemoteHttpTransport(blockedPathPrefix: "/api/launcher/", exceptPaths: ["/api/launcher/game/config", "/api/launcher/advanced/game/download/cdn"]);
+        var service = await CreateServiceAsync(transport);
+
+        var snapshot = await service.LoadEssentialAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(LauncherRuntimeState.Ready, snapshot.RuntimeState);
+        Assert.NotNull(snapshot.Remote.GameConfig);
+        Assert.NotNull(snapshot.Remote.CdnConfig);
+        Assert.Null(snapshot.Remote.BaseConfig);
+        Assert.Null(snapshot.Remote.OperationsResource);
+        Assert.Null(snapshot.Remote.SocialMediaResource);
+        Assert.DoesNotContain(transport.RequestedPaths, path => path is not ("/api/launcher/game/config" or "/api/launcher/advanced/game/download/cdn"));
+    }
+
+    [Fact]
+    public async Task LoadSupplementalRemoteAsync_MergesSupplementalFieldsWithoutChangingEssentialState()
+    {
+        var service = await CreateServiceAsync(CreateLauncherStateTransport("/api/launcher/never"));
+        var snapshot = await service.LoadEssentialAsync();
+
+        await service.LoadSupplementalRemoteAsync(snapshot);
+
+        Assert.Equal(LauncherRuntimeState.Ready, snapshot.RuntimeState);
+        Assert.NotNull(snapshot.Remote.GameConfig);
+        Assert.NotNull(snapshot.Remote.CdnConfig);
+        Assert.NotNull(snapshot.Remote.BaseConfig);
+        Assert.NotNull(snapshot.Remote.OperationsResource);
+        Assert.NotNull(snapshot.Remote.SocialMediaResource);
+        Assert.NotNull(snapshot.Remote.InstallationConfig);
+    }
+
+    private sealed class GatedRemoteHttpTransport(string blockedPathPrefix, string[] exceptPaths) : IRemoteHttpTransport
+    {
+        public List<string> RequestedPaths { get; } = [];
+
+        public async Task<T?> GetJsonAsync<T>(
+            Uri uri,
+            System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> jsonTypeInfo,
+            RemoteRequestOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            lock (RequestedPaths)
+            {
+                RequestedPaths.Add(uri.AbsolutePath);
+            }
+
+            if (uri.AbsolutePath.StartsWith(blockedPathPrefix, StringComparison.Ordinal)
+                && !exceptPaths.Contains(uri.AbsolutePath))
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+
+            var json = """{"code":200,"data":{"game_latest_version":"2.0.0","game_lowest_version":"1.0.0"}}""";
+            return System.Text.Json.JsonSerializer.Deserialize(json, jsonTypeInfo);
+        }
+
+        public Task<RemoteBody> GetStreamAsync(
+            Uri uri,
+            RemoteRequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
     private async Task<LauncherStatusSnapshotService> CreateServiceAsync(
-        StubRemoteHttpTransport transport,
+        IRemoteHttpTransport transport,
         bool useEmptySettingsDocument = false,
         TimeSpan? remoteStateBudget = null)
     {
