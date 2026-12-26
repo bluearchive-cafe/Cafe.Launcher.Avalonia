@@ -126,7 +126,8 @@ internal sealed class ShellLifecycle : IDisposable
         localizer.LocalizationFailure += OnLocalizationFailure;
         refreshCoordinator = new ShellRefreshCoordinator(
             LoadHostStateAsync,
-            AfterLoadAsync);
+            AfterLoadAsync,
+            LoadSupplementalAsync);
         savedSettingsFollowThrough = new SavedSettingsFollowThrough(
             settings,
             resourcePanel,
@@ -242,6 +243,7 @@ internal sealed class ShellLifecycle : IDisposable
     {
         SetPresentationState(ref isBusy, true);
         shell.IsBusy = true;
+        var supplementalOwnsRemoteLoading = false;
         try
         {
             var (settingsForLanguage, canEdit) = await settingsService.ReadForEditingAsync(refreshToken);
@@ -258,11 +260,12 @@ internal sealed class ShellLifecycle : IDisposable
             shell.SetLoading();
             remoteContent.BeginLoading(settingsForLanguage.ShowRemoteContentCard);
 
-            var snapshot = await launcherStatusSnapshotService.LoadAsync(refreshToken);
+            // 先只等关键状态（本地安装 + game/config + cdn/config），运营/公告/社媒在后台补齐。
+            var snapshot = await launcherStatusSnapshotService.LoadEssentialAsync(refreshToken);
             refreshToken.ThrowIfCancellationRequested();
             currentSnapshot = snapshot;
-            await ApplySnapshotAsync(snapshot, settingsForLanguage);
-            refreshToken.ThrowIfCancellationRequested();
+            await ApplyEssentialSnapshotAsync(snapshot, settingsForLanguage, refreshToken);
+            supplementalOwnsRemoteLoading = true;
             return true;
         }
         catch (OperationCanceledException) when (refreshToken.IsCancellationRequested)
@@ -281,9 +284,69 @@ internal sealed class ShellLifecycle : IDisposable
         {
             if (!disposed)
             {
-                remoteContent.EndLoading();
+                if (!supplementalOwnsRemoteLoading)
+                {
+                    remoteContent.EndLoading();
+                }
+
                 shell.IsBusy = false;
                 SetPresentationState(ref isBusy, false);
+            }
+        }
+    }
+
+    /// <summary>Loads non-critical remote content after the shell has already become interactive.</summary>
+    private async Task LoadSupplementalAsync(CancellationToken cancellationToken)
+    {
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            refreshCoordinator.LifetimeToken);
+        var token = linkedCts.Token;
+        var snapshotToComplete = currentSnapshot;
+        try
+        {
+            var snapshot = snapshotToComplete;
+            if (snapshot is null || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            await launcherStatusSnapshotService.LoadSupplementalRemoteAsync(snapshot, token);
+            token.ThrowIfCancellationRequested();
+
+            if (string.Equals(snapshot.Settings.BackgroundSource, BackgroundSources.Remote, StringComparison.Ordinal)
+                && !settings.IsSettingsDirty)
+            {
+                await background.UpdateBackgroundImageAsync(snapshot.Settings, snapshot, token);
+            }
+
+            token.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(currentSnapshot, snapshot) || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            remoteContent.Apply(snapshot.Remote, snapshot.Settings, token);
+            remoteContent.SetLoadError(snapshot.RuntimeState == LauncherRuntimeState.RemoteUnavailable);
+            await dialogs.ShowNoticeDialogIfNeededAsync(snapshot.Remote.BaseConfig, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // 新一轮刷新或停机取消了补充展示读取。
+        }
+        catch (Exception exception)
+        {
+            await diagnostics.WarningAsync(
+                "LauncherCore",
+                $"Supplemental remote state apply failed: {exception.Message}",
+                CancellationToken.None);
+        }
+        finally
+        {
+            // 旧一轮被取消的补充加载不能把新一轮仍在加载的远端卡片提前置为完成。
+            if (!disposed && ReferenceEquals(currentSnapshot, snapshotToComplete))
+            {
+                remoteContent.EndLoading();
             }
         }
     }
@@ -456,9 +519,10 @@ internal sealed class ShellLifecycle : IDisposable
         }
     }
 
-    private async Task ApplySnapshotAsync(
+    private async Task ApplyEssentialSnapshotAsync(
         LauncherStatusSnapshot snapshot,
-        LauncherSettings preloadedSettings)
+        LauncherSettings preloadedSettings,
+        CancellationToken refreshToken)
     {
         ApplySettingsSnapshot(snapshot.Settings);
         if (!string.Equals(snapshot.Settings.Language, preloadedSettings.Language, StringComparison.Ordinal))
@@ -474,7 +538,11 @@ internal sealed class ShellLifecycle : IDisposable
                 settings.Appearance.ApplyTheme(snapshot.Settings.ThemeMode);
             }
 
-            await background.UpdateBackgroundImageAsync(snapshot.Settings, snapshot, refreshCoordinator.LifetimeToken);
+            // 远程壁纸依赖 base/config（补充阶段），关键阶段不提前落入失败回退；自带/自定义背景立即可用。
+            if (!string.Equals(snapshot.Settings.BackgroundSource, BackgroundSources.Remote, StringComparison.Ordinal))
+            {
+                await background.UpdateBackgroundImageAsync(snapshot.Settings, snapshot, refreshToken);
+            }
             // A new edit or a completed save during the background load owns the current appearance.
             if (!settings.IsSettingsDirty && ReferenceEquals(draftAtBackgroundLoad, settings.Editor.Current))
             {
@@ -483,17 +551,17 @@ internal sealed class ShellLifecycle : IDisposable
                     ColorUtils.ParseColorOrDefault(snapshot.Settings.CustomThemeColor));
             }
         }
-        else if (!background.HasAppliedSelection && settings.PendingAppearancePreview.IsCompleted)
+        else if (!background.HasAppliedSelection
+            && settings.PendingAppearancePreview.IsCompleted
+            && !string.Equals(settings.Editor.Current.BackgroundSource, BackgroundSources.Remote, StringComparison.Ordinal))
         {
             // 首次等待远端期间可能已经编辑了非外观字段。只补上缺失的背景，不打断已显示或在途的预览。
-            await background.UpdateBackgroundImageAsync(settings.Editor.GetSnapshot(), snapshot, refreshCoordinator.LifetimeToken);
+            await background.UpdateBackgroundImageAsync(settings.Editor.GetSnapshot(), snapshot, refreshToken);
         }
 
+        refreshToken.ThrowIfCancellationRequested();
         shell.ApplySnapshot(snapshot);
         operations.ApplySnapshot(snapshot);
-        remoteContent.Apply(snapshot.Remote, snapshot.Settings, refreshCoordinator.LifetimeToken);
-        remoteContent.SetLoadError(snapshot.RuntimeState == LauncherRuntimeState.RemoteUnavailable);
-        await dialogs.ShowNoticeDialogIfNeededAsync(snapshot.Remote.BaseConfig, refreshCoordinator.LifetimeToken);
     }
 
     private void ApplySettingsSnapshot(LauncherSettings savedSettings)

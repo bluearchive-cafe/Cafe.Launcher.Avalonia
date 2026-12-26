@@ -14,17 +14,31 @@ public interface ILauncherStatusSnapshotService
     /// 单一快照。网络失败不抛出——快照内以降级状态表达（详见实现）。
     /// </summary>
     Task<LauncherStatusSnapshot> LoadAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 只读取决定游戏状态与可启动性的关键数据（本地设置、本地安装状态、game/config 与 cdn/config），
+    /// 不等待公告、运营横幅与社媒等补充展示端点；这些补充内容由
+    /// <see cref="LoadSupplementalRemoteAsync"/> 随后补齐。
+    /// </summary>
+    Task<LauncherStatusSnapshot> LoadEssentialAsync(CancellationToken cancellationToken = default) =>
+        LoadAsync(cancellationToken);
+
+    /// <summary>
+    /// 并发读取补充展示端点（base/config、运营资源、社媒资源、installation/config），
+    /// 合并进已加载的 <paramref name="snapshot"/>；网络失败只清空对应远端字段。
+    /// </summary>
+    Task LoadSupplementalRemoteAsync(LauncherStatusSnapshot snapshot, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
 }
 
 internal sealed class LauncherStatusSnapshotService : ILauncherStatusSnapshotService
 {
     /// <summary>
-    /// Overall deadline for the six concurrent remote reads that form the startup
-    /// snapshot. Each API call alone retries 3 attempts at a 30s timeout plus backoff
-    /// (worst case ~92s before degrading); this budget caps the whole startup
-    /// fan-out so a degraded network surfaces the launcher's offline state quickly,
-    /// while any attempt that completes within the budget still lands. Local state
-    /// reads are unaffected.
+    /// Overall deadline for the concurrent remote reads of each load phase. Each API
+    /// call alone retries 3 attempts at a 30s timeout plus backoff (worst case ~92s
+    /// before degrading); this budget caps each fan-out so a degraded network surfaces
+    /// quickly. Essential and supplemental budgets run independently so a slow
+    /// operations/announcement endpoint never delays the essential launch decision.
     /// </summary>
     internal static readonly TimeSpan DefaultRemoteStateBudget = TimeSpan.FromSeconds(30);
 
@@ -69,23 +83,67 @@ internal sealed class LauncherStatusSnapshotService : ILauncherStatusSnapshotSer
 
     public async Task<LauncherStatusSnapshot> LoadAsync(CancellationToken cancellationToken = default)
     {
+        var snapshot = await LoadEssentialAsync(cancellationToken).ConfigureAwait(false);
+        await LoadSupplementalRemoteAsync(snapshot, cancellationToken).ConfigureAwait(false);
+        return snapshot;
+    }
+
+    public async Task<LauncherStatusSnapshot> LoadEssentialAsync(CancellationToken cancellationToken = default)
+    {
         var settings = await settingsService.ReadAsync(cancellationToken).ConfigureAwait(false);
-        using var remoteBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        remoteBudget.CancelAfter(remoteStateBudget);
-        await diagnostics.DebugAsync("LauncherCore", "LoadAsync started", CancellationToken.None).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(settings.GamePath))
+        {
+            settings.GamePath = installationPath.GetDefaultGamePath();
+        }
+
+        using var remoteBudget = CreateRemoteBudget(cancellationToken);
+        await diagnostics.DebugAsync("LauncherCore", "LoadEssentialAsync started", CancellationToken.None).ConfigureAwait(false);
         var gameConfigTask = ReadRemoteAsync(
             "game-config",
             () => apiClient.GetGameConfigAsync(remoteBudget.Token),
-            cancellationToken);
-        var baseConfigTask = ReadRemoteAsync(
-            "base-config",
-            () => apiClient.GetBaseConfigAsync(remoteBudget.Token),
             cancellationToken);
         var cdnConfigTask = ReadRemoteAsync(
             "cdn-config",
             () => apiClient.GetCdnConfigAsync(
                 settings.PatchUrlGroup,
                 remoteBudget.Token),
+            cancellationToken);
+        var localGameTask = localInstallationStateStore.ReadAsync(
+            installationPath.NormalizeGamePath(settings.GamePath),
+            cancellationToken);
+
+        await Task.WhenAll(gameConfigTask, cdnConfigTask, localGameTask).ConfigureAwait(false);
+
+        var localGame = await localGameTask.ConfigureAwait(false);
+        var gameConfig = await gameConfigTask.ConfigureAwait(false);
+        var cdnConfig = await cdnConfigTask.ConfigureAwait(false);
+        var runtimeState = RuntimeStatePolicy.Resolve(localGame, gameConfig);
+        await diagnostics.DebugAsync(
+            "LauncherCore",
+            $"Essential API outcomes: gameConfig={gameConfig is not null}, cdnConfig={cdnConfig is not null}; RuntimeState resolved: {runtimeState}",
+            CancellationToken.None).ConfigureAwait(false);
+
+        return new LauncherStatusSnapshot
+        {
+            Settings = settings,
+            LocalGame = localGame,
+            Remote = new LauncherRemoteState
+            {
+                GameConfig = gameConfig,
+                CdnConfig = cdnConfig
+            },
+            RuntimeState = runtimeState,
+            CheckedAt = DateTimeOffset.Now
+        };
+    }
+
+    public async Task LoadSupplementalRemoteAsync(LauncherStatusSnapshot snapshot, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        using var remoteBudget = CreateRemoteBudget(cancellationToken);
+        var baseConfigTask = ReadRemoteAsync(
+            "base-config",
+            () => apiClient.GetBaseConfigAsync(remoteBudget.Token),
             cancellationToken);
         var operationsResourceTask = ReadRemoteAsync(
             "operations-resource",
@@ -99,53 +157,28 @@ internal sealed class LauncherStatusSnapshotService : ILauncherStatusSnapshotSer
             "installation-config",
             () => apiClient.GetInstallationConfigAsync(remoteBudget.Token),
             cancellationToken);
-        if (string.IsNullOrWhiteSpace(settings.GamePath))
-        {
-            settings.GamePath = installationPath.GetDefaultGamePath();
-        }
-
-        var localGameTask = localInstallationStateStore.ReadAsync(
-            installationPath.NormalizeGamePath(settings.GamePath),
-            cancellationToken);
 
         await Task.WhenAll(
-            gameConfigTask,
             baseConfigTask,
-            cdnConfigTask,
             operationsResourceTask,
             socialMediaResourceTask,
-            installationConfigTask,
-            localGameTask).ConfigureAwait(false);
+            installationConfigTask).ConfigureAwait(false);
 
-        var localGame = await localGameTask.ConfigureAwait(false);
-        var gameConfig = await gameConfigTask.ConfigureAwait(false);
-        var baseConfig = await baseConfigTask.ConfigureAwait(false);
-        var cdnConfig = await cdnConfigTask.ConfigureAwait(false);
-        var operationsResource = await operationsResourceTask.ConfigureAwait(false);
-        var socialMediaResource = await socialMediaResourceTask.ConfigureAwait(false);
-        var installationConfig = await installationConfigTask.ConfigureAwait(false);
-        var runtimeState = RuntimeStatePolicy.Resolve(localGame, gameConfig);
+        snapshot.Remote.BaseConfig = await baseConfigTask.ConfigureAwait(false);
+        snapshot.Remote.OperationsResource = await operationsResourceTask.ConfigureAwait(false);
+        snapshot.Remote.SocialMediaResource = await socialMediaResourceTask.ConfigureAwait(false);
+        snapshot.Remote.InstallationConfig = await installationConfigTask.ConfigureAwait(false);
         await diagnostics.DebugAsync(
             "LauncherCore",
-            $"API outcomes: gameConfig={gameConfig is not null}, baseConfig={baseConfig is not null}, cdnConfig={cdnConfig is not null}, operations={operationsResource is not null}, socialMedia={socialMediaResource is not null}, installation={installationConfig is not null}", CancellationToken.None).ConfigureAwait(false);
-        await diagnostics.DebugAsync("LauncherCore", $"RuntimeState resolved: {runtimeState}", CancellationToken.None).ConfigureAwait(false);
+            $"Supplemental API outcomes: baseConfig={snapshot.Remote.BaseConfig is not null}, operations={snapshot.Remote.OperationsResource is not null}, socialMedia={snapshot.Remote.SocialMediaResource is not null}, installation={snapshot.Remote.InstallationConfig is not null}",
+            CancellationToken.None).ConfigureAwait(false);
+    }
 
-        return new LauncherStatusSnapshot
-        {
-            Settings = settings,
-            LocalGame = localGame,
-            Remote = new LauncherRemoteState
-            {
-                GameConfig = gameConfig,
-                BaseConfig = baseConfig,
-                CdnConfig = cdnConfig,
-                OperationsResource = operationsResource,
-                SocialMediaResource = socialMediaResource,
-                InstallationConfig = installationConfig
-            },
-            RuntimeState = runtimeState,
-            CheckedAt = System.DateTimeOffset.Now
-        };
+    private CancellationTokenSource CreateRemoteBudget(CancellationToken cancellationToken)
+    {
+        var remoteBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        remoteBudget.CancelAfter(remoteStateBudget);
+        return remoteBudget;
     }
 
     private async Task<T?> ReadRemoteAsync<T>(
@@ -163,8 +196,8 @@ internal sealed class LauncherStatusSnapshotService : ILauncherStatusSnapshotSer
         }
         catch (Exception exception)
         {
-            // title 是 [LogTitle] 标签，必须是稳定的模块名；具体是哪一次远程读取放进消息，
-            // 与同一模块的其它诊断共享一个标签（PROJECT_CONVENTIONS §5.2）。
+            // title 是 [LogTitle] 标签：这里必须稳定且单一模块，具体的某一项远程读取放进信息里，
+            // 同一模块不要混上多个标题（PROJECT_CONVENTIONS §5.2）。
             await diagnostics.ErrorAsync(
                 "LauncherCore",
                 $"Launcher remote state read failed: {operation}.",

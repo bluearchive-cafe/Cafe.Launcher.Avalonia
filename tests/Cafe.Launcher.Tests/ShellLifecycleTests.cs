@@ -388,6 +388,143 @@ public sealed class ShellLifecycleTests : IDisposable
             operationsBackend, f.Operations, f.WindowChrome, f.LogViewer);
     }
 
+    [Fact]
+    public async Task InitializeAsync_WhileSupplementalLoadIsStalled_CompletesEssentialAndStaysInteractive()
+    {
+        var snapshot = CreateSnapshot();
+        snapshot.RuntimeState = LauncherRuntimeState.Ready;
+        snapshot.Settings.ShowRemoteContentCard = true;
+        var core = new TwoPhaseCoreService(snapshot, blockSupplemental: true);
+        var fixture = CreateLifecycle(core);
+        var supplementalStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        core.SupplementalStarted = supplementalStarted;
+
+        await fixture.Lifecycle.InitializeAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        await supplementalStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.False(fixture.Lifecycle.IsBusy);
+        Assert.False(fixture.Shell.IsBusy);
+        Assert.True(fixture.RemoteContent.IsLoading);
+        Assert.Equal("BlueArchive.exe", fixture.Shell.ExecutableNameText);
+        Assert.False(fixture.Dialogs.IsNoticeDialogVisible);
+
+        // Shutdown cancels and drains the stalled supplemental phase.
+        await fixture.Lifecycle.PrepareForShutdownAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(fixture.RemoteContent.IsLoading);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_WhenPreviousSupplementalIgnoresCancellation_DoesNotApplyStaleRemoteContentOrLoadingState()
+    {
+        var first = CreateSnapshot();
+        first.Remote.BaseConfig = new BaseConfigResponse
+        {
+            NoticePopOpen = true,
+            NoticeContent = "stale first notice"
+        };
+        var second = CreateSnapshot();
+        second.RuntimeState = LauncherRuntimeState.NotInstalled;
+        second.Remote.BaseConfig = new BaseConfigResponse
+        {
+            NoticePopOpen = true,
+            NoticeContent = "fresh second notice"
+        };
+
+        var core = new UncooperativeSupplementalCoreService(first);
+        var fixture = CreateLifecycle(core);
+
+        await fixture.Lifecycle.InitializeAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        await core.FirstSupplementalStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(fixture.RemoteContent.IsLoading);
+
+        // The stale supplemental ignores cancellation and releases after the second refresh already finished.
+        await fixture.Lifecycle.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal("fresh second notice", fixture.Dialogs.NoticeDialogContent);
+        Assert.False(fixture.RemoteContent.IsLoading);
+
+        core.ReleaseFirst.TrySetResult();
+        await core.FirstFinished.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await Task.Delay(100);
+        await fixture.Lifecycle.PrepareForShutdownAsync().WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal("fresh second notice", fixture.Dialogs.NoticeDialogContent);
+        Assert.False(fixture.RemoteContent.IsLoading);
+    }
+
+    private sealed class UncooperativeSupplementalCoreService(LauncherStatusSnapshot first) : ILauncherStatusSnapshotService
+    {
+        private int essentialCalls;
+        private int supplementalCalls;
+        public TaskCompletionSource FirstSupplementalStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ReleaseFirst { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource FirstFinished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<LauncherStatusSnapshot> LoadAsync(CancellationToken cancellationToken = default) =>
+            LoadEssentialAsync(cancellationToken);
+
+        public Task<LauncherStatusSnapshot> LoadEssentialAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(Interlocked.Increment(ref essentialCalls) == 1
+                ? first
+                : new LauncherStatusSnapshot
+                {
+                    Settings = first.Settings,
+                    LocalGame = first.LocalGame,
+                    RuntimeState = first.RuntimeState,
+                    Remote = new LauncherRemoteState()
+                });
+
+        public async Task LoadSupplementalRemoteAsync(LauncherStatusSnapshot target, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref supplementalCalls) == 1)
+            {
+                FirstSupplementalStarted.TrySetResult();
+                await ReleaseFirst.Task;
+                target.Remote.BaseConfig = first.Remote.BaseConfig;
+                FirstFinished.TrySetResult();
+            }
+
+            target.Remote.BaseConfig = new BaseConfigResponse
+            {
+                NoticePopOpen = true,
+                NoticeContent = "fresh second notice"
+            };
+        }
+    }
+
+    private sealed class TwoPhaseCoreService(LauncherStatusSnapshot snapshot, bool blockSupplemental) : ILauncherStatusSnapshotService
+    {
+        public LauncherStatusSnapshot NextSnapshot { get; set; } = snapshot;
+        public bool BlockSupplemental { get; set; } = blockSupplemental;
+        public TaskCompletionSource? SupplementalStarted { get; set; }
+        public int EssentialCount { get; private set; }
+        public int SupplementalCount { get; private set; }
+        private readonly TaskCompletionSource releaseFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int supplementalCalls;
+
+        public void ReleaseFirstSupplemental() => releaseFirst.TrySetResult();
+
+        public Task<LauncherStatusSnapshot> LoadAsync(CancellationToken cancellationToken = default) =>
+            LoadEssentialAsync(cancellationToken);
+
+        public Task<LauncherStatusSnapshot> LoadEssentialAsync(CancellationToken cancellationToken = default)
+        {
+            EssentialCount++;
+            return Task.FromResult(NextSnapshot);
+        }
+
+        public async Task LoadSupplementalRemoteAsync(LauncherStatusSnapshot target, CancellationToken cancellationToken = default)
+        {
+            SupplementalCount++;
+            var call = Interlocked.Increment(ref supplementalCalls);
+            SupplementalStarted?.TrySetResult();
+            if (BlockSupplemental)
+            {
+                await Task.WhenAny(releaseFirst.Task, Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken));
+            }
+        }
+    }
+
     private sealed record ShellFixture(
         ShellLifecycle Lifecycle, ShellViewModel Shell, RemoteContentViewModel RemoteContent, DialogsViewModel Dialogs,
         SettingsViewModel Settings, ResourcePanelViewModel ResourcePanel, StubGameOperationExecutor OperationsBackend,
