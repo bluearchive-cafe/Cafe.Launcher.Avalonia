@@ -57,12 +57,13 @@
       },
       "MarkView.Avalonia": {
         "type": "Direct",
-        "requested": "[12.5.0, )",
-        "resolved": "12.5.0",
-        "contentHash": "jGg506IXaQ81XezuGSvAmyHPiMQSBicNqa+PX+iqH6gYqto2TYP+nydRr2/cB8/+0fDlAl64/Cx1qoGWtTubnQ==",
+        "requested": "[12.5.1, )",
+        "resolved": "12.5.1",
+        "contentHash": "EsVfXfRlAxB6GF1JrHFXQtpdYR81n5qQrrbySyKyqco0BDJCHhZzakbk2z3nMFuFrAmSo7AbMs0izP0SNNwr+Q==",
         "dependencies": {
-          "Avalonia": "12.2.1",
-          "Markdig": "1.6.0"
+          "Avalonia": "12.2.2",
+          "Avalonia.Skia": "12.2.2",
+          "Markdig": "1.8.0"
         }
       },
       "Material.Icons.Avalonia": {
@@ -197,8 +198,8 @@
       },
       "Markdig": {
         "type": "Transitive",
-        "resolved": "1.6.0",
-        "contentHash": "rJEpDfPM8wrfXUgkNejjg2bJN9bciy44uVyRwKUI+92CnSmbaLeJTLPYcCdvgM4RFsKrhs8d2H2hO78yZpMl3g=="
+        "resolved": "1.8.0",
+        "contentHash": "FSbvOVANd1gIM1kPUaMnAQra4kxmvy/OVj3tS7ZpijDH5rk8Hs253y7aMpmQwGy8myOXM/a6VMcACu45hzP/OQ=="
       },
       "Material.Icons": {
         "type": "Transitive",
@@ -279,7 +280,7 @@
           "Avalonia.Controls.ColorPicker": "[12.2.2, )",
           "Cafe.Launcher.Core": "[1.0.0, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "MarkView.Avalonia": "[12.5.0, )",
+          "MarkView.Avalonia": "[12.5.1, )",
           "Material.Icons.Avalonia": "[3.0.2, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.16, )",
           "Shirasagi0012.MaterialColorUtilities": "[0.2.0, )"
