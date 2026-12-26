@@ -1,9 +1,34 @@
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Helpers;
+using Cafe.Launcher.UI.Helpers;
 
 namespace Cafe.Launcher.HeadlessTests;
 
 public sealed partial class MainWindowHeadlessTests
 {
+    [AvaloniaFact]
+    public async Task Golden_PlayTimeChart_WeeklyBreakdown()
+    {
+        var now = new DateTime(2026, 12, 26, 20, 0, 0);
+        using var context = CreateContext(configure: services => services.AddSingleton(
+            new PresentationEnvironment { GetLocalNow = () => now }));
+        PrepareGoldenWindow(context);
+        context.ViewModel.Shell.ApplyLanguage(LauncherLanguages.SimplifiedChinese, hasSnapshot: false);
+        var intervals = new[] { 42, 105, 26, 78, 0, 134, 56 }.Select((minutes, index) =>
+        {
+            var stamp = PlayInterval.Timestamp(now.Date.AddDays(index - 6).AddHours(9));
+            return new PlayInterval(stamp, stamp + minutes * 60);
+        }).Where(item => item.End > item.Start).ToArray();
+        await AtomicJsonFileStore.WriteAsync(context.Directory.DataRoot.ActivityPath,
+            new ActivityData { Intervals = intervals, Seconds = intervals.Sum(item => item.End - item.Start), Sessions = intervals.Length },
+            UiStorageJsonContext.Default.ActivityData);
+        context.Window.Show();
+        await context.ViewModel.OpenPlayTimeCommand.ExecuteAsync(null);
+        context.Flush();
+        Assert.Equal("07:21:00", context.ViewModel.Tools.Chart!.Total);
+        GoldenScreenshot.Compare(context.Window, "play-time-week-zh");
+    }
+
     [AvaloniaFact]
     public void Golden_SettingsAdvancedChinese_MatchesBaseline()
     {

@@ -86,6 +86,9 @@ public sealed class LauncherSettings : SettingsModel
     [JsonPropertyName("allowBlockedNetworkAddresses")]
     public bool AllowBlockedNetworkAddresses { get; set => SetProperty(ref field, value); }
 
+    [JsonPropertyName("recordActivity")]
+    public bool RecordActivity { get; set => SetProperty(ref field, value); } = true;
+
     [JsonPropertyName("enableStartupUpdateCheck")]
     public bool EnableStartupUpdateCheck { get; set => SetProperty(ref field, value); } = true;
 
@@ -205,6 +208,7 @@ public sealed class LauncherSettings : SettingsModel
         DownloadSpeedLimit = other.DownloadSpeedLimit;
         EnableHttp2 = other.EnableHttp2;
         AllowBlockedNetworkAddresses = other.AllowBlockedNetworkAddresses;
+        RecordActivity = other.RecordActivity;
         EnableStartupUpdateCheck = other.EnableStartupUpdateCheck;
         ShowRemoteContentCard = other.ShowRemoteContentCard;
         RememberWindowPositionAndSize = other.RememberWindowPositionAndSize;
@@ -262,6 +266,7 @@ public sealed class LauncherSettings : SettingsModel
         (nameof(DownloadSpeedLimit), settings => settings.DownloadSpeedLimit),
         (nameof(EnableHttp2), settings => settings.EnableHttp2),
         (nameof(AllowBlockedNetworkAddresses), settings => settings.AllowBlockedNetworkAddresses),
+        (nameof(RecordActivity), settings => settings.RecordActivity),
         (nameof(EnableStartupUpdateCheck), settings => settings.EnableStartupUpdateCheck),
         (nameof(ShowRemoteContentCard), settings => settings.ShowRemoteContentCard),
         (nameof(RememberWindowPositionAndSize), settings => settings.RememberWindowPositionAndSize),

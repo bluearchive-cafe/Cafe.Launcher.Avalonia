@@ -9,6 +9,8 @@ internal interface IGameOperationJourneyHost
 {
     /// <summary>Gets whether presentation currently blocks starting another operation.</summary>
     bool IsBusy { get; }
+    /// <summary>Consume the user’s one-time launch choice after presenting the final result.</summary>
+    Task FollowUpTaskAsync() => Task.CompletedTask;
     /// <summary>Gets the latest applied snapshot for refresh outcomes.</summary>
     LauncherStatusSnapshot? CurrentSnapshot { get; }
     /// <summary>Renders a typed fact; eligibility and workflow ordering belong to the journey.</summary>

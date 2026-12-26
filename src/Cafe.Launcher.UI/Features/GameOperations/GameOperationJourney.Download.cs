@@ -78,7 +78,7 @@ internal sealed partial class GameOperationJourney
         {
             host.Present(new GameOperationPresentation.Busy(false));
         }
-        if (completed is not null) ShowOperationResult(completed);
+        if (completed is not null) await ShowOperationResultAsync(completed);
     }
 
     /// <summary>Stops the active workflow, optionally clearing its persisted checkpoint.</summary>

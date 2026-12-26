@@ -7,10 +7,10 @@ public sealed partial class UiStyleContractTests
     [Theory]
     [InlineData("SettingsDownloadNetworkSection",
         "settingsGroupDownload|settingsGroupNetwork",
-        "downloadSource|downloadSpeedLimit|proxy|enableHttp2")]
+        "downloadSource|downloadSpeedLimit|proxy|enableHttp2|networkProbe")]
     [InlineData("SettingsAdvancedSection",
         "settingsGroupDiagnostics|settingsGroupNetworkCompatibility|settingsGroupDataRecovery",
-        "logLevel|logFiles|allowBlockedNetworkAddresses|settingsDataDirectory|resetSettingsConfirm")]
+        "logLevel|logFiles|allowBlockedNetworkAddresses|settingsDataDirectory|preferencesTitle|resetSettingsConfirm")]
     public void SettingsGroups_KeepCommonTasksBeforeConnectionAndRecovery(string section, string groupKeys, string rowKeys)
     {
         var document = LoadPresentationXaml($"Views/{section}.axaml");
@@ -330,6 +330,7 @@ public sealed partial class UiStyleContractTests
     }
 
     [Theory]
+    [InlineData("Views/SettingsGameSection.axaml", 3, 1, "PlayTimeRange")]
     [InlineData("Views/SettingsAppearanceSection.axaml", 11, 4, "SettingsThemeMode|SettingsBackgroundSource|SettingsBackgroundFit|SettingsNeutralColorStrategy")]
     [InlineData("Views/SettingsGeneralSection.axaml", 6, 3, "SettingsCloseBehavior|SettingsStatusDetailMode|SettingsUpdateChannel")]
     [InlineData("Views/SettingsDownloadNetworkSection.axaml", 2, 1, "SettingsDownloadSource")]
@@ -369,6 +370,10 @@ public sealed partial class UiStyleContractTests
         {
             Assert.Contains(document.Descendants(), e =>
                 e.Name.LocalName == "SettingSelect" && e.Attribute("ItemsSource")?.Value == "{Binding Settings.Options.AfterLaunchBehavior}");
+        }
+        else if (sectionPath == "Views/SettingsGameSection.axaml")
+        {
+            Assert.All(segments, segment => Assert.Contains("Tools.PlayRange", segment.Attribute("IsChecked")!.Value));
         }
         else
         {

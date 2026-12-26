@@ -82,11 +82,40 @@ internal sealed partial class GameOperationJourney : IDisposable
     /// <summary>释放后取消生命周期令牌与在途的窗口状态看护；在飞操作的租约仍会正常释放。</summary>
     public void Dispose()
     {
+        sessionMonitor.StateChanged -= OnSessionMonitorStateChanged;
         if (!windowStateCancellation.IsCancellationRequested)
         {
             windowStateCancellation.Cancel();
         }
         lifetime.Dispose();
+    }
+
+    /// <summary>
+    /// Cancels the active window-state watcher once the monitored game session is over; a
+    /// windowed watch otherwise stays alive for the whole session (including title-screen
+    /// transitions). Launching again replaces and cancels the old watcher separately.
+    /// </summary>
+    private void OnSessionMonitorStateChanged()
+    {
+        if (sessionMonitor.State is not (GameSessionState.Exited or GameSessionState.StartFailed))
+        {
+            return;
+        }
+
+        CancellationTokenSource? activeRun;
+        lock (windowStateSync)
+        {
+            activeRun = activeWindowStateRun;
+        }
+
+        try
+        {
+            activeRun?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The watcher finished and disposed its source just before this notification.
+        }
     }
 
     private IDisposable? TryBeginOperation() => lifetime.TryBegin();
@@ -123,6 +152,9 @@ internal sealed partial class GameOperationJourney : IDisposable
         this.errorHandling = errorHandling;
         this.host = host;
         this.gameWindowStateService = gameWindowStateService;
+        // A windowed watch lives as long as the game session; when the session ends (game
+        // exited or the host died before the family appeared) that watch is released.
+        sessionMonitor.StateChanged += OnSessionMonitorStateChanged;
     }
 
     /// <summary>Gets whether a download or repair workflow is currently running.</summary>
@@ -172,9 +204,11 @@ internal sealed partial class GameOperationJourney : IDisposable
         return true;
     }
 
-    private void ShowOperationResult(GameOperationResult result)
+    private async Task ShowOperationResultAsync(GameOperationResult result)
     {
-        if (!IsShuttingDown) host.Present(new GameOperationPresentation.Completed(result));
+        if (IsShuttingDown) return;
+        host.Present(new GameOperationPresentation.Completed(result));
+        await host.FollowUpTaskAsync();
     }
 
     private async Task<bool> RefreshAfterTaskAsync()

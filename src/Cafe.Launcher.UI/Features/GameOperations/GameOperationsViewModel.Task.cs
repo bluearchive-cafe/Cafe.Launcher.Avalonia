@@ -16,6 +16,9 @@ namespace Cafe.Launcher.UI.Features.GameOperations;
 
 internal partial class GameOperationsViewModel : IModalContentViewModel
 {
+    [ObservableProperty] private bool launchWhenFinished;
+    internal event Action<bool, GameOperationResult>? TaskFinished;
+
     private GameOperationResult? taskResult;
     private GameOperationKind taskKind;
     private string taskPath = "";
@@ -295,6 +298,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         suppressTaskPresentationNotifications = true;
         try
         {
+            LaunchWhenFinished = false;
             taskVersion++;
             taskResult = null;
             taskKind = kind;
@@ -326,6 +330,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         suppressTaskPresentationNotifications = true;
         try
         {
+            if (IsTaskStopping) LaunchWhenFinished = false;
             taskResult = result;
             IsTaskExecuting = false;
             IsTaskStopping = false;
@@ -340,9 +345,20 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
                 RefreshTaskPresentation();
             }
         }
+        TaskFinished?.Invoke(taskKind == GameOperationKind.Repair, result);
         if (isTaskWindowPresenting && isTaskSurfaceUnobscured) return;
         if (!isTaskWindowPresenting) { pendingTaskNotification = true; return; }
         ShowTaskResultNotification();
+    }
+
+    async Task IGameOperationJourneyHost.FollowUpTaskAsync()
+    {
+        var requested = LaunchWhenFinished;
+        LaunchWhenFinished = false;
+        if (requested && !disposed && !journey.IsShuttingDown && CanLaunchTaskResult
+            && !string.IsNullOrWhiteSpace(taskPath)
+            && GamePathValidator.PathComparer.Equals(taskPath, currentSnapshot?.LocalGame.GamePath))
+            await LaunchTaskResultAsync();
     }
 
     private void ShowTaskResultNotification()

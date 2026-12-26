@@ -9,6 +9,40 @@ namespace Cafe.Launcher.HeadlessTests;
 
 public sealed partial class MainWindowHeadlessTests
 {
+    [AvaloniaFact]
+    public async Task PlayTimeButton_OpensGameRecordsAndHonorsSavedOptOut()
+    {
+        using var context = CreateContext();
+        context.SetSize(1024, 640);
+        var vm = context.ViewModel;
+        vm.Settings.Editor.ApplySnapshot(new LauncherSettings());
+        context.Window.Show();
+        context.Flush();
+        var button = context.Window.FindControl<Button>("PlayTimeButton")!;
+        Assert.True(button.IsEffectivelyVisible);
+        AssertControlInsideWindow(button, context.Window);
+        Assert.Same(vm.OpenPlayTimeCommand, button.Command);
+        await vm.OpenPlayTimeCommand.ExecuteAsync(null);
+        context.Flush();
+        Assert.True(vm.WindowChrome.IsSettingsVisible);
+        Assert.Equal(SettingsCategoryCodes.Game, vm.Settings.SelectedCategory);
+        Assert.True(vm.Tools.ActivityVisible);
+        Assert.NotEmpty(vm.Tools.ActivitySummary);
+        var section = context.Single<SettingsGameSection>();
+        var bars = section.FindControl<ItemsControl>("PlayChartBars")!;
+        Assert.Equal(7, bars.ItemCount);
+        section.FindControl<RadioButton>("PlayRangeDay")!.IsChecked = true;
+        context.Flush();
+        Assert.Equal(24, bars.ItemCount);
+        section.FindControl<RadioButton>("PlayRangeMonth")!.IsChecked = true;
+        context.Flush();
+        Assert.Equal(30, bars.ItemCount);
+        vm.WindowChrome.ToggleSettingsCommand.Execute(null);
+        vm.Settings.Editor.ApplySnapshot(new LauncherSettings { RecordActivity = false });
+        context.Flush();
+        Assert.False(button.IsVisible);
+    }
+
     [AvaloniaTheory]
     [InlineData(LauncherLanguages.English)]
     [InlineData(LauncherLanguages.SimplifiedChinese)]
@@ -699,7 +733,12 @@ public sealed partial class MainWindowHeadlessTests
 
         var rows = context.Single<SettingsAdvancedSection>().GetVisualDescendants().OfType<SettingRow>()
             .Where(r => r.IsEffectivelyVisible).ToArray();
-        Assert.Equal(5, rows.Length);
+        Assert.Equal(6, rows.Length);
+        var preferences = Assert.Single(rows, r => r.Title == context.ViewModel.Shell.I18n["preferencesTitle"]);
+        var actions = preferences.GetVisualDescendants().OfType<Button>().ToArray();
+        Assert.Equal(2, actions.Length);
+        Assert.Same(context.ViewModel.Tools.ImportPreferencesCommand, actions[0].Command);
+        Assert.Same(context.ViewModel.Tools.ExportPreferencesCommand, actions[1].Command);
 
         var levelRow = Assert.Single(rows, r => r.GetVisualDescendants().OfType<ComboBox>().Any() && r.Title == context.ViewModel.Shell.I18n["logLevel"]);
         var levelControl = levelRow.GetVisualDescendants().OfType<ComboBox>().Single();

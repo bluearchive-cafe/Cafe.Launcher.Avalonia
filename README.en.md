@@ -44,6 +44,8 @@ A community-built desktop launcher for Blue Archive JP, built with .NET 10 and A
 2. Complete the setup wizard for language, legal agreements, game path, download source, and proxy. Select an existing `BlueArchive_JP` directory to adopt it, or pick a base directory and confirm the final `YostarGames/BlueArchive_JP` path for a fresh install.
 3. Select **Start Game** once ready (switches to **Terminate Game** while starting or running). Update checks, repair, opening the game directory, and uninstall live in the adjacent menu.
 
+During installation, updates or repairs, select **Launch game on success** for that task. Click the play time button next to **Start Game** to see total play time and the last 10 task results. Choose 24 hours, 7 days or 30 days and expand **Time breakdown** to see hourly or daily durations. Older records without timestamps count toward the lifetime total only. Manage recording under **Settings → Game**. Run connection checks under **Download & Network**. In **Advanced**, select a folder to import or export `Cafe.preferences.json`. With a wallpaper folder selected, right-click the title bar to switch wallpapers.
+
 Full guides: [Installation and first run](https://docs.bluearchive.cafe/en/cafe-launcher/installation) | [Game operations](https://docs.bluearchive.cafe/en/cafe-launcher/operations) | [Settings reference](https://docs.bluearchive.cafe/en/cafe-launcher/settings) | [Resource Panel](https://docs.bluearchive.cafe/en/cafe-launcher/resource-panel) | [Uninstall and data](https://docs.bluearchive.cafe/en/cafe-launcher/uninstall)
 
 ### Windows security warnings

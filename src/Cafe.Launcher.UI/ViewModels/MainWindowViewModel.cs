@@ -14,6 +14,34 @@ namespace Cafe.Launcher.UI.ViewModels;
 
 internal partial class MainWindowViewModel : ObservableObject, IDisposable
 {
+    public LauncherToolsViewModel Tools { get; }
+
+    public void RefreshPlayTimeIfVisible()
+    {
+        if (Operations.IsGameSessionActive && Tools.ShowPlayTime
+            || WindowChrome.IsSettingsVisible && Settings.IsGameCategorySelected && Tools.ActivityVisible)
+            Tools.RefreshPlayTime();
+    }
+
+    [RelayCommand]
+    private async Task OpenPlayTimeAsync()
+    {
+        if (disposed || Settings.IsSaving || !Settings.Editor.HasSnapshot || ModalHost.Top is not null) return;
+        if (!WindowChrome.IsSettingsVisible) WindowChrome.ToggleSettingsCommand.Execute(null);
+        if (!WindowChrome.IsSettingsVisible) return;
+        Settings.SelectedCategory = Models.SettingsCategoryCodes.Game;
+        Tools.CancelClearCommand.Execute(null);
+        await Tools.ShowActivityCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private async Task NextWallpaperAsync()
+    {
+        var draft = Settings.Editor.GetSnapshot();
+        if (draft.BackgroundSource == BackgroundSources.Custom && System.IO.Directory.Exists(draft.CustomBackgroundPath))
+            await Background.UpdateBackgroundImageAsync(draft, null, CancellationToken.None, cycle: true);
+    }
+
     private readonly ShellLifecycle runtime;
     private bool disposed;
 
@@ -44,8 +72,9 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public MainWindowViewModel(
         ShellPresentationFamily family,
-        ShellLifecycle runtime)
+        ShellLifecycle runtime, LauncherToolsViewModel tools)
     {
+        Tools = tools;
         this.runtime = runtime;
         Shell = family.Shell;
         Background = family.Background;
@@ -75,7 +104,11 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
     public void ApplyFirstLaunchMotionPreference() =>
         runtime.ApplyFirstLaunchMotionPreference();
 
-    public Task PrepareForShutdownAsync() => runtime.PrepareForShutdownAsync();
+    public async Task PrepareForShutdownAsync()
+    {
+        await runtime.PrepareForShutdownAsync();
+        await Tools.FlushAsync();
+    }
 
     public void RefreshSystemMotionPreference() => runtime.RefreshSystemMotionPreference();
 

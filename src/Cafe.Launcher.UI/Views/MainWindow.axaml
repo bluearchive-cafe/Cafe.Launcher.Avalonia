@@ -51,6 +51,10 @@
                         <MenuItem Header="{Binding Shell.I18n[showLauncher]}"
                                   AutomationProperties.Name="{Binding Shell.I18n[showLauncher]}"
                                   Command="{Binding WindowChrome.ExecuteRestoreWindowCommand}"/>
+                        <MenuItem Header="{Binding Shell.I18n[nextWallpaper]}"
+                                  IsVisible="{Binding Background.CanCycleWallpaper}"
+                                  AutomationProperties.Name="{Binding Shell.I18n[nextWallpaper]}"
+                                  Command="{Binding NextWallpaperCommand}"/>
                         <MenuItem Header="{Binding Shell.I18n[settings]}"
                                   AutomationProperties.Name="{Binding Shell.I18n[settings]}"
                                   Command="{Binding WindowChrome.ToggleSettingsCommand}"/>
@@ -355,6 +359,16 @@
                               VerticalAlignment="Bottom"
                               ColumnSpacing="{StaticResource Launcher.Spacing.Xl}"
                               RowSpacing="{StaticResource Launcher.Spacing.None}">
+                            <Button x:Name="PlayTimeButton" Classes="flat-action" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center" IsVisible="{Binding Tools.ShowPlayTime}"
+                                    Command="{Binding OpenPlayTimeCommand}" ToolTip.Tip="{Binding Shell.I18n[activityTitle]}"
+                                    AutomationProperties.Name="{Binding Tools.PlayTimeText}">
+                                <StackPanel Classes="button-content">
+                                    <materialIcons:MaterialIcon Kind="ClockOutline" Width="{StaticResource Launcher.Icon.Sm}"
+                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
+                                    <TextBlock Text="{Binding Tools.PlayTimeText}"/>
+                                </StackPanel>
+                            </Button>
                             <controls:GameOperationsSplitButton Grid.Column="1" VerticalAlignment="Center"/>
                             <Canvas Grid.Column="1" VerticalAlignment="Top" Height="{StaticResource Launcher.Spacing.None}"
                                     IsVisible="{Binding Operations.IsTaskCardVisible}">

@@ -110,7 +110,7 @@ internal sealed partial class GameOperationJourney
             if (installed is not null && GamePathValidator.PathComparer.Equals(installed.LocalGame.GamePath, snapshot.LocalGame.GamePath))
                 await CreateDesktopShortcutCoreAsync(installed);
         }
-        ShowOperationResult(result);
+        await ShowOperationResultAsync(result);
     }
 
     /// <summary>
@@ -174,7 +174,7 @@ internal sealed partial class GameOperationJourney
                 ApplySnapshotSafe(snapshot);
             }
         }
-        if (result is not null) ShowOperationResult(result);
+        if (result is not null) await ShowOperationResultAsync(result);
     }
 
     /// <summary>
