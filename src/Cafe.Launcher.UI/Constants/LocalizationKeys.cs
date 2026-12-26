@@ -376,6 +376,8 @@ public enum LocalizationKeys
     PlayRangeTotal,
     PlayRangeWeek,
     PlaySummary,
+    PlayTimeToday,
+    PlayTimeTodayTooltip,
     PlayTimeTotal,
     PreferencesDescription,
     PreferencesExported,

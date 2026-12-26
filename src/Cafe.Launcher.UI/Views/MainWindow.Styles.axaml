@@ -773,6 +773,44 @@
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Height.Setting}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
+    <!-- 时钟入口卷轴式展开：按钮自身从图标宽度向右展开，文字随之裁切露出，不另起悬浮涂层。 -->
+    <Style Selector="Button.play-time-button">
+        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="Button.play-time-button.play-time-expanded">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.PlayTime.Expanded.Width}"/>
+    </Style>
+    <Style Selector="TextBlock.play-time-hover-text">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <!-- 167ms 快速档：宽度以点到点曲线卷开/收起（Transitions 只在值变化时运行，不会在启动时重播），仅文字淡入，图标始终不透明；降动效时瞬时定格。 -->
+    <Style Selector="Button.play-time-button.motion-enabled">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Width"
+                                  Duration="{x:Static helpers:MotionTokens.FastDuration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.PointToPoint}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.play-time-button.motion-enabled.play-time-expanded TextBlock.play-time-hover-text">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="0"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="1"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
     <Style Selector="StackPanel.confirm-actions">
         <Setter Property="Orientation" Value="Horizontal"/>
         <Setter Property="HorizontalAlignment" Value="Right"/>

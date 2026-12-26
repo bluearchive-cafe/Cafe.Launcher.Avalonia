@@ -25,6 +25,7 @@ public sealed partial class MainWindowHeadlessTests
         context.Window.Show();
         await context.ViewModel.OpenPlayTimeCommand.ExecuteAsync(null);
         context.Flush();
+        Assert.True(context.ViewModel.Tools.IsReportPanelVisible);
         Assert.Equal("07:21:00", context.ViewModel.Tools.Chart!.Total);
         GoldenScreenshot.Compare(context.Window, "play-time-week-zh");
     }

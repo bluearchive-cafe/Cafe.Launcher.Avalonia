@@ -21,7 +21,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Cafe.Launcher.UI.ViewModels;
 
 /// <summary>Local activity, connectivity checks and portable settings for the settings pages.</summary>
-internal sealed partial class LauncherToolsViewModel : ObservableObject, IDisposable
+internal sealed partial class LauncherToolsViewModel : ObservableObject, IDisposable, IModalContentViewModel, ILanguageAwarePresentation
 {
     private readonly GameOperationsViewModel operations;
     private readonly IGameSessionMonitor monitor;
@@ -48,6 +48,29 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
 
     partial void OnPlayRangeChanged(string value) => RefreshPlayTime();
     [ObservableProperty] private bool showPlayTime;
+    [ObservableProperty] private bool playTimeHoverExpanded;
+    [ObservableProperty] private bool isReportPanelVisible;
+
+    /// <summary>今日游玩时长，主界面时钟入口悬停时显示。</summary>
+    public string TodayPlayTimeText
+    {
+        get
+        {
+            var now = environment.GetLocalNow();
+            var start = PlayInterval.Timestamp(now.Date);
+            var end = PlayInterval.Timestamp(now);
+            ActivityData? data;
+            DateTime? liveStart;
+            lock (gate)
+            {
+                data = savedActivity;
+                liveStart = started;
+            }
+            var seconds = data?.Intervals.Sum(item => item.Overlap(start, end)) ?? 0;
+            if (liveStart is { } time) seconds += new PlayInterval(PlayInterval.Timestamp(time), end).Overlap(start, end);
+            return text.F(LocalizationKeys.PlayTimeToday, seconds / 3600, seconds / 60 % 60);
+        }
+    }
 
     public string PlayTimeText
     {
@@ -65,6 +88,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     public void RefreshPlayTime()
     {
         OnPropertyChanged(nameof(PlayTimeText));
+        OnPropertyChanged(nameof(TodayPlayTimeText));
         if (!ActivityVisible) return;
         ActivityData? data;
         DateTime? start;
@@ -89,7 +113,18 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         ActivitySummary = LifetimeSummary + (TaskHistory.Length == 0 ? "" : Environment.NewLine + TaskHistory);
     }
 
-    private void LanguageChanged(object? sender, EventArgs args) => RefreshPlayTime();
+    private void LanguageChanged(object? sender, EventArgs args) => RefreshLocalizedText();
+
+    /// <inheritdoc cref="ILanguageAwarePresentation.RefreshLocalizedText"/>
+    public void RefreshLocalizedText()
+    {
+        RefreshPlayTime();
+        ToolTipText = text.T(LocalizationKeys.PlayTimeTodayTooltip);
+        OnPropertyChanged(nameof(ToolTipText));
+    }
+
+    /// <summary>主界面时钟图标的本地化工具提示。</summary>
+    public string ToolTipText { get; private set; } = "";
 
     [ObservableProperty] private bool confirmingClear;
     [ObservableProperty] private bool activityVisible;
@@ -114,6 +149,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         this.product = product;
         this.game = game;
         userAgent = build.UserAgent;
+        ToolTipText = text.T(LocalizationKeys.PlayTimeTodayTooltip);
         recording = editor.GetSavedSnapshot().RecordActivity;
         text.LanguageChanged += LanguageChanged;
         editor.PropertyChanged += SettingsChanged;
@@ -249,6 +285,23 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         }
         if (await reset is null) ActivitySummary = text.T(LocalizationKeys.ToolsFailed);
         else await ShowActivityAsync();
+    }
+
+    [RelayCommand]
+    private async Task OpenReportPanelAsync()
+    {
+        if (disposed) return;
+        PlayTimeHoverExpanded = false;
+        IsReportPanelVisible = true;
+        await ShowActivityAsync();
+    }
+
+    [RelayCommand]
+    private void CloseReportPanel()
+    {
+        if (disposed) return;
+        IsReportPanelVisible = false;
+        ConfirmingClear = false;
     }
 
     [RelayCommand]

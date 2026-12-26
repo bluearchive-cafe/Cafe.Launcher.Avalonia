@@ -359,14 +359,27 @@
                               VerticalAlignment="Bottom"
                               ColumnSpacing="{StaticResource Launcher.Spacing.Xl}"
                               RowSpacing="{StaticResource Launcher.Spacing.None}">
-                            <Button x:Name="PlayTimeButton" Classes="flat-action" HorizontalAlignment="Right"
-                                    VerticalAlignment="Center" IsVisible="{Binding Tools.ShowPlayTime}"
-                                    Command="{Binding OpenPlayTimeCommand}" ToolTip.Tip="{Binding Shell.I18n[activityTitle]}"
-                                    AutomationProperties.Name="{Binding Tools.PlayTimeText}">
-                                <StackPanel Classes="button-content">
-                                    <materialIcons:MaterialIcon Kind="ClockOutline" Width="{StaticResource Launcher.Icon.Sm}"
-                                                                Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Tools.PlayTimeText}"/>
+                            <Button x:Name="PlayTimeButton" Classes="flat-action play-time-button"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    IsVisible="{Binding Tools.ShowPlayTime}"
+                                    Command="{Binding OpenPlayTimeCommand}" ToolTip.Tip="{Binding Tools.ToolTipText}"
+                                    AutomationProperties.Name="{Binding Tools.ToolTipText}"
+                                    Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                    Classes.play-time-expanded="{Binding Tools.PlayTimeHoverExpanded}"
+                                    PointerEntered="OnPlayTimeButtonPointerEnter"
+                                    PointerExited="OnPlayTimeButtonPointerLeave">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
+                                            VerticalAlignment="Center" ClipToBounds="True"
+                                            HorizontalAlignment="Left">
+                                    <!-- 36 DIP 按钮扣除 2 DIP 焦点预留边框后内容区为 32 DIP；图标槽同宽，收起态图标居中且展开时不位移。 -->
+                                    <Panel Width="32" Height="32" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="ClockOutline" Width="{StaticResource Launcher.Icon.Sm}"
+                                                                    Height="{StaticResource Launcher.Icon.Sm}"
+                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Panel>
+                                    <TextBlock x:Name="PlayTimeHoverText" Classes="caption play-time-hover-text"
+                                               Text="{Binding Tools.TodayPlayTimeText}" TextWrapping="NoWrap"
+                                               VerticalAlignment="Center" IsVisible="{Binding Tools.PlayTimeHoverExpanded}"/>
                                 </StackPanel>
                             </Button>
                             <controls:GameOperationsSplitButton Grid.Column="1" VerticalAlignment="Center"/>
@@ -397,6 +410,7 @@
         <!-- 覆盖层层级在真正的兄弟节点上声明：样式里的 ZIndex 只排序各 UserControl
              内部的根 Grid，无法决定顶层覆盖层之间的绘制顺序。 -->
         <views:MainWindowSettingsOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexSettings}"/>
+        <views:MainWindowPlayTimeReportOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
         <views:MainWindowLogViewerOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
         <views:MainWindowLogExportOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
         <views:MainWindowDialogsOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>

@@ -1,0 +1,150 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:Cafe.Launcher.UI.Models"
+             xmlns:converters="using:Cafe.Launcher.UI.Converters"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             x:Class="Cafe.Launcher.UI.Views.MainWindowPlayTimeReportOverlay"
+             x:Name="PlayTimeReportRoot"
+             x:DataType="vm:MainWindowViewModel">
+    <!-- 独立游戏报告面板：模态交互门与动效覆盖层由本层承载，设置页不再承载报告主体。 -->
+    <Grid Classes="dialog-overlay motion-overlay"
+          IsEnabled="{Binding ModalHost.IsPlayTimeReportInteractive}"
+          Classes.motion-enabled="{Binding IsMotionEnabled}"
+          controls:MotionVisibility.IsOpen="{Binding Tools.IsReportPanelVisible}"
+          controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
+        <controls:DialogSurface
+            Form="Panel"
+            Classes="motion-surface settings-surface"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
+            MaxWidth="{StaticResource Launcher.Layout.Settings.MaxWidth}"
+            MaxHeight="{StaticResource Launcher.Layout.Settings.MaxHeight}"
+            Title="{Binding Shell.I18n[activityTitle]}"
+            CloseCommand="{Binding Tools.CloseReportPanelCommand}"
+            CloseAutomationName="{Binding Shell.I18n[close]}"
+            CloseToolTip="{Binding Shell.I18n[close]}">
+            <controls:DialogSurface.Content>
+                <StackPanel Classes="settings-group" IsVisible="{Binding Tools.IsReportPanelVisible}" Spacing="{StaticResource Launcher.Spacing.Sm}">
+            <TextBlock Text="{Binding Shell.I18n[activityTitle]}" Classes="group-title" AutomationProperties.Name="{Binding Shell.I18n[activityTitle]}"/>
+            <TextBlock Text="{Binding Tools.LifetimeSummary}" Classes="caption" TextWrapping="Wrap"/>
+            <Border Classes="segmented" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeDay"
+                                 IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Day}, Mode=TwoWay}"
+                                 Content="{Binding Shell.I18n[playRangeDay]}"
+                                 AutomationProperties.Name="{Binding Shell.I18n[playRangeDay]}"/>
+                    <Border Classes="segmented-divider"/>
+                    <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeWeek"
+                                 IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Week}, Mode=TwoWay}"
+                                 Content="{Binding Shell.I18n[playRangeWeek]}"
+                                 AutomationProperties.Name="{Binding Shell.I18n[playRangeWeek]}"/>
+                    <Border Classes="segmented-divider"/>
+                    <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeMonth"
+                                 IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Month}, Mode=TwoWay}"
+                                 Content="{Binding Shell.I18n[playRangeMonth]}"
+                                 AutomationProperties.Name="{Binding Shell.I18n[playRangeMonth]}"/>
+                </StackPanel>
+            </Border>
+            <StackPanel IsVisible="{Binding Tools.Chart, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Spacing="{StaticResource Launcher.Spacing.Sm}">
+                <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Section}" LineSpacing="{StaticResource Launcher.Spacing.Xs}">
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding Shell.I18n[playRangeTotal]}"/>
+                        <TextBlock Text="{Binding Tools.Chart.Total}" AutomationProperties.LiveSetting="Polite"
+                                   Classes="group-title play-total"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding Tools.RangeAverageLabel}"/>
+                        <TextBlock Classes="group-title" Text="{Binding Tools.Chart.Average}"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding Shell.I18n[playPeak]}"/>
+                        <TextBlock Classes="group-title" Text="{Binding Tools.Chart.Peak}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </WrapPanel>
+                <ItemsControl ItemsSource="{Binding Tools.Chart.Bars}" IsVisible="{Binding Tools.Chart.IsWeek}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:PlayTimeBar">
+                            <TextBlock Text="{Binding ShortDuration}" ToolTip.Tip="{Binding Detail}" Classes="caption"
+                                       HorizontalAlignment="Center"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid Height="{StaticResource Launcher.Component.PlayTime.Chart.Height}">
+                    <ItemsControl x:Name="PlayChartBars" ItemsSource="{Binding Tools.Chart.Bars}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:PlayTimeBar">
+                                <Border CornerRadius="{StaticResource Launcher.Radius.Xs}"
+                                        Margin="{StaticResource Launcher.Component.PlayTime.Bar.Margin}"
+                                        Background="{DynamicResource Launcher.Color.Primary.Soft}"
+                                        ToolTip.Tip="{Binding Detail}" AutomationProperties.Name="{Binding Detail}">
+                                    <Border Background="{DynamicResource Launcher.Color.Primary}"
+                                            RenderTransformOrigin="50%,100%" CornerRadius="{StaticResource Launcher.Radius.Xs}">
+                                        <Border.RenderTransform>
+                                            <ScaleTransform ScaleY="{Binding Fraction}"/>
+                                        </Border.RenderTransform>
+                                    </Border>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="caption" Text="{Binding Shell.I18n[playEmpty]}" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Tools.Chart.Empty}"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Tools.Chart.Bars}" IsVisible="{Binding Tools.Chart.IsWeek}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:PlayTimeBar">
+                            <TextBlock Classes="caption" Text="{Binding Label}" HorizontalAlignment="Center"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !Tools.Chart.IsWeek}">
+                    <TextBlock Classes="caption" Text="{Binding Tools.Chart.StartLabel}"/>
+                    <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Tools.Chart.EndLabel}"/>
+                </Grid>
+                <Expander Header="{Binding Shell.I18n[playDetails]}" HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Shell.I18n[playDetails]}">
+                    <ItemsControl ItemsSource="{Binding Tools.Chart.Bars}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:PlayTimeBar">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}"
+                                      MinHeight="{StaticResource Launcher.Control.Height.Setting}">
+                                    <TextBlock Classes="caption" Text="{Binding Label}" VerticalAlignment="Center"/>
+                                    <ProgressBar Grid.Column="1" Value="{Binding Fraction}" Maximum="1"
+                                                 Height="{StaticResource Launcher.Component.Progress.Bar.Height}"
+                                                 VerticalAlignment="Center" AutomationProperties.Name="{Binding Detail}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Duration}" VerticalAlignment="Center"
+                                               Classes="play-duration"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+            </StackPanel>
+            <TextBlock Text="{Binding Tools.TaskHistory}" TextWrapping="Wrap"
+                       IsVisible="{Binding Tools.TaskHistory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <Button Classes="flat-action" HorizontalAlignment="Left" IsVisible="{Binding !Tools.ConfirmingClear}"
+                    Content="{Binding Shell.I18n[clearActivity]}" AutomationProperties.Name="{Binding Shell.I18n[clearActivity]}"
+                    Command="{Binding Tools.RequestClearCommand}"/>
+            <WrapPanel IsVisible="{Binding Tools.ConfirmingClear}" ItemSpacing="{StaticResource Launcher.Spacing.Sm}">
+                <Button Classes="flat-action" Content="{Binding Shell.I18n[cancel]}" AutomationProperties.Name="{Binding Shell.I18n[cancel]}"
+                        Command="{Binding Tools.CancelClearCommand}"/>
+                <Button Classes="flat-action danger-action" Content="{Binding Shell.I18n[confirmClearActivity]}"
+                        AutomationProperties.Name="{Binding Shell.I18n[confirmClearActivity]}" Command="{Binding Tools.ClearActivityCommand}"/>
+            </WrapPanel>
+        </StackPanel>
+            </controls:DialogSurface.Content>
+        </controls:DialogSurface>
+    </Grid>
+</UserControl>

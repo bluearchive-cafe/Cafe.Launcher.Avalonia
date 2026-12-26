@@ -384,6 +384,8 @@ internal static class LauncherResourceCatalog
         "playRangeTotal",
         "playRangeWeek",
         "playSummary",
+        "playTimeToday",
+        "playTimeTodayTooltip",
         "playTimeTotal",
         "preferencesDescription",
         "preferencesExported",

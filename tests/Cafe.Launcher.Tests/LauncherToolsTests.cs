@@ -95,6 +95,32 @@ public sealed class LauncherToolsTests
     }
 
     [Fact]
+    public async Task PlayTimeTodayText_CountsOnlyLocalDayAndLiveSession()
+    {
+        using var dir = TestDirectory.Create();
+        var now = new DateTime(2026, 12, 26, 1, 30, 0);
+        var midnight = PlayInterval.Timestamp(now.Date);
+        var type = UiStorageJsonContext.Default.ActivityData;
+        await AtomicJsonFileStore.WriteAsync(dir.DataRoot.ActivityPath, new ActivityData
+        {
+            Seconds = 7200,
+            Intervals = [new(midnight - 3600, midnight - 1800), new(midnight + 600, midnight + 1800)]
+        }, type);
+        using var graph = LauncherTestGraph.Create(dir.DataRoot, new() { GetLocalNow = () => now });
+        var tools = graph.MainWindow.Tools;
+        await tools.ShowActivityCommand.ExecuteAsync(null);
+        var localizer = graph.Get<LocalizationService>();
+        tools.RefreshPlayTime();
+        Assert.Equal(localizer.F(LocalizationKeys.PlayTimeToday, 0L, 20L), tools.TodayPlayTimeText);
+        var monitor = Assert.IsType<FakeGameSessionMonitor>(graph.Get<IGameSessionMonitor>());
+        monitor.Transition(GameSessionState.Running);
+        now = now.AddMinutes(10);
+        tools.RefreshPlayTime();
+        Assert.Equal(localizer.F(LocalizationKeys.PlayTimeToday, 0L, 30L), tools.TodayPlayTimeText);
+        await tools.FlushAsync();
+    }
+
+    [Fact]
     public async Task Activity_CountsRunningOnlyAndPersistsTaskResults()
     {
         using var dir = TestDirectory.Create();

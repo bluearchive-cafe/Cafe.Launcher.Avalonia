@@ -19,19 +19,16 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
     public void RefreshPlayTimeIfVisible()
     {
         if (Operations.IsGameSessionActive && Tools.ShowPlayTime
-            || WindowChrome.IsSettingsVisible && Settings.IsGameCategorySelected && Tools.ActivityVisible)
+            || Tools.IsReportPanelVisible)
             Tools.RefreshPlayTime();
     }
 
     [RelayCommand]
-    private async Task OpenPlayTimeAsync()
+    private Task OpenPlayTimeAsync()
     {
-        if (disposed || Settings.IsSaving || !Settings.Editor.HasSnapshot || ModalHost.Top is not null) return;
-        if (!WindowChrome.IsSettingsVisible) WindowChrome.ToggleSettingsCommand.Execute(null);
-        if (!WindowChrome.IsSettingsVisible) return;
-        Settings.SelectedCategory = Models.SettingsCategoryCodes.Game;
-        Tools.CancelClearCommand.Execute(null);
-        await Tools.ShowActivityCommand.ExecuteAsync(null);
+        if (disposed || ModalHost.Top is not null) return Task.CompletedTask;
+        Tools.OpenReportPanelCommand.Execute(null);
+        return Task.CompletedTask;
     }
 
     [RelayCommand]

@@ -117,7 +117,8 @@ internal sealed class ShellLifecycle : IDisposable
             remoteContent,
             dialogs,
             operations,
-            family.LogExport
+            family.LogExport,
+            family.Tools
         ];
         shell.LanguageAwarePresentations = languageAwarePresentations;
 

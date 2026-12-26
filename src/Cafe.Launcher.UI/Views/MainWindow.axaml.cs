@@ -39,6 +39,18 @@ internal partial class MainWindow : Window
     {
         configuredViewModel?.RefreshPlayTimeIfVisible();
     }
+
+    private void OnPlayTimeButtonPointerEnter(object? sender, Avalonia.Input.PointerEventArgs args)
+    {
+        if (configuredViewModel is { } vm && vm.ModalHost.IsBaseLayerInteractive)
+            vm.Tools.PlayTimeHoverExpanded = true;
+    }
+
+    private void OnPlayTimeButtonPointerLeave(object? sender, Avalonia.Input.PointerEventArgs args)
+    {
+        if (configuredViewModel is { } vm)
+            vm.Tools.PlayTimeHoverExpanded = false;
+    }
     private readonly OperationSurfaceAnimator operationSurfaceAnimator;
     private readonly WindowFilePickerService? filePickerService;
     private readonly WindowMetricsService? windowMetrics;
