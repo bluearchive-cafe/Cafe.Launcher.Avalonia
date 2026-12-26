@@ -1,5 +1,7 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:Cafe.Launcher.UI.Models"
+             xmlns:converters="using:Cafe.Launcher.UI.Converters"
              xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:controls="using:Cafe.Launcher.UI.Controls"
@@ -8,6 +10,19 @@
              Classes="settings-section"
              x:DataType="vm:MainWindowViewModel">
     <StackPanel>
+        <StackPanel Classes="settings-group">
+            <controls:SettingRow Title="{Binding Shell.I18n[activityTitle]}"
+                                 Description="{Binding Shell.I18n[activityDescription]}">
+                <controls:SettingRow.Action>
+                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <CheckBox Classes="setting-checkbox" IsChecked="{Binding Settings.Editor.Current.RecordActivity, Mode=TwoWay}"
+                                  Content="{Binding Shell.I18n[recordActivity]}" AutomationProperties.Name="{Binding Shell.I18n[recordActivity]}"/>
+                        <Button Classes="flat-action" Command="{Binding Tools.OpenReportPanelCommand}"
+                                Content="{Binding Shell.I18n[showActivity]}" AutomationProperties.Name="{Binding Shell.I18n[showActivity]}"/>
+                    </WrapPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+        </StackPanel>
         <StackPanel Classes="settings-group">
             <TextBlock Text="{Binding Shell.I18n[settingsGroupGameFiles]}" Classes="group-title"/>
 
@@ -64,6 +79,17 @@
                                  ToolTip.Tip="{Binding Shell.I18n[gameWindowHeight]}"
                                  AutomationProperties.Name="{Binding Shell.I18n[gameWindowHeight]}"/>
                     </Grid>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+            <controls:SettingRow Title="{Binding Shell.I18n[activityTitle]}"
+                                 Description="{Binding Shell.I18n[activityDescription]}">
+                <controls:SettingRow.Action>
+                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <CheckBox Classes="setting-checkbox" IsChecked="{Binding Settings.Editor.Current.RecordActivity, Mode=TwoWay}"
+                                  Content="{Binding Shell.I18n[recordActivity]}" AutomationProperties.Name="{Binding Shell.I18n[recordActivity]}"/>
+                        <Button Classes="flat-action" Command="{Binding Tools.ShowActivityCommand}"
+                                Content="{Binding Shell.I18n[showActivity]}" AutomationProperties.Name="{Binding Shell.I18n[showActivity]}"/>
+                    </WrapPanel>
                 </controls:SettingRow.Action>
             </controls:SettingRow>
         </StackPanel>

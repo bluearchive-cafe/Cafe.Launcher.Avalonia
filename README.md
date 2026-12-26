@@ -44,6 +44,8 @@
 2. 按首次向导完成语言、协议确认、游戏路径、下载源与代理配置。已有游戏时选择现有 `BlueArchive_JP` 目录；全新安装时选择基础目录并确认最终路径为 `YostarGames/BlueArchive_JP`。
 3. 游戏就绪后点击“开始游戏”（启动中或运行中时切换为“终止游戏”）；检查更新、修复、打开游戏目录与卸载位于主按钮右侧菜单。
 
+安装、更新或修复期间，可在任务卡片勾选「完成后启动游戏」。主界面「开始游戏」左侧的时钟图标在悬停时显示今日游玩时长，点击打开独立的游戏报告面板查看累计时长、条形图和最近 10 条任务记录；「设置 → 游戏」管理记录开关。图表可切换近 24 小时、7 天或 30 天，展开「时长明细」可查看每小时或每天的时长。旧版没有时间戳的记录仅计入累计时长。在「下载与网络」检测连接，在「高级」选择文件夹导入或导出 `Cafe.preferences.json`。使用文件夹壁纸时，右键标题栏可切换到下一张。
+
 详细操作请参阅用户文档：[安装与首次使用](https://docs.bluearchive.cafe/cafe-launcher/installation) | [游戏操作](https://docs.bluearchive.cafe/cafe-launcher/operations) | [设置参考](https://docs.bluearchive.cafe/cafe-launcher/settings) | [资源面板](https://docs.bluearchive.cafe/cafe-launcher/resource-panel) | [卸载与数据](https://docs.bluearchive.cafe/cafe-launcher/uninstall)
 
 ### Windows 安全提示

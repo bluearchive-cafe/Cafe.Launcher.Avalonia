@@ -35,6 +35,10 @@
                     <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
                 </Button>
             </Grid>
+            <CheckBox Classes="setting-checkbox" IsVisible="{Binding Operations.IsTaskExecuting}"
+                      IsChecked="{Binding Operations.LaunchWhenFinished, Mode=TwoWay}"
+                      AutomationProperties.Name="{Binding Shell.I18n[launchWhenFinished]}"
+                      Content="{Binding Shell.I18n[launchWhenFinished]}"/>
             <ProgressBar Value="{Binding Operations.ProgressValue}" Minimum="0" Maximum="100"
                          Height="{StaticResource Launcher.Component.Progress.Bar.Height}" IsVisible="{Binding Operations.ShowTaskProgress}"
                          IsIndeterminate="{Binding Operations.IsProgressIndeterminate}"

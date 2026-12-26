@@ -194,7 +194,8 @@ public sealed class LocalizationTerminologyTests
             Language = LauncherLanguages.Auto
         };
 
-        viewModel.GamePath = @"D:\Test\Path";
+        using var directory = TestDirectory.Create();
+        viewModel.GamePath = directory.Sub("Game");
         viewModel.MarkAgreementRead();
         viewModel.IsAgreementAccepted = true;
         // Step 2 的 CanGoNext 由后台 fire-and-forget 路径校验门控：先以有界

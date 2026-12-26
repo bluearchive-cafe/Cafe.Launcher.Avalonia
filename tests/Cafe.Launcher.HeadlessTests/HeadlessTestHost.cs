@@ -49,7 +49,10 @@ internal static class HeadlessTestHost
         // Golden screenshots use the standard product name throughout the year.
         services.AddSingleton(new PresentationEnvironment
         {
-            GetLocalNow = static () => DefaultLocalNow
+            GetLocalNow = static () => DefaultLocalNow,
+            // Headless tests must never launch the real system browser (e.g. when a
+            // banner/news link button is clicked); tests that assert on URLs override this.
+            OpenExternalUrl = static _ => { }
         });
         configure?.Invoke(services);
         services.AddSingleton(_ => new UnifiedLogger(directory.Sub("logs")));

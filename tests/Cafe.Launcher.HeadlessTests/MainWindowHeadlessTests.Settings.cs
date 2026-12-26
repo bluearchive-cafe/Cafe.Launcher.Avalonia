@@ -9,6 +9,53 @@ namespace Cafe.Launcher.HeadlessTests;
 
 public sealed partial class MainWindowHeadlessTests
 {
+    [AvaloniaFact]
+    public async Task PlayTimeButton_OpensGameRecordsAndHonorsSavedOptOut()
+    {
+        using var context = CreateContext();
+        context.SetSize(1024, 640);
+        var vm = context.ViewModel;
+        vm.Settings.Editor.ApplySnapshot(new LauncherSettings());
+        context.Window.Show();
+        context.Flush();
+        var button = context.Window.FindControl<Button>("PlayTimeButton")!;
+        Assert.True(button.IsEffectivelyVisible);
+        AssertControlInsideWindow(button, context.Window);
+        Assert.Same(vm.OpenPlayTimeCommand, button.Command);
+        var text = context.Window.FindControl<TextBlock>("PlayTimeHoverText")!;
+        Assert.False(text.IsEffectivelyVisible);
+        var center = button.TranslatePoint(button.Bounds.Center - button.Bounds.Position, context.Window)!.Value;
+        context.Window.MouseMove(center);
+        context.Flush();
+        Assert.True(text.IsEffectivelyVisible);
+        Assert.Equal(vm.Tools.TodayPlayTimeText, text.Text);
+        context.Window.MouseMove(new Point(20, 20));
+        context.Flush();
+        Assert.False(text.IsEffectivelyVisible);
+        await vm.OpenPlayTimeCommand.ExecuteAsync(null);
+        context.Flush();
+        Assert.True(vm.Tools.IsReportPanelVisible);
+        Assert.NotNull(vm.Tools.Chart);
+        Assert.True(vm.ModalHost.IsPlayTimeReportInteractive);
+        Assert.False(vm.WindowChrome.IsSettingsVisible);
+        var report = context.Single<MainWindowPlayTimeReportOverlay>();
+        var bars = report.FindControl<ItemsControl>("PlayChartBars")!;
+        Assert.Equal(7, bars.ItemCount);
+        report.FindControl<RadioButton>("PlayRangeDay")!.IsChecked = true;
+        context.Flush();
+        Assert.Equal(24, bars.ItemCount);
+        report.FindControl<RadioButton>("PlayRangeMonth")!.IsChecked = true;
+        context.Flush();
+        Assert.Equal(30, bars.ItemCount);
+        Assert.True(vm.TryHandleEscape());
+        context.Flush();
+        Assert.False(vm.Tools.IsReportPanelVisible);
+        Assert.True(vm.ModalHost.IsBaseLayerInteractive);
+        vm.Settings.Editor.ApplySnapshot(new LauncherSettings { RecordActivity = false });
+        context.Flush();
+        Assert.False(button.IsEffectivelyVisible);
+    }
+
     [AvaloniaTheory]
     [InlineData(LauncherLanguages.English)]
     [InlineData(LauncherLanguages.SimplifiedChinese)]
@@ -699,7 +746,12 @@ public sealed partial class MainWindowHeadlessTests
 
         var rows = context.Single<SettingsAdvancedSection>().GetVisualDescendants().OfType<SettingRow>()
             .Where(r => r.IsEffectivelyVisible).ToArray();
-        Assert.Equal(5, rows.Length);
+        Assert.Equal(6, rows.Length);
+        var preferences = Assert.Single(rows, r => r.Title == context.ViewModel.Shell.I18n["preferencesTitle"]);
+        var actions = preferences.GetVisualDescendants().OfType<Button>().ToArray();
+        Assert.Equal(2, actions.Length);
+        Assert.Same(context.ViewModel.Tools.ImportPreferencesCommand, actions[0].Command);
+        Assert.Same(context.ViewModel.Tools.ExportPreferencesCommand, actions[1].Command);
 
         var levelRow = Assert.Single(rows, r => r.GetVisualDescendants().OfType<ComboBox>().Any() && r.Title == context.ViewModel.Shell.I18n["logLevel"]);
         var levelControl = levelRow.GetVisualDescendants().OfType<ComboBox>().Single();

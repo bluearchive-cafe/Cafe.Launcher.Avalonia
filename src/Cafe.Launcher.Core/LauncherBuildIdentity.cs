@@ -16,6 +16,9 @@ public sealed record LauncherBuildIdentity(
     string BuildTime,
     string BuildConfiguration)
 {
+    /// <summary>Request identity for launcher service checks.</summary>
+    public string UserAgent => Helpers.LauncherUserAgent.Create(LauncherVersion);
+
     /// <summary>
     /// Whether this build is a pre-release (SemVer hyphen suffix). The single place that
     /// decides "am I a beta build"; defaults that depend on the release channel consume this

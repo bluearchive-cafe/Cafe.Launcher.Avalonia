@@ -166,6 +166,7 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton<ShellPresentationFamily>();
         services.AddSingleton<ShellSelfUpdateFlow>();
         services.AddSingleton<ShellLifecycle>();
+        services.AddSingleton<LauncherToolsViewModel>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<ISystemTrayActions, SystemTrayActions>();
 

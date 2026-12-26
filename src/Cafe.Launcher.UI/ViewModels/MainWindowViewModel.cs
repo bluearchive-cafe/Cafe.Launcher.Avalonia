@@ -14,6 +14,31 @@ namespace Cafe.Launcher.UI.ViewModels;
 
 internal partial class MainWindowViewModel : ObservableObject, IDisposable
 {
+    public LauncherToolsViewModel Tools { get; }
+
+    public void RefreshPlayTimeIfVisible()
+    {
+        if (Operations.IsGameSessionActive && Tools.ShowPlayTime
+            || Tools.IsReportPanelVisible)
+            Tools.RefreshPlayTime();
+    }
+
+    [RelayCommand]
+    private Task OpenPlayTimeAsync()
+    {
+        if (disposed || ModalHost.Top is not null) return Task.CompletedTask;
+        Tools.OpenReportPanelCommand.Execute(null);
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private async Task NextWallpaperAsync()
+    {
+        var draft = Settings.Editor.GetSnapshot();
+        if (draft.BackgroundSource == BackgroundSources.Custom && System.IO.Directory.Exists(draft.CustomBackgroundPath))
+            await Background.UpdateBackgroundImageAsync(draft, null, CancellationToken.None, cycle: true);
+    }
+
     private readonly ShellLifecycle runtime;
     private bool disposed;
 
@@ -44,8 +69,9 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public MainWindowViewModel(
         ShellPresentationFamily family,
-        ShellLifecycle runtime)
+        ShellLifecycle runtime, LauncherToolsViewModel tools)
     {
+        Tools = tools;
         this.runtime = runtime;
         Shell = family.Shell;
         Background = family.Background;
@@ -75,7 +101,11 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
     public void ApplyFirstLaunchMotionPreference() =>
         runtime.ApplyFirstLaunchMotionPreference();
 
-    public Task PrepareForShutdownAsync() => runtime.PrepareForShutdownAsync();
+    public async Task PrepareForShutdownAsync()
+    {
+        await runtime.PrepareForShutdownAsync();
+        await Tools.FlushAsync();
+    }
 
     public void RefreshSystemMotionPreference() => runtime.RefreshSystemMotionPreference();
 

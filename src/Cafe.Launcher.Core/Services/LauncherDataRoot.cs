@@ -61,6 +61,9 @@ public sealed class LauncherDataRoot
     /// <summary>数据根：设置、日志、缓存、检查点与受管兼容环境都放在这里。</summary>
     public string Root { get; }
 
+    /// <summary>累计游戏时长与最近的任务结果摘要。</summary>
+    public string ActivityPath => Path.Combine(Root, "activity.json");
+
     /// <summary><c>settings.json</c>：设置与开关的唯一持久化落点。</summary>
     public string SettingsPath => Path.Combine(Root, LauncherPaths.LauncherSettingsFileName);
 

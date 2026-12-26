@@ -27,7 +27,8 @@ internal partial class BackgroundViewModel
     public async Task UpdateBackgroundImageAsync(
         LauncherSettings settings,
         LauncherStatusSnapshot? snapshot,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool cycle = false)
     {
         var loadGeneration = Interlocked.Increment(ref backgroundLoadGeneration);
         // 入口快照：解码与 lastDecodeTarget 记录共用同一份窗口尺寸，中途 resize
@@ -36,10 +37,11 @@ internal partial class BackgroundViewModel
         var decodeTarget = BackgroundImageDecoder.GetTargetBox(decodeSize);
 
         ApplyBackgroundPresentation(settings);
+        CanCycleWallpaper = settings.BackgroundSource == BackgroundSources.Custom && Directory.Exists(settings.CustomBackgroundPath);
 
         // 文件夹只负责选出一个具体文件；此后的类型识别、指纹、加载和回退与手动选择共用。
         var customFilePath = settings.BackgroundSource == BackgroundSources.Custom
-            ? await ResolveCustomBackgroundFileAsync(settings.CustomBackgroundPath, cancellationToken)
+            ? await ResolveCustomBackgroundFileAsync(settings.CustomBackgroundPath, cycle, cancellationToken)
             : null;
         cancellationToken.ThrowIfCancellationRequested();
         if (disposed || loadGeneration != Volatile.Read(ref backgroundLoadGeneration))
@@ -309,7 +311,7 @@ internal partial class BackgroundViewModel
         ReplaceBackgroundImageAfterResize(reloaded);
     }
 
-    private async Task<string?> ResolveCustomBackgroundFileAsync(string path, CancellationToken cancellationToken)
+    private async Task<string?> ResolveCustomBackgroundFileAsync(string path, bool cycle, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(path))
@@ -324,7 +326,8 @@ internal partial class BackgroundViewModel
 
         try
         {
-            var filePath = await Task.Run(() => ResolveRandomBackgroundFile(path), cancellationToken);
+            var previous = cycle ? CurrentBackgroundFilePath : null;
+            var filePath = await Task.Run(() => ResolveRandomBackgroundFile(path, previous), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (filePath is null)
             {

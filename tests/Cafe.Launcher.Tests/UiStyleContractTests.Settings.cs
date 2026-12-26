@@ -7,10 +7,10 @@ public sealed partial class UiStyleContractTests
     [Theory]
     [InlineData("SettingsDownloadNetworkSection",
         "settingsGroupDownload|settingsGroupNetwork",
-        "downloadSource|downloadSpeedLimit|proxy|enableHttp2")]
+        "downloadSource|downloadSpeedLimit|proxy|enableHttp2|networkProbe")]
     [InlineData("SettingsAdvancedSection",
         "settingsGroupDiagnostics|settingsGroupNetworkCompatibility|settingsGroupDataRecovery",
-        "logLevel|logFiles|allowBlockedNetworkAddresses|settingsDataDirectory|resetSettingsConfirm")]
+        "logLevel|logFiles|allowBlockedNetworkAddresses|settingsDataDirectory|preferencesTitle|resetSettingsConfirm")]
     public void SettingsGroups_KeepCommonTasksBeforeConnectionAndRecovery(string section, string groupKeys, string rowKeys)
     {
         var document = LoadPresentationXaml($"Views/{section}.axaml");

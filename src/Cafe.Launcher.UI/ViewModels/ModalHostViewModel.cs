@@ -34,6 +34,9 @@ internal sealed partial class ModalHostViewModel : ObservableObject
     /// <summary>Gets whether the log export dialog is the active interaction layer.</summary>
     public bool IsLogExportInteractive => Top?.Kind == ModalKind.LogExport;
 
+    /// <summary>Gets whether the play time report is the active interaction layer.</summary>
+    public bool IsPlayTimeReportInteractive => Top?.Kind == ModalKind.PlayTimeReport;
+
     /// <summary>Gets whether the setup wizard is the active interaction layer.</summary>
     public bool IsSetupWizardInteractive => Top?.Kind == ModalKind.SetupWizard;
 
@@ -73,6 +76,7 @@ internal sealed partial class ModalHostViewModel : ObservableObject
         OnPropertyChanged(nameof(IsResourcePanelInteractive));
         OnPropertyChanged(nameof(IsLogViewerInteractive));
         OnPropertyChanged(nameof(IsLogExportInteractive));
+        OnPropertyChanged(nameof(IsPlayTimeReportInteractive));
         OnPropertyChanged(nameof(IsSetupWizardInteractive));
     }
 }
