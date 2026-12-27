@@ -247,6 +247,130 @@ public sealed class ShellRefreshCoordinatorTests
         await shutdownWait.WaitAsync(WaitTimeout);
     }
 
+    [Fact]
+    public async Task BackgroundContinuation_WhileInFlight_HoldsActivityLifetimeLeaseUntilCompleted()
+    {
+        var started = CreateSignal();
+        var afterDispose = CreateSignal();
+        var linkedAfterDisposeSucceeded = CreateSignal();
+        Exception? observedException = null;
+        ShellRefreshCoordinator? coordinator = null;
+
+        async Task BackgroundAsync(CancellationToken token)
+        {
+            started.TrySetResult();
+            await afterDispose.Task;
+            try
+            {
+                // ActivityLifetime.cancellation must not have been disposed while this lease is held.
+                using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(
+                    token,
+                    coordinator!.LifetimeToken);
+                linkedAfterDisposeSucceeded.TrySetResult();
+            }
+            catch (Exception ex)
+            {
+                observedException = ex;
+                linkedAfterDisposeSucceeded.TrySetResult();
+            }
+        }
+
+        coordinator = new ShellRefreshCoordinator(
+            _ => Task.FromResult(true),
+            CompletedAfterLoad,
+            BackgroundAsync);
+
+        await coordinator.RefreshAsync(resumePersistedDownload: false).WaitAsync(WaitTimeout);
+        await started.Task.WaitAsync(WaitTimeout);
+
+        var drain = coordinator.BeginShutdown();
+        Assert.False(drain.IsCompleted);
+
+        coordinator.Dispose();
+        afterDispose.TrySetResult();
+
+        await linkedAfterDisposeSucceeded.Task.WaitAsync(WaitTimeout);
+        Assert.Null(observedException);
+        await drain.WaitAsync(WaitTimeout);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_WhenQueuedRefreshStartsSecondBackgroundContinuation_CancelsFirstSupplementalCts()
+    {
+        var loadCall = 0;
+        var firstLoadEntered = CreateSignal();
+        var releaseFirstLoad = CreateSignal();
+        var secondLoadEntered = CreateSignal();
+        var releaseSecondLoad = CreateSignal();
+
+        var backgroundCall = 0;
+        var firstBackgroundStarted = CreateSignal();
+        var firstBackgroundCancelled = CreateSignal();
+        var secondBackgroundStarted = CreateSignal();
+        var releaseSecondBackground = CreateSignal();
+
+        async Task<bool> LoadHostStateAsync(CancellationToken _)
+        {
+            var index = Interlocked.Increment(ref loadCall);
+            if (index == 1)
+            {
+                firstLoadEntered.TrySetResult();
+                await releaseFirstLoad.Task;
+            }
+            else
+            {
+                secondLoadEntered.TrySetResult();
+                await releaseSecondLoad.Task;
+            }
+
+            return true;
+        }
+
+        async Task BackgroundAsync(CancellationToken token)
+        {
+            var index = Interlocked.Increment(ref backgroundCall);
+            if (index == 1)
+            {
+                firstBackgroundStarted.TrySetResult();
+                using var registration = token.Register(() => firstBackgroundCancelled.TrySetResult());
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
+            else
+            {
+                secondBackgroundStarted.TrySetResult();
+                await releaseSecondBackground.Task;
+            }
+        }
+
+        using var coordinator = new ShellRefreshCoordinator(
+            LoadHostStateAsync,
+            CompletedAfterLoad,
+            BackgroundAsync);
+
+        // First refresh holds the gate; second refresh queues behind it after CancelPendingSupplemental saw null.
+        var firstRefresh = coordinator.RefreshAsync(resumePersistedDownload: false);
+        await firstLoadEntered.Task.WaitAsync(WaitTimeout);
+
+        var secondRefresh = coordinator.RefreshAsync(resumePersistedDownload: false);
+
+        releaseFirstLoad.TrySetResult();
+        await firstRefresh.WaitAsync(WaitTimeout);
+        await firstBackgroundStarted.Task.WaitAsync(WaitTimeout);
+
+        // Second refresh now finishes loading and starts its own supplemental continuation,
+        // which must cancel the first continuation's CTS instead of orphaning it.
+        await secondLoadEntered.Task.WaitAsync(WaitTimeout);
+        releaseSecondLoad.TrySetResult();
+        await secondRefresh.WaitAsync(WaitTimeout);
+
+        await secondBackgroundStarted.Task.WaitAsync(WaitTimeout);
+        await firstBackgroundCancelled.Task.WaitAsync(WaitTimeout);
+
+        var drain = coordinator.BeginShutdown();
+        releaseSecondBackground.TrySetResult();
+        await coordinator.WaitForShutdownWorkAsync(drain).WaitAsync(WaitTimeout);
+    }
+
     private static TaskCompletionSource CreateSignal() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 

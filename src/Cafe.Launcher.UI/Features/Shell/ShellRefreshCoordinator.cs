@@ -124,19 +124,46 @@ internal sealed class ShellRefreshCoordinator : IDisposable
             return;
         }
 
-        using var lease = lifetime.TryBegin();
+        var lease = lifetime.TryBegin();
         if (lease is null)
         {
             return;
         }
 
-        var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(lifetime.LifetimeToken);
-        lock (afterLoadLock)
+        CancellationTokenSource? linkedCts = null;
+        CancellationTokenSource? previous = null;
+        Task run;
+        try
         {
-            supplementalCts = linkedCts;
+            linkedCts = CancellationTokenSource.CreateLinkedTokenSource(lifetime.LifetimeToken);
+            lock (afterLoadLock)
+            {
+                previous = supplementalCts;
+                supplementalCts = linkedCts;
+            }
+
+            CancelTokenSourceSafely(previous);
+            run = RunBackgroundContinuationAsync(loadBackgroundContinuationAsync, linkedCts, lease);
+        }
+        catch
+        {
+            if (linkedCts is not null)
+            {
+                lock (afterLoadLock)
+                {
+                    if (ReferenceEquals(supplementalCts, linkedCts))
+                    {
+                        supplementalCts = null;
+                    }
+                }
+
+                linkedCts.Dispose();
+            }
+
+            lease.Dispose();
+            throw;
         }
 
-        var run = RunBackgroundContinuationAsync(loadBackgroundContinuationAsync, linkedCts, lease);
         TrackPendingAfterLoad(run);
     }
 
@@ -177,14 +204,19 @@ internal sealed class ShellRefreshCoordinator : IDisposable
             supplementalCts = null;
         }
 
-        if (previous is null)
+        CancelTokenSourceSafely(previous);
+    }
+
+    private static void CancelTokenSourceSafely(CancellationTokenSource? cts)
+    {
+        if (cts is null)
         {
             return;
         }
 
         try
         {
-            previous.Cancel();
+            cts.Cancel();
         }
         catch (ObjectDisposedException)
         {
