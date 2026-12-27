@@ -1,8 +1,10 @@
-$ErrorActionPreference = 'Stop'
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-$env:AVALONIA_TELEMETRY_OPTOUT = '1'
-$env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
-. "$PSScriptRoot/scripts/CoverageBranchCounts.ps1"
+param(
+    [switch]$NoRestore
+)
+
+. "$PSScriptRoot/scripts/ScriptCommon.ps1"
+$repoRoot = Initialize-RepoScript
+. "$repoRoot/scripts/CoverageBranchCounts.ps1"
 $threshold = 0.50
 # 棘轮基线 = 最近一次全量 verify 实测值再留约 0.1–0.25pp 余量，不是「历史地板」。
 # 2026-09-23 全量重审实测：手写行 85.71%、分支 92.06%。三个 Linux 专属测试
@@ -15,9 +17,9 @@ $threshold = 0.50
 # 旧基线 0.8720／0.7975 留下 +1.82pp／+2.80pp 余量。按 0.1–0.25pp 规则上调至 0.8880／0.8235。
 $lineBaseline = 0.8880
 $branchBaseline = 0.8235
-$resultsRoot = (Join-Path (Join-Path $PSScriptRoot 'TestResults') 'Coverage').Replace('\', '/')
+$resultsRoot = "$repoRoot/TestResults/Coverage"
 
-$repositoryRoot = [IO.Path]::GetFullPath($PSScriptRoot)
+$repositoryRoot = [IO.Path]::GetFullPath($repoRoot)
 $repositoryRootPrefix = $repositoryRoot.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
 
 # Cobertura producers differ in how they name class files: Coverlet wrote paths
@@ -34,12 +36,12 @@ New-Item -ItemType Directory -Path $resultsRoot | Out-Null
 $projects = @(
     @{
         Name = 'Unit'
-        Project = './tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj'
+        Project = "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj"
         ResultsDirectory = Join-Path $resultsRoot 'unit'
     },
     @{
         Name = 'Headless'
-        Project = './tests/Cafe.Launcher.HeadlessTests/Cafe.Launcher.HeadlessTests.csproj'
+        Project = "$repoRoot/tests/Cafe.Launcher.HeadlessTests/Cafe.Launcher.HeadlessTests.csproj"
         ResultsDirectory = Join-Path $resultsRoot 'headless'
     }
 )
@@ -92,8 +94,10 @@ foreach ($projectInfo in $projects) {
     $project = $projectInfo.Project
     $projectResults = $projectInfo.ResultsDirectory
 
-    dotnet restore $project
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if (-not $NoRestore) {
+        dotnet restore $project
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
 
     New-Item -ItemType Directory -Path $projectResults -Force | Out-Null
 

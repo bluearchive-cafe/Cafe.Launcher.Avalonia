@@ -25,21 +25,37 @@ try {
     $archive = Join-Path $cache "$($manifest.release).7z"
     if (-not (Test-Path -LiteralPath $archive) -or
         (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $manifest.archiveSha256) {
-        $arguments = @('--fail', '--location', '--retry', '3', '--connect-timeout', '15', '--max-time', '180')
-        if ($Proxy) { $arguments += @('--proxy', $Proxy) }
-        & curl @arguments $manifest.url --output $archive
-        if ($LASTEXITCODE -ne 0) { throw 'Pinned LGPL libmpv download failed.' }
+        $tempArchive = "$archive.$([Guid]::NewGuid().ToString('N')).tmp"
+        try {
+            $arguments = @('--fail', '--location', '--retry', '3', '--connect-timeout', '15', '--max-time', '180')
+            if ($Proxy) { $arguments += @('--proxy', $Proxy) }
+            & curl @arguments $manifest.url --output $tempArchive
+            if ($LASTEXITCODE -ne 0) { throw 'Pinned LGPL libmpv download failed.' }
+            if ((Get-FileHash -LiteralPath $tempArchive -Algorithm SHA256).Hash -ne $manifest.archiveSha256) {
+                throw 'libmpv archive SHA-256 mismatch.'
+            }
+            Move-Item -LiteralPath $tempArchive -Destination $archive -Force
+        }
+        finally { Remove-Item -LiteralPath $tempArchive -Force -ErrorAction SilentlyContinue }
     }
     if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $manifest.archiveSha256) {
         throw 'libmpv archive SHA-256 mismatch.'
     }
     $extractor = Get-Command 7z, 7zz -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -eq $extractor) { throw 'Install 7-Zip (7z or 7zz) to restore the Windows video runtime.' }
-    & $extractor.Source x -y $archive "-o$destination" libmpv-2.dll | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'libmpv extraction failed.' }
-    if ((Get-FileHash -LiteralPath $library -Algorithm SHA256).Hash -ne $manifest.librarySha256) {
-        throw 'libmpv DLL SHA-256 mismatch.'
+    $extractDir = Join-Path $cache ".extract-$([Guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
+    try {
+        & $extractor.Source x -y $archive "-o$extractDir" libmpv-2.dll | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'libmpv extraction failed.' }
+        $extractedLibrary = Join-Path $extractDir 'libmpv-2.dll'
+        if (-not (Test-Path -LiteralPath $extractedLibrary -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $extractedLibrary -Algorithm SHA256).Hash -ne $manifest.librarySha256) {
+            throw 'libmpv DLL SHA-256 mismatch.'
+        }
+        Move-Item -LiteralPath $extractedLibrary -Destination $library -Force
     }
+    finally { Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue }
     Write-Host "Restored LGPL libmpv $($manifest.release) (win-x64)."
 }
 finally { $lock.Dispose() }

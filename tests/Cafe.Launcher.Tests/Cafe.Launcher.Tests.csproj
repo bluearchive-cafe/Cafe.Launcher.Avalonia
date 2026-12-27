@@ -1,17 +1,11 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Cafe.Launcher.Tests</AssemblyName>
     <RootNamespace>Cafe.Launcher.Tests</RootNamespace>
     <OutputType>Exe</OutputType>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <AnalysisLevel>latest-recommended</AnalysisLevel>
-    <AnalysisMode>Minimum</AnalysisMode>
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!--
       xUnit1051 要求所有带可选 CancellationToken 的调用（含全部文件 IO）显式传
       TestContext.Current.CancellationToken，全项目约 1100+ 处，故按项目整体抑制。

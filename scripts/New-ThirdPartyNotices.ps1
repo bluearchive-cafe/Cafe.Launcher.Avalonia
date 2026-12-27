@@ -14,17 +14,12 @@ param(
 # never appears in the host's graph, and the host's graph only covers a project's
 # packages transitively as long as the project is referenced at all.
 
-$ErrorActionPreference = "Stop"
-
-# Emit and decode console output as UTF-8 so Chinese text (commit messages,
-# resx values, tool output) survives the system's active code page.
-try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$RootDir = Split-Path -Parent $ScriptDir
+. "$PSScriptRoot/ScriptCommon.ps1"
+$RootDir = Initialize-RepoScript
 
 if (-not $ProjectPaths -or $ProjectPaths.Count -eq 0) {
     $ProjectPaths = Get-ChildItem -Path (Join-Path $RootDir "src") -Recurse -Filter *.csproj |
-        Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' } |
+        Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' } |
         Sort-Object FullName |
         Select-Object -ExpandProperty FullName
 }
@@ -42,6 +37,9 @@ function Get-ProjectLabel([string]$path) {
 }
 
 $globalPackagesFolder = & dotnet nuget locals global-packages --list
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet nuget locals failed with exit code $LASTEXITCODE."
+}
 if ($globalPackagesFolder -match 'global-packages:\s*(.+)$') {
     $globalPackagesFolder = $Matches[1].Trim()
 }

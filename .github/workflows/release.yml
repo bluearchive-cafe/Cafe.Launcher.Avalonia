@@ -311,6 +311,8 @@ jobs:
     timeout-minutes: 20
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+      AVALONIA_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
       ContinuousIntegrationBuild: 'true'
@@ -320,6 +322,13 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.404
+      - name: Restore NuGet cache
+        id: nuget-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-global-packages-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
+          restore-keys: nuget-global-packages-${{ runner.os }}-
       - name: Verify native decode and local-only access
         shell: pwsh
         run: |
@@ -328,6 +337,12 @@ jobs:
           if (-not (Test-Path -LiteralPath 'tests/Cafe.Launcher.Tests/bin/Debug/net10.0/libmpv/osx-arm64/libmpv.2.dylib' -PathType Leaf)) { throw 'Bundled macOS runtime is missing.' }
           ./test.ps1 -Suite Unit -FilterClass '*VideoBackgroundRuntimeTests'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Save NuGet cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: ${{ steps.nuget-cache.outputs.cache-primary-key }}
 
   installer:
     name: Release tests and Windows packages
@@ -374,39 +389,7 @@ jobs:
       - name: Install Inno Setup 7
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          $assetName = "innosetup-$env:INNO_SETUP_VERSION-x64.exe"
-          $releaseTag = "is-$($env:INNO_SETUP_VERSION.Replace('.', '_'))"
-          $installerPath = Join-Path $env:RUNNER_TEMP $assetName
-
-          gh release download $releaseTag `
-              --repo jrsoftware/issrc `
-              --pattern $assetName `
-              --dir $env:RUNNER_TEMP `
-              --clobber
-          if ($LASTEXITCODE -ne 0) {
-              throw "Failed to download Inno Setup $env:INNO_SETUP_VERSION."
-          }
-
-          gh release verify-asset $releaseTag $installerPath --repo jrsoftware/issrc
-          if ($LASTEXITCODE -ne 0) {
-              throw "GitHub release attestation verification failed for $assetName."
-          }
-
-          $process = Start-Process -FilePath $installerPath `
-              -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' `
-              -Wait `
-              -PassThru
-          if ($process.ExitCode -ne 0) {
-              throw "Inno Setup installation failed with exit code $($process.ExitCode)."
-          }
-
-          $isccPath = Join-Path $env:ProgramFiles 'Inno Setup 7\ISCC.exe'
-          $installedVersion = (& $isccPath --version | Select-Object -First 1)
-          if ($LASTEXITCODE -ne 0 -or $installedVersion -notmatch '^7\.') {
-              throw "Expected Inno Setup 7.x, found '$installedVersion'."
-          }
-          Write-Host "Using Inno Setup $installedVersion"
+        run: pwsh ./scripts/Install-InnoSetup.ps1
 
       - name: Test
         env:

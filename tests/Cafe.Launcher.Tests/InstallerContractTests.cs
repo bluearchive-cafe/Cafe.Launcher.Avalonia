@@ -147,13 +147,22 @@ public sealed class InstallerContractTests
             ["choco install innosetup", "makensis"]
         },
         {
+            "scripts/Install-InnoSetup.ps1",
+            [
+                "innosetup-$Version-x64.exe",
+                "--repo jrsoftware/issrc",
+                "gh release verify-asset $releaseTag $installerPath --repo jrsoftware/issrc",
+                "$installedVersion -notmatch '^7\\.'"
+            ],
+            [], ["choco install innosetup"]
+        },
+        {
             ".github/workflows/build.yml",
             [
                 "Updater_Project_Path: src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj",
                 "dotnet publish $env:Updater_Project_Path -c Release -r win-x64",
                 "./scripts/New-WindowsInstaller.ps1 -PublishDir publish",
-                "gh release verify-asset $releaseTag $installerPath --repo jrsoftware/issrc",
-                "$installedVersion -notmatch '^7\\.'"
+                "pwsh ./scripts/Install-InnoSetup.ps1"
             ],
             [], ["choco install innosetup"]
         }
@@ -316,9 +325,8 @@ public sealed class InstallerContractTests
 
         var installerJob = SliceBetween(workflow, "  installer:", "\n  release:");
         AssertContainsAll(installerJob,
-            "runs-on: windows-latest", "INNO_SETUP_VERSION: 7.1.1", "innosetup-$env:INNO_SETUP_VERSION-x64.exe",
-            "--repo jrsoftware/issrc", "gh release verify-asset $releaseTag $installerPath",
-            "$installedVersion -notmatch '^7\\.'", "$tagArguments = @{}",
+            "runs-on: windows-latest", "INNO_SETUP_VERSION: 7.1.1", "pwsh ./scripts/Install-InnoSetup.ps1",
+            "$tagArguments = @{}",
             "Release_Tag: ${{ github.ref_name }}", "$tagArguments.Tag = $env:Release_Tag");
         Assert.DoesNotContain("@('-Tag', '${{ github.ref_name }}')", installerJob, StringComparison.Ordinal);
         Assert.DoesNotContain("apt-get", installerJob, StringComparison.OrdinalIgnoreCase);

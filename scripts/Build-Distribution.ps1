@@ -7,13 +7,9 @@ param(
     [string]$AppImageRuntimePath
 )
 
-$ErrorActionPreference = "Stop"
-
-# Emit and decode console output as UTF-8 so Chinese text (commit messages,
-# resx values, tool output) survives the system's active code page.
-try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$RootDir = Split-Path -Parent $ScriptDir
+. "$PSScriptRoot/ScriptCommon.ps1"
+$RootDir = Initialize-RepoScript
+$ScriptDir = $PSScriptRoot
 $ArtifactsDir = Join-Path $RootDir "artifacts"
 $PublishRoot = Join-Path $ArtifactsDir "publish"
 $DistributionDir = Join-Path $ArtifactsDir "distribution"
@@ -59,23 +55,6 @@ if ($SkipPublish) {
             -not (@(Get-ChildItem -LiteralPath $existingPublishDir -Force).Count -gt 0)) {
             throw "SkipPublish requires an existing publish output at '$existingPublishDir'."
         }
-    }
-}
-
-function Invoke-Checked {
-    param(
-        [Parameter(Mandatory)]
-        [string]$FilePath,
-        [Parameter(Mandatory)]
-        [AllowEmptyCollection()]
-        [string[]]$Arguments,
-        [Parameter(Mandatory)]
-        [string]$FailureMessage
-    )
-
-    & $FilePath @Arguments | Out-Host
-    if ($LASTEXITCODE -ne 0) {
-        throw $FailureMessage
     }
 }
 
@@ -206,34 +185,36 @@ Remove-Item -LiteralPath $BundleRoot -Recurse -Force -ErrorAction SilentlyContin
 [void][System.IO.Directory]::CreateDirectory($DistributionDir)
 [void][System.IO.Directory]::CreateDirectory($BundleRoot)
 
-if (-not $SkipPublish) {
-    Remove-Item -LiteralPath $PublishRoot -Recurse -Force -ErrorAction SilentlyContinue
+. "$ScriptDir/PackageLockSnapshot.ps1"
+$lockSnapshot = Save-PackageLockSnapshot -RootDirectories @("$RootDir/src", "$RootDir/tests")
+$artifacts = @()
+try {
+    if (-not $SkipPublish) {
+        Remove-Item -LiteralPath $PublishRoot -Recurse -Force -ErrorAction SilentlyContinue
 
-    foreach ($rid in $Rids) {
-        $publishDir = Join-Path $PublishRoot $rid
-        [void][System.IO.Directory]::CreateDirectory($publishDir)
-        # The SDK clears RuntimeIdentifier on RID-agnostic project references. Pass the
-        # media asset target separately so UI never falls back to the build host's RID.
-        Invoke-Checked "dotnet" @("publish", $ProjectPath, "-c", "Release", "-r", $rid, "-p:BackgroundVideoRid=$rid", "-o", $publishDir) "dotnet publish failed for RID '$rid'."
+        foreach ($rid in $Rids) {
+            $publishDir = Join-Path $PublishRoot $rid
+            [void][System.IO.Directory]::CreateDirectory($publishDir)
+            # The SDK clears RuntimeIdentifier on RID-agnostic project references. Pass the
+            # media asset target separately so UI never falls back to the build host's RID.
+            Invoke-Checked "dotnet" @("publish", $ProjectPath, "-c", "Release", "-r", $rid, "-p:BackgroundVideoRid=$rid", "-o", $publishDir) "dotnet publish failed for RID '$rid'."
 
-        # The archives redistribute the .NET runtime and the NuGet dependencies, so the license
-        # disclosure has to travel with the binaries rather than only living in the repository:
-        # every packaging step below (zip, .app, tar.gz, deb, AppImage) copies this directory.
-        foreach ($noticeFile in @("LICENSE", "THIRD-PARTY-NOTICES.md")) {
-            Copy-Item -LiteralPath (Join-Path $RootDir $noticeFile) -Destination (Join-Path $publishDir $noticeFile) -Force
-        }
+            # The archives redistribute the .NET runtime and the NuGet dependencies, so the license
+            # disclosure has to travel with the binaries rather than only living in the repository:
+            # every packaging step below (zip, .app, tar.gz, deb, AppImage) copies this directory.
+            foreach ($noticeFile in @("LICENSE", "THIRD-PARTY-NOTICES.md")) {
+                Copy-Item -LiteralPath (Join-Path $RootDir $noticeFile) -Destination (Join-Path $publishDir $noticeFile) -Force
+            }
 
-        # Windows self-update helper: a self-contained single-file executable dropped
-        # alongside the app. It is copied to a temp directory at apply time, so it never
-        # has to overwrite itself while running. Only the win-x64 package ships it.
-        if ($rid -eq "win-x64") {
-            $updaterProject = Join-Path $RootDir "src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj"
-            Invoke-Checked "dotnet" @("publish", $updaterProject, "-c", "Release", "-r", "win-x64", "-o", $publishDir) "dotnet publish failed for the update helper on RID '$rid'."
+            # Windows self-update helper: a self-contained single-file executable dropped
+            # alongside the app. It is copied to a temp directory at apply time, so it never
+            # has to overwrite itself while running. Only the win-x64 package ships it.
+            if ($rid -eq "win-x64") {
+                $updaterProject = Join-Path $RootDir "src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj"
+                Invoke-Checked "dotnet" @("publish", $updaterProject, "-c", "Release", "-r", "win-x64", "-o", $publishDir) "dotnet publish failed for the update helper on RID '$rid'."
+            }
         }
     }
-}
-
-$artifacts = @()
 
 if ($Rids -contains "win-x64") {
     & (Join-Path $ScriptDir "Test-WindowsPublishOutput.ps1") -PublishDir (Join-Path $PublishRoot "win-x64")
@@ -537,10 +518,14 @@ if ($Rids -contains "linux-x64") {
     }
 }
 
-foreach ($artifact in $artifacts) {
-    if (-not (Test-Path -LiteralPath $artifact.Path -PathType Leaf)) {
-        throw "Expected artifact was not created: $($artifact.Path)"
+    foreach ($artifact in $artifacts) {
+        if (-not (Test-Path -LiteralPath $artifact.Path -PathType Leaf)) {
+            throw "Expected artifact was not created: $($artifact.Path)"
+        }
     }
+}
+finally {
+    Restore-PackageLockSnapshot -Snapshot $lockSnapshot
 }
 
 $artifacts

@@ -16,6 +16,12 @@
             "label": "build (launcher)",
             "command": "dotnet",
             "type": "process",
+            "options": {
+                "env": {
+                    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+                    "AVALONIA_TELEMETRY_OPTOUT": "1"
+                }
+            },
             "args": [
                 "build",
                 "${workspaceFolder}/src/Cafe.Launcher/Cafe.Launcher.csproj",
@@ -30,6 +36,12 @@
             "label": "build (updater)",
             "command": "dotnet",
             "type": "process",
+            "options": {
+                "env": {
+                    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+                    "AVALONIA_TELEMETRY_OPTOUT": "1"
+                }
+            },
             "args": [
                 "build",
                 "${workspaceFolder}/src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj",
@@ -41,21 +53,15 @@
             "problemMatcher": "$msCompile"
         },
         {
-            "label": "publish",
-            "command": "dotnet",
-            "type": "process",
-            "args": [
-                "publish",
-                "${workspaceFolder}/src/Cafe.Launcher/Cafe.Launcher.csproj",
-                "/property:GenerateFullPaths=true",
-                "/consoleloggerparameters:NoSummary;ForceNoAlign"
-            ],
-            "problemMatcher": "$msCompile"
-        },
-        {
             "label": "watch",
             "command": "dotnet",
             "type": "process",
+            "options": {
+                "env": {
+                    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+                    "AVALONIA_TELEMETRY_OPTOUT": "1"
+                }
+            },
             "args": [
                 "watch",
                 "run",

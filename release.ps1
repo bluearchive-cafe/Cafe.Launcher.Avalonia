@@ -102,15 +102,14 @@ function Invoke-External(
 ) {
     if ($DryRun) {
         Write-Host "   [dry-run] $description" -ForegroundColor DarkGray
-        return $true
+        return
     }
     Write-Host "   $description" -ForegroundColor DarkGray
     $global:LASTEXITCODE = 0
-    & $filePath @arguments *>&1 | ForEach-Object { "   $_" }
+    & $filePath @arguments *>&1 | ForEach-Object { Write-Host "   $_" }
     if ($LASTEXITCODE -ne 0) {
         throw "$description failed (exit code: $LASTEXITCODE)"
     }
-    return $true
 }
 
 . (Join-Path $ScriptDir "scripts/ReleaseVersion.ps1")
@@ -146,11 +145,11 @@ Write-OK "Working tree clean (no pending changes to tracked files)"
 # ── Read current version ─────────────────────────────────────────────────────
 Write-Step "Reading current version"
 
-$csprojContent = Get-Content $CsprojPath -Raw
-if ($csprojContent -match '<VersionPrefix>([^<]+)</VersionPrefix>') {
-    $currentVersion = $Matches[1]
-} else {
-    Write-Fail "Could not find <VersionPrefix> in $CsprojName"
+try {
+    $currentVersion = (& (Join-Path $ScriptDir "scripts/Read-LauncherVersion.ps1")).VersionPrefix
+}
+catch {
+    Write-Fail $_.Exception.Message
     exit 1
 }
 Write-OK "Current version: $currentVersion"
@@ -255,7 +254,7 @@ if ($Force) {
     $tagArgs += "-f"
 }
 $tagArgs += @("-a", $tagName, "-m", $tagMsg)
-Invoke-External "git" $tagArgs "git tag $tagName" | Out-Null
+Invoke-External "git" $tagArgs "git tag $tagName"
 Write-OK "Tagged: $tagName"
 
 # ── Push ────────────────────────────────────────────────────────────────────
@@ -264,7 +263,7 @@ if ($SkipPush) {
     Write-Host "  To push manually: git push --atomic origin HEAD refs/tags/$tagName"
 } else {
     Write-Step "Pushing to origin"
-    Invoke-External "git" $pushArguments "git push --atomic origin HEAD refs/tags/$tagName" | Out-Null
+    Invoke-External "git" $pushArguments "git push --atomic origin HEAD refs/tags/$tagName"
     Write-OK "Pushed commit and tag to origin"
 }
 

@@ -1,18 +1,22 @@
 param(
-    [switch]$IncludeUpdater
+    [switch]$IncludeUpdater,
+    [switch]$NoRestore
 )
 
-$ErrorActionPreference = 'Stop'
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-$env:AVALONIA_TELEMETRY_OPTOUT = '1'
+. "$PSScriptRoot/scripts/ScriptCommon.ps1"
+$repoRoot = Initialize-RepoScript
 
-dotnet restore ./src/Cafe.Launcher/Cafe.Launcher.csproj
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if (-not $NoRestore) {
+    dotnet restore "$repoRoot/src/Cafe.Launcher/Cafe.Launcher.csproj"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 
-dotnet build ./src/Cafe.Launcher/Cafe.Launcher.csproj -c Debug --no-restore
+dotnet build "$repoRoot/src/Cafe.Launcher/Cafe.Launcher.csproj" -c Debug --no-restore
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if ($IncludeUpdater) {
-    dotnet build ./src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj -c Debug
+    $updaterArgs = @('build', "$repoRoot/src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj", '-c', 'Debug')
+    if ($NoRestore) { $updaterArgs += '--no-restore' }
+    dotnet @updaterArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }

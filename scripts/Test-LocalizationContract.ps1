@@ -1,20 +1,15 @@
 param(
-    [string]$ResourcesDirectory = (Join-Path $PSScriptRoot '..\src\Cafe.Launcher.UI\Resources'),
+    [string]$ResourcesDirectory = (Join-Path $PSScriptRoot '../src/Cafe.Launcher.UI/Resources'),
     [ValidateNotNullOrEmpty()]
     [string[]]$SourceDirectories = @(
-        (Join-Path $PSScriptRoot '..\src\Cafe.Launcher'),
-        (Join-Path $PSScriptRoot '..\src\Cafe.Launcher.Core'),
-        (Join-Path $PSScriptRoot '..\src\Cafe.Launcher.UI')
+        (Join-Path $PSScriptRoot '../src/Cafe.Launcher'),
+        (Join-Path $PSScriptRoot '../src/Cafe.Launcher.Core'),
+        (Join-Path $PSScriptRoot '../src/Cafe.Launcher.UI')
     )
 )
 
-$ErrorActionPreference = 'Stop'
-
-# Emit and decode console output as UTF-8 so Chinese text (commit messages,
-# resx values, tool output) survives the system's active code page.
-try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-$env:AVALONIA_TELEMETRY_OPTOUT = '1'
+. "$PSScriptRoot/ScriptCommon.ps1"
+$null = Initialize-RepoScript
 
 & "$PSScriptRoot/Generate-LocalizationCatalog.ps1" -ResourcesDirectory $ResourcesDirectory -Check
 if (-not $?) { exit 1 }

@@ -18,22 +18,20 @@ param(
     [switch]$UpdateGolden
 )
 
-$ErrorActionPreference = 'Stop'
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-$env:AVALONIA_TELEMETRY_OPTOUT = '1'
-$env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
+. "$PSScriptRoot/scripts/ScriptCommon.ps1"
+$repoRoot = Initialize-RepoScript
 
-. "$PSScriptRoot\scripts\TestRerun.ps1"
+. "$repoRoot/scripts/TestRerun.ps1"
 
-$resultsRoot = (Join-Path (Join-Path $PSScriptRoot 'TestResults') 'Tests').Replace('\', '/')
+$resultsRoot = "$repoRoot/TestResults/Tests"
 $projects = @(
     @{
         Name = 'Unit'
-        Project = 'tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj'
+        Project = "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj"
     },
     @{
         Name = 'Headless'
-        Project = 'tests/Cafe.Launcher.HeadlessTests/Cafe.Launcher.HeadlessTests.csproj'
+        Project = "$repoRoot/tests/Cafe.Launcher.HeadlessTests/Cafe.Launcher.HeadlessTests.csproj"
     }
 )
 

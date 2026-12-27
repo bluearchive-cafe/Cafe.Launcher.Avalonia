@@ -5,13 +5,9 @@ param(
     [string]$OutputDir
 )
 
-$ErrorActionPreference = "Stop"
-
-# Emit and decode console output as UTF-8 so Chinese text (commit messages,
-# resx values, tool output) survives the system's active code page.
-try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$RootDir = Split-Path -Parent $ScriptDir
+. "$PSScriptRoot/ScriptCommon.ps1"
+$RootDir = Initialize-RepoScript
+$ScriptDir = $PSScriptRoot
 $InstallerScript = Join-Path $RootDir "installer/windows/Cafe.Launcher.iss"
 
 $version = & (Join-Path $ScriptDir "Read-LauncherVersion.ps1") -Tag $Tag

@@ -3,13 +3,8 @@ param(
     [string]$Tag
 )
 
-$ErrorActionPreference = "Stop"
-
-# Emit and decode console output as UTF-8 so Chinese text (commit messages,
-# resx values, tool output) survives the system's active code page.
-try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$RootDir = Split-Path -Parent $ScriptDir
+. "$PSScriptRoot/ScriptCommon.ps1"
+$RootDir = Initialize-RepoScript
 $ProjectPath = Join-Path $RootDir "src/Cafe.Launcher/Cafe.Launcher.csproj"
 
 [xml]$project = Get-Content -Raw -LiteralPath $ProjectPath

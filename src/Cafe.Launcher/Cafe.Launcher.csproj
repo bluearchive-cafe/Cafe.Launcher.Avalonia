@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Cafe.Launcher</AssemblyName>
     <RootNamespace>Cafe.Launcher</RootNamespace>
     <VersionPrefix>1.6.1</VersionPrefix>
@@ -14,13 +13,6 @@
     <Title>Cafe Launcher</Title>
     <Company>BlueArchive Cafe</Company>
     <Copyright>Copyright © BlueArchive Cafe contributors</Copyright>
-    <Nullable>enable</Nullable>
-    <AnalysisLevel>latest-recommended</AnalysisLevel>
-    <AnalysisMode>Minimum</AnalysisMode>
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- AVLN 码由 Avalonia XAML 编译器任务发出，TreatWarningsAsErrors（csc 范围）覆盖不到。 -->
-    <MSBuildWarningsAsErrors>AVLN3001</MSBuildWarningsAsErrors>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\Cafe.Launcher.UI\Assets\app-icon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

@@ -1,18 +1,19 @@
-$ErrorActionPreference = 'Stop'
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-$env:AVALONIA_TELEMETRY_OPTOUT = '1'
-$env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
+. "$PSScriptRoot/scripts/ScriptCommon.ps1"
+$repoRoot = Initialize-RepoScript
 
 # 纯文本扫描、无 dotnet 依赖，放在最前 fail-fast。
 # 成功路径为自然落空、不设 $LASTEXITCODE：全新会话中它仍是 $null，
 # $null -ne 0 恒为真会把整个 verify 短路成静默成功，故用 $? 判定。
-& "$PSScriptRoot\scripts\Test-LocalizationContract.ps1"
-if (-not $?) { exit $LASTEXITCODE }
+& "$repoRoot/scripts/Test-LocalizationContract.ps1"
+if (-not $?) { exit ($LASTEXITCODE ? $LASTEXITCODE : 1) }
 
-& "$PSScriptRoot\build.ps1"
+dotnet restore "$repoRoot/Cafe.Launcher.slnx"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-& "$PSScriptRoot\coverage.ps1"
+& "$repoRoot/build.ps1" -NoRestore
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+& "$repoRoot/coverage.ps1" -NoRestore
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $releaseRid = if ($IsWindows) {
@@ -27,15 +28,15 @@ else {
 
 # RID restore rewrites packages.lock.json with runtime-specific sections, which breaks locked mode.
 # Restore the exact pre-verify bytes in finally (even on failure or exit) so uncommitted lock edits survive.
-. "$PSScriptRoot/scripts/PackageLockSnapshot.ps1"
-$lockSnapshot = Save-PackageLockSnapshot -RootDirectories @("$PSScriptRoot/src", "$PSScriptRoot/tests")
+. "$repoRoot/scripts/PackageLockSnapshot.ps1"
+$lockSnapshot = Save-PackageLockSnapshot -RootDirectories @("$repoRoot/src", "$repoRoot/tests")
 try {
-    dotnet restore ./src/Cafe.Launcher/Cafe.Launcher.csproj -r $releaseRid
+    dotnet restore "$repoRoot/src/Cafe.Launcher/Cafe.Launcher.csproj" -r $releaseRid
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    dotnet build ./src/Cafe.Launcher/Cafe.Launcher.csproj -c Release --no-restore
+    dotnet build "$repoRoot/src/Cafe.Launcher/Cafe.Launcher.csproj" -c Release --no-restore
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    dotnet test --project ./tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj -c Release --no-restore --filter-class '*ResxResourceContractTests' --hangdump --hangdump-timeout 5m --hangdump-type None
+    dotnet test --project "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj" -c Release --no-restore --filter-class '*ResxResourceContractTests' --hangdump --hangdump-timeout 5m --hangdump-type None
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally {

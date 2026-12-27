@@ -11,8 +11,8 @@ param(
     [switch]$ContinueAfterMemoryFailure
 )
 
-$ErrorActionPreference = 'Stop'
-$repository = Split-Path $PSScriptRoot -Parent
+. "$PSScriptRoot/ScriptCommon.ps1"
+$repository = Initialize-RepoScript
 if (-not $IsWindows) { throw 'Requires Windows x64 and GPU process-memory counters.' }
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository '.artifacts/video-background/retention' }
 if (-not $VideoPath) { $VideoPath = Join-Path $repository '.artifacts/video-background/test-1080p30.mp4' }
