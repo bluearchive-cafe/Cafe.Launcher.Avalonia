@@ -15,7 +15,7 @@ pwsh ./build.ps1
 dotnet run --project ./src/Cafe.Launcher/Cafe.Launcher.csproj
 ```
 
-`build.ps1` 先还原依赖，再以 Debug 构建宿主引用图。它不默认构建独立更新助手；需要一并构建时传 `pwsh ./build.ps1 -IncludeUpdater`，只改助手时用 `pwsh ./dev.ps1 updater`（构建助手并运行更新相关单元测试）。
+`build.ps1` 先还原依赖，再以 Debug 构建宿主引用图（已还原依赖时可传 `-NoRestore` 跳过重复还原）。它不默认构建独立更新助手；需要一并构建时传 `pwsh ./build.ps1 -IncludeUpdater`，只改助手时用 `pwsh ./dev.ps1 updater`（构建助手并运行更新相关单元测试）。
 
 ### 调试与数据隔离
 
@@ -28,7 +28,7 @@ $env:CAFE_LAUNCHER_TEST_USER_DATA_DIRECTORY = (Join-Path $env:TEMP 'cafe-dev-dat
 dotnet run --project ./src/Cafe.Launcher/Cafe.Launcher.csproj
 ```
 
-在 VS Code 中打开本仓库后，默认 F5 配置「Cafe Launcher (Debug，隔离开发实例)」先执行 `build (launcher)` 任务，并自动带上 `CAFE_LAUNCHER_DEV_INSTANCE=vscode`；另有「Debug，默认单实例」与 Attach 配置。任务列表还内置了 `build`、`build (updater)`、`test: unit`、`test: headless`、`test: last failed unit`、`test: last failed headless`、`dev: i18n`、`dev: ui`、`dev: updater` 和 `verify`。在 Visual Studio / Rider 中调试项目时，`Properties/launchSettings.json` 同样注入了隔离实例环境变量。
+在 VS Code 中打开本仓库后，默认 F5 配置「Cafe Launcher (Debug，隔离开发实例)」先执行 `build (launcher)` 任务，并自动带上 `CAFE_LAUNCHER_DEV_INSTANCE=vscode`；另有「Debug，默认单实例」与 Attach 配置。任务列表还内置了 `build`、`build (launcher)`、`build (updater)`、`watch`、`test: unit`、`test: headless`、`test: last failed unit`、`test: last failed headless`、`dev: i18n`、`dev: ui`、`dev: updater` 和 `verify`。在 Visual Studio / Rider 中调试项目时，`Properties/launchSettings.json` 同样注入了隔离实例环境变量。
 
 Windows x64 首次构建还需要 curl 与 7-Zip，见下方[视频背景运行库与专项验证](#视频背景运行库与专项验证)。
 
@@ -40,7 +40,7 @@ Windows x64 首次构建还需要 curl 与 7-Zip，见下方[视频背景运行�
 pwsh ./verify.ps1
 ```
 
-验证顺序为：本地化契约 → Debug 构建 → 两套测试与覆盖率 → 当前平台 RID 还原及 Release 构建 → Release 资源契约。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。覆盖率棘轮基线在 Windows 强制（非 Windows 只检查 50% 底线）；RID 还原改写的 `packages.lock.json` 会在 `finally` 中按验证前字节自动恢复，无需手动 `git restore`。
+验证顺序为：本地化契约 → Debug 构建 → 两套测试与覆盖率 → 当前平台 RID 还原及 Release 构建 → Release 资源契约。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。覆盖率口径与平台门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)；RID 还原改写的 `packages.lock.json` 会在 `finally` 中通过 `PackageLockSnapshot.ps1` 按验证前字节自动恢复，无需手动 `git restore`。
 
 ### 按改动类型选择检查
 
@@ -71,7 +71,7 @@ pwsh ./verify.ps1
 | 一次指定多个筛选类 | `pwsh ./test.ps1 -Suite Unit -FilterClass '*FooTests,*BarTests'`（逗号分隔） |
 | 刷新本地化目录并检查四语言契约 | `pwsh ./dev.ps1 i18n` |
 | 仅检查四语言键与占位符 | `pwsh ./scripts/Test-LocalizationContract.ps1` |
-| 运行覆盖率门禁 | `pwsh ./coverage.ps1` |
+| 运行覆盖率门禁 | `pwsh ./coverage.ps1`（已还原时可加 `-NoRestore`） |
 | 再生 Windows 黄金截图 | `pwsh ./test.ps1 -UpdateGolden` |
 | 打包 Windows 发行物（Windows 主机） | `pwsh ./scripts/Build-Distribution.ps1 -Rids win-x64` |
 | 打包 macOS 与 Linux 发行物 | `pwsh ./scripts/Build-Distribution.ps1 -Rids osx-arm64,linux-x64` |
@@ -84,7 +84,7 @@ pwsh ./verify.ps1
 
 Avalonia 12 的无参 `DispatcherTimer` 绑定创建线程。横幅轮播和游戏任务计时器在 UI 线程创建。轮播 ViewModel 通过 `PresentationEnvironment` 创建并持有计时器，普通单元测试在同一接缝提供手动计时器，Headless 验证真实计时器的线程约束。[Avalonia 12.2.2 源码](https://github.com/AvaloniaUI/Avalonia/blob/12.2.2/src/Avalonia.Base/Threading/DispatcherTimer.cs#L12-L18)
 
-Windows CI 的 Debug 阶段通过 `coverage.ps1` 各运行一次 Unit 与 Headless，同时生成 TRX 与 Cobertura 报告。收集失败时直接报错并保留已生成的结果。覆盖率校验的范围、统计口径及门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)，测试设施见[规范 §8](../PROJECT_CONVENTIONS.md#8-测试)。
+Windows CI 的 Debug 阶段通过 `coverage.ps1`（支持 `-NoRestore`）运行 Unit 与 Headless 并生成 TRX 与 Cobertura 报告，收集失败时报错并保留已有产物；范围、口径与门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)，测试设施见[规范 §8](../PROJECT_CONVENTIONS.md#8-测试)。
 
 XAML 或样式变更先运行 `UiStyleContractTests`，较大 UI 改动运行 `dev.ps1 ui`。只有有意改变视觉时才使用 `-UpdateGolden`；该参数不能与筛选或 `-Suite Unit` 混用。Headless 与黄金截图在 Windows 验证，Linux CI 只运行 Unit。`dotnet format` 按需用于本次触及的文件，不是 CI 门禁。
 
@@ -139,7 +139,7 @@ NuGet 版本集中维护在 [Directory.Packages.props](../Directory.Packages.pro
 1. 修改中央版本，运行 `dotnet restore`，检查并提交相应 `packages.lock.json`；`NU1004` 表示锁文件未同步。
 2. 同步[规范 §12 工具链表](../PROJECT_CONVENTIONS.md#12-工具链与依赖)，运行 `InstallerContractTests` 验证版本一致性。
 3. 运行 `pwsh ./scripts/New-ThirdPartyNotices.ps1`，再生全部生产工程的 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)。
-4. 完成验证后检查锁文件差异。`verify.ps1` 会自动恢复 RID 段改写；手动执行各 RID 打包的 restore 仍会改写 RID 段，此时只还原确认由本次验证产生的副作用，保留真实升级和原有工作区改动。
+4. 完成验证后检查锁文件差异。`verify.ps1` 与 `Build-Distribution.ps1` 均通过 `PackageLockSnapshot.ps1` 在 `finally` 中自动恢复 RID 段改写；直接手动执行带 `-r` 的 `dotnet restore` 仍会改写 RID 段，此时只还原确认由本次验证产生的副作用，保留真实升级和原有工作区改动。
 
 `.NET SDK` 以 [global.json](../global.json) 为唯一来源：升级时同步各工作流的 `dotnet-version` 与 §12 表，`InstallerContractTests` 会在任一处漂移时失败。libmpv 版本以 `native/libmpv/*.json` 清单为准，§12 表同样受该契约守护。
 

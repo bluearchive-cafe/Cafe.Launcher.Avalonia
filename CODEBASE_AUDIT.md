@@ -6,13 +6,13 @@
 
 | 项 | 当前值 |
 | --- | --- |
-| 审计日期 | 2026-12-13（第二轮 7 模块只读审查 + 主代理复核 + 27 项已验证发现全部修复与全量验证） |
-| 审计基线 | `5771946e` |
-| 审查范围 | 架构边界与宿主 DI／IPC／崩溃报告／自更新器；Core 网络/下载/安全；Core 运行时/设置/迁移/自更新；UI Shell/游戏操作/视频；UI 设置/向导/资源面板/诊断/控件；XAML/设计系统/本地化；测试/CI/打包/供应链 |
+| 审计日期 | 2026-12-27（4 通道全仓只读审查 + 主代理复核 + 6 批次修复优化与全量验证） |
+| 审计基线 | `d0add15e` + 本轮工作区修复 |
+| 审查范围 | 架构边界与宿主 DI／IPC／崩溃报告／自更新器；Core 网络/下载/运行时/活动存储/安全；UI Shell/游戏操作/视频/报告面板/设置/向导/资源面板/诊断/控件；XAML/设计系统/本地化；PowerShell 脚本/MSBuild/CI/打包；测试套件与配套文档 |
 | 项目画像 | .NET 10 / Avalonia 12 桌面游戏启动器，含独立自更新 helper；Windows 为支持平台，macOS/Linux 构建为实验性 |
-| 健康度 | 未遗留新的 Critical／High／Medium／Low 缺陷。既有分层、关闭契约、下载续传与 CRC64 校验、进程闸门、模态与注入防护、供应链钉住均保持；2026-12-13 完整验证通过（Unit 3069、Headless 548、Release 资源契约 8；手写行覆盖率 88.98%、分支下限 82.48%，高于棘轮 0.8880／0.8235） |
+| 健康度 | 未遗留新的 Critical／High／Medium／Low 缺陷。既有分层、关闭契约、两段式刷新租约、进程句柄释放、下载续传与 CRC64 校验、活动存储与便携偏好 Core 归位、脚本公共引导与供应链钉住均保持；2026-12-27 完整验证通过（Unit 3276、Headless 555、Release 资源契约 8；手写行覆盖率 88.92%、分支下限 82.62%，高于棘轮 0.8880／0.8235） |
 | 当前待处理 | 1 项（Medium：`AUD-PKG-002`） |
-| 已接受风险 | 13 项（1 项 Medium、12 项 Low） |
+| 已接受风险 | 14 项（1 项 Medium、13 项 Low） |
 | 当前优先级 | 剩余唯一开放项为 `AUD-PKG-002`（发布物签名/公证产品决策）。视频逐帧内存保留按 `AUD-PERF-009` 接受边界执行；修复规划耗时按 `AUD-PERF-012` 实测边界接受 |
 
 ## 开放发现
@@ -49,7 +49,7 @@
 ### 架构分层与公开面
 
 - **单向依赖与纯净 Core**：宿主 → UI → Core → Updater.Core（ADR-042）；Core 仅引用 DI 与 Serilog，不引用 Avalonia。Core 与 UI 顶层 public 类型均受显式声明集测试守护，未开放生产 `InternalsVisibleTo`。
-- **后端能力归位 Core**：Core 提供 HTTP／协议、远程清单读取、下载引擎与检查点、安装状态、游戏启动与校验、卸载、桌面快捷方式、游戏运行器与自更新（ADR-064）；UI 的 `IGameOperationExecutor` 将核心执行委托给 Core，UI 仅负责旅程编排、本地化呈现与窗口动作（保留 ADR-021 后端接缝与 ADR-022 会话封装）。
+- **后端能力归位 Core**：Core 提供 HTTP／协议、远程清单读取、下载引擎与检查点、安装状态、游戏启动与校验、卸载、桌面快捷方式、游戏运行器、活动持久化（`IActivityStore`）与便携偏好校验（`PortablePreferences`）及自更新（ADR-064）；UI 的 `IGameOperationExecutor` 将核心执行委托给 Core，UI 仅负责旅程编排、本地化呈现与窗口动作（保留 ADR-021 后端接缝与 ADR-022 会话封装）。
 - **已保存设置快照归属 Core**：`LauncherSettingsService` 持有权威内存快照并支持冷启动串行水合，网络偏好按使用时机直读 Core 快照；`SavedSettingsWriter` 通过可选 `ISavedSettingsObserver` 在事务锁内同步表现层编辑器（ADR-063）。
 - **垂直功能与样式边界**：`Features/` 垂直组织，非 Shell 功能间不互引具体类型，根 `ViewModels/` 的窗口级契约作为声明例外（`PROJECT_CONVENTIONS.md` §2.3）。覆盖层特性样式已拆分到 `Views/Styles/*.axaml`。
 
@@ -62,16 +62,16 @@
 ### 性能与演进备忘
 
 1. **保留既有性能保护**：`LauncherStatusSnapshotService` 将远程读取拆为关键阶段（`game/config`、`cdn/config` + 本地安装状态，首屏交互只等这一阶段）与补充阶段（`base/config`、`operations/resource`、`social/media/resource`、`installation/config` 后台并行补齐，两轮各自 30 秒预算，新一轮刷新与停机取消旧补充任务并排空）；下载并发上限 10（`DownloadExecutor` 以固定上限的 `Parallel.ForEachAsync` worker 执行，不再为整张清单创建热任务与信号量排队，单文件失败收集后统一抛出以保留尽力下完语义）、安装校验按 CPU 数钳制到 1–8；`Crc64Service` 使用池化缓冲与 slicing-by-8，并复用下载/规划阶段已验证哈希。
-3. **单游戏边界**：`YostarGameProfile` / `LauncherProductProfile` 支持换游戏构建，但当前全单例 DI、单一 `GamePath` 与单一检查点表达「单游戏、单会话」，无多游戏并行需求时保持现状。
+2. **单游戏边界**：`YostarGameProfile` / `LauncherProductProfile` 支持换游戏构建，但当前全单例 DI、单一 `GamePath` 与单一检查点表达「单游戏、单会话」，无多游戏并行需求时保持现状。
 
 ## 验证边界
 
-### 最近完整验证（2026-12-13）
+### 最近完整验证（2026-12-27）
 
-- **环境与基线**：Windows x64，.NET SDK 10.0.404，提交 `5771946e`。
-- **结果**：`pwsh ./verify.ps1` 退出码 0；本地化契约扫描通过；Debug／Release 构建均零警告、零错误；Unit 3069 项（3048 通过／21 项平台或权限跳过／0 失败），Headless 548 项全部通过，Release 资源契约（`ResxResourceContractTests`）8 项全部通过。
-- **覆盖率**：手写 C# 行覆盖率 88.98%（23852/26805）、分支覆盖率下限 82.48%（8345/10118），高于棘轮 0.8880／0.8235（余量 +0.18pp／+0.13pp）。
-- **独立更新助手**：`Cafe.Launcher.Updater` Release 构建零警告、零错误。
+- **环境与基线**：Windows x64，.NET SDK 10.0.404，基于 `d0add15e` 的本轮审查修复工作区。
+- **结果**：`pwsh ./verify.ps1` 退出码 0；本地化契约扫描通过；Debug／Release 构建均零警告、零错误；Unit 3276 项（3255 通过／21 项平台或权限跳过／0 失败），Headless 555 项全部通过，Release 资源契约（`ResxResourceContractTests`）8 项全部通过。
+- **覆盖率**：手写 C# 行覆盖率 88.92%（24670/27743）、分支覆盖率下限 82.62%（8759/10602），高于棘轮 0.8880／0.8235（余量 +0.12pp／+0.27pp）。
+- **独立更新助手**：`Cafe.Launcher.Updater` Debug 与 Release 构建均零警告、零错误。
 
 ### 平台、打包与未覆盖范围
 

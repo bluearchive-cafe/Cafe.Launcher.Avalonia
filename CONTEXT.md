@@ -47,7 +47,7 @@
 
 **MangoHud**是 Linux 运行环境的可选性能叠层。`gameRuntime.enableMangoHud` 默认关闭，遵循设置草稿的保存与放弃语义，只在 Linux 显示。开启时仅向 Wine / UMU 游戏子进程设置 `MANGOHUD=1`，不修改启动器进程环境；关闭时保留继承的外部配置。依赖用户自行安装的 Vulkan 层，覆盖 Vulkan/DXVK，不自动安装或提供 OpenGL 注入。
 
-**启动目标**从本地安装状态解析，再通过磁盘验证，包含可执行文件名、完整路径、工作目录和参数。启动与游戏快捷方式使用同一个结果，远端配置不参与目标解析。已保存设置选择游戏窗口模式（游戏窗口模式（`gameWindowMode`：`default` 跟随游戏设置（默认，不追加任何参数）/ `fullscreen` 无边框全屏 / `maximized` 最大化 / `windowed` 窗口化 / `minimized` 最小化）只作用于启动器发起的进程参数与窗口状态，不重写 `game-launcher-config.json` 里受哈希保护的 `params`（旧版 `launchGameWindowed: true` 在缺少 `gameWindowMode` 时迁移为 `windowed`）。`fullscreen` 在内存中的进程参数末尾追加 `-screen-fullscreen 1` 与 `-window-mode borderless`，以无边框窗口覆盖游戏自身全屏状态且保留 Windows 键；`windowed` 追加 `-screen-fullscreen 0`，并按来源（`gameWindowSizeMode`）追加 `-screen-width` / `-screen-height`：为 `followLauncher` 时取启动瞬间启动器客户区像素尺寸（仅捕获到有效正尺寸时采用，缺失时回退自定义宽高），为 `custom` 时取持久化字符串 `gameWindowWidth` / `gameWindowHeight`（范围 640×360–7680×4320 时四舍五入到边界，无效值回退 1280×720）。`maximized` / `minimized` 仅 Windows 提供与生效：先追加 `-screen-fullscreen 0` 以窗口化启动，再由后台看护最多等待 30 秒直到游戏进程家族中出现可见的 `UnityWndClass` 主窗口（进程家族判定复用运行中门禁规则，排除安装目录外的同名进程与僵尸进程），经系统窗口 API 最大化（SW_MAXIMIZE）或最小化（SW_SHOWMINNOACTIVE）；只操作窗口句柄，不注入或修改游戏进程，后台看护在启动器停机时取消并纳入停机等待。非 Windows 平台不展示这两个选项，已持久化的这两个值在读取时归一化为 `default`。Windows 桌面快捷方式直接指向游戏目录的 `run.bat`，不经过追加参数与窗口状态路径；Linux 游戏快捷方式经启动器 `--launch-game` 进入完整流程；AppImage 使用可持久访问的镜像文件路径，不保存临时挂载点。生成的 `.desktop` 按字符串值与 `Exec` 参数两层规则转义路径，字面 `%` 不作为字段码解析。
+**启动目标**从本地安装状态解析，再通过磁盘验证，包含可执行文件名、完整路径、工作目录和参数。启动与游戏快捷方式使用同一个结果，远端配置不参与目标解析。已保存设置选择游戏窗口模式（`gameWindowMode`：`default` 跟随游戏设置（默认，不追加任何参数）/ `fullscreen` 无边框全屏 / `maximized` 最大化 / `windowed` 窗口化 / `minimized` 最小化）只作用于启动器发起的进程参数与窗口状态，不重写 `game-launcher-config.json` 里受哈希保护的 `params`（旧版 `launchGameWindowed: true` 在缺少 `gameWindowMode` 时迁移为 `windowed`）。`fullscreen` 在内存中的进程参数末尾追加 `-screen-fullscreen 1` 与 `-window-mode borderless`，以无边框窗口覆盖游戏自身全屏状态且保留 Windows 键；`windowed` 追加 `-screen-fullscreen 0`，并按来源（`gameWindowSizeMode`）追加 `-screen-width` / `-screen-height`：为 `followLauncher` 时取启动瞬间启动器客户区像素尺寸（仅捕获到有效正尺寸时采用，缺失时回退自定义宽高），为 `custom` 时取持久化字符串 `gameWindowWidth` / `gameWindowHeight`（范围 640×360–7680×4320 时四舍五入到边界，无效值回退 1280×720）。`maximized` / `minimized` 仅 Windows 提供与生效：先追加 `-screen-fullscreen 0` 以窗口化启动，再由后台看护最多等待 30 秒直到游戏进程家族中出现可见的 `UnityWndClass` 主窗口（进程家族判定复用运行中门禁规则，排除安装目录外的同名进程与僵尸进程），经系统窗口 API 最大化（SW_MAXIMIZE）或最小化（SW_SHOWMINNOACTIVE）；只操作窗口句柄，不注入或修改游戏进程，后台看护在启动器停机时取消并纳入停机等待。非 Windows 平台不展示这两个选项，已持久化的这两个值在读取时归一化为 `default`。Windows 桌面快捷方式直接指向游戏目录的 `run.bat`，不经过追加参数与窗口状态路径；Linux 游戏快捷方式经启动器 `--launch-game` 进入完整流程；AppImage 使用可持久访问的镜像文件路径，不保存临时挂载点。生成的 `.desktop` 按字符串值与 `Exec` 参数两层规则转义路径，字面 `%` 不作为字段码解析。
 
 ### 游戏进程家族
 
@@ -292,7 +292,7 @@ _Avoid_: 通知超时、通知显示时长设置、任意毫秒时长
 模态栈中只有顶层表面能接收输入；顶层关闭时，交互权和焦点在退出完成后才归还下层或触发者。
 _Avoid_: 遮罩点击穿透
 
-五个主叠层（设置、资源面板、日志查看器、日志导出、设置向导）各自在叠层根绑定按种类区分的 `ModalHostViewModel.Is*Interactive`。**对话框层明确不设此类闸口**：它的可见性由 `DialogsViewModel.Is*Visible` 驱动而不是 `ModalKind`；再加一道闸口会形成第二个真相来源，使「已显示但未注册进模态栈」的对话框渲染出来却不可交互（窗口硬冻结）。该层的输入拦截由全屏遮罩与 `ZIndex` 次序承担。
+六个主叠层（设置、资源面板、日志查看器、日志导出、游戏报告、设置向导）各自在叠层根绑定按种类区分的 `ModalHostViewModel.Is*Interactive`。**对话框层明确不设此类闸口**：它的可见性由 `DialogsViewModel.Is*Visible` 驱动而不是 `ModalKind`；再加一道闸口会形成第二个真相来源，使「已显示但未注册进模态栈」的对话框渲染出来却不可交互（窗口硬冻结）。该层的输入拦截由全屏遮罩与 `ZIndex` 次序承担。
 
 **ESC 语义**：ESC 是窗口级快捷键，始终作用于模态栈顶层的登记取消命令，与焦点落在哪个控件无关；可编辑控件（搜索框、UID 输入等）不得拦截 ESC。需要保护未提交改动的表面把确认接在**关闭命令**上（设置有脏态时 ESC 触发未保存确认，设置层保持打开），而不是在 ESC 路由里加特例。模态栈为空时 ESC 不产生副作用。
 

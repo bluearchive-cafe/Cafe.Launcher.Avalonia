@@ -164,6 +164,12 @@
 | System proxy (prefer manual settings) | 系统代理（优先使用手动配置） | 系統代理（優先使用手動設定） | システムプロキシ（手動設定を優先） |
 | Network compatibility | 网络兼容 | 網路相容性 | ネットワーク互換性 |
 | Allow Local or Private Network Addresses | 允许本机或内网地址 | 允許本機或內網位址 | ローカルまたはプライベートネットワークのアドレスを許可 |
+| Play time and task history | 游戏时长与任务记录 | 遊戲時數與工作紀錄 | プレイ時間と履歴 |
+| Time breakdown | 时长明细 | 時數明細 | プレイ時間の内訳 |
+| Launch game on success | 完成后启动游戏 | 完成後啟動遊戲 | 完了後にゲームを起動 |
+| Network diagnostics | 网络诊断 | 網路診斷 | ネットワーク診断 |
+| Portable preferences | 配置导入与导出 | 設定匯入與匯出 | 設定の移行 |
+| Next wallpaper | 下一张壁纸 | 下一張桌布 | 次の壁紙 |
 
 ## 翻译规则
 

@@ -18,7 +18,7 @@
 1. **行为有测试保护** — 新功能和行为变更附聚焦测试；先固定缺陷或风险边界，再改实现。
 2. **分级验证** — 日常迭代先跑受影响的聚焦检查，交付或请求评审前运行 `pwsh ./verify.ps1` 并报告通过项与未验证项；完整流程见开发指南。
 3. **向后兼容** — `settings.json` 的新旧格式都要能读；公共 API 签名变更同步调用点。
-4. **零警告** — `TreatWarningsAsErrors` 与 `EnforceCodeStyleInBuild` 已启用，warning 即 error。
+4. **零警告** — `TreatWarningsAsErrors`、`EnforceCodeStyleInBuild` 与 `MSBuildWarningsAsErrors`（含 `AVLN3001`）已启用，warning 即 error。
 5. **无远程遥测** — 诊断日志只留本地，不向第三方发送日志或遥测。
 
 ## 2. 程序集与命名边界
@@ -44,7 +44,7 @@
 - **命名空间指明属主**：同一命名空间不得出现在两个程序集；`InternalsVisibleTo` 仅向以 `Tests` 结尾的测试程序集开放。
 - **显式 using**：每个工程在源文件中显式列出 Core 命名空间，不使用项目级 `<Using>`；Core 源码只使用 `Cafe.Launcher.Core.*`。
 - **公开面受控**：Core 与 UI 的顶层 public 类型都有显式声明集测试；新增实现优先收回 `internal`，确实需要公开时在声明表中登记理由。
-- **Core 后端登记**：Cookie 库读取、公告已读存储、系统动效偏好、图形探测、Proton 发现、游戏启动、卸载、下载/修复引擎（`IGameDownloadService`）、桌面快捷方式（`IGameShortcutService`）、文件下载、下载连接来源和进程跟踪由 Core 通过接口登记；UI 消费接口，不构造或登记这些实现（ADR-064）。启动与快捷方式共用 Core 的目标解析，启动和文件维护共用 Core 的操作尝试准入，卸载和下载共用 Core 内部的检查点存储与限时进程检查。表现层仅通过可选的 `GameShortcutDisplayNames` 委托向 Core 提供本地化显示名与旧版多语言快捷方式名，Core 不读取本地化资源。
+- **Core 后端登记**：Cookie 库读取、公告已读存储、本地活动记录（`IActivityStore`，`activity.json` 持久化）、便携偏好校验（`PortablePreferences`）、系统动效偏好、图形探测、Proton 发现、游戏启动、卸载、下载/修复引擎（`IGameDownloadService`）、桌面快捷方式（`IGameShortcutService`）、文件下载、下载连接来源和进程跟踪由 Core 通过接口登记或提供；UI 消费接口，不构造或登记这些实现（ADR-064）。启动与快捷方式共用 Core 的目标解析，启动和文件维护共用 Core 的操作尝试准入，卸载和下载共用 Core 内部的检查点存储与限时进程检查。表现层仅通过可选的 `GameShortcutDisplayNames` 委托向 Core 提供本地化显示名与旧版多语言快捷方式名，Core 不读取本地化资源。
 
 ### 2.3 功能组织
 
@@ -94,7 +94,7 @@
 ### 4.2 控件、样式与无障碍
 
 - 每个交互控件都必须有绑定到本地化字符串的 `AutomationProperties.Name`；契约测试全量扫描 `Views/` 与 `Controls/` 下的 XAML。
-- 控件使用语义化 `Classes`，不写内联 Style。样式归档：窗口级共享样式（标题栏、内容面板、共享按钮/文本/控件主题与对话框基础类）留在 `Views/MainWindow.Styles.axaml`；只服务单一覆盖层或功能、且类名已带组件限定的样式放 `Views/Styles/<Feature>.axaml`，由 `MainWindow.Styles.axaml` 末尾按固定顺序 `StyleInclude`（Diagnostics → RemoteContent → SetupWizard → Toast → DialogSurface → Segmented → ResourcePanel → GameTask → Settings → Markdown）。同优先级选择器按包含顺序后者胜出，新增文件追加在末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。
+- 控件使用语义化 `Classes`，不写内联 Style。样式归档：窗口级共享样式（标题栏、内容面板、共享按钮/文本/控件主题与对话框基础类）留在 `Views/MainWindow.Styles.axaml`；只服务单一覆盖层或功能、且类名已带组件限定的样式放 `Views/Styles/<Feature>.axaml`，由 `MainWindow.Styles.axaml` 末尾按固定顺序 `StyleInclude`（Diagnostics → RemoteContent → SetupWizard → Toast → DialogSurface → Segmented → ResourcePanel → GameTask → PlayTimeReport → Settings → Markdown）。同优先级选择器按包含顺序后者胜出，新增文件追加在末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。
 - Avalonia 使用编译绑定与显式绑定，没有反射式 view locator。
 - 崩溃窗口独立使用 `Crash.*` 令牌，就近定义在自身资源中；隔离报告进程没有 `App.axaml`，见 [ADR-020](docs/design/adr/ADR-020-崩溃窗口独立Fluent设计系统.md)。
 
@@ -172,7 +172,7 @@
 
 - 一个测试类对应一个被测试类，文件名为 `{Target}Tests.cs`；使用 `Fact`/`Theory`。
 - 每个新功能必须有测试；修改日志、本地化、DI 等基础设施时先跑现有全套，再补新增行为。
-- 不引入 Mocking 框架；用手写 stub/fake/`HttpMessageHandler` 子类，共享替身放 `tests/TestDoubles/` 并 Compile-Link 到两个工程。
+- 不引入 Mocking 框架；用手写 stub/fake/`HttpMessageHandler` 子类，共享替身放 `tests/TestDoubles/`，按需 Compile-Link 到测试工程（Headless 仅链接实际使用的子集，受 `TestSharedSourceLinkContractTests` 守护）。
 - 运行入口、UI 验证和黄金截图更新见[开发指南「命令与验证」](docs/DEVELOPMENT.md#命令与验证)。
 - 平台门控测试用 `Assert.SkipUnless`/`Assert.SkipWhen` 显式跳过，禁止早期 `return`。
 - 通过接缝模拟其他平台时，序列化断言遵循目标格式而非宿主临时路径原文；路径转义测试保留固定的正斜杠与反斜杠用例，不因宿主平台跳过。
