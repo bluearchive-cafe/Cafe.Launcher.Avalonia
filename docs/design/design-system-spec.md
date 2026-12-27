@@ -116,7 +116,7 @@
 - 既有 class 选择器**一律保留**：`Button.primary-action`/`flat-action`/`danger-action`/`text-link`/`icon-link`/`icon-button`、`Border.*card`、`ListBox.settings-navigation` 等（headless 测试与视图依赖此兼容面）。
 - 按钮四型 M3 映射：`primary-action`→filled；`flat-action`→中性 filled/tonal（跨功能共用）；`text-link`→text；`danger-action`→error-filled。共享模板 `LauncherBorderButtonTemplate` 保留，标准操作通过 `Launcher.Component.Button.Theme` 复用几何与中性外观（[ADR-050](adr/ADR-050-跨功能共享组件视觉基准.md)）。
 - 低强调文本操作复用 `Launcher.Component.QuietAction.Theme`：跳过、修改等次级入口保留各自语义 class 与自动化名称，统一使用 36 DIP 最小命中高度、8 DIP 内缩、2 DIP 焦点预留和 Content.Row 状态层；页面不得分别复制这组几何与状态样式。
-- 依据 [ADR-050](adr/ADR-050-跨功能共享组件视觉基准.md)：`Launcher.Component.Button.Theme` 负责 40 DIP 标准最小高度、80 DIP 动作最小宽度、14 DIP 字号、8 DIP 圆角、居中与 2 DIP 透明焦点预留。主/次/危险类仅选择语义，`dialog-action` 保留兼容尺寸入口，`confirm-dialog-action` 保留调用和自动化标记。
+- 依据 [ADR-050](adr/ADR-050-跨功能共享组件视觉基准.md)：`Launcher.Component.Button.Theme` 负责 40 DIP 标准最小高度、80 DIP 动作最小宽度、14 DIP 字号、8 DIP 圆角、居中、2 DIP 透明焦点预留，以及中性次要操作的悬停/按下/禁用与键盘焦点状态。主/次/危险类仅选择语义，`flat-action`、`wizard-action` 与 `toast-secondary-action` 不再各自复制中性交互态，`dialog-action` 保留兼容尺寸入口，`confirm-dialog-action` 保留调用和自动化标记。
 - 次要操作共用不透明的 `Launcher.Color.Button.Secondary.Background/Hover/Pressed`。BrandBlue 使用固定中性底，SeedFollowing 使用方案的 `SurfaceContainerHighest`；hover/pressed 以当前中性前景预混 8%/16%，三态在每次主题应用时一起重建。`Dialog.Action.Background` 同步为兼容底色。
 - 设置、资源面板、确认框、向导和 Toast 复用同一角色。Toast 与显式 compact 操作保留 36 DIP 紧凑密度；主界面任务区 48/58 DIP 尺寸和布局保持现状。按钮采用 `MinHeight`，文字放大与长文案自然增高。
 - 键盘焦点只改描边颜色；禁用仍保留 2 DIP 厚度，不因取焦或禁用改变几何。中性焦点在表面、字段与次要操作三态上满足 3:1；实心主操作/危险操作用 `OnPrimary`/`OnError`。跨场景实际渲染与动态方案对比度分别由 `ActionButtonThemeHeadlessTests`、`MaterialSchemeGeneratorTests` 守护。

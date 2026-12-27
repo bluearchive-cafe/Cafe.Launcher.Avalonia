@@ -112,16 +112,6 @@
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.Button.Theme}"/>
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Wizard.Action.MinWidth}"/>
     </Style>
-    <Style Selector="Button.wizard-action:not(.primary-action):pointerover">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Hover}"/>
-    </Style>
-    <Style Selector="Button.wizard-action:not(.primary-action):pressed">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
-    </Style>
-    <Style Selector="Button.wizard-action:disabled">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-    </Style>
     <!-- 步骤标题左对齐承载于引导栏。完成语义由上下文徽章的 Success 底 + 勾承载，
          标题回归中性——原 wizard-complete Success 标题色已退场，不得回归。
          步骤面板的顺序换页由后置代码驱动，不使用声明式动画类。 -->

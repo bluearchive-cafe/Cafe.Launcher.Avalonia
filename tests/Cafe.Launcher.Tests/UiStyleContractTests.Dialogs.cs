@@ -554,24 +554,20 @@ public sealed partial class UiStyleContractTests
     public void FocusVisual_IsKeyboardOnly()
     {
         var doc = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        var styles = doc.Descendants().Where(e => e.Name.LocalName == "Style").ToList();
 
         AssertStyleSetters(doc, "Control", ("FocusAdorner", "{x:Null}"));
         AssertStyleSetters(doc, "Button:focus-visible",
             ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
-        AssertStyleSetters(doc, "StackPanel.confirm-actions Button",
-            ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"),
-            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
-        AssertStyleSetters(doc, "StackPanel.confirm-actions Button:focus-visible",
-            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
-            ("BorderThickness", null));
-
-        int StyleIndex(string selector) => styles.FindIndex(e => e.Attribute("Selector")?.Value == selector);
-        Assert.True(StyleIndex("StackPanel.confirm-actions Button") > StyleIndex("Button.flat-action"),
-            "预留厚度的规则必须排在 flat-action 的静止样式之后（Avalonia 取最后一个匹配的 Setter）。");
-        Assert.True(StyleIndex("StackPanel.confirm-actions Button:focus-visible") > StyleIndex("StackPanel.confirm-actions Button"),
-            "颜色规则必须排在预留厚度之后。");
+        var actionTheme = GetActionThemeSetters(doc);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", actionTheme["BorderBrush"]);
+        Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", actionTheme["BorderThickness"]);
+        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}",
+            GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:focus-visible")["BorderBrush"]);
+        AssertStyleSetters(doc, "Button.primary-action:focus-visible",
+            ("BorderBrush", "{DynamicResource Launcher.Color.OnPrimary}"));
+        AssertStyleSetters(doc, "Button.danger-action:focus-visible",
+            ("BorderBrush", "{DynamicResource Launcher.Color.OnError}"));
 
         foreach (var path in new[] { "Views/OverlayFocusBehavior.cs", "Controls/ConfirmDialog.axaml.cs" })
             Assert.DoesNotContain("Focus(NavigationMethod.Tab)", File.ReadAllText(TestRepository.FromPresentationRoot(path)), StringComparison.Ordinal);

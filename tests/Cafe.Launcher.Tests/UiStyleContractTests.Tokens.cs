@@ -160,6 +160,42 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(doc, "Button:focus-visible",
             ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
+
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Hover}",
+            GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:pointerover")["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Pressed}",
+            GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:pressed")["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}",
+            GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:focus-visible")["BorderBrush"]);
+        var buttonDisabled = GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:disabled");
+        Assert.Equal("{DynamicResource Launcher.Color.Content.Row}", buttonDisabled["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Secondary}", buttonDisabled["Foreground"]);
+    }
+
+    [Fact]
+    public void ExpanderHeaderTheme_IsSelfContainedAndSharedByExpanderSurfaces()
+    {
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var header = GetControlThemeSetters(styles, "Launcher.Component.Settings.ExpanderHeader.Theme");
+        Assert.Equal("{StaticResource Launcher.Component.Settings.Expander.Header.MinHeight}", header["MinHeight"]);
+        Assert.Equal("{StaticResource Launcher.Component.Settings.Expander.Header.Padding}", header["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", header["Background"]);
+
+        var disabled = GetControlThemeStyleSetters(styles, "Launcher.Component.Settings.ExpanderHeader.Theme", "^:disabled");
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", disabled["Background"]);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", disabled["BorderBrush"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Primary}", disabled["Foreground"]);
+        Assert.Equal("{StaticResource Launcher.StateLayer.Disabled.Content}", disabled["Opacity"]);
+
+        AssertStyleSetters(styles, "Expander.play-time-report-expander /template/ ToggleButton",
+            ("Theme", "{StaticResource Launcher.Component.Settings.ExpanderHeader.Theme}"));
+        AssertStyleSetters(styles, "Expander.settings-appearance-expander /template/ ToggleButton",
+            ("Theme", "{StaticResource Launcher.Component.Settings.ExpanderHeader.Theme}"));
+
+        var playTimeReport = LoadPresentationXaml("Views/Styles/PlayTimeReport.axaml");
+        Assert.DoesNotContain(playTimeReport.Descendants(), element =>
+            element.Name.LocalName == "Style"
+            && (element.Attribute("Selector")?.Value?.Contains("settings-appearance-expander", StringComparison.Ordinal) ?? false));
     }
 
     [Fact]
@@ -391,7 +427,8 @@ public sealed partial class UiStyleContractTests
         var common = GetActionThemeSetters(styles);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", common["BorderBrush"]);
         Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", common["BorderThickness"]);
-        foreach (var role in new[] { "primary-action", "flat-action", "danger-action" })
+        Assert.False(GetControlThemeStyleSetters(styles, "Launcher.Component.Button.Theme", "^:disabled").ContainsKey("BorderThickness"));
+        foreach (var role in new[] { "primary-action", "danger-action" })
             AssertStyleSetters(styles, $"Button.{role}:disabled", ("BorderThickness", null));
         AssertStyleSetters(styles, "Button.primary-action:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.OnPrimary}"));
         AssertStyleSetters(styles, "Button.danger-action:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.OnError}"));

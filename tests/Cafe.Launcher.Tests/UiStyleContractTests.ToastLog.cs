@@ -90,22 +90,25 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void ToastSecondaryAction_FocusRingIsDeclaredAfterHoverAndDisabledStates()
+    public void ToastSecondaryAction_ReusesSharedButtonThemeWithoutMaskingFocusRing()
     {
-        var doc = LoadPresentationXaml("Views/Styles/Toast.axaml");
-        AssertStyleSetters(doc, "Button.toast-secondary-action:focus-visible",
-            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
+        var toastStyles = LoadPresentationXaml("Views/Styles/Toast.axaml");
+        AssertStyleSetters(toastStyles, "Button.toast-secondary-action",
+            ("Theme", "{StaticResource Launcher.Component.Button.Theme}"),
+            ("MinWidth", "{StaticResource Launcher.Control.MinWidth.None}"),
+            ("MinHeight", "{StaticResource Launcher.Component.Toast.Action.MinHeight}"),
+            ("Padding", "{StaticResource Launcher.Component.Toast.Action.Padding}"),
+            ("BorderBrush", null));
 
-        var styleElements = doc.Descendants().Where(e => e.Name.LocalName == "Style").ToList();
-        int FocusIndex() => styleElements.FindIndex(e =>
-            (e.Attribute("Selector")?.Value ?? "").Split(", ").Contains("Button.toast-secondary-action:focus-visible"));
-        int StateIndex(string state) => styleElements.FindIndex(e =>
-            e.Attribute("Selector")?.Value == $"Button.toast-secondary-action:{state}");
+        Assert.DoesNotContain(toastStyles.Descendants(), element =>
+            element.Name.LocalName == "Style"
+            && (element.Attribute("Selector")?.Value?.StartsWith("Button.toast-secondary-action:", StringComparison.Ordinal) ?? false));
 
-        Assert.True(FocusIndex() > 0);
-        Assert.True(FocusIndex() > StateIndex("pointerover"));
-        Assert.True(FocusIndex() > StateIndex("pressed"));
-        Assert.True(FocusIndex() > StateIndex("disabled"));
+        var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}",
+            GetControlThemeStyleSetters(mainStyles, "Launcher.Component.Button.Theme", "^:focus-visible")["BorderBrush"]);
+        foreach (var state in new[] { "^:pointerover", "^:pressed", "^:disabled" })
+            Assert.False(GetControlThemeStyleSetters(mainStyles, "Launcher.Component.Button.Theme", state).ContainsKey("BorderBrush"));
     }
 
     [Fact]

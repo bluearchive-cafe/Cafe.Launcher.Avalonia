@@ -389,12 +389,6 @@ public sealed partial class UiStyleContractTests
             ("MinWidth", "{StaticResource Launcher.Component.Wizard.Action.MinWidth}"),
             ("Background", null),
             ("CornerRadius", null));
-        AssertStyleSetters(styles, "Button.wizard-action:disabled",
-            ("Background", "{DynamicResource Launcher.Color.Content.Row}"),
-            ("Foreground", "{DynamicResource Launcher.Text.Secondary}"),
-            ("BorderThickness", null));
-        AssertStyleSetters(styles, "Button.wizard-action:not(.primary-action):pointerover", ("Background", "{DynamicResource Launcher.Color.Button.Secondary.Hover}"));
-        AssertStyleSetters(styles, "Button.wizard-action:not(.primary-action):pressed", ("Background", "{DynamicResource Launcher.Color.Button.Secondary.Pressed}"));
         AssertStyleSetters(styles, "RadioButton.wizard-option",
             ("HorizontalAlignment", "Stretch"),
             ("MinHeight", "{StaticResource Launcher.Component.Wizard.Option.MinHeight}"),

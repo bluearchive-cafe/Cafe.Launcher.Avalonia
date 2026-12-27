@@ -429,7 +429,7 @@ public sealed partial class UiStyleContractTests
     private static IReadOnlyDictionary<string, string> GetControlThemeSetters(XDocument document, string key) =>
         GetControlTheme(document, key)
             .Elements()
-            .Where(element => element.Name.LocalName == "Setter")
+            .Where(element => element.Name.LocalName == "Setter" && element.Attribute("Value") is not null)
             .ToDictionary(element => element.Attribute("Property")!.Value, element => element.Attribute("Value")!.Value, StringComparer.Ordinal);
 
     private static IReadOnlyDictionary<string, string> GetControlThemeStyleSetters(XDocument document, string key, string selector)
