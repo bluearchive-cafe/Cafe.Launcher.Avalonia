@@ -49,7 +49,7 @@ public static class LinuxProcessSnapshot
     /// 枚举 <c>/proc</c> 下的进程。argv 为空的（内核线程）跳过以减少噪声；单个进程的字段读不到就
     /// 留空，不影响其余进程。
     /// </summary>
-    public static IReadOnlyList<UnixProcessRecord> ReadProcesses(CancellationToken cancellationToken)
+    internal static IReadOnlyList<UnixProcessRecord> ReadProcesses(CancellationToken cancellationToken)
     {
         var records = new List<UnixProcessRecord>();
         foreach (var (processId, directory) in LinuxProcessScanner.EnumerateProcessDirectories("/proc", cancellationToken))
@@ -74,7 +74,7 @@ public static class LinuxProcessSnapshot
     }
 
     /// <summary>纯格式化：只保留运行器相关进程，按 pid 排序，并在超限处截断。</summary>
-    public static string Format(IEnumerable<UnixProcessRecord> records)
+    internal static string Format(IEnumerable<UnixProcessRecord> records)
     {
         var relevant = records.Where(IsRelevant).OrderBy(record => record.ProcessId).ToList();
 

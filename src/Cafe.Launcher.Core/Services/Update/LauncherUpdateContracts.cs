@@ -15,7 +15,7 @@ public readonly record struct LauncherUpdateProgress(
 }
 
 /// <summary>The host facts the package selector answers from.</summary>
-public sealed record LauncherUpdateHostInfo(
+internal sealed record LauncherUpdateHostInfo(
     bool IsWindows,
     bool IsX64,
     bool IsInstallerInstall,

@@ -6,10 +6,10 @@ using System.Threading;
 namespace Cafe.Launcher.Core.Helpers;
 
 /// <summary>一棵待删除的目录树，以及调用方允许它所属的根。</summary>
-public readonly record struct DirectoryDeletionTarget(string Path, string AllowedRoot);
+internal readonly record struct DirectoryDeletionTarget(string Path, string AllowedRoot);
 
 /// <summary>删除已处理的条目数（包括无法删除的条目），以及计划的条目总数。</summary>
-public readonly record struct DirectoryDeletionProgress(int ProcessedEntries, int TotalEntries);
+internal readonly record struct DirectoryDeletionProgress(int ProcessedEntries, int TotalEntries);
 
 /// <summary>整棵删除的实际文件数、字节数与无法删除的路径；目录和链接不计入文件字节数。</summary>
 public sealed record DirectoryDeletionResult(int RemovedFiles, long RemovedBytes, IReadOnlyList<string> Leftovers);
@@ -18,7 +18,7 @@ public sealed record DirectoryDeletionResult(int RemovedFiles, long RemovedBytes
 /// 删除前扫描出的条目快照。文件与链接在前、目录按子先父后排列；删除时重新读取属性，
 /// 并检查条目的祖先没有变成链接，因此扫描到的树不能被链接替换后指向树外。
 /// </summary>
-public sealed class DirectoryDeletionPlan
+internal sealed class DirectoryDeletionPlan
 {
     private readonly IReadOnlyList<DirectoryDeletionTarget> targets;
     private readonly IReadOnlyList<DirectoryDeletionEntry> entries;

@@ -6,7 +6,7 @@ namespace Cafe.Launcher.Core.Services.GameRuntime;
 /// Seam between "build a ProcessStartInfo" and "actually spawn the process",
 /// so runners can be unit-tested without launching real executables.
 /// </summary>
-public interface IProcessLauncher
+internal interface IProcessLauncher
 {
     /// <summary>Starts the process described by <paramref name="startInfo"/>, or null on failure.</summary>
     Process? Start(ProcessStartInfo startInfo);

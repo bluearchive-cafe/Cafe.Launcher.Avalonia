@@ -322,7 +322,7 @@ internal sealed class DownloadExecutor
         IReadOnlyList<ManifestFile> downloadedFiles,
         IReadOnlyDictionary<string, string> verifiedHashes,
         IReadOnlyDictionary<string, PlannedFileHash> plannedHashes,
-        Action<int> progress,
+        Action<int>? progress,
         CancellationToken cancellationToken,
         Action<GameOperationProgress>? activityProgress = null,
         GameOperationKind operationKind = GameOperationKind.Download)
@@ -338,7 +338,7 @@ internal sealed class DownloadExecutor
         var skippedCount = 0;
         var completedCount = 0;
         // AUD-PERF-007：校验阶段逐文件回调经百分比门控去重后抵达 UI 线程。
-        var progressReporter = new StageProgressReporter(progress, monotonic: true);
+        var progressReporter = progress is null ? null : new StageProgressReporter(progress, monotonic: true);
 
         await Parallel.ForEachAsync(
             Enumerable.Range(0, manifestFiles.Count),
@@ -388,7 +388,7 @@ internal sealed class DownloadExecutor
                 // 桶再报一遍，所以这里用单调判据——进度只增不减，每个桶也只报一次
                 // （2026-09-15 复核轮：非单调判据下 400 文件去重用例会偶发红）。
                 var percent = (int)Math.Round(Interlocked.Increment(ref completedCount) * 100d / manifestFiles.Count);
-                progressReporter.Report(percent);
+                progressReporter?.Report(percent);
                 fileActivity?.Complete(file.Path);
             }).ConfigureAwait(false);
         var failedFiles = new List<ManifestFile>();

@@ -166,9 +166,7 @@ public sealed class AssemblySplitContractTests
             // Cafe.Launcher.Core.Constants
             "LauncherAgreement", "LauncherConstants", "LauncherPaths", "LauncherProfiles",
             // Cafe.Launcher.Core.Helpers
-            "AtomicJsonFileStore", "DirectoryDeletionPlan", "DirectoryDeletionProgress", "DirectoryDeletionResult",
-            "DirectoryDeletionTarget", "DirectorySizeProbe", "DirectoryTreeDeleter", "DirectoryWriteProbe",
-            "FileSizeFormatter", "GamePathValidator", "HttpClientLease", "PercentProgressGate", "StorageFailure",
+            "DirectoryDeletionResult", "DirectoryWriteProbe", "FileSizeFormatter", "GamePathValidator", "StorageFailure",
             // Cafe.Launcher.Core.Models
             "ActivityData", "ActivityEntry", "AfterLaunchBehaviors", "AiHelpCustomerComplaint", "BackgroundFits", "BackgroundSources",
             "BaseConfigResponse", "BestHttpCookie", "BestHttpCookieLibrary", "CdnConfigResponse", "CloseBehaviors",
@@ -192,10 +190,9 @@ public sealed class AssemblySplitContractTests
             "ThemeModes", "UninstallFootprint", "UninstallProgress", "UninstallScope", "UninstallStage",
             "UpdateChannels", "YostarGameProfile",
             // Cafe.Launcher.Core.Services
-            "DiskSpaceCheckResult", "DownloadOutcome", "DownloadOutcomeKind", "FileDownloadOperationControl",
-            "FileDownloadRequest", "GameOperationStopIntent", "IActivityStore", "IBestHttpCookieLibraryReader", "ICrc64Service",
-            "IDiskSpaceService", "IDownloadTransport", "IDownloadTransportSource", "IFileDownloadService",
-            "IGameInstallationPath", "ILauncherSelfUpdateService", "ILauncherSettingsService",
+            "DiskSpaceCheckResult", "GameOperationStopIntent", "IActivityStore", "IBestHttpCookieLibraryReader",
+            "IDiskSpaceService", "IDownloadTransport", "IDownloadTransportSource", "IGameInstallationPath",
+            "ILauncherSelfUpdateService", "ILauncherSettingsService",
             "ILauncherStatusSnapshotService", "ILauncherUpdateService", "ILocalInstallationStateStore",
             "INoticeStateStore", "IRemoteHttpTransport", "IRemoteImageStore", "ISavedSettingsObserver",
             "ISavedSettingsWriter", "ISystemAnimationSettingsProvider", "LauncherDataRoot",
@@ -216,14 +213,12 @@ public sealed class AssemblySplitContractTests
             "GameRuntimeLaunchResult", "GameRuntimeStatusEntry", "GameShortcutDisplayNames", "IGameLaunchService",
             "IGameProcessTracker", "IGameRuntime", "IGameShortcutService", "IGameUninstallService",
             "IGameWindowStateService",
-            "IProcessLauncher", "IProtonBuildDiscovery", "LinuxProcessScanner", "ProcessService", "ProtonBuild",
-            "RunningGameQuery", "RuntimeProbeFailureKind", "RuntimeProbeResult", "UnixGameProcessQuery",
-            "UnixProcessMatch", "UnixProcessMatchSignal", "UnixProcessRecord",
+            "IProtonBuildDiscovery", "LinuxProcessScanner", "ProcessService", "ProtonBuild",
+            "RunningGameQuery", "RuntimeProbeFailureKind", "RuntimeProbeResult",
             // Cafe.Launcher.Core.Services.Update
-            "ILauncherUpdateApplier", "ILauncherUpdateHostInfoProvider", "LauncherSelfUpdateFailureKind",
-            "LauncherSelfUpdatePreparation", "LauncherSelfUpdatePreparationStatus", "LauncherUpdateDownloadResult",
-            "LauncherUpdateDownloadStatus", "LauncherUpdateHostInfo", "LauncherUpdateInAppAvailability",
-            "LauncherUpdateProgress", "LauncherUpdateTarget"
+            "ILauncherUpdateApplier", "LauncherSelfUpdateFailureKind",
+            "LauncherSelfUpdatePreparation", "LauncherSelfUpdatePreparationStatus",
+            "LauncherUpdateInAppAvailability", "LauncherUpdateProgress", "LauncherUpdateTarget"
         ];
         // 只约束顶层类型。直接检查程序集，覆盖 Models、接口、枚举和记录结构体。
         var actual = typeof(LauncherBuildIdentity).Assembly.GetExportedTypes()

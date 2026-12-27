@@ -6,7 +6,7 @@ using Cafe.Launcher.Core.Models;
 namespace Cafe.Launcher.Core.Services;
 
 /// <summary>Describes one manifest file transfer without transport implementation details.</summary>
-public sealed record FileDownloadRequest(
+internal sealed record FileDownloadRequest(
     string TargetTempPath,
     CdnConfigResponse CdnConfig,
     string Source,
@@ -27,7 +27,7 @@ public sealed record FileDownloadRequest(
 /// Asks the progress owner to resample valid downloaded bytes after discarded
 /// temporary data is removed.
 /// </param>
-public sealed record FileDownloadOperationControl(
+internal sealed record FileDownloadOperationControl(
     IDownloadTransport Transport,
     Func<Task> WaitWhilePausedAsync,
     Func<long, CancellationToken, Task> ReportProgressAsync,
@@ -38,7 +38,7 @@ public sealed record FileDownloadOperationControl(
 }
 
 /// <summary>How a download call terminated for one manifest file.</summary>
-public enum DownloadOutcomeKind
+internal enum DownloadOutcomeKind
 {
     /// <summary>This call transferred and CRC64-verified the file; <see cref="DownloadOutcome.Crc64"/> carries the verified hash.</summary>
     Transferred,
@@ -51,7 +51,7 @@ public enum DownloadOutcomeKind
 /// Explicit result of one file download. The kind carries every fact the
 /// caller needs — there is no null contract to compensate for.
 /// </summary>
-public readonly record struct DownloadOutcome(DownloadOutcomeKind Kind, string? Crc64)
+internal readonly record struct DownloadOutcome(DownloadOutcomeKind Kind, string? Crc64)
 {
     public static DownloadOutcome Transferred(string crc64) =>
         new(DownloadOutcomeKind.Transferred, crc64);
@@ -69,7 +69,7 @@ public readonly record struct DownloadOutcome(DownloadOutcomeKind Kind, string? 
 /// <see cref="GetExistingDownloadedSize"/> for batch-level progress seeding,
 /// which reads the same single implementation of the length semantics).
 /// </summary>
-public interface IFileDownloadService
+internal interface IFileDownloadService
 {
     /// <summary>
     /// Returns the resumable byte count of an existing temp file: 0 when the

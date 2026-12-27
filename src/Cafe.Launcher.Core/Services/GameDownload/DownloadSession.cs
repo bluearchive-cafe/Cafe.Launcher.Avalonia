@@ -40,7 +40,7 @@ internal sealed class DownloadSession : IDisposable
     private readonly Action<GameOperationProgress> progress;
     private readonly object pauseLock = new();
     private TaskCompletionSource? pauseTcs;
-    private bool disposed;
+    private int disposed;
 
     /// <summary>Gets the cancellation source owned by this single download session.</summary>
     public CancellationTokenSource CancellationTokenSource { get; }
@@ -460,7 +460,7 @@ internal sealed class DownloadSession : IDisposable
                 currentDownloadList,
                 verifiedHashes,
                 downloadPlan.PlannedHashes,
-                _ => { },
+                null,
                 activeToken, progress, operationKind).ConfigureAwait(false);
 
             if (failedFiles.Count == 0)
@@ -564,15 +564,22 @@ internal sealed class DownloadSession : IDisposable
     public void Stop(DownloadStopReason reason)
     {
         Volatile.Write(ref stopReason, (int)reason);
-        CancellationTokenSource.Cancel();
+        try
+        {
+            CancellationTokenSource.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // 会话 RunAsync 的 finally 已完成收尾并释放 CTS 后，并发的 Stop/Dispose 只需保持幂等。
+        }
+
         ResetPauseState();
     }
 
     /// <summary>Releases the session-owned cancellation source and pause gate.</summary>
     public void Dispose()
     {
-        if (disposed) return;
-        disposed = true;
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         ResetPauseState();
         CancellationTokenSource.Dispose();
     }

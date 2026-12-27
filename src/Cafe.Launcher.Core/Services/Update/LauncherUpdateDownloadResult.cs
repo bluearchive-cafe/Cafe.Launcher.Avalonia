@@ -1,7 +1,7 @@
 namespace Cafe.Launcher.Core.Services.Update;
 
 /// <summary>How a launcher update package download terminated.</summary>
-public enum LauncherUpdateDownloadStatus
+internal enum LauncherUpdateDownloadStatus
 {
     /// <summary>The package was transferred and its SHA-256 matched.</summary>
     Succeeded,
@@ -30,7 +30,7 @@ public enum LauncherUpdateDownloadStatus
 /// termination maps to one status, and <see cref="FailureMessage"/> is diagnostic
 /// detail for the log, never user-facing text.
 /// </summary>
-public sealed record LauncherUpdateDownloadResult(
+internal sealed record LauncherUpdateDownloadResult(
     LauncherUpdateDownloadStatus Status,
     string? FilePath,
     string FailureMessage)

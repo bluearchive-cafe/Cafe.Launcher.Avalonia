@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 
@@ -13,7 +13,7 @@ namespace Cafe.Launcher.Core.Helpers;
 /// reparse point），顺带避免自引用链接把遍历变成死循环。根自身是 reparse point 时同样
 /// 按 0 报（2026-09-15 复核轮）：删除路径的守卫会拒绝这种根，遍历却会跟着链接走进目标盘。
 /// </remarks>
-public static class DirectorySizeProbe
+internal static class DirectorySizeProbe
 {
     /// <summary>目录树内文件的字节合计；路径为空、不存在或不可读时返回 0。</summary>
     public static long Measure(string? path)

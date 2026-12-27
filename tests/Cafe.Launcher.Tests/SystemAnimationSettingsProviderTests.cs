@@ -4,6 +4,20 @@ namespace Cafe.Launcher.Tests;
 
 public sealed class SystemAnimationSettingsProviderTests
 {
+    [Fact]
+    public void SystemParametersInfoW_RestrictsDllImportSearchToSystem32()
+    {
+        var method = typeof(SystemAnimationSettingsProvider).GetMethod(
+            "SystemParametersInfoW",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        Assert.NotNull(method);
+        var attribute = method.GetCustomAttributes(
+            typeof(System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute), inherit: false)
+            .Cast<System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute>()
+            .SingleOrDefault();
+        Assert.NotNull(attribute);
+        Assert.Equal(System.Runtime.InteropServices.DllImportSearchPath.System32, attribute.Paths);
+    }
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

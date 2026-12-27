@@ -205,6 +205,7 @@ internal sealed class SystemAnimationSettingsProvider : ISystemAnimationSettings
 
     // 经典 DllImport：bool 封送不需要 unsafe，允许项目保持 AllowUnsafeBlocks=false。
     [DllImport("user32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SystemParametersInfoW(
         uint uiAction,

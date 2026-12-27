@@ -52,7 +52,16 @@ internal sealed class ActivityStore : IActivityStore
             var previous = pending;
             var task = Task.Run(async () =>
             {
-                await previous.ConfigureAwait(false);
+                // 队列只负责串行顺序，不让前驱操作的失败或取消毒化后续操作；
+                // 前驱调用方仍通过自己的 Task 收到该次结果或异常。
+                try
+                {
+                    await previous.ConfigureAwait(false);
+                }
+                catch
+                {
+                }
+
                 try
                 {
                     var type = CoreStrictStorageJsonContext.Default.ActivityData;

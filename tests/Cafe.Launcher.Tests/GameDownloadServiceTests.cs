@@ -144,6 +144,41 @@ public sealed class GameDownloadServiceTests : IDisposable
         service.Dispose();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Dispose_WhenSessionIsRunning_StopsWithoutDisposingBeforeRunFinally(bool stopBeforeDispose)
+    {
+        var (gamePath, settings) = await SetupGameWorkspaceAsync();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var downloader = new StubFileDownloadService(async (_, _, ct) =>
+        {
+            started.TrySetResult();
+            await release.Task;
+            ct.ThrowIfCancellationRequested();
+        });
+        var service = CreateService(CreateManifestApiClient(await CreateManifestFileAsync("data/file.bin", Encoding.UTF8.GetBytes("data"))), settings, DefaultStatePath, downloader);
+        var operation = service.InstallOrUpdateAsync(CreateSnapshot(gamePath, LauncherRuntimeState.NotInstalled), _ => { });
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var activeField = typeof(GameDownloadService).GetField("activeSession", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var session = Assert.IsType<DownloadSession>(activeField!.GetValue(service));
+        var tokenSource = session.CancellationTokenSource;
+        if (stopBeforeDispose)
+        {
+            service.Stop(DownloadStopReason.ApplicationExit);
+        }
+
+        service.Dispose();
+        Assert.True(tokenSource.IsCancellationRequested);
+        _ = tokenSource.Token;
+
+        release.TrySetResult();
+        await operation.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Throws<ObjectDisposedException>(() => { _ = tokenSource.Token; });
+    }
+
     [Fact]
     public async Task Stop_WhenNoOperationIsRunning_DoesNotLogDownloadStopped()
     {

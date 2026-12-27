@@ -1,4 +1,4 @@
-﻿using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Features.GameOperations;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Models;
@@ -80,6 +80,15 @@ public sealed class DownloadSessionTests
         Assert.False(session.CancellationTokenSource.IsCancellationRequested);
         session.Stop(DownloadStopReason.ApplicationExit);
         Assert.True(session.CancellationTokenSource.IsCancellationRequested);
+    }
+
+    [Fact]
+    public void Stop_AfterDispose_DoesNotThrowObjectDisposedException()
+    {
+        var session = CreateSession();
+        session.Dispose();
+
+        session.Stop(DownloadStopReason.ApplicationExit);
     }
 
     [Fact]

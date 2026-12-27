@@ -149,6 +149,20 @@ public sealed class DiagnosticsServicesTests : IDisposable
     }
 
     [Fact]
+    public void DefaultAndDetachedDiagnostics_OwnTheirCreatedLoggers()
+    {
+        using (var defaultDiagnostics = new LocalDiagnostics())
+        {
+            Assert.True(defaultDiagnostics.OwnsLoggerForTests);
+        }
+
+        var detached = LauncherLog.CreateDetached();
+        var local = Assert.IsType<LocalDiagnostics>(detached);
+        Assert.True(local.OwnsLoggerForTests);
+        Assert.IsAssignableFrom<IDisposable>(detached).Dispose();
+    }
+
+    [Fact]
     public void LocalDiagnostics_OwnershipDisposalAndSingleFallbackCallSiteContract()
     {
         var ownedDisposed = false;

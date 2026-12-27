@@ -18,6 +18,19 @@ public sealed class GameUninstallServiceTests : IDisposable
 
     public void Dispose() => tempDir.Dispose();
 
+    [Fact]
+    public void IsSystemProtectPath_WhenUserProfileIsFilesystemRoot_DoesNotThrowOrProtectSiblings()
+    {
+        var sibling = tempDir.Sub("sibling");
+        Directory.CreateDirectory(sibling);
+        var userHome = tempDir.Sub("home/user");
+        Directory.CreateDirectory(userHome);
+
+        Assert.False(GameUninstallService.IsSystemProtectPath(sibling, "/"));
+        Assert.False(GameUninstallService.IsSystemProtectPath(sibling, ""));
+        Assert.True(GameUninstallService.IsSystemProtectPath(tempDir.Sub("home"), userHome));
+    }
+
     private async Task<(string GamePath, LocalInstallationStateStore Store, LauncherStatusSnapshot Snapshot)> SetupInstalledGameAsync(
         params string[] managedFiles)
     {

@@ -11,7 +11,7 @@ namespace Cafe.Launcher.Core.Helpers;
 /// Persists small JSON documents through a temporary file and a single replace
 /// operation so callers never expose a partially serialized document.
 /// </summary>
-public static class AtomicJsonFileStore
+internal static class AtomicJsonFileStore
 {
     public static async Task<T?> ReadAsync<T>(
         string path,

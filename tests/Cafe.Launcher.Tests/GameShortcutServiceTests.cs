@@ -59,6 +59,24 @@ public sealed class GameShortcutServiceTests : IDisposable
         Assert.Equal(GameShortcutStatus.UnsupportedPlatform, CreateService().DeleteShortcutInDirectory(new LauncherStatusSnapshot(), null).Status);
 
     [Fact]
+    public async Task CreateShortcutInDirectoryAsync_WhenPlatformProbeThrows_ReturnsFaultedTask()
+    {
+        var service = new GameShortcutService(
+            LauncherProfiles.BlueArchiveJapan,
+            displayNames: null,
+            new GameShortcutService.ShortcutEnvironment(
+                _ => false,
+                () => false,
+                () => throw new InvalidOperationException("platform probe failed"),
+                () => null));
+
+        var task = service.CreateShortcutInDirectoryAsync(new LauncherStatusSnapshot(), CreateDir("desktop"));
+
+        Assert.False(task.IsCompletedSuccessfully);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => task);
+    }
+
+    [Fact]
     public async Task CreateShortcutInDirectoryAsync_WhenOnlyRemoteNameAvailable_ReturnsGameNotResolved()
     {
         var gameDir = CreateDir("game");

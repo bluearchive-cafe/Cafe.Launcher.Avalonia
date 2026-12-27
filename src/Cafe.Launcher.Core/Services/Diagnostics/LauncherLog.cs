@@ -19,8 +19,10 @@ public static class LauncherLog
     /// <summary>
     /// 独立诊断实例：写进进程临时目录，**不**改绑共享静态缝。给测试与静态工厂用——
     /// 它们需要一个不依赖 DI 的 <see cref="ILauncherDiagnostics"/>，而不该自己 new 实现类型。
+    /// 返回值同时实现 <see cref="System.IDisposable"/> 并拥有自建的日志器；生命周期较长的调用方应释放它。
     /// </summary>
     public static ILauncherDiagnostics CreateDetached() => new LocalDiagnostics();
+
     /// <summary>信息级同步写入。</summary>
     public static void LogSync(string title, string message) =>
         LocalDiagnostics.LogSync(title, message);

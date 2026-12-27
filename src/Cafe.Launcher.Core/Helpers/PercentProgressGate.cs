@@ -19,7 +19,7 @@ namespace Cafe.Launcher.Core.Helpers;
 /// higher bucket, so a consumer must not assume 0 arrives first. Thread-safe:
 /// the install-verification stage reports from parallel workers.
 /// </summary>
-public sealed class PercentProgressGate
+internal sealed class PercentProgressGate
 {
     private int lastReported = -1;
 

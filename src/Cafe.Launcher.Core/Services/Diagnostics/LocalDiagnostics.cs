@@ -20,10 +20,10 @@ internal sealed class LocalDiagnostics : ILauncherDiagnostics, IDisposable
     private readonly UnifiedLogger logger;
 
     /// <summary>
-    /// 这个门面是否**拥有** <see cref="logger"/>。只有「容器里没有 UnifiedLogger、由本类兜底
-    /// 自建」这一条路径为 true（Core-only 容器，例如单元测试的辅助容器）；生产路径由组合根
-    /// 把 pre-DI 的日志器登记进容器，所有权留在进程，<c>Program.RunSession</c> 最后显式释放。
-    /// 不区分的话，兜底日志器连同它的 Serilog 异步 sink 永远不会被释放。
+    /// 这个门面是否**拥有** <see cref="logger"/>。无参临时目录构造与容器「没有 UnifiedLogger、
+    /// 由本类兜底自建」的路径（<see cref="Owning"/>）为 true；生产路径由组合根把 pre-DI 的
+    /// 日志器经 <see cref="LocalDiagnostics(UnifiedLogger)"/> 注入，所有权留在进程，
+    /// <c>Program.RunSession</c> 最后显式释放。不区分的话，自建日志器连同 Serilog 异步 sink 永远不会被释放。
     /// </summary>
     private readonly bool ownsLogger;
 
@@ -45,9 +45,12 @@ internal sealed class LocalDiagnostics : ILauncherDiagnostics, IDisposable
     public LocalDiagnostics() : this(new UnifiedLogger(Path.Combine(
         Path.GetTempPath(),
         "Cafe.Launcher.Tests",
-        Environment.ProcessId.ToString(CultureInfo.InvariantCulture))))
+        Environment.ProcessId.ToString(CultureInfo.InvariantCulture))), ownsLogger: true)
     {
     }
+
+    /// <summary>Test seam exposing whether this facade disposes its logger.</summary>
+    internal bool OwnsLoggerForTests => ownsLogger;
 
     public LocalDiagnostics(UnifiedLogger logger)
         : this(logger, ownsLogger: false)

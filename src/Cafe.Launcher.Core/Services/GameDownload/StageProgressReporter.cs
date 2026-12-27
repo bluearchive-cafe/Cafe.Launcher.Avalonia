@@ -1,6 +1,5 @@
 using Cafe.Launcher.Core.Helpers;
 using System;
-using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Core.Services.GameDownload;
 
@@ -15,16 +14,6 @@ internal sealed class StageProgressReporter
 {
     private readonly PercentProgressGate gate = new();
     private readonly Action<int> report;
-
-    /// <summary>Composes each gated percent into a progress snapshot for <paramref name="sink"/>.</summary>
-    public StageProgressReporter(
-        GameOperationKind kind,
-        GameOperationStage stage,
-        Action<GameOperationProgress> sink,
-        bool monotonic = false)
-        : this(value => sink(GameOperationProgressFactory.CreateProgress(kind, stage, value)), monotonic)
-    {
-    }
 
     /// <summary>Percent-only sink for callers whose progress snapshot is composed upstream.</summary>
     public StageProgressReporter(Action<int> sink, bool monotonic = false)

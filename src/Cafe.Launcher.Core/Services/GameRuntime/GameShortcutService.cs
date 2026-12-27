@@ -240,7 +240,22 @@ internal sealed class GameShortcutService : IGameShortcutService
         return Path.Combine(targetDirectory, $"{shortcutFileName}{extension}");
     }
 
-    internal async Task<GameShortcutResult> CreateShortcutInDirectoryAsync(
+    internal Task<GameShortcutResult> CreateShortcutInDirectoryAsync(
+        LauncherStatusSnapshot snapshot,
+        string? targetDirectory)
+    {
+        // 保留原 async 方法的异常契约：同步参数/平台探针异常也包装为 faulted Task。
+        try
+        {
+            return Task.FromResult(CreateShortcutInDirectory(snapshot, targetDirectory));
+        }
+        catch (Exception exception)
+        {
+            return Task.FromException<GameShortcutResult>(exception);
+        }
+    }
+
+    private GameShortcutResult CreateShortcutInDirectory(
         LauncherStatusSnapshot snapshot,
         string? targetDirectory)
     {

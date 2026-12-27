@@ -18,7 +18,7 @@ namespace Cafe.Launcher.Core.Helpers;
 /// （<see cref="DirectorySizeProbe"/> 同样跳过 reparse point）。由
 /// <c>DirectoryTreeDeleterTests</c> 钉住该语义。</para>
 /// </remarks>
-public static class DirectoryTreeDeleter
+internal static class DirectoryTreeDeleter
 {
     /// <summary>
     /// <paramref name="path"/> 是否就是 <paramref name="allowedRoot"/>，或位于其下。

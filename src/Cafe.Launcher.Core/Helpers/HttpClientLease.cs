@@ -9,7 +9,7 @@ namespace Cafe.Launcher.Core.Helpers;
 /// underlying handler when the client was created specifically for a single request
 /// (e.g. with a proxy-aware <see cref="SocketsHttpHandler"/>).
 /// </summary>
-public sealed class HttpClientLease : IDisposable
+internal sealed class HttpClientLease : IDisposable
 {
     private readonly bool ownsClient;
 

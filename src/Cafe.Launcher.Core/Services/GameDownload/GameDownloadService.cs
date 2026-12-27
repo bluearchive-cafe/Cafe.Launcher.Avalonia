@@ -273,16 +273,13 @@ internal sealed class GameDownloadService : IGameDownloadService, IDisposable
         }
         finally
         {
-            if (registered)
+            // 会话释放唯一归这里：Stop/Dispose 只发出停止信号并清空登记，
+            // 不能提前 Dispose 仍在收尾的 CancellationTokenSource。
+            var cleared = registered && ClearActiveSession(session);
+            session.Dispose();
+            if (cleared)
             {
-                if (ClearActiveSession(session))
-                {
-                    IsRunningChanged?.Invoke();
-                }
-            }
-            else
-            {
-                session.Dispose();
+                IsRunningChanged?.Invoke();
             }
         }
     }
@@ -313,7 +310,6 @@ internal sealed class GameDownloadService : IGameDownloadService, IDisposable
             }
         }
 
-        session.Dispose();
         return cleared;
     }
 
@@ -334,7 +330,6 @@ internal sealed class GameDownloadService : IGameDownloadService, IDisposable
         }
 
         session?.Stop(DownloadStopReason.ApplicationExit);
-        session?.Dispose();
         GC.SuppressFinalize(this);
     }
 }

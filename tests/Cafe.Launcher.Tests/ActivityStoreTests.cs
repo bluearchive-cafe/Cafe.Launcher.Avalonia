@@ -70,6 +70,30 @@ public sealed class ActivityStoreTests
     }
 
     [Fact]
+    public async Task Enqueue_WhenPredecessorFaultsOrCancels_DoesNotPoisonLaterOperations()
+    {
+        using var dir = TestDirectory.Create();
+        var now = new DateTime(2026, 12, 26, 12, 0, 0);
+        var store = new ActivityStore(dir.DataRoot);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.UpdateAsync(now, _ => throw new InvalidOperationException("boom")));
+
+        Assert.NotNull(await store.ReadAsync(now));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            store.UpdateAsync(now, _ => throw new OperationCanceledException("cancelled")));
+
+        var updated = await store.UpdateAsync(now, data => data with { Seconds = data.Seconds + 60 });
+        Assert.NotNull(updated);
+        Assert.Equal(60, updated.Seconds);
+
+        var reset = await store.ResetAsync(now);
+        Assert.NotNull(reset);
+        Assert.Equal(0, reset.Seconds);
+        await store.FlushAsync();
+    }
+
+    [Fact]
     public async Task ReadAndReset_WithCorruptFile_ReturnsNullUntilReset()
     {
         using var dir = TestDirectory.Create();

@@ -298,7 +298,11 @@ internal sealed class GameUninstallService : IGameUninstallService
         return block is null ? null : new GameUninstallResult.ProcessBlocked(block);
     }
 
-    private static bool IsSystemProtectPath(string path)
+    private static bool IsSystemProtectPath(string path) =>
+        IsSystemProtectPath(path, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+    /// <summary>系统保护路径判定；userProfile 可注入以覆盖 HOME 指向根目录等容器边界。</summary>
+    internal static bool IsSystemProtectPath(string path, string? userProfile)
     {
         // Port of v1.7.2 isSystemProtectPath (out/main/index.js:612-658).
         var fullPath = Path.GetFullPath(path)
@@ -337,16 +341,19 @@ internal sealed class GameUninstallService : IGameUninstallService
         };
 
         // v1.7.2: app.getPath("home") parent dir (line 627).
-        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        // HOME="/"（或空 HOME）时没有可保护的父目录；userProfile 本身仍由上面的列表保护。
+        var userProfileParent = string.IsNullOrWhiteSpace(userProfile)
+            ? null
+            : Path.GetDirectoryName(userProfile);
 
         return protectedPaths
             .Where(item => !string.IsNullOrWhiteSpace(item))
             .Select(item => Path.GetFullPath(item).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
             .Any(item => string.Equals(fullPath, item, StringComparison.OrdinalIgnoreCase))
-            || (userProfile.Length > 0
+            || (!string.IsNullOrEmpty(userProfileParent)
                 && string.Equals(
                     fullPath,
-                    Path.GetFullPath(Path.GetDirectoryName(userProfile)!).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                    Path.GetFullPath(userProfileParent).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
                     StringComparison.OrdinalIgnoreCase));
     }
 }

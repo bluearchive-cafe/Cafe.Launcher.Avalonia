@@ -41,8 +41,10 @@ internal static class GSettingsCli
                 {
                     process.Kill(entireProcessTree: true);
                 }
-                catch (InvalidOperationException)
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or AggregateException)
                 {
+                    // 超时进程可能在枚举/终止树期间自行退出，或树中某个进程拒绝终止；
+                    // 回收兜底失败不改变本次读取按超时不可用处理的契约。
                 }
 
                 return null;

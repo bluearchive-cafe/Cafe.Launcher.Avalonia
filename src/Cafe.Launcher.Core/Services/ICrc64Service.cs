@@ -5,10 +5,9 @@ using System.Threading.Tasks;
 namespace Cafe.Launcher.Core.Services;
 
 /// <summary>
-/// 目录清单 CRC-64 校验的窄接口。表现层（下载/修复）只经它取用，实现因此可以保持
-/// <c>internal</c>——公开面只留「能做什么」，不留「怎么算」。
+/// 目录清单 CRC-64 校验的 Core 内部窄接口；调用方与实现均收回 internal，不进入跨程序集公开面。
 /// </summary>
-public interface ICrc64Service
+internal interface ICrc64Service
 {
     /// <summary>计算文件的 CRC-64 十六进制值（小写，16 位）。</summary>
     /// <param name="filePath">待校验文件。</param>

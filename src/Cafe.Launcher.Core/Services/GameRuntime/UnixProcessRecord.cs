@@ -14,7 +14,7 @@ namespace Cafe.Launcher.Core.Services.GameRuntime;
 /// 与映射文件，判据从「名字像不像」升级为「归不归这次游戏会话」。本类型只承载事实，不做判定，
 /// 判定在 <see cref="UnixGameProcessMatcher"/>。
 /// </remarks>
-public sealed record UnixProcessRecord(
+internal sealed record UnixProcessRecord(
     int ProcessId,
     int ParentProcessId,
     string Comm,
