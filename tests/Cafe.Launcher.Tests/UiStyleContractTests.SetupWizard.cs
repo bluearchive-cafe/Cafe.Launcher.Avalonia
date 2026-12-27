@@ -365,12 +365,7 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Border.wizard-agreement-footer", ("Background", "{StaticResource Launcher.Color.Transparent}"));
         AssertStyleSetters(styles, "Border.wizard-agreement-version", ("Padding", "{StaticResource Launcher.Component.Wizard.Agreement.Version.Padding}"));
         AssertStyleSetters(styles, "Button.wizard-skip",
-            ("Background", "{StaticResource Launcher.Color.Transparent}"),
-            ("Foreground", "{DynamicResource Launcher.Text.Secondary}"),
-            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"),
-            ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"));
-        AssertStyleSetters(styles, "Button.wizard-skip:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
-        AssertStyleSetters(styles, "Button.wizard-skip:pointerover", ("Background", "{DynamicResource Launcher.Color.Content.Row.Hover}"));
+            ("Theme", "{StaticResource Launcher.Component.QuietAction.Theme}"));
         AssertStyleSetters(styles, "TextBlock.wizard-skip-label", ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Sm}"));
         AssertStyleSetters(styles, "Grid.wizard-summary-row", ("MinHeight", "{StaticResource Launcher.Component.Wizard.Summary.Row.MinHeight}"));
         AssertStyleSetters(styles, "Border.wizard-summary-icon",
@@ -382,15 +377,8 @@ public sealed partial class UiStyleContractTests
             ("Height", "{StaticResource Launcher.Component.Wizard.Divider.Height}"),
             ("Background", "{DynamicResource Launcher.Color.Dialog.Section.Divider}"));
         AssertStyleSetters(styles, "Button.wizard-summary-edit",
-            ("Height", "{StaticResource Launcher.Control.Height.Setting}"),
-            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Sm}"),
-            ("Width", null),
-            ("Background", "{StaticResource Launcher.Color.Transparent}"),
-            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"),
-            ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"));
-        AssertStyleSetters(styles, "Button.wizard-summary-edit:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
+            ("Theme", "{StaticResource Launcher.Component.QuietAction.Theme}"));
         AssertStyleSetters(styles, "TextBlock.wizard-summary-edit-label", ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Sm}"));
-        AssertStyleSetters(styles, "Button.wizard-summary-edit:pointerover", ("Background", "{DynamicResource Launcher.Color.Content.Row.Hover}"));
         AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.checking", ("Foreground", "{DynamicResource Launcher.Color.Primary}"));
         AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.ready", ("Foreground", "{DynamicResource Launcher.Color.Success}"));
         AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.corrupted", ("Foreground", "{DynamicResource Launcher.Color.Danger.OnSoft}"));

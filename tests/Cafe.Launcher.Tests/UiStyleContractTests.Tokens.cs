@@ -163,6 +163,44 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
+    public void QuietActionTheme_IsSharedByWizardQuietActions()
+    {
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var quiet = GetControlThemeSetters(styles, "Launcher.Component.QuietAction.Theme");
+
+        Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", quiet["Template"]);
+        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", quiet["MinHeight"]);
+        Assert.Equal("{StaticResource Launcher.Control.MinWidth.None}", quiet["MinWidth"]);
+        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Sm}", quiet["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", quiet["BorderThickness"]);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", quiet["BorderBrush"]);
+        Assert.Equal("{StaticResource Launcher.Radius.Sm}", quiet["CornerRadius"]);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", quiet["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Secondary}", quiet["Foreground"]);
+
+        var wizard = LoadPresentationXaml("Views/Styles/SetupWizard.axaml");
+        AssertStyleSetters(wizard, "Button.wizard-skip",
+            ("Theme", "{StaticResource Launcher.Component.QuietAction.Theme}"));
+        AssertStyleSetters(wizard, "Button.wizard-summary-edit",
+            ("Theme", "{StaticResource Launcher.Component.QuietAction.Theme}"));
+
+        foreach (var selector in new[] { "^:pointerover", "^:pressed" })
+        {
+            var interactive = GetControlThemeStyleSetters(styles, "Launcher.Component.QuietAction.Theme", selector);
+            Assert.Equal("{DynamicResource Launcher.Color.Content.Row.Hover}", interactive["Background"]);
+            Assert.Equal("{DynamicResource Launcher.Text.Primary}", interactive["Foreground"]);
+        }
+
+        var focus = GetControlThemeStyleSetters(styles, "Launcher.Component.QuietAction.Theme", "^:focus-visible");
+        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}", focus["BorderBrush"]);
+
+        var disabled = GetControlThemeStyleSetters(styles, "Launcher.Component.QuietAction.Theme", "^:disabled");
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", disabled["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Secondary}", disabled["Foreground"]);
+        Assert.Equal("{StaticResource Launcher.StateLayer.Disabled.Content}", disabled["Opacity"]);
+    }
+
+    [Fact]
     public void ButtonVariants_CoverM3InteractiveAndDisabledStates()
     {
         var doc = LoadPresentationXaml("Views/MainWindow.Styles.axaml");

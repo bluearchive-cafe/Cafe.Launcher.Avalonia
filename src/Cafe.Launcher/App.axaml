@@ -189,7 +189,7 @@
             <x:Double x:Key="Launcher.Component.ColorSwatch.Preview.Size">16</x:Double>
             <x:Double x:Key="Launcher.Component.Toast.Message.MaxWidth">282</x:Double>
             <!-- 设置向导舞台（ADR-059）：全幅头部 + 左引导 / 右面板 + 全幅动作带；
-                 六个步骤共用同一解剖，仅右面板内容随步骤变化。 -->
+                 七个步骤共用同一解剖，仅右面板内容随步骤变化。 -->
             <x:Double x:Key="Launcher.Component.Wizard.Stage.Width">860</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Context.Width">300</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Context.Icon.Size">56</x:Double>

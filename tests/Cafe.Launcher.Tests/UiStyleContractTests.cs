@@ -418,13 +418,34 @@ public sealed partial class UiStyleContractTests
     [GeneratedRegex("#[0-9A-Fa-f]{6,8}", RegexOptions.CultureInvariant)]
     private static partial Regex DirectColorRegex();
 
-    private static IReadOnlyDictionary<string, string> GetActionThemeSetters(XDocument document) => document
+    private static IReadOnlyDictionary<string, string> GetActionThemeSetters(XDocument document) =>
+        GetControlThemeSetters(document, "Launcher.Component.Button.Theme");
+
+    private static XElement GetControlTheme(XDocument document, string key) => document
         .Descendants()
         .Single(element => element.Name.LocalName == "ControlTheme"
-            && element.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value == "Launcher.Component.Button.Theme")
-        .Elements()
-        .Where(element => element.Name.LocalName == "Setter")
-        .ToDictionary(element => element.Attribute("Property")!.Value, element => element.Attribute("Value")!.Value, StringComparer.Ordinal);
+            && element.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value == key);
+
+    private static IReadOnlyDictionary<string, string> GetControlThemeSetters(XDocument document, string key) =>
+        GetControlTheme(document, key)
+            .Elements()
+            .Where(element => element.Name.LocalName == "Setter")
+            .ToDictionary(element => element.Attribute("Property")!.Value, element => element.Attribute("Value")!.Value, StringComparer.Ordinal);
+
+    private static IReadOnlyDictionary<string, string> GetControlThemeStyleSetters(XDocument document, string key, string selector)
+    {
+        static bool MatchesSelector(XElement element, string target) =>
+            element.Attribute("Selector")?.Value is string raw
+            && (raw == target || raw.Split(", ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Contains(target, StringComparer.Ordinal));
+
+        return GetControlTheme(document, key)
+            .Elements()
+            .Single(element => element.Name.LocalName == "Style" && MatchesSelector(element, selector))
+            .Elements()
+            .Where(element => element.Name.LocalName == "Setter")
+            .ToDictionary(element => element.Attribute("Property")!.Value, element => element.Attribute("Value")!.Value, StringComparer.Ordinal);
+    }
 
     private static IReadOnlyDictionary<string, string> GetStyleSetters(
         XDocument document,

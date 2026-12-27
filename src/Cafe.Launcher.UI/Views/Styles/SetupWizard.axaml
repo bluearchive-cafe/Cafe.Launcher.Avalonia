@@ -35,7 +35,7 @@
             </Border>
         </ControlTemplate>
     </Styles.Resources>
-    <!-- 向导统一舞台（ADR-059）：全幅头部（标题 + 步骤计数 + 跳过 + 六段进度轨）、
+    <!-- 向导统一舞台（ADR-059）：全幅头部（标题 + 步骤计数 + 跳过 + 七段进度轨）、
          300 左引导 + 32 间距 + 528 右面板的双栏舞台、全幅动作带。头部/动作带贴表面边缘，
          视图侧不自带 Padding/几何。 -->
     <Style Selector="Border.wizard-header">
@@ -47,42 +47,21 @@
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.Wizard.Footer.Padding}"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Background}"/>
     </Style>
-    <!-- 头部跳过钮：与复核页编辑钮同构的安静文本钮——静止透明底、Secondary 前景，
-         悬停/按压铺 Content.Row 状态层并转 Primary；不与标题和主/次动作争层级。 -->
+    <!-- 头部跳过钮与复核页编辑钮共用 QuietAction 主题；仅保留语义 class，
+         以便调用点继续表达用途并保留现有自动化标记。 -->
     <Style Selector="Button.wizard-skip">
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Sm}"/>
-        <!-- 2 DIP 透明描边预留焦点环：取焦只换色，不改变几何（ADR-050）。 -->
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.QuietAction.Theme}"/>
     </Style>
     <Style Selector="TextBlock.wizard-skip-label">
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="Button.wizard-skip:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row.Hover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-    </Style>
-    <Style Selector="Button.wizard-skip:pressed">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row.Hover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-    </Style>
-    <Style Selector="Button.wizard-skip:focus-visible">
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
     </Style>
     <!-- 发丝分隔（ADR-041）：头带底缘、动作带顶缘、同意底栏顶缘与复核摘要行共用。 -->
     <Style Selector="Border.wizard-divider">
         <Setter Property="Height" Value="{StaticResource Launcher.Component.Wizard.Divider.Height}"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
     </Style>
-    <!-- 六段进度轨：已到达段取主色，其余为弱底；到达状态由后置代码随显示步翻转。 -->
+    <!-- 七段进度轨：已到达段取主色，其余为弱底；到达状态由后置代码随显示步翻转。 -->
     <Style Selector="Border.wizard-progress-segment">
         <Setter Property="Height" Value="{StaticResource Launcher.Component.Wizard.Progress.Height}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
@@ -222,35 +201,13 @@
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Field.Background}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-    <!-- 尾部编辑钮：铅笔 + 文案的安静文本钮——静止透明底、悬停/按压铺 Content.Row
-         状态层，前景 Secondary 起步、交互转 Primary。 -->
+    <!-- 尾部编辑钮：复用 QuietAction 主题，保留铅笔 + 文案的语义内容。 -->
     <Style Selector="Button.wizard-summary-edit">
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Sm}"/>
-        <!-- 2 DIP 透明描边预留焦点环：取焦只换色，不改变几何（ADR-050）。 -->
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.QuietAction.Theme}"/>
     </Style>
     <Style Selector="TextBlock.wizard-summary-edit-label">
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="Button.wizard-summary-edit:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row.Hover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-    </Style>
-    <Style Selector="Button.wizard-summary-edit:pressed">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row.Hover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-    </Style>
-    <Style Selector="Button.wizard-summary-edit:focus-visible">
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
     </Style>
     <!-- 欢迎页配置概览：五行「图标块 + 名称/说明」，行间发丝线同复核页摘要。
          图标块用 Content.Row 静底而非主色，让右侧清单保持预览语气，不与左栏欢迎徽章争夺焦点。 -->

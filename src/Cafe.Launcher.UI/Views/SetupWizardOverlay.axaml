@@ -13,9 +13,9 @@
           Classes.motion-enabled="{Binding IsMotionEnabled}"
           controls:MotionVisibility.IsOpen="{Binding Dialogs.IsSetupWizardVisible}"
           controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
-            <!-- 统一舞台（ADR-059）：全幅头部（标题 + 步骤计数 + 跳过 + 六段进度轨）
+            <!-- 统一舞台（ADR-059）：全幅头部（标题 + 步骤计数 + 跳过 + 七段进度轨）
                  与全幅动作带贴表面边缘；正文为 300 左引导 + 32 间距 + 528 右面板的双栏舞台，
-                 六个步骤结构一致，仅右面板随步骤变化。步骤面板由后置代码顺序换页。
+                 七个步骤结构一致，仅右面板随步骤变化。步骤面板由后置代码顺序换页。
                  外壳模式无标题，表面对外语义复用「Setup Wizard」本地化键。 -->
             <controls:DialogSurface
                 Form="Panel"
@@ -29,7 +29,7 @@
             <controls:DialogSurface.Content>
                 <!-- 外壳模式自管留白：头部与动作带贴表面边缘，正文舞台自管内边距。 -->
                 <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
-                <!-- 头带：标题 + 步骤计数 + 跳过；底缘六段进度轨在中点随显示步翻转。 -->
+                <!-- 头带：标题 + 步骤计数 + 跳过；底缘七段进度轨在中点随显示步翻转。 -->
                 <Border Classes="wizard-header">
                     <Grid RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Launcher.Spacing.Md}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
