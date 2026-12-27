@@ -832,6 +832,18 @@ public sealed class BackgroundViewModelTests : IDisposable
 
     public void Dispose() => rootDir.Dispose();
 
+    [Fact]
+    public void ResolveRandomBackgroundFile_WhenMultipleFilesExist_SkipsCurrentFile()
+    {
+        using var dir = TestDirectory.Create();
+        var first = dir.Sub("first.png");
+        File.WriteAllText(first, "");
+        Assert.Equal(first, BackgroundViewModel.ResolveRandomBackgroundFile(dir.Path, first));
+        var next = dir.Sub("second.jpg");
+        File.WriteAllText(next, "");
+        Assert.Equal(next, BackgroundViewModel.ResolveRandomBackgroundFile(dir.Path, first));
+    }
+
     private sealed class BackgroundHarness(RemoteImageStore cache, BackgroundViewModel vm) : IDisposable
     {
         public BackgroundViewModel Vm { get; } = vm;

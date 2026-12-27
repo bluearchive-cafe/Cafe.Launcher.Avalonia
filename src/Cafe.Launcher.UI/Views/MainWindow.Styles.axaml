@@ -787,9 +787,13 @@
         <Setter Property="Width" Value="{StaticResource Launcher.Component.PlayTime.Expanded.Width}"/>
     </Style>
     <Style Selector="TextBlock.play-time-hover-text">
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Button.play-time-button.play-time-expanded TextBlock.play-time-hover-text">
         <Setter Property="Opacity" Value="1"/>
     </Style>
-    <!-- 167ms 快速档：宽度以点到点曲线卷开/收起（Transitions 只在值变化时运行，不会在启动时重播），仅文字淡入，图标始终不透明；降动效时瞬时定格。 -->
+    <!-- 167ms 快速档：宽度以点到点曲线卷开/收起，文字随展开/收起同步淡入淡出，图标始终不透明；降动效时瞬时定格。 -->
     <Style Selector="Button.play-time-button.motion-enabled">
         <Setter Property="Transitions">
             <Transitions>
@@ -799,17 +803,14 @@
             </Transitions>
         </Setter>
     </Style>
-    <Style Selector="Button.play-time-button.motion-enabled.play-time-expanded TextBlock.play-time-hover-text">
-        <Style.Animations>
-            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
-                <KeyFrame Cue="0%">
-                    <Setter Property="Opacity" Value="0"/>
-                </KeyFrame>
-                <KeyFrame Cue="100%">
-                    <Setter Property="Opacity" Value="1"/>
-                </KeyFrame>
-            </Animation>
-        </Style.Animations>
+    <Style Selector="Button.play-time-button.motion-enabled TextBlock.play-time-hover-text">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity"
+                                  Duration="{x:Static helpers:MotionTokens.FastDuration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.Enter}"/>
+            </Transitions>
+        </Setter>
     </Style>
     <Style Selector="StackPanel.confirm-actions">
         <Setter Property="Orientation" Value="Horizontal"/>
@@ -1436,6 +1437,7 @@
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Segmented.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/ResourcePanel.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/GameTask.axaml"/>
+    <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/PlayTimeReport.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Settings.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Markdown.axaml"/>
 

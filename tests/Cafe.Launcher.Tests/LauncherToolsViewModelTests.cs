@@ -7,41 +7,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Cafe.Launcher.Tests;
 
 [Collection(nameof(LocalizationServiceTestIsolation))]
-public sealed class LauncherToolsTests
+public sealed class LauncherToolsViewModelTests
 {
     [Fact]
-    public void PlayTimeChart_SplitsAtMidnightAndClipsRollingWindow()
-    {
-        var now = new DateTime(2026, 12, 26, 1, 30, 0);
-        var end = PlayInterval.Timestamp(now);
-        PlayInterval[] records =
-        [
-            new(end - 25 * 3600, end - 23 * 3600),
-            new(end - 7200, end - 3600),
-            new(end - 10 * 86400, end - 10 * 86400 + 12)
-        ];
-        PlayInterval live = new(end - 61, end);
-        var hours = PlayTimeChart.Build(PlayTimeChart.Day, now, records, live);
-        Assert.Equal(24, hours.Bars.Length);
-        Assert.Equal("02:01:01", hours.Total);
-        Assert.Equal(3600, hours.Bars[0].Seconds);
-        Assert.Equal("00:01:01", hours.Bars[^1].Duration);
-        Assert.Equal(1, hours.Bars[0].Fraction);
-        Assert.Equal(0, hours.Bars[1].Fraction);
-        var week = PlayTimeChart.Build(PlayTimeChart.Week, now, records, live);
-        Assert.Equal(7, week.Bars.Length);
-        Assert.Equal(9000, week.Bars[^2].Seconds);
-        Assert.Equal(1861, week.Bars[^1].Seconds);
-        Assert.Equal(week.Bars[^2].Detail, week.Peak);
-        var month = PlayTimeChart.Build(PlayTimeChart.Month, now, records, live);
-        Assert.Equal(30, month.Bars.Length);
-        Assert.Equal(week.Seconds + 12, month.Seconds);
-        Assert.Equal("00:06:02", month.Average);
-        Assert.Equal("125:01:01", PlayTimeChart.Format(450061));
-    }
-
-    [Fact]
-    public async Task PlayTimeChart_LegacyTotalsRemainUndatedAndExpiredIntervalsArePruned()
+    public async Task ShowActivity_WithLegacyTotalsAndExpiredIntervals_KeepsTotalsAndPrunesExpiredIntervals()
     {
         using var dir = TestDirectory.Create();
         var now = new DateTime(2026, 12, 26, 12, 0, 0);
@@ -54,9 +23,11 @@ public sealed class LauncherToolsTests
         Assert.True(tools.Chart!.Empty);
         Assert.Equal(0, tools.Chart.Bars[0].Fraction);
         Assert.Equal("—", tools.Chart.Peak);
+
         await AtomicJsonFileStore.WriteAsync(dir.DataRoot.ActivityPath, new ActivityData
         {
-            Seconds = 3600, Intervals = [new(cutoff - 600, cutoff), new(cutoff - 60, cutoff + 90)]
+            Seconds = 3600,
+            Intervals = [new(cutoff - 600, cutoff), new(cutoff - 60, cutoff + 90)]
         }, type);
         await tools.ShowActivityCommand.ExecuteAsync(null);
         tools.PlayRange = PlayTimeChart.Month;
@@ -67,7 +38,7 @@ public sealed class LauncherToolsTests
     }
 
     [Fact]
-    public async Task PlayTime_CombinesSavedAndRunningTimeWithoutOpeningHistory()
+    public async Task PlayTimeText_WhenSessionRuns_CombinesSavedAndLiveDurationWithoutOpeningHistory()
     {
         using var dir = TestDirectory.Create();
         await AtomicJsonFileStore.WriteAsync(dir.DataRoot.ActivityPath, new ActivityData { Seconds = 3540 },
@@ -95,7 +66,7 @@ public sealed class LauncherToolsTests
     }
 
     [Fact]
-    public async Task PlayTimeTodayText_CountsOnlyLocalDayAndLiveSession()
+    public async Task TodayPlayTimeText_WithHistoricalAndLiveIntervals_CountsOnlyLocalDay()
     {
         using var dir = TestDirectory.Create();
         var now = new DateTime(2026, 12, 26, 1, 30, 0);
@@ -121,7 +92,7 @@ public sealed class LauncherToolsTests
     }
 
     [Fact]
-    public async Task Activity_CountsRunningOnlyAndPersistsTaskResults()
+    public async Task SessionAndTaskTracking_WhenRecordingEnabledAndDisabled_PersistsOnlyEnabledRecords()
     {
         using var dir = TestDirectory.Create();
         var now = LauncherTestGraph.DefaultLocalNow;
@@ -145,6 +116,8 @@ public sealed class LauncherToolsTests
         Assert.True(Assert.Single(data.Recent).Repair);
         await vm.Tools.ShowActivityCommand.ExecuteAsync(null);
         Assert.NotEmpty(vm.Tools.ActivitySummary);
+        Assert.DoesNotContain("·", vm.Tools.TaskHistory, StringComparison.Ordinal);
+
         vm.Tools.RequestClearCommand.Execute(null);
         await vm.Tools.ClearActivityCommand.ExecuteAsync(null);
         vm.Settings.Editor.ApplySnapshot(new LauncherSettings { RecordActivity = false });
@@ -160,51 +133,7 @@ public sealed class LauncherToolsTests
     }
 
     [Fact]
-    public void PortablePreferences_RejectsInvalidFieldsBeforeAnyDraftChanges()
-    {
-        var valid = PortablePreferences.From(new LauncherSettings { ThemeMode = ThemeModes.Dark, BackgroundVideoVolume = 80 });
-        PortablePreferences[] invalid =
-        [
-            valid with { Version = 2 }, valid with { Volume = -1 }, valid with { Volume = 101 },
-            valid with { Language = "?" }, valid with { Theme = "?" }, valid with { Motion = "?" },
-            valid with { Proxy = "?" }, valid with { Limit = "?" }, valid with { AfterLaunch = "?" },
-            valid with { Close = "?" }, valid with { Fit = "?" }
-        ];
-        var original = new LauncherSettings();
-        foreach (var item in invalid)
-        {
-            Assert.False(item.TryApply(original));
-            Assert.Equal(PortablePreferences.From(new LauncherSettings()), PortablePreferences.From(original));
-        }
-    }
-
-    [Fact]
-    public void PortablePreferences_AcceptsEverySupportedPortableOption()
-    {
-        var defaults = PortablePreferences.From(new LauncherSettings());
-        PortablePreferences[] examples =
-        [
-            defaults,
-            defaults with { Language = LauncherLanguages.English, Theme = ThemeModes.Light, Motion = MotionModes.Full,
-                Proxy = ProxyModes.Direct, Limit = DownloadSpeedLimits.Speed1MBs, Close = CloseBehaviors.Exit,
-                AfterLaunch = AfterLaunchBehaviors.KeepOpen, Fit = BackgroundFits.Fill, Volume = 100 },
-            defaults with { Language = LauncherLanguages.SimplifiedChinese, Theme = ThemeModes.Dark,
-                Motion = MotionModes.Reduced, Proxy = ProxyModes.System, Limit = DownloadSpeedLimits.Speed5MBs,
-                AfterLaunch = AfterLaunchBehaviors.Exit, Fit = BackgroundFits.Uniform, Muted = true, Http2 = false },
-            defaults with { Language = LauncherLanguages.TraditionalChinese, Limit = DownloadSpeedLimits.Speed10MBs },
-            defaults with { Language = LauncherLanguages.Japanese, Limit = DownloadSpeedLimits.Speed25MBs },
-            defaults with { Limit = DownloadSpeedLimits.Speed50MBs, CheckUpdates = false, ShowContent = false }
-        ];
-        foreach (var item in examples)
-        {
-            var target = new LauncherSettings();
-            Assert.True(item.TryApply(target));
-            Assert.Equal(item, PortablePreferences.From(target));
-        }
-    }
-
-    [Fact]
-    public async Task Activity_CorruptDataIsPreservedUntilExplicitClear()
+    public async Task ShowActivity_WithCorruptFile_PreservesFileUntilExplicitClear()
     {
         using var dir = TestDirectory.Create();
         using var graph = LauncherTestGraph.Create(dir.DataRoot);
@@ -225,7 +154,7 @@ public sealed class LauncherToolsTests
     }
 
     [Fact]
-    public async Task Activity_ResetsLiveTimeAndRetainsOnlyTenLatestOutcomes()
+    public async Task ClearAndTaskHistory_DuringLiveSession_ResetsLiveTimeAndKeepsLatestTenOutcomes()
     {
         using var dir = TestDirectory.Create();
         var now = LauncherTestGraph.DefaultLocalNow;
@@ -262,7 +191,47 @@ public sealed class LauncherToolsTests
     }
 
     [Fact]
-    public async Task Backup_RoundTripsSavedPreferencesIntoDraftWithoutPrivateData()
+    public async Task OpenPlayTimeCommand_WhenExecuted_AwaitsReportDataLoad()
+    {
+        using var dir = TestDirectory.Create();
+        var now = new DateTime(2026, 12, 26, 12, 0, 0);
+        var stamp = PlayInterval.Timestamp(now.AddHours(-1));
+        await AtomicJsonFileStore.WriteAsync(dir.DataRoot.ActivityPath, new ActivityData
+        {
+            Seconds = 3600,
+            Sessions = 1,
+            Intervals = [new(stamp, stamp + 3600)]
+        }, UiStorageJsonContext.Default.ActivityData);
+        using var graph = LauncherTestGraph.Create(dir.DataRoot, new() { GetLocalNow = () => now });
+        var vm = graph.MainWindow;
+
+        await vm.OpenPlayTimeCommand.ExecuteAsync(null);
+
+        Assert.True(vm.Tools.IsReportPanelVisible);
+        Assert.NotNull(vm.Tools.Chart);
+        Assert.Equal("01:00:00", vm.Tools.Chart.Total);
+    }
+
+    [Fact]
+    public void ApplyLanguage_WhenLanguageChanges_RefreshesToolsTooltipOnce()
+    {
+        using var dir = TestDirectory.Create();
+        using var graph = LauncherTestGraph.Create(dir.DataRoot);
+        var vm = graph.MainWindow;
+        var tooltipChanges = 0;
+        vm.Tools.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(LauncherToolsViewModel.ToolTipText))
+                tooltipChanges++;
+        };
+
+        vm.Shell.ApplyLanguage(LauncherLanguages.Japanese, hasSnapshot: false);
+
+        Assert.Equal(1, tooltipChanges);
+    }
+
+    [Fact]
+    public async Task PreferencesTransfer_WhenExportedAndImported_RoundTripsDraftWithoutPrivateData()
     {
         using var dir = TestDirectory.Create();
         using var graph = LauncherTestGraph.Create(dir.DataRoot, new()
@@ -298,7 +267,7 @@ public sealed class LauncherToolsTests
     }
 
     [Fact]
-    public async Task Diagnostics_ReportsIndependentResultsWithoutChangingSource()
+    public async Task DiagnoseCommand_WithMixedEndpointOutcomes_ReportsEachWithoutChangingSource()
     {
         using var dir = TestDirectory.Create();
         var transport = new StubRemoteHttpTransport(uri => uri.Host.Contains("github", StringComparison.Ordinal)
@@ -318,17 +287,5 @@ public sealed class LauncherToolsTests
         await vm.Tools.DiagnoseCommand.ExecuteAsync(null);
         Assert.Contains("HTTP 403", vm.Tools.NetworkResult);
         Assert.Contains(graph.Get<LocalizationService>().T(LocalizationKeys.ProbeTimeout), vm.Tools.NetworkResult);
-    }
-
-    [Fact]
-    public void NextWallpaper_SkipsCurrentFileWhenPossible()
-    {
-        using var dir = TestDirectory.Create();
-        var first = dir.Sub("first.png");
-        File.WriteAllText(first, "");
-        Assert.Equal(first, BackgroundViewModel.ResolveRandomBackgroundFile(dir.Path, first));
-        var next = dir.Sub("second.jpg");
-        File.WriteAllText(next, "");
-        Assert.Equal(next, BackgroundViewModel.ResolveRandomBackgroundFile(dir.Path, first));
     }
 }

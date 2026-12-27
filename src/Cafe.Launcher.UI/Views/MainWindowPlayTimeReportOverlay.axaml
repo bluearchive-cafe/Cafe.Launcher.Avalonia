@@ -27,7 +27,6 @@
             CloseToolTip="{Binding Shell.I18n[close]}">
             <controls:DialogSurface.Content>
                 <StackPanel Classes="settings-group" IsVisible="{Binding Tools.IsReportPanelVisible}" Spacing="{StaticResource Launcher.Spacing.Sm}">
-            <TextBlock Text="{Binding Shell.I18n[activityTitle]}" Classes="group-title" AutomationProperties.Name="{Binding Shell.I18n[activityTitle]}"/>
             <TextBlock Text="{Binding Tools.LifetimeSummary}" Classes="caption" TextWrapping="Wrap"/>
             <Border Classes="segmented" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal">
@@ -53,7 +52,7 @@
                     <StackPanel>
                         <TextBlock Classes="caption" Text="{Binding Shell.I18n[playRangeTotal]}"/>
                         <TextBlock Text="{Binding Tools.Chart.Total}" AutomationProperties.LiveSetting="Polite"
-                                   Classes="group-title play-total"/>
+                                   Classes="group-title play-time-report-total"/>
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Classes="caption" Text="{Binding Tools.RangeAverageLabel}"/>
@@ -125,7 +124,7 @@
                                                  Height="{StaticResource Launcher.Component.Progress.Bar.Height}"
                                                  VerticalAlignment="Center" AutomationProperties.Name="{Binding Detail}"/>
                                     <TextBlock Grid.Column="2" Text="{Binding Duration}" VerticalAlignment="Center"
-                                               Classes="play-duration"/>
+                                               Classes="play-time-report-duration"/>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

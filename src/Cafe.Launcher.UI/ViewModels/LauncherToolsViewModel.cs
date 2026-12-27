@@ -72,6 +72,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         }
     }
 
+    /// <summary>历史累计游玩时长，未加载时回退为活动标题。</summary>
     public string PlayTimeText
     {
         get
@@ -85,6 +86,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         }
     }
 
+    /// <summary>刷新主界面时长文本；报告已加载时一并重建当前区间的图表与任务摘要。</summary>
     public void RefreshPlayTime()
     {
         OnPropertyChanged(nameof(PlayTimeText));
@@ -107,13 +109,13 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         LifetimeSummary = text.F(LocalizationKeys.PlaySummary, total / 3600, total / 60 % 60,
             data.Sessions + (live.HasValue ? 1 : 0));
         TaskHistory = string.Join(Environment.NewLine, data.Recent.Select(item =>
-            $"{item.At:g}   " + text.T(item.Repair ? LocalizationKeys.Repair : LocalizationKeys.ActivityDownload)
-            + " · " + text.T(item.Success ? LocalizationKeys.ActivitySuccess :
+            $"{item.At:g}   "
+            + text.T(item.Repair ? LocalizationKeys.Repair : LocalizationKeys.ActivityDownload)
+            + "   "
+            + text.T(item.Success ? LocalizationKeys.ActivitySuccess :
                 item.Stopped ? LocalizationKeys.OperationStopped : LocalizationKeys.ActivityFailed)));
         ActivitySummary = LifetimeSummary + (TaskHistory.Length == 0 ? "" : Environment.NewLine + TaskHistory);
     }
-
-    private void LanguageChanged(object? sender, EventArgs args) => RefreshLocalizedText();
 
     /// <inheritdoc cref="ILanguageAwarePresentation.RefreshLocalizedText"/>
     public void RefreshLocalizedText()
@@ -133,6 +135,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     [ObservableProperty] private string networkResult = "";
     [ObservableProperty] private string transferResult = "";
 
+    /// <summary>初始化本地活动、网络诊断与便携偏好呈现模型并订阅会话与任务事件。</summary>
     public LauncherToolsViewModel(GameOperationsViewModel operations, IGameSessionMonitor monitor,
         PresentationEnvironment environment, LauncherDataRoot root, LocalizationService text,
         SettingsEditor editor, IFilePickerService picker, IRemoteHttpTransport transport,
@@ -151,7 +154,6 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         userAgent = build.UserAgent;
         ToolTipText = text.T(LocalizationKeys.PlayTimeTodayTooltip);
         recording = editor.GetSavedSnapshot().RecordActivity;
-        text.LanguageChanged += LanguageChanged;
         editor.PropertyChanged += SettingsChanged;
         UpdatePlayTimeVisibility();
         monitor.StateChanged += SessionChanged;
@@ -165,7 +167,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         ShowPlayTime = show;
         if (show)
         {
-            lock (gate) Queue(null);
+            lock (gate) _ = LoadActivityAsync();
         }
     }
 
@@ -218,6 +220,8 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
             if (!disposed && recording) Queue(data => data with { Recent = data.Recent.Prepend(entry).Take(10).ToArray() });
         }
     }
+
+    private Task<ActivityData?> LoadActivityAsync() => Queue(change: null);
 
     // Process events can arrive on worker threads. Chain read/modify/write under one lock.
     private Task<ActivityData?> Queue(Func<ActivityData, ActivityData>? change, bool reset = false)
@@ -309,7 +313,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     {
         ActivityVisible = true;
         Task<ActivityData?> read;
-        lock (gate) read = Queue(null);
+        lock (gate) read = LoadActivityAsync();
         if (await read is null)
         {
             lock (gate) savedActivity = null;
@@ -357,12 +361,12 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     }
 
     [RelayCommand]
-    private Task ExportPreferencesAsync() => TransferAsync(false);
+    private Task ExportPreferencesAsync() => TransferPreferencesAsync(import: false);
 
     [RelayCommand]
-    private Task ImportPreferencesAsync() => TransferAsync(true);
+    private Task ImportPreferencesAsync() => TransferPreferencesAsync(import: true);
 
-    private async Task TransferAsync(bool import)
+    private async Task TransferPreferencesAsync(bool import)
     {
         TransferResult = "";
         try
@@ -392,6 +396,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         }
     }
 
+    /// <summary>结算当前进行中的游戏会话并等待在途的本地活动存储队列写完。</summary>
     public Task FlushAsync()
     {
         lock (gate)
@@ -401,10 +406,10 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         }
     }
 
+    /// <summary>退订运行期事件并取消在途的网络诊断请求。</summary>
     public void Dispose()
     {
         lock (gate) disposed = true;
-        text.LanguageChanged -= LanguageChanged;
         editor.PropertyChanged -= SettingsChanged;
         monitor.StateChanged -= SessionChanged;
         operations.TaskFinished -= RecordTask;

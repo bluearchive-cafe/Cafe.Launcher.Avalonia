@@ -372,14 +372,16 @@
                                             VerticalAlignment="Center" ClipToBounds="True"
                                             HorizontalAlignment="Left">
                                     <!-- 36 DIP 按钮扣除 2 DIP 焦点预留边框后内容区为 32 DIP；图标槽同宽，收起态图标居中且展开时不位移。 -->
-                                    <Panel Width="32" Height="32" VerticalAlignment="Center">
+                                    <Panel Width="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"
+                                           Height="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"
+                                           VerticalAlignment="Center">
                                         <materialIcons:MaterialIcon Kind="ClockOutline" Width="{StaticResource Launcher.Icon.Sm}"
                                                                     Height="{StaticResource Launcher.Icon.Sm}"
                                                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Panel>
                                     <TextBlock x:Name="PlayTimeHoverText" Classes="caption play-time-hover-text"
                                                Text="{Binding Tools.TodayPlayTimeText}" TextWrapping="NoWrap"
-                                               VerticalAlignment="Center" IsVisible="{Binding Tools.PlayTimeHoverExpanded}"/>
+                                               VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                             <controls:GameOperationsSplitButton Grid.Column="1" VerticalAlignment="Center"/>

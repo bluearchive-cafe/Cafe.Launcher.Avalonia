@@ -49,7 +49,8 @@ public sealed partial class UiStyleContractTests
                 "Settings.GameRuntime.Builds", "Settings.GameRuntime.SelectedBuild",
                 "Settings.GameRuntime.BuildDiscoveryFailed", "Settings.GameRuntime.IsStatusRefreshing",
                 "Settings.GameRuntime.RefreshStatusCommand", "Operations.OpenGameFolderCommand",
-                "Operations.RequestRepairCommand", "Operations.RequestUninstallCommand"
+                "Operations.RequestRepairCommand", "Operations.RequestUninstallCommand",
+                "Settings.Editor.Current.RecordActivity", "Tools.OpenReportPanelCommand"
             ],
             ["SettingsDownloadNetworkSection"] =
             [

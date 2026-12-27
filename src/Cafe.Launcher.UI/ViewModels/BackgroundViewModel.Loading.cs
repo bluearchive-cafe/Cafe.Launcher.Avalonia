@@ -24,6 +24,11 @@ namespace Cafe.Launcher.UI.ViewModels;
 
 internal partial class BackgroundViewModel
 {
+    /// <summary>返回当前设置是否指向一个存在的自定义壁纸目录。</summary>
+    internal static bool HasCustomWallpaperFolder(LauncherSettings settings) =>
+        settings.BackgroundSource == BackgroundSources.Custom
+        && Directory.Exists(settings.CustomBackgroundPath);
+
     public async Task UpdateBackgroundImageAsync(
         LauncherSettings settings,
         LauncherStatusSnapshot? snapshot,
@@ -37,7 +42,7 @@ internal partial class BackgroundViewModel
         var decodeTarget = BackgroundImageDecoder.GetTargetBox(decodeSize);
 
         ApplyBackgroundPresentation(settings);
-        CanCycleWallpaper = settings.BackgroundSource == BackgroundSources.Custom && Directory.Exists(settings.CustomBackgroundPath);
+        CanCycleWallpaper = HasCustomWallpaperFolder(settings);
 
         // 文件夹只负责选出一个具体文件；此后的类型识别、指纹、加载和回退与手动选择共用。
         var customFilePath = settings.BackgroundSource == BackgroundSources.Custom
