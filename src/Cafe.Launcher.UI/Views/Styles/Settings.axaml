@@ -27,15 +27,7 @@
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
     </Style>
     <Style Selector="ListBox.settings-navigation > ListBoxItem">
-        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
-        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Margin}"/>
-        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Padding}"/>
-        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Settings.NavItem.Theme}"/>
     </Style>
     <Style Selector="ListBox.settings-navigation > ListBoxItem materialIcons|MaterialIcon.settings-navigation-icon-filled">
         <Setter Property="IsVisible" Value="False"/>
@@ -45,65 +37,6 @@
     </Style>
     <Style Selector="ListBox.settings-navigation > ListBoxItem:selected materialIcons|MaterialIcon.settings-navigation-icon-filled">
         <Setter Property="IsVisible" Value="True"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected:not(:focus)">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected:pressed">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:disabled">
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected:not(:focus) /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
-    </Style>
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
-    </Style>
-    <!-- §8: visible tokenized focus ring for navigation items (FocusAdorner is null on the list). -->
-    <Style Selector="ListBox.settings-navigation > ListBoxItem:focus-visible, ListBox.settings-navigation > ListBoxItem:selected:focus-visible">
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
     </Style>
     <Style Selector="TextBlock.settings-navigation-item">
         <Setter Property="TextWrapping" Value="Wrap"/>

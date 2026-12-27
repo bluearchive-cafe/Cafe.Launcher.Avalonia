@@ -82,11 +82,14 @@ public sealed partial class UiStyleContractTests
         })
             Assert.DoesNotContain(styles, s => s.Attribute("Selector")?.Value == removed);
 
-        foreach (var selector in new[] { "Grid.motion-overlay", "Border.motion-surface", ":is(UserControl).motion-content", "StackPanel.motion-content", "Border.motion-bottom", "ListBox.settings-navigation > ListBoxItem:selected" })
+        foreach (var selector in new[] { "Grid.motion-overlay", "Border.motion-surface", ":is(UserControl).motion-content", "StackPanel.motion-content", "Border.motion-bottom" })
         {
             var style = styles.Single(s => s.Attribute("Selector")?.Value == selector);
             Assert.DoesNotContain(style.Elements(), e => e.Name.LocalName == "Style.Animations");
         }
+
+        var navItemTheme = GetControlTheme(LoadPresentationXaml("Views/MainWindow.Styles.axaml"), "Launcher.Component.Settings.NavItem.Theme");
+        Assert.DoesNotContain(navItemTheme.Descendants(), e => e.Name.LocalName == "Style.Animations");
     }
 
     [Fact]

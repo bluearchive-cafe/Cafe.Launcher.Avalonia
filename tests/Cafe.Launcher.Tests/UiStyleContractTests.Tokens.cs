@@ -97,7 +97,7 @@ public sealed partial class UiStyleContractTests
             "TextBlock.wizard-step-title",
             "TextBlock.wizard-welcome-name",
             "RadioButton.segment-option",
-            "ListBox.settings-navigation > ListBoxItem:selected",
+            "^:selected",
             "Button.primary-action",
             "Button.danger-action",
             "views|UninstallDialog TextBlock.uninstall-number",

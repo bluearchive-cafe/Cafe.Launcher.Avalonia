@@ -236,32 +236,26 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Border.settings-navigation-header > StackPanel.dialog-title-row",
             ("Margin", "{StaticResource Launcher.Spacing.Thickness.None}"));
         AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem",
-            ("BorderThickness", "{StaticResource Launcher.Spacing.Thickness.None}"),
-            ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"),
-            ("CornerRadius", "{StaticResource Launcher.Radius.Md}"),
-            ("Margin", "{StaticResource Launcher.Component.Settings.Navigation.Item.Margin}"),
-            ("MinHeight", "{StaticResource Launcher.Control.Height.Setting}"),
-            ("Padding", "{StaticResource Launcher.Component.Settings.Navigation.Item.Padding}"));
+            ("Theme", "{StaticResource Launcher.Component.Settings.NavItem.Theme}"));
         AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem materialIcons|MaterialIcon.settings-navigation-icon-filled", ("IsVisible", "False"));
         AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:selected materialIcons|MaterialIcon.settings-navigation-icon-outline", ("IsVisible", "False"));
         AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:selected materialIcons|MaterialIcon.settings-navigation-icon-filled", ("IsVisible", "True"));
-        AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:selected",
-            ("BorderThickness", null),
-            ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"),
-            ("FontWeight", "{StaticResource Launcher.Typography.FontWeight.Strong}"),
-            ("Background", "{DynamicResource Launcher.Color.SecondaryContainer}"));
-        AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:selected:not(:focus)",
-            ("Background", "{DynamicResource Launcher.Color.SecondaryContainer}"),
-            ("Foreground", "{DynamicResource Launcher.Color.OnSecondaryContainer}"),
-            ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"),
-            ("BorderThickness", null));
-        foreach (var state in new[] { ":pointerover", ":selected:pointerover", ":selected:pressed", ":disabled" })
-            AssertStyleSetters(styles, $"ListBox.settings-navigation > ListBoxItem{state}", ("BorderThickness", null));
-        AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:focus-visible",
-            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
-            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
-        AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:selected:focus-visible",
-            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
+
+        var navTheme = GetControlThemeSetters(styles, "Launcher.Component.Settings.NavItem.Theme");
+        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.None}", navTheme["BorderThickness"]);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", navTheme["BorderBrush"]);
+        Assert.Equal("{StaticResource Launcher.Radius.Md}", navTheme["CornerRadius"]);
+        Assert.Equal("{StaticResource Launcher.Component.Settings.Navigation.Item.Margin}", navTheme["Margin"]);
+        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", navTheme["MinHeight"]);
+        Assert.Equal("{StaticResource Launcher.Component.Settings.Navigation.Item.Padding}", navTheme["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Typography.FontWeight.Strong}",
+            GetControlThemeStyleSetters(styles, "Launcher.Component.Settings.NavItem.Theme", "^:selected")["FontWeight"]);
+        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}",
+            GetControlThemeStyleSetters(styles, "Launcher.Component.Settings.NavItem.Theme", "^:focus-visible /template/ Border#NavItemFocus")["BorderBrush"]);
+        Assert.Equal("{DynamicResource Launcher.Color.OnSecondaryContainer}",
+            GetControlThemeStyleSetters(styles, "Launcher.Component.Settings.NavItem.Theme", "^:selected:focus-visible /template/ Border#NavItemFocus")["BorderBrush"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Secondary}",
+            GetControlThemeStyleSetters(styles, "Launcher.Component.Settings.NavItem.Theme", "^:disabled")["Foreground"]);
         AssertStyleSetters(styles, "Grid.settings-content",
             ("RowSpacing", null),
             ("Background", "{DynamicResource Launcher.Color.Dialog.Background}"));
@@ -286,19 +280,16 @@ public sealed partial class UiStyleContractTests
 
         foreach (var (state, bg, fg) in new (string, string, string)[]
         {
-            (":pointerover", "{DynamicResource Launcher.Color.Button.Flat.Hover}", "{DynamicResource Launcher.Text.Primary}"),
-            (":pressed", "{DynamicResource Launcher.Color.Button.Flat.Pressed}", "{DynamicResource Launcher.Text.Primary}"),
-            (":selected", "{DynamicResource Launcher.Color.SecondaryContainer}", "{DynamicResource Launcher.Color.OnSecondaryContainer}"),
-            (":selected:not(:focus)", "{DynamicResource Launcher.Color.SecondaryContainer}", "{DynamicResource Launcher.Color.OnSecondaryContainer}"),
-            (":selected:pointerover", "{DynamicResource Launcher.Color.SecondaryContainer.Hover}", "{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"),
-            (":selected:pressed", "{DynamicResource Launcher.Color.SecondaryContainer.Pressed}", "{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}")
+            ("^:pointerover", "{DynamicResource Launcher.Color.Button.Flat.Hover}", "{DynamicResource Launcher.Text.Primary}"),
+            ("^:pressed", "{DynamicResource Launcher.Color.Button.Flat.Pressed}", "{DynamicResource Launcher.Text.Primary}"),
+            ("^:selected", "{DynamicResource Launcher.Color.SecondaryContainer}", "{DynamicResource Launcher.Color.OnSecondaryContainer}"),
+            ("^:selected:pointerover", "{DynamicResource Launcher.Color.SecondaryContainer.Hover}", "{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"),
+            ("^:selected:pressed", "{DynamicResource Launcher.Color.SecondaryContainer.Pressed}", "{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}")
         })
         {
-            AssertStyleSetters(
-                styles,
-                $"ListBox.settings-navigation > ListBoxItem{state} /template/ ContentPresenter#PART_ContentPresenter",
-                ("Background", bg),
-                ("Foreground", fg));
+            var setters = GetControlThemeStyleSetters(styles, "Launcher.Component.Settings.NavItem.Theme", state);
+            Assert.Equal(bg, setters["Background"]);
+            Assert.Equal(fg, setters["Foreground"]);
         }
     }
 

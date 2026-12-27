@@ -201,6 +201,72 @@
                 <Setter Property="Kind" Value="ChevronUp"/>
             </Style>
         </ControlTheme>
+        <!-- 设置页左侧导航项共享主题：自带 ContentPresenter 与不参与测量的覆盖式焦点环，
+             避免 Fluent ListBoxItem 模板重复覆写与键盘聚焦时的布局抖动。 -->
+        <ControlTheme x:Key="Launcher.Component.Settings.NavItem.Theme" TargetType="ListBoxItem">
+            <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+            <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Margin}"/>
+            <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+            <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Padding}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Background="{TemplateBinding Background}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                                          BorderThickness="{TemplateBinding BorderThickness}"
+                                          CornerRadius="{TemplateBinding CornerRadius}"
+                                          Padding="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        <Border x:Name="NavItemFocus" IsHitTestVisible="False"
+                                Margin="{StaticResource Launcher.Border.Thickness.Focus}"
+                                BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                BorderBrush="{StaticResource Launcher.Color.Transparent}"/>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+            </Style>
+            <Style Selector="^:pressed">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+            </Style>
+            <Style Selector="^:selected">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+                <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+            </Style>
+            <Style Selector="^:selected:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
+            </Style>
+            <Style Selector="^:selected:pressed">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
+            </Style>
+            <Style Selector="^:focus-visible /template/ Border#NavItemFocus">
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+            </Style>
+            <Style Selector="^:selected:focus-visible /template/ Border#NavItemFocus">
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+            </Style>
+        </ControlTheme>
         <!-- 原生 SplitButton 负责命令、菜单和键盘语义；这里只替换视觉模板。 -->
         <ControlTheme x:Key="GameLaunchSegmentTheme" TargetType="Button">
             <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
