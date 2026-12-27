@@ -327,10 +327,38 @@ public sealed partial class UiStyleContractTests
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"),
             ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
             ("Padding", "{StaticResource Launcher.Component.Select.Padding}"));
-        AssertStyleSetters(styles, "ComboBox.setting-control:pointerover", ("BorderBrush", "{DynamicResource Launcher.Text.Secondary}"));
-        AssertStyleSetters(styles, "ComboBox.setting-control:pressed", ("BorderBrush", "{DynamicResource Launcher.Text.Secondary}"));
-        AssertStyleSetters(styles, "ComboBox.setting-control:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
-        AssertStyleSetters(styles, "ComboBox.setting-control:disabled", ("Opacity", "{StaticResource Launcher.StateLayer.Disabled.Content}"));
+        AssertStyleSetters(styles, "ComboBox:pointerover", ("BorderBrush", "{DynamicResource Launcher.Text.Secondary}"));
+        AssertStyleSetters(styles, "ComboBox:pressed", ("BorderBrush", "{DynamicResource Launcher.Text.Secondary}"));
+        AssertStyleSetters(styles, "ComboBox:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
+        AssertStyleSetters(styles, "ComboBox:disabled", ("Opacity", "{StaticResource Launcher.StateLayer.Disabled.Content}"));
+        AssertStyleSetters(styles, "ComboBox.setting-control:disabled", ("BorderBrush", "{DynamicResource Launcher.Color.Card.Border}"));
+    }
+
+    [Fact]
+    public void InteractiveRowTheme_IsSharedByContentAndAboutLinkRows()
+    {
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var row = GetControlThemeSetters(styles, "Launcher.Component.InteractiveRow.Theme");
+
+        Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", row["Template"]);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", row["Background"]);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", row["BorderBrush"]);
+        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.None}", row["BorderThickness"]);
+        Assert.Equal("Stretch", row["HorizontalAlignment"]);
+        Assert.Equal("Stretch", row["HorizontalContentAlignment"]);
+
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Flat.Hover}",
+            GetControlThemeStyleSetters(styles, "Launcher.Component.InteractiveRow.Theme", "^:pointerover")["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Flat.Pressed}",
+            GetControlThemeStyleSetters(styles, "Launcher.Component.InteractiveRow.Theme", "^:pressed")["Background"]);
+        Assert.Equal("{StaticResource Launcher.StateLayer.Disabled.Content}",
+            GetControlThemeStyleSetters(styles, "Launcher.Component.InteractiveRow.Theme", "^:disabled")["Opacity"]);
+
+        AssertStyleSetters(styles, "Button.content-link",
+            ("Theme", "{StaticResource Launcher.Component.InteractiveRow.Theme}"));
+        var settings = LoadPresentationXaml("Views/Styles/Settings.axaml");
+        AssertStyleSetters(settings, "Button.about-link-item",
+            ("Theme", "{StaticResource Launcher.Component.InteractiveRow.Theme}"));
     }
 
     [Fact]

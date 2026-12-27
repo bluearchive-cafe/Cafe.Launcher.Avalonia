@@ -157,6 +157,25 @@
                 <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
             </Style>
         </ControlTheme>
+        <!-- 交互式整行按钮共享主题：用于资讯条目行与关于页链接/致谢行，统一透明底、拉伸对齐及悬停/按下/禁用态。 -->
+        <ControlTheme x:Key="Launcher.Component.InteractiveRow.Theme" TargetType="Button">
+            <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+            <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+            </Style>
+            <Style Selector="^:pressed">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+            </Style>
+        </ControlTheme>
         <!-- Expander retains native expansion/keyboard semantics. Own the header
              template, resting geometry, and disabled state so Fluent's nested hover
              border and chevron tile cannot leak through. Hover, pressed, and focus-visible
@@ -732,35 +751,16 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
     </Style>
-    <!-- Geometry and field colors already come from the base ComboBox rule above; only settings width/alignment differ. -->
+    <!-- Geometry, field colors, and interactive states come from base ComboBox above; only settings width/alignment and disabled border differ. -->
     <Style Selector="ComboBox.setting-control">
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-    <Style Selector="ComboBox.setting-control:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Hover}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Text.Secondary}"/>
-    </Style>
-    <Style Selector="ComboBox.setting-control:pressed">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Text.Secondary}"/>
-    </Style>
-    <Style Selector="ComboBox.setting-control:dropdownopen">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Text.Secondary}"/>
-    </Style>
-    <Style Selector="ComboBox.setting-control:focus-visible">
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
-    </Style>
-    <Style Selector="ComboBox:error, ComboBox.setting-control:error">
+    <Style Selector="ComboBox:error">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Error}"/>
     </Style>
     <Style Selector="ComboBox.setting-control:disabled">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Card.Border}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
     </Style>
     <!-- Settings-only select surface; retain Fluent selection box, popup, arrow and input handling. -->
     <Style Selector=".settings-section ComboBox.setting-control">
@@ -1238,22 +1238,12 @@
         <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
     <Style Selector="Button.content-link">
-        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.InteractiveRow.Theme}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
-        <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="VerticalContentAlignment" Value="Stretch"/>
-        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
     </Style>
     <Style Selector="Button.content-link:pointerover">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row.Hover}"/>
-    </Style>
-    <Style Selector="Button.content-link:pressed">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
-    </Style>
-    <Style Selector="Button.content-link:disabled">
-        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
     </Style>
     <Style Selector="Grid.settings-overlay, Grid.dialog-overlay, Grid.setup-wizard-overlay">
         <Setter Property="Background" Value="{StaticResource Launcher.Color.Overlay.Scrim.Md}"/>
