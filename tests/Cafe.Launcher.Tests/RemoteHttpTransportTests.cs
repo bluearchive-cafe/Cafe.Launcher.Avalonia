@@ -493,6 +493,20 @@ public sealed partial class RemoteHttpTransportTests
     }
 
     [Fact]
+    public async Task GetStreamAsync_WhenReadAsyncByteArrayOverloadIsUsed_ReadsIntoRequestedSlice()
+    {
+        var remote = await CreateTransport(new ScriptedHandler(ScriptedHandler.Ok("hello"))).GetStreamAsync(ImageUri);
+        using var body = remote.Content;
+        var buffer = new byte[10];
+#pragma warning disable CA1835 // Regression test intentionally exercises the byte[] overload.
+        var read = await body.ReadAsync(buffer, 2, 5, CancellationToken.None);
+#pragma warning restore CA1835
+
+        Assert.Equal(5, read);
+        Assert.Equal("hello", Encoding.UTF8.GetString(buffer, 2, read));
+    }
+
+    [Fact]
     public async Task GetJsonAsync_WhenBodyReadThrowsHttpProtocolException_WrapsAsHttpRequestException()
     {
         var protocolError = new HttpProtocolException(

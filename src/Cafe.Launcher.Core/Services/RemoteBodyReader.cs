@@ -54,7 +54,7 @@ internal static class RemoteBodyReader
 
                 if (buffer.Length + read > maxBytes)
                 {
-                    throw new RemoteBodyTooLargeException(buffer.Length + read, declaredBytes: null);
+                    throw new RemoteBodyTooLargeException(buffer.Length + read, declaredBytes);
                 }
 
                 buffer.Write(chunk, 0, read);

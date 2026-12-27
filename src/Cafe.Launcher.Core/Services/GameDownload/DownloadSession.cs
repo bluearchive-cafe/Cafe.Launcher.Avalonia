@@ -299,7 +299,7 @@ internal sealed class DownloadSession : IDisposable
             // 给出本地化的权限指引而非裸 I/O 异常。
             if (!DirectoryWriteProbe.CanWrite(gamePath))
             {
-                return await StopForWriteDeniedAsync(gamePath, affectedCount: 0, activeToken).ConfigureAwait(false);
+                return await StopForWriteDeniedAsync(gamePath, affectedCount: 0).ConfigureAwait(false);
             }
 
             // 这条提交同样往安装目录里写两个状态文件（game-launcher-config.json 与
@@ -356,7 +356,7 @@ internal sealed class DownloadSession : IDisposable
             await diagnostics.MessageAsync(
                 "GameDownload",
                 $"path: {gamePath}{Environment.NewLine}required: {FileSizeFormatter.Format(diskCheck.RequiredBytes)}{Environment.NewLine}available: {(diskCheck.AvailableBytes.HasValue ? FileSizeFormatter.Format(diskCheck.AvailableBytes.Value) : "--")}",
-                activeToken);
+                CancellationToken.None).ConfigureAwait(false);
             return DownloadPlanPreparation.Finish(
                 new GameDownloadResult.InsufficientDiskSpace(profile.Operation, diskCheck, affectedCount));
         }
@@ -365,7 +365,7 @@ internal sealed class DownloadSession : IDisposable
         // 避免大流量下载完成后才在落盘阶段报 UnauthorizedAccessException。
         if (!DirectoryWriteProbe.CanWrite(gamePath))
         {
-            return await StopForWriteDeniedAsync(gamePath, affectedCount, activeToken).ConfigureAwait(false);
+            return await StopForWriteDeniedAsync(gamePath, affectedCount).ConfigureAwait(false);
         }
 
         return new DownloadPlanPreparation(
@@ -393,13 +393,12 @@ internal sealed class DownloadSession : IDisposable
     /// </summary>
     private async Task<DownloadPlanPreparation> StopForWriteDeniedAsync(
         string gamePath,
-        int affectedCount,
-        CancellationToken activeToken)
+        int affectedCount)
     {
         await diagnostics.MessageAsync(
             "GameDownload",
             $"Write probe failed: {gamePath}",
-            activeToken).ConfigureAwait(false);
+            CancellationToken.None).ConfigureAwait(false);
         return DownloadPlanPreparation.Finish(new GameDownloadResult.AccessDenied(profile.Operation, gamePath, affectedCount));
     }
 
@@ -480,7 +479,7 @@ internal sealed class DownloadSession : IDisposable
                 await diagnostics.MessageAsync(
                     profile.LogCategory,
                     $"path: {gamePath}{Environment.NewLine}version: {gameConfig.GameLatestVersion}",
-                    activeToken);
+                    CancellationToken.None).ConfigureAwait(false);
                 return new GameDownloadResult.Completed(profile.Operation, affectedCount);
             }
 

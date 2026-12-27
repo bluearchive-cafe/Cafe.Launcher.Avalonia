@@ -113,6 +113,31 @@ public sealed class GameProcessTrackerTests
     }
 
     [Fact]
+    public void Dispose_WhenProcessIsTracked_UnsubscribesDisposesSuppressesExitAndIsIdempotent()
+    {
+        var fake = new FakeTrackedProcess();
+        var tracker = new GameProcessTracker(StubProbe(), _ => fake);
+        var exitEvents = 0;
+        tracker.TrackedProcessExited += () => exitEvents++;
+
+        Register(tracker);
+        Assert.True(tracker.HasLiveTrackedProcess);
+        Assert.True(fake.HasExitedSubscribers);
+
+        tracker.Dispose();
+        tracker.Dispose();
+
+        Assert.False(tracker.HasLiveTrackedProcess);
+        Assert.False(fake.HasExitedSubscribers);
+        Assert.Equal(1, fake.DisposeCallCount);
+
+        fake.RaiseExited();
+
+        Assert.Equal(0, exitEvents);
+        Assert.Null(tracker.LastExit);
+    }
+
+    [Fact]
     public async Task TerminateGameProcessesAsync_HandlesHostOrderPartialFailureAndScanEnumerationFailures()
     {
         var okHost = new FakeTrackedProcess();
@@ -189,14 +214,16 @@ public sealed class GameProcessTrackerTests
     {
         public bool HasExited { get; set; }
         public int ExitCode { get; set; } = -1;
-        public bool DisposeSucceeded { get; private set; }
+        public bool DisposeSucceeded => DisposeCallCount > 0;
+        public int DisposeCallCount { get; private set; }
+        public bool HasExitedSubscribers => Exited is not null;
         public int KillCallCount { get; private set; }
         public bool KillSucceeds { get; set; } = true;
         public string? KillFailureReason { get; set; }
         public event Action? Exited;
         public void RaiseExited() => Exited?.Invoke();
         public void StartObserving() { }
-        public void Dispose() => DisposeSucceeded = true;
+        public void Dispose() => DisposeCallCount++;
 
         public bool TryKill(out string? failureReason)
         {

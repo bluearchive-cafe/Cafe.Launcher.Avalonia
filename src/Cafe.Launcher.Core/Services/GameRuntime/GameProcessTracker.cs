@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace Cafe.Launcher.Core.Services.GameRuntime;
 
 /// <summary>Default <see cref="IGameProcessTracker"/> over live Process handles.</summary>
-internal sealed class GameProcessTracker : IGameProcessTracker
+internal sealed class GameProcessTracker : IGameProcessTracker, IDisposable
 {
     private readonly object gate = new();
     private readonly Func<RunningGameQuery, CancellationToken, Task<IReadOnlyList<string>>> exeRunningProbe;
@@ -173,15 +173,7 @@ internal sealed class GameProcessTracker : IGameProcessTracker
             hostName = trackedProcessName;
         }
 
-        var terminatedFamilyNames = new List<string>();
-        var terminatedOtherNames = new List<string>();
-        var failedNames = new List<string>();
-        var seenTerminatedFamily = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenTerminatedOther = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var diagnostics = new List<string>();
-        var terminatedCount = 0;
-        var failedCount = 0;
+        var accumulator = new ProcessService.TerminationAccumulator();
         var hostWasAlive = host is not null && !host.HasExited;
 
         if (hostWasAlive)
@@ -193,34 +185,10 @@ internal sealed class GameProcessTracker : IGameProcessTracker
                 && GameProcessNames.BelongsToFamily(resolvedHostName, query.KnownExeNames);
 
             // 先终止本会话跟踪的宿主进程树，避免运行器或加载器在后续扫描期间继续拉起子进程。
-            if (host!.TryKill(out var failureReason))
-            {
-                terminatedCount++;
-                if (hostInFamily)
-                {
-                    if (seenTerminatedFamily.Add(resolvedHostName))
-                    {
-                        terminatedFamilyNames.Add(resolvedHostName);
-                    }
-                }
-                else if (seenTerminatedOther.Add(resolvedHostName))
-                {
-                    terminatedOtherNames.Add(resolvedHostName);
-                }
-            }
-            else
-            {
-                failedCount++;
-                if (seenFailed.Add(resolvedHostName))
-                {
-                    failedNames.Add(resolvedHostName);
-                }
-
-                if (!string.IsNullOrWhiteSpace(failureReason))
-                {
-                    diagnostics.Add($"{resolvedHostName}: {failureReason}");
-                }
-            }
+            var outcome = host!.TryKill(out var failureReason)
+                ? ProcessKillOutcome.Terminated()
+                : ProcessKillOutcome.Failed(failureReason);
+            accumulator.Record(outcome, resolvedHostName, hostInFamily, resolvedHostName);
         }
 
         GameProcessTerminationResult? scanned = null;
@@ -230,49 +198,30 @@ internal sealed class GameProcessTracker : IGameProcessTracker
         }
         catch (Exception exception) when (hostWasAlive && ProcessService.IsEnumerationFailure(exception))
         {
-            diagnostics.Add($"Process scan failed after terminating host: {exception.Message}");
+            accumulator.AddDiagnostic($"Process scan failed after terminating host: {exception.Message}");
         }
 
         if (scanned is not null)
         {
-            foreach (var name in scanned.TerminatedProcessNames)
-            {
-                terminatedCount++;
-                if (query.KnownExeNames.Count > 0 && GameProcessNames.BelongsToFamily(name, query.KnownExeNames))
-                {
-                    if (seenTerminatedFamily.Add(name))
-                    {
-                        terminatedFamilyNames.Add(name);
-                    }
-                }
-                else if (seenTerminatedOther.Add(name))
-                {
-                    terminatedOtherNames.Add(name);
-                }
-            }
-
-            foreach (var name in scanned.FailedProcessNames)
-            {
-                failedCount++;
-                if (seenFailed.Add(name))
-                {
-                    failedNames.Add(name);
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(scanned.DiagnosticDetail))
-            {
-                diagnostics.Add(scanned.DiagnosticDetail);
-            }
+            accumulator.Merge(scanned, query);
         }
 
-        var terminatedNames = terminatedFamilyNames.Count > 0 ? terminatedFamilyNames : terminatedOtherNames;
-        return ProcessService.BuildTerminationResult(
-            terminatedCount,
-            failedCount,
-            terminatedNames,
-            failedNames,
-            diagnostics);
+        return accumulator.Build();
+    }
+
+    public void Dispose()
+    {
+        ITrackedProcess? previous;
+        Action? previousExitedHandler;
+        lock (gate)
+        {
+            previous = trackedProcess;
+            previousExitedHandler = trackedProcessExitedHandler;
+            trackedProcess = null;
+            trackedProcessExitedHandler = null;
+        }
+
+        ReleaseTracking(previous, previousExitedHandler);
     }
 
     private void CaptureExit(ITrackedProcess process, Action exitedHandler)

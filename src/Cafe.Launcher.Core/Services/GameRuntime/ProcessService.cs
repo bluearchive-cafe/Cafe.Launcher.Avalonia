@@ -284,7 +284,7 @@ public static class ProcessService
         return accumulator.Build();
     }
 
-    private sealed class TerminationAccumulator
+    internal sealed class TerminationAccumulator
     {
         private readonly List<string> terminatedFamilyNames = [];
         private readonly List<string> terminatedStrongNames = [];
@@ -322,6 +322,31 @@ public static class ProcessService
             {
                 diagnostics.Add($"{diagnosticLabel}: {outcome.FailureReason}");
             }
+        }
+
+        public void AddDiagnostic(string? diagnostic)
+        {
+            if (!string.IsNullOrWhiteSpace(diagnostic))
+            {
+                diagnostics.Add(diagnostic);
+            }
+        }
+
+        public void Merge(GameProcessTerminationResult result, RunningGameQuery query)
+        {
+            foreach (var name in result.TerminatedProcessNames)
+            {
+                var isFamilyName = query.KnownExeNames.Count > 0
+                    && GameProcessNames.BelongsToFamily(name, query.KnownExeNames);
+                Record(ProcessKillOutcome.Terminated(), name, isFamilyName, name);
+            }
+
+            foreach (var name in result.FailedProcessNames)
+            {
+                Record(ProcessKillOutcome.Failed(null), name, isFamilyName: false, name);
+            }
+
+            AddDiagnostic(result.DiagnosticDetail);
         }
 
         // 有可读的家族名时优先展示家族名，与 LinuxProcessScanner.SelectRunning 口径一致；

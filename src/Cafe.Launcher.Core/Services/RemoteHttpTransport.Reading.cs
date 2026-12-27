@@ -251,6 +251,16 @@ internal sealed partial class RemoteHttpTransport
             }
         }
 
+        public override Task<int> ReadAsync(
+            byte[] buffer,
+            int offset,
+            int count,
+            CancellationToken cancellationToken)
+        {
+            ValidateBufferArguments(buffer, offset, count);
+            return ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+        }
+
         public override int Read(byte[] buffer, int offset, int count) =>
             throw new NotSupportedException("Remote response bodies support asynchronous reads only.");
 
