@@ -84,6 +84,8 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsRemoteBackgroundDisplayed))]
     private string? currentBackgroundFilePath;
 
+    [ObservableProperty] private bool canCycleWallpaper;
+
     /// <summary>The displayed remote URL or resolved custom path; null identifies the bundled wallpaper.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRemoteBackgroundDisplayed))]
@@ -266,7 +268,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Selects one supported image or video from the folder itself, without scanning subfolders.</summary>
-    public static string? ResolveRandomBackgroundFile(string folderPath)
+    public static string? ResolveRandomBackgroundFile(string folderPath, string? exclude = null)
     {
         if (!Directory.Exists(folderPath))
             return null;
@@ -275,6 +277,11 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
             .EnumerateFiles(folderPath)
             .Where(path => IsSupportedBackgroundImage(path) || VideoBackgroundRuntime.IsVideoFile(path))
             .ToArray();
+
+        if (filePaths.Length > 1 && exclude is not null)
+        {
+            filePaths = filePaths.Where(path => !string.Equals(path, exclude, StringComparison.Ordinal)).ToArray();
+        }
 
         return filePaths.Length == 0
             ? null

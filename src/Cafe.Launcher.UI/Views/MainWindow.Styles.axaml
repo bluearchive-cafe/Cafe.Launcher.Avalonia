@@ -773,6 +773,45 @@
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Height.Setting}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
+    <!-- 时钟入口卷轴式展开：按钮自身从图标宽度向右展开，文字随之裁切露出，不另起悬浮涂层。 -->
+    <Style Selector="Button.play-time-button">
+        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="Button.play-time-button.play-time-expanded">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.PlayTime.Expanded.Width}"/>
+    </Style>
+    <Style Selector="TextBlock.play-time-hover-text">
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Button.play-time-button.play-time-expanded TextBlock.play-time-hover-text">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <!-- 167ms 快速档：宽度以点到点曲线卷开/收起，文字随展开/收起同步淡入淡出，图标始终不透明；降动效时瞬时定格。 -->
+    <Style Selector="Button.play-time-button.motion-enabled">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Width"
+                                  Duration="{x:Static helpers:MotionTokens.FastDuration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.PointToPoint}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.play-time-button.motion-enabled TextBlock.play-time-hover-text">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity"
+                                  Duration="{x:Static helpers:MotionTokens.FastDuration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.Enter}"/>
+            </Transitions>
+        </Setter>
+    </Style>
     <Style Selector="StackPanel.confirm-actions">
         <Setter Property="Orientation" Value="Horizontal"/>
         <Setter Property="HorizontalAlignment" Value="Right"/>
@@ -1398,6 +1437,7 @@
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Segmented.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/ResourcePanel.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/GameTask.axaml"/>
+    <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/PlayTimeReport.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Settings.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Markdown.axaml"/>
 

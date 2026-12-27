@@ -7,10 +7,10 @@ public sealed partial class UiStyleContractTests
     [Theory]
     [InlineData("SettingsDownloadNetworkSection",
         "settingsGroupDownload|settingsGroupNetwork",
-        "downloadSource|downloadSpeedLimit|proxy|enableHttp2")]
+        "downloadSource|downloadSpeedLimit|proxy|enableHttp2|networkProbe")]
     [InlineData("SettingsAdvancedSection",
         "settingsGroupDiagnostics|settingsGroupNetworkCompatibility|settingsGroupDataRecovery",
-        "logLevel|logFiles|allowBlockedNetworkAddresses|settingsDataDirectory|resetSettingsConfirm")]
+        "logLevel|logFiles|allowBlockedNetworkAddresses|settingsDataDirectory|preferencesTitle|resetSettingsConfirm")]
     public void SettingsGroups_KeepCommonTasksBeforeConnectionAndRecovery(string section, string groupKeys, string rowKeys)
     {
         var document = LoadPresentationXaml($"Views/{section}.axaml");
@@ -49,7 +49,8 @@ public sealed partial class UiStyleContractTests
                 "Settings.GameRuntime.Builds", "Settings.GameRuntime.SelectedBuild",
                 "Settings.GameRuntime.BuildDiscoveryFailed", "Settings.GameRuntime.IsStatusRefreshing",
                 "Settings.GameRuntime.RefreshStatusCommand", "Operations.OpenGameFolderCommand",
-                "Operations.RequestRepairCommand", "Operations.RequestUninstallCommand"
+                "Operations.RequestRepairCommand", "Operations.RequestUninstallCommand",
+                "Settings.Editor.Current.RecordActivity", "Tools.OpenReportPanelCommand"
             ],
             ["SettingsDownloadNetworkSection"] =
             [

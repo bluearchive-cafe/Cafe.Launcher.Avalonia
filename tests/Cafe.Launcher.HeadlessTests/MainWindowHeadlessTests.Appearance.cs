@@ -124,12 +124,14 @@ public sealed partial class MainWindowHeadlessTests
         var row = context.Single<SettingsAppearanceSection>().GetVisualDescendants().OfType<SettingRow>()
             .Single(r => r.Title == context.ViewModel.Shell.I18n[LocalizationKeys.CustomBackground]);
         var buttons = row.GetVisualDescendants().OfType<Button>().ToArray();
-        Assert.Equal(3, buttons.Length);
-        Assert.All(buttons, b => Assert.True(b.IsEffectivelyVisible));
+        Assert.Equal(4, buttons.Length);
+        Assert.Same(context.ViewModel.NextWallpaperCommand, buttons[2].Command);
+        Assert.False(buttons[2].IsEffectivelyVisible);
+        Assert.Equal(3, buttons.Count(b => b.IsEffectivelyVisible));
         Assert.Same(settings.ChooseBackgroundFileCommand, buttons[0].Command);
         Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.ChooseImageOrVideo], AutomationProperties.GetName(buttons[0]));
         Assert.Same(settings.ChooseBackgroundFolderCommand, buttons[1].Command);
-        Assert.Same(settings.ClearBackgroundCommand, buttons[2].Command);
+        Assert.Same(settings.ClearBackgroundCommand, buttons[3].Command);
     }
 
     [AvaloniaTheory]
@@ -154,6 +156,9 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
 
         var section = context.Single<SettingsAppearanceSection>();
+        var cycle = section.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Command == context.ViewModel.NextWallpaperCommand);
+        Assert.True(cycle.IsEffectivelyVisible);
         var location = context.ByClass<Grid>("settings-appearance-media").GetVisualDescendants().OfType<TextBlock>()
             .Single(c => c.Classes.Contains("caption") && c.IsEffectivelyVisible);
         Assert.Equal(path, location.Text);

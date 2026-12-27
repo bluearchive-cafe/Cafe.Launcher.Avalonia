@@ -14,6 +14,28 @@ public sealed partial class GameOperationsViewModelTests
     };
 
     [Theory]
+    [InlineData(true, true, "target", 1)]
+    [InlineData(false, true, "target", 0)]
+    [InlineData(true, false, "target", 0)]
+    [InlineData(true, true, "other", 0)]
+    public async Task LaunchWhenFinished_RequiresOptInSuccessAndSamePath(bool selected, bool success, string path, int calls)
+    {
+        var ctx = CreateContext();
+        ctx.ViewModel.ApplySnapshot(StateSnapshot(LauncherRuntimeState.NotInstalled, "target"));
+        var completion = new TaskCompletionSource<GameDownloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ctx.Backend.InstallCompletion = completion;
+        ctx.ViewModel.RefreshRequested += _ => { ctx.ViewModel.ApplySnapshot(ReadySnapshot(path)); return Task.CompletedTask; };
+        var running = ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
+        ctx.ViewModel.LaunchWhenFinished = selected;
+        completion.SetResult(success
+            ? new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1)
+            : new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline"));
+        await running;
+        Assert.Equal(calls, ctx.Backend.LaunchCallCount);
+        Assert.False(ctx.ViewModel.LaunchWhenFinished);
+    }
+
+    [Theory]
     [InlineData(true, true)]
     [InlineData(false, true)]
     [InlineData(true, false)]

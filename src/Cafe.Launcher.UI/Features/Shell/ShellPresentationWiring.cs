@@ -194,7 +194,7 @@ internal sealed class ShellPresentationWiring : IDisposable
         // Navigation closes ordinary overlays through their own commands. A draft confirmation,
         // executing uninstall or other decision remains in place until the user handles it.
         while (family.ModalHost.Top is { } top && top.Kind is ModalKind.Settings or ModalKind.ResourcePanel
-            or ModalKind.LogViewer or ModalKind.LogExport)
+            or ModalKind.LogViewer or ModalKind.LogExport or ModalKind.PlayTimeReport)
         {
             if (!modalRegistrar.TryDispatchEscape(top.Kind) || ReferenceEquals(top, family.ModalHost.Top)) break;
         }

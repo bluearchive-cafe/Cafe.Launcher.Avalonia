@@ -26,6 +26,9 @@ public static class LauncherPaths
     public const string DownloadStateFileName = "download_state.json";
     public const string NoticeStateFileName = "shown_notices.json";
 
+    /// <summary>Local play-time intervals and recent install/update/repair outcomes.</summary>
+    public const string ActivityFileName = "activity.json";
+
     /// <summary>
     /// The unified Serilog log file in the launcher data directory. Rotated
     /// siblings derive their entry names from this stem (unified_001.log …),

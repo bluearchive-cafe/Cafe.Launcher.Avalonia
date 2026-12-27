@@ -1,0 +1,10 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 独立游戏报告面板样式，前缀限定在 play-time-report-* 避免污染共享设置样式表。 -->
+    <Style Selector="TextBlock.play-time-report-total">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Display}"/>
+    </Style>
+    <Style Selector="TextBlock.play-time-report-duration">
+        <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
+    </Style>
+</Styles>

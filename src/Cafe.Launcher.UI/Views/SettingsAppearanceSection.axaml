@@ -132,6 +132,10 @@
                                 <TextBlock Text="{Binding Shell.I18n[chooseFolder]}"/>
                             </StackPanel>
                         </Button>
+                        <Button Classes="flat-action" Command="{Binding NextWallpaperCommand}"
+                                IsVisible="{Binding Background.CanCycleWallpaper}"
+                                AutomationProperties.Name="{Binding Shell.I18n[nextWallpaper]}"
+                                Content="{Binding Shell.I18n[nextWallpaper]}"/>
                         <!-- 清除只影响当前选择，收成图标按钮，避免与两个选择动作争夺视觉重量。 -->
                         <Button Classes="flat-action icon-only"
                                 Command="{Binding Settings.ClearBackgroundCommand}"

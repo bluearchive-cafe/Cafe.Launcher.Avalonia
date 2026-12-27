@@ -8,7 +8,9 @@ namespace Cafe.Launcher.UI.Helpers;
 [JsonSerializable(typeof(ResourcePanelConfigResponse))]
 internal sealed partial class ResourcePanelJsonContext : JsonSerializerContext;
 
-[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSourceGenerationOptions(WriteIndented = true, RespectRequiredConstructorParameters = true)]
+[JsonSerializable(typeof(ActivityData))]
+[JsonSerializable(typeof(PortablePreferences))]
 [JsonSerializable(typeof(CrashReport))]
 internal sealed partial class UiStorageJsonContext : JsonSerializerContext;
 

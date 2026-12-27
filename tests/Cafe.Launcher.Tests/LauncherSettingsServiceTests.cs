@@ -232,7 +232,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
                 "gameWindowMode", "gameWindowSizeMode", "gameWindowWidth", "gameWindowHeight",
                 "themeColorMode", "themeColorExtractionAlgorithm", "themeColorVariant", "neutralColorStrategy", "customThemeColor",
                 "themeColorPalette", "selectedThemeColorPaletteIndex", "downloadSpeedLimit", "enableHttp2", "allowBlockedNetworkAddresses",
-                "enableStartupUpdateCheck", "showRemoteContentCard", "rememberWindowPositionAndSize", "windowPositionX", "windowPositionY",
+                "recordActivity", "enableStartupUpdateCheck", "showRemoteContentCard", "rememberWindowPositionAndSize", "windowPositionX", "windowPositionY",
                 "windowWidth", "windowHeight", "patchUrlGroup", "customBackgroundPath", "backgroundSource", "backgroundFit",
                 "backgroundFillColor", "backgroundVideoVolume", "backgroundVideoMuted", "resourcePanelUid", "resourcePanelUidSource",
                 "gameRuntime", "statusDetailMode", "updateChannel", "logLevel", "acceptedAgreementVersion"

@@ -172,9 +172,11 @@ internal sealed partial class GameOperationJourney : IDisposable
         return true;
     }
 
-    private void ShowOperationResult(GameOperationResult result)
+    private async Task ShowOperationResultAsync(GameOperationResult result)
     {
-        if (!IsShuttingDown) host.Present(new GameOperationPresentation.Completed(result));
+        if (IsShuttingDown) return;
+        host.Present(new GameOperationPresentation.Completed(result));
+        await host.FollowUpTaskAsync();
     }
 
     private async Task<bool> RefreshAfterTaskAsync()

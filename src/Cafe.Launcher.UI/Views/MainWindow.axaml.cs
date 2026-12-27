@@ -33,6 +33,24 @@ internal partial class MainWindow : Window
 {
     private SystemTrayService? systemTray;
     private MainWindowViewModel? configuredViewModel;
+    private readonly DispatcherTimer playTimeTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+
+    private void RefreshPlayTime(object? sender, EventArgs args)
+    {
+        configuredViewModel?.RefreshPlayTimeIfVisible();
+    }
+
+    private void OnPlayTimeButtonPointerEnter(object? sender, Avalonia.Input.PointerEventArgs args)
+    {
+        if (configuredViewModel is { } vm && vm.ModalHost.IsBaseLayerInteractive)
+            vm.Tools.PlayTimeHoverExpanded = true;
+    }
+
+    private void OnPlayTimeButtonPointerLeave(object? sender, Avalonia.Input.PointerEventArgs args)
+    {
+        if (configuredViewModel is { } vm)
+            vm.Tools.PlayTimeHoverExpanded = false;
+    }
     private readonly OperationSurfaceAnimator operationSurfaceAnimator;
     private readonly WindowFilePickerService? filePickerService;
     private readonly WindowMetricsService? windowMetrics;
@@ -157,6 +175,8 @@ internal partial class MainWindow : Window
     {
         UnconfigureViewModel();
         configuredViewModel = viewModel;
+        playTimeTimer.Tick += RefreshPlayTime;
+        playTimeTimer.Start();
         viewModel.Operations.MinimizeRequested += MinimizeToTray;
         viewModel.Operations.ExitRequested += ExitAfterLaunch;
         viewModel.Operations.ShowRequested += ShowWindow;
@@ -289,6 +309,8 @@ internal partial class MainWindow : Window
             return;
         }
 
+        playTimeTimer.Stop();
+        playTimeTimer.Tick -= RefreshPlayTime;
         viewModel.Background.PreviousWallpaperFadingOut -= FadeOutPreviousWallpaper;
         viewModel.Background.PropertyChanged -= OnVideoBackgroundSettingChanged;
         RemoveVideoBackground();

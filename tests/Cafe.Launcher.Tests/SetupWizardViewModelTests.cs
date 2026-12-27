@@ -227,7 +227,8 @@ public sealed class SetupWizardViewModelTests
         vm.Language = LauncherLanguages.Japanese;
         vm.PatchUrlGroup = PatchUrlGroups.Cafe;
         vm.ProxyMode = ProxyModes.System;
-        vm.GamePath = @"D:\Test\Path";
+        using var directory = TestDirectory.Create();
+        vm.GamePath = directory.Sub("Game");
         await WaitForGamePathStatusAsync(vm, SetupWizardGamePathStatus.AvailableForInstallation);
         await AdvanceToLastStep(vm);
 

@@ -99,6 +99,9 @@ public partial class MainWindowViewModelTests
             case ModalKind.LogExport:
                 viewModel.LogExport.OpenCommand.Execute(null);
                 break;
+            case ModalKind.PlayTimeReport:
+                viewModel.Tools.OpenReportPanelCommand.Execute(null);
+                break;
             case ModalKind.Notice:
                 viewModel.Dialogs.IsNoticeDialogVisible = true;
                 break;

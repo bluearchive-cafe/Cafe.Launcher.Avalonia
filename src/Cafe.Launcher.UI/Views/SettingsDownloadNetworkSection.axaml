@@ -61,6 +61,18 @@
                               VerticalAlignment="Center"/>
                 </controls:SettingRow.Action>
             </controls:SettingRow>
+            <controls:SettingRow Title="{Binding Shell.I18n[networkProbe]}"
+                                 Description="{Binding Shell.I18n[probeDescription]}">
+                <controls:SettingRow.Action>
+                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <Button Classes="flat-action" Command="{Binding Tools.DiagnoseCommand}"
+                                Content="{Binding Shell.I18n[diagnose]}" AutomationProperties.Name="{Binding Shell.I18n[diagnose]}"/>
+                    </WrapPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+            <TextBlock Text="{Binding Tools.NetworkResult}"
+                       IsVisible="{Binding Tools.NetworkResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
 
     </StackPanel>

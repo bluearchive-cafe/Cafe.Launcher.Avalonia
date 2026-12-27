@@ -7,6 +7,7 @@ public enum ModalKind
     ResourcePanel,
     LogViewer,
     LogExport,
+    PlayTimeReport,
     Notice,
     Update,
     Error,

@@ -9,6 +9,20 @@
              x:DataType="vm:MainWindowViewModel">
     <StackPanel>
         <StackPanel Classes="settings-group">
+            <controls:SettingRow ShowTopDivider="False"
+                                 Title="{Binding Shell.I18n[activityTitle]}"
+                                 Description="{Binding Shell.I18n[activityDescription]}">
+                <controls:SettingRow.Action>
+                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <CheckBox Classes="setting-checkbox" IsChecked="{Binding Settings.Editor.Current.RecordActivity, Mode=TwoWay}"
+                                  Content="{Binding Shell.I18n[recordActivity]}" AutomationProperties.Name="{Binding Shell.I18n[recordActivity]}"/>
+                        <Button Classes="flat-action" Command="{Binding Tools.OpenReportPanelCommand}"
+                                Content="{Binding Shell.I18n[showActivity]}" AutomationProperties.Name="{Binding Shell.I18n[showActivity]}"/>
+                    </WrapPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+        </StackPanel>
+        <StackPanel Classes="settings-group">
             <TextBlock Text="{Binding Shell.I18n[settingsGroupGameFiles]}" Classes="group-title"/>
 
             <controls:SettingRow ShowTopDivider="False"

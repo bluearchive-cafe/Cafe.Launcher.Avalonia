@@ -14,6 +14,32 @@ namespace Cafe.Launcher.UI.ViewModels;
 
 internal partial class MainWindowViewModel : ObservableObject, IDisposable
 {
+    /// <summary>本地活动统计、网络诊断与便携配置导入导出呈现模型。</summary>
+    public LauncherToolsViewModel Tools { get; }
+
+    /// <summary>在游戏会话活跃且时钟入口可见，或报告面板已打开时刷新游玩时长显示。</summary>
+    public void RefreshPlayTimeIfVisible()
+    {
+        if (Operations.IsGameSessionActive && Tools.ShowPlayTime
+            || Tools.IsReportPanelVisible)
+            Tools.RefreshPlayTime();
+    }
+
+    [RelayCommand]
+    private async Task OpenPlayTimeAsync()
+    {
+        if (disposed || ModalHost.Top is not null) return;
+        await Tools.OpenReportPanelCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private async Task NextWallpaperAsync()
+    {
+        var draft = Settings.Editor.GetSnapshot();
+        if (BackgroundViewModel.HasCustomWallpaperFolder(draft))
+            await Background.UpdateBackgroundImageAsync(draft, null, CancellationToken.None, cycle: true);
+    }
+
     private readonly ShellLifecycle runtime;
     private bool disposed;
 
@@ -46,6 +72,7 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
         ShellPresentationFamily family,
         ShellLifecycle runtime)
     {
+        Tools = family.Tools;
         this.runtime = runtime;
         Shell = family.Shell;
         Background = family.Background;
@@ -75,7 +102,12 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
     public void ApplyFirstLaunchMotionPreference() =>
         runtime.ApplyFirstLaunchMotionPreference();
 
-    public Task PrepareForShutdownAsync() => runtime.PrepareForShutdownAsync();
+    /// <summary>等待壳层收尾并将内存中的本地活动记录落盘。</summary>
+    public async Task PrepareForShutdownAsync()
+    {
+        await runtime.PrepareForShutdownAsync();
+        await Tools.FlushAsync();
+    }
 
     public void RefreshSystemMotionPreference() => runtime.RefreshSystemMotionPreference();
 
