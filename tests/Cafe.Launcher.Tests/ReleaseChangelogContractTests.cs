@@ -85,7 +85,6 @@ public sealed class ReleaseChangelogContractTests
             "The folded technical appendix must end the file.");
 
         var userFacingNotes = changelog[..openIndex];
-        Assert.Contains("> [!NOTE]", userFacingNotes, StringComparison.Ordinal);
         Assert.Contains("> [!WARNING]", userFacingNotes, StringComparison.Ordinal);
     }
 

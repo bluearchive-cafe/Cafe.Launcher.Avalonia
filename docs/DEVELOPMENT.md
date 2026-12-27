@@ -163,7 +163,7 @@ fix(settings): 修复切换语言后法律信息不显示
 
 脚本在改写版本文件前检查本地和远端同名标签，用一次原子推送更新分支和标签。默认遇到冲突即停止。`-Force` 允许工作区有改动和替换同名标签，远端标签必须仍指向预检时的对象，分支始终要求快进。`-DryRun` 只预览，`-SkipPush` 只在本地提交并打标签，两者均跳过远端检查。
 
-[CHANGELOG_RELEASE.md](../CHANGELOG_RELEASE.md) 只维护本次版本。正文面向安装使用者，使用已出现在界面上的术语描述可见变化；审计、测试、CI 和架构细节放入提交或末尾唯一的 `<details>` 技术附录。保留 `> [!NOTE]` 与 `> [!WARNING]`。应用内查看器忽略原始 HTML 块，因此附录外仍须有普通说明句。
+[CHANGELOG_RELEASE.md](../CHANGELOG_RELEASE.md) 只维护本次版本。正文面向安装使用者，使用已出现在界面上的术语描述可见变化；审计、测试、CI 和架构细节放入提交或末尾唯一的 `<details>` 技术附录。保留 `> [!WARNING]`（可按需搭配 `> [!NOTE]` 或 `> [!CAUTION]`）。应用内查看器忽略原始 HTML 块，因此附录外仍须有普通说明句。
 
 发布横幅以成品 PNG 交付，放在 `docs/assets/release-banners/<tag>.png`；历史横幅保留原名。画布为 16:9，宽 1920–2400 像素；在发布说明中引用对应标签下的原始图片地址。提交前检查文字、清晰度和裁切，并运行 `ReleaseChangelogContractTests` 与 `ReleaseBannerContractTests`。
 

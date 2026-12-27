@@ -794,6 +794,7 @@ public sealed class GameOperationJourneyTests
         await windowStates.WaitForCallCountAsync(2, TimeSpan.FromSeconds(5));
 
         // The superseded run must already be cancelled (it unwinds its 30s delay).
+        Assert.True(windowStates.Cancelled.Wait(TimeSpan.FromSeconds(5)));
         Assert.True(windowStates.WasCancelled);
     }
 
@@ -802,6 +803,7 @@ public sealed class GameOperationJourneyTests
         public List<(string WindowMode, RunningGameQuery Query)> Calls { get; } = [];
         public bool BlockUntilCancelled { get; init; }
         public ManualResetEventSlim Started { get; } = new(false);
+        public ManualResetEventSlim Cancelled { get; } = new(false);
         public bool WasCancelled { get; private set; }
 
         public async Task WaitForCallCountAsync(int count, TimeSpan timeout)
@@ -831,6 +833,7 @@ public sealed class GameOperationJourneyTests
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 WasCancelled = true;
+                Cancelled.Set();
                 throw;
             }
         }
