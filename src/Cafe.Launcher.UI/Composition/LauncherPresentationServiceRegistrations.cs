@@ -146,6 +146,8 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<IGameWindowStateService>()));
         services.AddSingleton<IGameOperationActivity>(sp =>
             sp.GetRequiredService<GameOperationsViewModel>());
+        services.AddSingleton<IGameOperationTaskEvents>(sp =>
+            sp.GetRequiredService<GameOperationsViewModel>());
         services.AddSingleton(sp => new ToastHostViewModel(
             sp.GetRequiredService<ToastService>(),
             sp.GetRequiredService<LocalizationService>(),

@@ -17,7 +17,7 @@ namespace Cafe.Launcher.UI.Features.GameOperations;
 internal partial class GameOperationsViewModel : IModalContentViewModel
 {
     [ObservableProperty] private bool launchWhenFinished;
-    internal event Action<bool, GameOperationResult>? TaskFinished;
+    public event Action<bool, GameOperationResult>? TaskFinished;
 
     private GameOperationResult? taskResult;
     private GameOperationKind taskKind;

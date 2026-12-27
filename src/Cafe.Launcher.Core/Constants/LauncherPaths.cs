@@ -29,6 +29,9 @@ public static class LauncherPaths
     /// <summary>Local play-time intervals and recent install/update/repair outcomes.</summary>
     public const string ActivityFileName = "activity.json";
 
+    /// <summary>Portable launcher preferences file name used for import and export.</summary>
+    public const string PortablePreferencesFileName = "Cafe.preferences.json";
+
     /// <summary>
     /// The unified Serilog log file in the launcher data directory. Rotated
     /// siblings derive their entry names from this stem (unified_001.log …),

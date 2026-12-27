@@ -114,6 +114,7 @@ public static class LauncherCoreServiceCollectionExtensions
         // 代理解析属于后端；连接池（HttpClientFactory）与其传输登记在本文件上方的 HTTP 族里，
         // 偏好闭包按使用时机拉取 Core 持有的已保存快照（ADR-028 / ADR-063）。
         services.TryAddSingleton<ProxySettingsService>();
+        services.TryAddSingleton<IActivityStore, ActivityStore>();
         services.TryAddSingleton<INoticeStateStore, NoticeStateService>();
         services.TryAddSingleton<ISystemAnimationSettingsProvider, SystemAnimationSettingsProvider>();
         services.TryAddSingleton<IGraphicsInfoProbe, GraphicsInfoProbe>();

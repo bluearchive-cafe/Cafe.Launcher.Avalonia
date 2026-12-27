@@ -1,18 +1,9 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.UI.Models;
-
-/// <summary>Half-open interval in UTC seconds. Historical totals need no invented timestamps.</summary>
-internal readonly record struct PlayInterval(long Start, long End)
-{
-    /// <summary>将本地时间转换为 UTC 秒级时间戳。</summary>
-    public static long Timestamp(DateTime local) => new DateTimeOffset(local).ToUnixTimeSeconds();
-
-    /// <summary>计算当前区间与 <c>[from, to)</c> 的重叠秒数。</summary>
-    public long Overlap(long from, long to) => Math.Max(0, Math.Min(to, End) - Math.Max(from, Start));
-}
 
 /// <summary>游玩时长柱状图的单个时间桶。</summary>
 internal sealed record PlayTimeBar(string Label, long Seconds, long Maximum)

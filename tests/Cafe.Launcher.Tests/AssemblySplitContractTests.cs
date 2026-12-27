@@ -110,7 +110,7 @@ public sealed class AssemblySplitContractTests
 
         Type[] backendContracts =
         [
-            typeof(IBestHttpCookieLibraryReader), typeof(INoticeStateStore), typeof(ISystemAnimationSettingsProvider),
+            typeof(IActivityStore), typeof(IBestHttpCookieLibraryReader), typeof(INoticeStateStore), typeof(ISystemAnimationSettingsProvider),
             typeof(IFileDownloadService), typeof(IDownloadTransportSource),
             typeof(IGameLaunchService), typeof(IGameUninstallService), typeof(IGameDownloadService), typeof(IGameShortcutService),
             typeof(Cafe.Launcher.Core.Services.GameRuntime.IProtonBuildDiscovery),
@@ -170,7 +170,7 @@ public sealed class AssemblySplitContractTests
             "DirectoryDeletionTarget", "DirectorySizeProbe", "DirectoryTreeDeleter", "DirectoryWriteProbe",
             "FileSizeFormatter", "GamePathValidator", "HttpClientLease", "PercentProgressGate", "StorageFailure",
             // Cafe.Launcher.Core.Models
-            "AfterLaunchBehaviors", "AiHelpCustomerComplaint", "BackgroundFits", "BackgroundSources",
+            "ActivityData", "ActivityEntry", "AfterLaunchBehaviors", "AiHelpCustomerComplaint", "BackgroundFits", "BackgroundSources",
             "BaseConfigResponse", "BestHttpCookie", "BestHttpCookieLibrary", "CdnConfigResponse", "CloseBehaviors",
             "DownloadSpeedLimits", "DownloadStopReason", "GameConfigResponse", "GameDownloadResult",
             "GameLaunchResult", "GameLaunchTargetStatus", "GameLauncherConfig", "GameOperation",
@@ -186,14 +186,14 @@ public sealed class AssemblySplitContractTests
             "ManifestFile", "ManifestUrlResponse", "ManifestValidationResult", "ManifestValidationStatus",
             "MotionModes", "NeutralColorStrategies", "NewsListData", "NewsListEnvelope", "NewsRowItem",
             "NewsTypeItem", "NoticeDetailItem", "NoticeTypeItem", "OperationsBannerItem",
-            "OperationsResourceResponse", "PatchUrlGroups", "ProxyModes", "ReleaseFile", "RemoteManifest",
+            "OperationsResourceResponse", "PatchUrlGroups", "PlayInterval", "PortablePreferences", "ProxyModes", "ReleaseFile", "RemoteManifest",
             "ResourcePanelUidSources", "SettingsModel", "SocialMediaResourceItem", "SocialMediaResourceResponse",
             "StatusDetailModes", "ThemeColorExtractionAlgorithms", "ThemeColorModes", "ThemeColorVariants",
             "ThemeModes", "UninstallFootprint", "UninstallProgress", "UninstallScope", "UninstallStage",
             "UpdateChannels", "YostarGameProfile",
             // Cafe.Launcher.Core.Services
             "DiskSpaceCheckResult", "DownloadOutcome", "DownloadOutcomeKind", "FileDownloadOperationControl",
-            "FileDownloadRequest", "GameOperationStopIntent", "IBestHttpCookieLibraryReader", "ICrc64Service",
+            "FileDownloadRequest", "GameOperationStopIntent", "IActivityStore", "IBestHttpCookieLibraryReader", "ICrc64Service",
             "IDiskSpaceService", "IDownloadTransport", "IDownloadTransportSource", "IFileDownloadService",
             "IGameInstallationPath", "ILauncherSelfUpdateService", "ILauncherSettingsService",
             "ILauncherStatusSnapshotService", "ILauncherUpdateService", "ILocalInstallationStateStore",

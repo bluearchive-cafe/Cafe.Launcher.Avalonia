@@ -30,6 +30,11 @@ internal sealed partial class CoreJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(GameLauncherConfig))]
 internal sealed partial class CoreStorageJsonContext : JsonSerializerContext;
 
+[JsonSourceGenerationOptions(WriteIndented = true, RespectRequiredConstructorParameters = true)]
+[JsonSerializable(typeof(ActivityData))]
+[JsonSerializable(typeof(PortablePreferences))]
+internal sealed partial class CoreStrictStorageJsonContext : JsonSerializerContext;
+
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(PrefixMetadataStore.PrefixMetadataDocument))]
 [JsonSerializable(typeof(CompatibilityEnvironmentPrecheck.CompatibilityReportDocument))]

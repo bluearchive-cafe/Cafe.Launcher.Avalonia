@@ -418,7 +418,7 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         }
 
         settings.BackgroundFillColor = NormalizeColor(settings.BackgroundFillColor);
-        settings.BackgroundVideoVolume = Math.Clamp(settings.BackgroundVideoVolume, 0, 100);
+        settings.BackgroundVideoVolume = Math.Clamp(settings.BackgroundVideoVolume, MinBackgroundVideoVolume, MaxBackgroundVideoVolume);
         settings.GamePath ??= "";
         settings.ResourcePanelUid = settings.ResourcePanelUid?.Trim() ?? "";
 
@@ -469,6 +469,38 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         return string.IsNullOrEmpty(path) ? null : path;
     }
 
+    private const int MinBackgroundVideoVolume = 0;
+    private const int MaxBackgroundVideoVolume = 100;
+
+    internal static bool IsValidProxyMode(string value) =>
+        value is ProxyModes.Direct or ProxyModes.Auto or ProxyModes.System;
+
+    internal static bool IsValidCloseBehavior(string value) =>
+        value is CloseBehaviors.Minimize or CloseBehaviors.Exit;
+
+    internal static bool IsValidAfterLaunchBehavior(string value) =>
+        value is AfterLaunchBehaviors.KeepOpen or AfterLaunchBehaviors.Minimize or AfterLaunchBehaviors.Exit;
+
+    internal static bool IsValidLanguage(string value) =>
+        value is LauncherLanguages.Auto or LauncherLanguages.English or LauncherLanguages.SimplifiedChinese
+            or LauncherLanguages.TraditionalChinese or LauncherLanguages.Japanese;
+
+    internal static bool IsValidThemeMode(string value) =>
+        value is ThemeModes.System or ThemeModes.Light or ThemeModes.Dark;
+
+    internal static bool IsValidMotionMode(string value) =>
+        value is MotionModes.System or MotionModes.Full or MotionModes.Reduced;
+
+    internal static bool IsValidDownloadSpeedLimit(string value) =>
+        value is DownloadSpeedLimits.Unlimited or DownloadSpeedLimits.Speed1MBs or DownloadSpeedLimits.Speed5MBs
+            or DownloadSpeedLimits.Speed10MBs or DownloadSpeedLimits.Speed25MBs or DownloadSpeedLimits.Speed50MBs;
+
+    internal static bool IsValidBackgroundFit(string value) =>
+        value is BackgroundFits.Fill or BackgroundFits.Uniform or BackgroundFits.UniformToFill;
+
+    internal static bool IsValidBackgroundVideoVolume(int value) =>
+        value is >= MinBackgroundVideoVolume and <= MaxBackgroundVideoVolume;
+
     private delegate string SettingGetter(LauncherSettings settings);
     private delegate void SettingSetter(LauncherSettings settings, string value);
 
@@ -483,24 +515,12 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         (s => s.GameWindowSizeMode, (s, v) => s.GameWindowSizeMode = v,
             v => v is GameWindowSizeModes.Custom or GameWindowSizeModes.FollowLauncher,
             GameWindowSizeModes.Custom),
-        (s => s.ProxyMode, (s, v) => s.ProxyMode = v,
-            v => v is ProxyModes.Direct or ProxyModes.Auto or ProxyModes.System,
-            ProxyModes.Auto),
-        (s => s.CloseBehavior, (s, v) => s.CloseBehavior = v,
-            v => v is CloseBehaviors.Minimize or CloseBehaviors.Exit,
-            CloseBehaviors.Minimize),
-        (s => s.AfterLaunchBehavior, (s, v) => s.AfterLaunchBehavior = v,
-            v => v is AfterLaunchBehaviors.KeepOpen or AfterLaunchBehaviors.Minimize or AfterLaunchBehaviors.Exit,
-            AfterLaunchBehaviors.Minimize),
-        (s => s.Language, (s, v) => s.Language = v,
-            v => v is LauncherLanguages.Auto or LauncherLanguages.English or LauncherLanguages.SimplifiedChinese or LauncherLanguages.TraditionalChinese or LauncherLanguages.Japanese,
-            LauncherLanguages.Auto),
-        (s => s.ThemeMode, (s, v) => s.ThemeMode = v,
-            v => v is ThemeModes.System or ThemeModes.Light or ThemeModes.Dark,
-            ThemeModes.System),
-        (s => s.MotionMode, (s, v) => s.MotionMode = v,
-            v => v is MotionModes.System or MotionModes.Full or MotionModes.Reduced,
-            MotionModes.System),
+        (s => s.ProxyMode, (s, v) => s.ProxyMode = v, IsValidProxyMode, ProxyModes.Auto),
+        (s => s.CloseBehavior, (s, v) => s.CloseBehavior = v, IsValidCloseBehavior, CloseBehaviors.Minimize),
+        (s => s.AfterLaunchBehavior, (s, v) => s.AfterLaunchBehavior = v, IsValidAfterLaunchBehavior, AfterLaunchBehaviors.Minimize),
+        (s => s.Language, (s, v) => s.Language = v, IsValidLanguage, LauncherLanguages.Auto),
+        (s => s.ThemeMode, (s, v) => s.ThemeMode = v, IsValidThemeMode, ThemeModes.System),
+        (s => s.MotionMode, (s, v) => s.MotionMode = v, IsValidMotionMode, MotionModes.System),
         (s => s.StatusDetailMode, (s, v) => s.StatusDetailMode = v,
             v => v is StatusDetailModes.Hidden or StatusDetailModes.Compact,
             StatusDetailModes.Compact),
@@ -516,18 +536,14 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
         (s => s.NeutralColorStrategy, (s, v) => s.NeutralColorStrategy = v,
             v => v is NeutralColorStrategies.BrandBlue or NeutralColorStrategies.SeedFollowing,
             NeutralColorStrategies.BrandBlue),
-        (s => s.DownloadSpeedLimit, (s, v) => s.DownloadSpeedLimit = v,
-            v => v is DownloadSpeedLimits.Unlimited or DownloadSpeedLimits.Speed1MBs or DownloadSpeedLimits.Speed5MBs or DownloadSpeedLimits.Speed10MBs or DownloadSpeedLimits.Speed25MBs or DownloadSpeedLimits.Speed50MBs,
-            DownloadSpeedLimits.Unlimited),
+        (s => s.DownloadSpeedLimit, (s, v) => s.DownloadSpeedLimit = v, IsValidDownloadSpeedLimit, DownloadSpeedLimits.Unlimited),
         (s => s.PatchUrlGroup, (s, v) => s.PatchUrlGroup = v,
             v => v is PatchUrlGroups.Official or PatchUrlGroups.Cafe,
             PatchUrlGroups.Official),
         (s => s.BackgroundSource, (s, v) => s.BackgroundSource = v,
             v => v is BackgroundSources.Bundled or BackgroundSources.Remote or BackgroundSources.Custom,
             BackgroundSources.Bundled),
-        (s => s.BackgroundFit, (s, v) => s.BackgroundFit = v,
-            v => v is BackgroundFits.Fill or BackgroundFits.Uniform or BackgroundFits.UniformToFill,
-            BackgroundFits.UniformToFill),
+        (s => s.BackgroundFit, (s, v) => s.BackgroundFit = v, IsValidBackgroundFit, BackgroundFits.UniformToFill),
         (s => s.UpdateChannel, (s, v) => s.UpdateChannel = v,
             v => v is UpdateChannels.Stable or UpdateChannels.Beta,
             UpdateChannels.Stable),

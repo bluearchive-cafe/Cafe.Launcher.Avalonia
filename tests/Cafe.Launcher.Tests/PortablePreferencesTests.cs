@@ -1,5 +1,6 @@
+using System.Text.Json;
+using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.UI.Models;
 
 namespace Cafe.Launcher.Tests;
 
@@ -47,5 +48,28 @@ public sealed class PortablePreferencesTests
             Assert.True(item.TryApply(target));
             Assert.Equal(item, PortablePreferences.From(target));
         }
+    }
+
+    [Fact]
+    public async Task WriteAndReadFile_RoundTripsRejectsOversizedAndNeverOverwritesExisting()
+    {
+        using var dir = TestDirectory.Create();
+        var path = dir.Sub(LauncherPaths.PortablePreferencesFileName);
+        var exported = PortablePreferences.From(new LauncherSettings
+        {
+            ThemeMode = ThemeModes.Dark,
+            Language = LauncherLanguages.Japanese,
+            BackgroundVideoVolume = 42,
+            EnableHttp2 = false
+        });
+
+        await exported.WriteNewFileAsync(path);
+        var read = await PortablePreferences.ReadFromFileAsync(path);
+        Assert.Equal(exported, read);
+
+        await Assert.ThrowsAsync<IOException>(() => exported.WriteNewFileAsync(path));
+
+        await File.WriteAllTextAsync(path, new string(' ', PortablePreferences.MaxFileSizeBytes + 1));
+        await Assert.ThrowsAsync<JsonException>(() => PortablePreferences.ReadFromFileAsync(path));
     }
 }

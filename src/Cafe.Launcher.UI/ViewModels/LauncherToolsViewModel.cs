@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -7,12 +8,13 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.Core;
+using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Features.GameOperations;
-using Cafe.Launcher.UI.Helpers;
+using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,19 +25,20 @@ namespace Cafe.Launcher.UI.ViewModels;
 /// <summary>Local activity, connectivity checks and portable settings for the settings pages.</summary>
 internal sealed partial class LauncherToolsViewModel : ObservableObject, IDisposable, IModalContentViewModel, ILanguageAwarePresentation
 {
-    private readonly GameOperationsViewModel operations;
+    private readonly IGameOperationTaskEvents operations;
     private readonly IGameSessionMonitor monitor;
+    private readonly IActivityStore activityStore;
     private readonly PresentationEnvironment environment;
-    private readonly LauncherDataRoot root;
     private readonly LocalizationService text;
     private readonly SettingsEditor editor;
+    private readonly SettingsViewModel settings;
     private readonly IFilePickerService picker;
     private readonly IRemoteHttpTransport transport;
     private readonly string userAgent;
     private readonly LauncherProductProfile product;
     private readonly YostarGameProfile game;
     private readonly Lock gate = new();
-    private Task pending = Task.CompletedTask;
+    private Task pendingObservation = Task.CompletedTask;
     private DateTime? started;
     private bool disposed;
     private bool recording;
@@ -50,6 +53,13 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     [ObservableProperty] private bool showPlayTime;
     [ObservableProperty] private bool playTimeHoverExpanded;
     [ObservableProperty] private bool isReportPanelVisible;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExportPreferencesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportPreferencesCommand))]
+    private bool isTransferring;
+
+    private bool CanTransferPreferences => !IsTransferring && !settings.IsSaving;
 
     /// <summary>今日游玩时长，主界面时钟入口悬停时显示。</summary>
     public string TodayPlayTimeText
@@ -72,24 +82,9 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         }
     }
 
-    /// <summary>历史累计游玩时长，未加载时回退为活动标题。</summary>
-    public string PlayTimeText
-    {
-        get
-        {
-            lock (gate)
-            {
-                if (savedActivity?.Seconds is not { } seconds) return text.T(LocalizationKeys.ActivityTitle);
-                if (started is { } start) seconds += Math.Max(0, PlayInterval.Timestamp(environment.GetLocalNow()) - PlayInterval.Timestamp(start));
-                return text.F(LocalizationKeys.PlayTimeTotal, seconds / 3600, seconds / 60 % 60);
-            }
-        }
-    }
-
     /// <summary>刷新主界面时长文本；报告已加载时一并重建当前区间的图表与任务摘要。</summary>
     public void RefreshPlayTime()
     {
-        OnPropertyChanged(nameof(PlayTimeText));
         OnPropertyChanged(nameof(TodayPlayTimeText));
         if (!ActivityVisible) return;
         ActivityData? data;
@@ -114,7 +109,6 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
             + "   "
             + text.T(item.Success ? LocalizationKeys.ActivitySuccess :
                 item.Stopped ? LocalizationKeys.OperationStopped : LocalizationKeys.ActivityFailed)));
-        ActivitySummary = LifetimeSummary + (TaskHistory.Length == 0 ? "" : Environment.NewLine + TaskHistory);
     }
 
     /// <inheritdoc cref="ILanguageAwarePresentation.RefreshLocalizedText"/>
@@ -131,22 +125,22 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     [ObservableProperty] private bool confirmingClear;
     [ObservableProperty] private bool activityVisible;
 
-    [ObservableProperty] private string activitySummary = "";
     [ObservableProperty] private string networkResult = "";
     [ObservableProperty] private string transferResult = "";
 
     /// <summary>初始化本地活动、网络诊断与便携偏好呈现模型并订阅会话与任务事件。</summary>
-    public LauncherToolsViewModel(GameOperationsViewModel operations, IGameSessionMonitor monitor,
-        PresentationEnvironment environment, LauncherDataRoot root, LocalizationService text,
-        SettingsEditor editor, IFilePickerService picker, IRemoteHttpTransport transport,
+    public LauncherToolsViewModel(IGameOperationTaskEvents operations, IGameSessionMonitor monitor,
+        IActivityStore activityStore, PresentationEnvironment environment, LocalizationService text,
+        SettingsEditor editor, SettingsViewModel settings, IFilePickerService picker, IRemoteHttpTransport transport,
         LauncherProductProfile product, YostarGameProfile game, LauncherBuildIdentity build)
     {
         this.operations = operations;
         this.monitor = monitor;
+        this.activityStore = activityStore;
         this.environment = environment;
-        this.root = root;
         this.text = text;
         this.editor = editor;
+        this.settings = settings;
         this.picker = picker;
         this.transport = transport;
         this.product = product;
@@ -155,9 +149,19 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         ToolTipText = text.T(LocalizationKeys.PlayTimeTodayTooltip);
         recording = editor.GetSavedSnapshot().RecordActivity;
         editor.PropertyChanged += SettingsChanged;
+        settings.PropertyChanged += SettingsViewModelChanged;
         UpdatePlayTimeVisibility();
         monitor.StateChanged += SessionChanged;
         operations.TaskFinished += RecordTask;
+    }
+
+    private void SettingsViewModelChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(SettingsViewModel.IsSaving))
+        {
+            ExportPreferencesCommand.NotifyCanExecuteChanged();
+            ImportPreferencesCommand.NotifyCanExecuteChanged();
+        }
     }
 
     private void UpdatePlayTimeVisibility()
@@ -171,7 +175,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         }
     }
 
-    private void SettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    private void SettingsChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName != nameof(SettingsEditor.Current)) return;
         lock (gate)
@@ -202,72 +206,65 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     {
         if (started is not { } start) return;
         started = null;
-        var interval = new PlayInterval(PlayInterval.Timestamp(start), PlayInterval.Timestamp(environment.GetLocalNow()));
-        Queue(data => data with
+        var now = environment.GetLocalNow();
+        var interval = new PlayInterval(PlayInterval.Timestamp(start), PlayInterval.Timestamp(now));
+        _ = ObserveAsync(activityStore.UpdateAsync(now, data => data with
         {
             Seconds = data.Seconds + Math.Max(0, interval.End - interval.Start),
             Sessions = data.Sessions + 1,
             Intervals = interval.End > interval.Start ? [.. data.Intervals, interval] : data.Intervals
-        });
+        }), forceRefresh: true);
     }
 
     private void RecordTask(bool repair, GameOperationResult result)
     {
-        var entry = new ActivityEntry(environment.GetLocalNow(), repair, result.Success,
+        var now = environment.GetLocalNow();
+        var entry = new ActivityEntry(now, repair, result.Success,
             result.ErrorCode == GameOperationErrorCode.Stopped);
         lock (gate)
         {
-            if (!disposed && recording) Queue(data => data with { Recent = data.Recent.Prepend(entry).Take(10).ToArray() });
+            if (!disposed && recording)
+            {
+                _ = ObserveAsync(activityStore.UpdateAsync(now, data => data with
+                {
+                    Recent = data.Recent.Prepend(entry).Take(10).ToArray()
+                }), forceRefresh: true);
+            }
         }
     }
 
-    private Task<ActivityData?> LoadActivityAsync() => Queue(change: null);
+    private Task<ActivityData?> LoadActivityAsync() =>
+        ObserveAsync(activityStore.ReadAsync(environment.GetLocalNow()), forceRefresh: false);
 
-    // Process events can arrive on worker threads. Chain read/modify/write under one lock.
-    private Task<ActivityData?> Queue(Func<ActivityData, ActivityData>? change, bool reset = false)
+    private Task<ActivityData?> ObserveAsync(Task<ActivityData?> operation, bool forceRefresh)
     {
-        var previous = pending;
-        var cutoff = PlayInterval.Timestamp(environment.GetLocalNow().Date.AddDays(-29));
-        var task = Task.Run(async () =>
+        var observed = ObserveCoreAsync(operation, forceRefresh);
+        lock (gate)
         {
-            await previous.ConfigureAwait(false);
-            try
+            pendingObservation = observed;
+        }
+        return observed;
+    }
+
+    private async Task<ActivityData?> ObserveCoreAsync(Task<ActivityData?> operation, bool forceRefresh)
+    {
+        var data = await operation.ConfigureAwait(false);
+        if (data is null) return null;
+        bool refresh;
+        lock (gate)
+        {
+            refresh = !disposed && (savedActivity?.Seconds != data.Seconds || forceRefresh);
+            savedActivity = data;
+        }
+        // The storage queue must drain even when the window dispatcher is shutting down.
+        if (refresh)
+        {
+            _ = environment.InvokeOnUiAsync(() =>
             {
-                var type = UiStorageJsonContext.Default.ActivityData;
-                var data = !reset && File.Exists(root.ActivityPath)
-                    ? await AtomicJsonFileStore.ReadAsync(root.ActivityPath, type).ConfigureAwait(false)
-                    : new ActivityData();
-                if (data?.Recent is null || data.Recent.Any(item => item is null)) return null;
-                if (change is not null) data = change(data);
-                if (change is not null || data.Intervals.Any(item => item.Start < cutoff))
-                {
-                    data = data with
-                    {
-                        Intervals = data.Intervals.Where(item => item.End > cutoff && item.End > item.Start)
-                            .Select(item => item with { Start = Math.Max(cutoff, item.Start) }).ToArray()
-                    };
-                    await AtomicJsonFileStore.WriteAsync(root.ActivityPath, data, type).ConfigureAwait(false);
-                }
-                bool refresh;
-                lock (gate)
-                {
-                    refresh = !disposed && (savedActivity?.Seconds != data.Seconds || change is not null);
-                    savedActivity = data;
-                }
-                // The storage queue must drain even when the window dispatcher is shutting down.
-                if (refresh) _ = environment.InvokeOnUiAsync(() =>
-                {
-                    if (!disposed) RefreshPlayTime();
-                });
-                return data;
-            }
-            catch (Exception ex) when (StorageFailure.IsRecoverableOrInvalidJson(ex))
-            {
-                return null;
-            }
-        });
-        pending = task;
-        return task;
+                if (!disposed) RefreshPlayTime();
+            });
+        }
+        return data;
     }
 
     [RelayCommand]
@@ -285,10 +282,18 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         lock (gate)
         {
             if (started.HasValue) started = environment.GetLocalNow();
-            reset = Queue(_ => new ActivityData(), reset: true);
+            reset = ObserveAsync(activityStore.ResetAsync(environment.GetLocalNow()), forceRefresh: true);
         }
-        if (await reset is null) ActivitySummary = text.T(LocalizationKeys.ToolsFailed);
-        else await ShowActivityAsync();
+        if (await reset is null)
+        {
+            Chart = null;
+            TaskHistory = "";
+            LifetimeSummary = text.T(LocalizationKeys.ToolsFailed);
+        }
+        else
+        {
+            await ShowActivityAsync();
+        }
     }
 
     [RelayCommand]
@@ -319,7 +324,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
             lock (gate) savedActivity = null;
             Chart = null;
             TaskHistory = "";
-            LifetimeSummary = ActivitySummary = text.T(LocalizationKeys.ToolsFailed);
+            LifetimeSummary = text.T(LocalizationKeys.ToolsFailed);
             return;
         }
         RefreshPlayTime();
@@ -360,50 +365,57 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanTransferPreferences))]
     private Task ExportPreferencesAsync() => TransferPreferencesAsync(import: false);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanTransferPreferences))]
     private Task ImportPreferencesAsync() => TransferPreferencesAsync(import: true);
 
     private async Task TransferPreferencesAsync(bool import)
     {
+        if (!CanTransferPreferences || disposed) return;
+        IsTransferring = true;
         TransferResult = "";
         try
         {
             var folder = await picker.PickFolderAsync(text.T(import ? LocalizationKeys.ImportPreferences : LocalizationKeys.ExportPreferences));
-            if (folder is null || disposed) return;
-            var path = Path.Combine(folder, "Cafe.preferences.json");
-            var type = UiStorageJsonContext.Default.PortablePreferences;
+            if (folder is null || disposed || settings.IsSaving) return;
+            var path = Path.Combine(folder, LauncherPaths.PortablePreferencesFileName);
             if (import)
             {
-                if (new FileInfo(path).Length > 65536) throw new JsonException();
-                var value = await AtomicJsonFileStore.ReadAsync(path, type);
-                if (disposed) return;
+                var value = await PortablePreferences.ReadFromFileAsync(path);
+                if (disposed || settings.IsSaving) return;
                 if (value is null || !value.TryApply(editor.Current)) throw new JsonException();
                 TransferResult = text.T(LocalizationKeys.PreferencesImported);
             }
             else
             {
-                await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                await JsonSerializer.SerializeAsync(file, PortablePreferences.From(editor.GetSavedSnapshot()), type);
+                await PortablePreferences.From(editor.GetSavedSnapshot()).WriteNewFileAsync(path);
+                if (disposed) return;
                 TransferResult = text.F(LocalizationKeys.PreferencesExported, path);
             }
         }
         catch (Exception ex) when (StorageFailure.IsRecoverableOrInvalidJson(ex))
         {
-            TransferResult = text.T(LocalizationKeys.TransferFailed);
+            if (!disposed) TransferResult = text.T(LocalizationKeys.TransferFailed);
+        }
+        finally
+        {
+            IsTransferring = false;
         }
     }
 
     /// <summary>结算当前进行中的游戏会话并等待在途的本地活动存储队列写完。</summary>
-    public Task FlushAsync()
+    public async Task FlushAsync()
     {
+        Task observed;
         lock (gate)
         {
             EndSession();
-            return pending;
+            observed = pendingObservation;
         }
+        await activityStore.FlushAsync().ConfigureAwait(false);
+        await observed.ConfigureAwait(false);
     }
 
     /// <summary>退订运行期事件并取消在途的网络诊断请求。</summary>
@@ -411,6 +423,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     {
         lock (gate) disposed = true;
         editor.PropertyChanged -= SettingsChanged;
+        settings.PropertyChanged -= SettingsViewModelChanged;
         monitor.StateChanged -= SessionChanged;
         operations.TaskFinished -= RecordTask;
         DiagnoseCommand.Cancel();

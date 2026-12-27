@@ -59,6 +59,118 @@ public sealed partial class MainWindowHeadlessTests
         Assert.False(button.IsEffectivelyVisible);
     }
 
+    [AvaloniaFact]
+    public async Task PlayTimeReportOverlay_RangeDetailsClearAndEscape_WorkEndToEnd()
+    {
+        var now = new DateTime(2026, 12, 26, 18, 0, 0);
+        using var context = CreateContext(configure: services => services.AddSingleton(
+            new PresentationEnvironment { GetLocalNow = () => now }));
+        context.SetSize(1024, 640);
+        var stamp = PlayInterval.Timestamp(now.AddHours(-2));
+        await Cafe.Launcher.Core.Helpers.AtomicJsonFileStore.WriteAsync(
+            context.Directory.DataRoot.ActivityPath,
+            new ActivityData
+            {
+                Seconds = 3600,
+                Sessions = 1,
+                Intervals = [new(stamp, stamp + 3600)]
+            },
+            Cafe.Launcher.Core.Helpers.CoreStrictStorageJsonContext.Default.ActivityData);
+        var vm = context.ViewModel;
+        vm.Settings.Editor.ApplySnapshot(new LauncherSettings());
+        context.Window.Show();
+        await vm.OpenPlayTimeCommand.ExecuteAsync(null);
+        context.Flush();
+
+        var report = context.Single<MainWindowPlayTimeReportOverlay>();
+        var bars = report.FindControl<ItemsControl>("PlayChartBars")!;
+        Assert.Equal(7, bars.ItemCount);
+
+        report.FindControl<RadioButton>("PlayRangeDay")!.IsChecked = true;
+        context.Flush();
+        Assert.Equal(24, bars.ItemCount);
+
+        report.FindControl<RadioButton>("PlayRangeMonth")!.IsChecked = true;
+        context.Flush();
+        Assert.Equal(30, bars.ItemCount);
+
+        report.FindControl<RadioButton>("PlayRangeWeek")!.IsChecked = true;
+        context.Flush();
+        Assert.Equal(7, bars.ItemCount);
+
+        var expander = report.FindControl<Expander>("PlayDetailsExpander")!;
+        Assert.Contains("play-time-report-expander", expander.Classes);
+        Assert.False(expander.IsExpanded);
+        expander.IsExpanded = true;
+        context.Flush();
+        Assert.True(expander.IsExpanded);
+
+        var localizer = vm.Shell.I18n;
+        var clearButton = report.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Command == vm.Tools.RequestClearCommand);
+        clearButton.Command!.Execute(null);
+        context.Flush();
+        Assert.True(vm.Tools.ConfirmingClear);
+
+        var cancelClearButton = report.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Command == vm.Tools.CancelClearCommand);
+        cancelClearButton.Command!.Execute(null);
+        context.Flush();
+        Assert.False(vm.Tools.ConfirmingClear);
+
+        clearButton.Command.Execute(null);
+        context.Flush();
+        await vm.Tools.ClearActivityCommand.ExecuteAsync(null);
+        context.Flush();
+        Assert.False(vm.Tools.ConfirmingClear);
+        Assert.True(vm.Tools.Chart!.Empty);
+
+        Assert.True(vm.TryHandleEscape());
+        context.Flush();
+        Assert.False(vm.Tools.IsReportPanelVisible);
+        Assert.True(vm.ModalHost.IsBaseLayerInteractive);
+    }
+
+    [AvaloniaFact]
+    public async Task TitleBarContextMenu_NextWallpaperAction_CyclesCustomWallpaperFolder()
+    {
+        using var context = CreateContext();
+        var folder = context.Directory.Sub("wallpapers");
+        Directory.CreateDirectory(folder);
+        var first = Path.Combine(folder, "a.png");
+        var second = Path.Combine(folder, "b.png");
+        HeadlessTestHost.WriteSolidPng(first, Brushes.DarkSlateBlue, 160, 90);
+        HeadlessTestHost.WriteSolidPng(second, Brushes.DarkOliveGreen, 160, 90);
+
+        context.Window.Show();
+        context.ViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings
+        {
+            BackgroundSource = BackgroundSources.Custom,
+            CustomBackgroundPath = folder
+        });
+        await context.ViewModel.Background.UpdateBackgroundImageAsync(
+            context.ViewModel.Settings.Editor.GetSnapshot(), null, CancellationToken.None);
+        context.Flush();
+
+        var titleBar = context.Window.FindControl<Grid>("TitleBar")!;
+        var menu = Assert.IsType<ContextMenu>(titleBar.ContextMenu);
+        menu.Open(titleBar);
+        context.Flush();
+        var nextWallpaperItem = menu.Items.OfType<MenuItem>()
+            .Single(item => item.Command == context.ViewModel.NextWallpaperCommand);
+        Assert.True(nextWallpaperItem.IsVisible);
+
+        var before = context.ViewModel.Background.CurrentBackgroundLocation;
+        Assert.NotNull(before);
+        await context.ViewModel.NextWallpaperCommand.ExecuteAsync(null);
+        context.Flush();
+        var after = context.ViewModel.Background.CurrentBackgroundLocation;
+        Assert.NotNull(after);
+        Assert.NotEqual(before, after);
+        menu.Close();
+        context.Flush();
+    }
+
     [AvaloniaTheory]
     [InlineData(LauncherLanguages.English)]
     [InlineData(LauncherLanguages.SimplifiedChinese)]

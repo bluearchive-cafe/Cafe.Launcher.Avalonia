@@ -1,7 +1,7 @@
+using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
-using Cafe.Launcher.UI.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.Tests;
@@ -15,7 +15,7 @@ public sealed class LauncherToolsViewModelTests
         using var dir = TestDirectory.Create();
         var now = new DateTime(2026, 12, 26, 12, 0, 0);
         var cutoff = PlayInterval.Timestamp(now.Date.AddDays(-29));
-        var type = UiStorageJsonContext.Default.ActivityData;
+        var type = CoreStrictStorageJsonContext.Default.ActivityData;
         await File.WriteAllTextAsync(dir.DataRoot.ActivityPath, """{"Seconds":3600,"Sessions":1,"Recent":[]}""");
         using var graph = LauncherTestGraph.Create(dir.DataRoot, new() { GetLocalNow = () => now });
         var tools = graph.MainWindow.Tools;
@@ -38,12 +38,16 @@ public sealed class LauncherToolsViewModelTests
     }
 
     [Fact]
-    public async Task PlayTimeText_WhenSessionRuns_CombinesSavedAndLiveDurationWithoutOpeningHistory()
+    public async Task TodayPlayTimeText_WhenSessionRuns_CombinesSavedAndLiveDurationWithoutOpeningHistory()
     {
         using var dir = TestDirectory.Create();
-        await AtomicJsonFileStore.WriteAsync(dir.DataRoot.ActivityPath, new ActivityData { Seconds = 3540 },
-            UiStorageJsonContext.Default.ActivityData);
-        var now = LauncherTestGraph.DefaultLocalNow;
+        var now = new DateTime(2026, 12, 26, 12, 0, 0);
+        var midnight = PlayInterval.Timestamp(now.Date);
+        await AtomicJsonFileStore.WriteAsync(dir.DataRoot.ActivityPath, new ActivityData
+        {
+            Seconds = 3540,
+            Intervals = [new(midnight + 60, midnight + 3600)]
+        }, CoreStrictStorageJsonContext.Default.ActivityData);
         using var graph = LauncherTestGraph.Create(dir.DataRoot, new()
         {
             GetLocalNow = () => now,
@@ -54,14 +58,14 @@ public sealed class LauncherToolsViewModelTests
         await vm.Tools.FlushAsync();
         var localizer = graph.Get<LocalizationService>();
         Assert.True(vm.Tools.ShowPlayTime);
-        Assert.Equal(localizer.F(LocalizationKeys.PlayTimeTotal, 0L, 59L), vm.Tools.PlayTimeText);
+        Assert.Equal(localizer.F(LocalizationKeys.PlayTimeToday, 0L, 59L), vm.Tools.TodayPlayTimeText);
         var monitor = Assert.IsType<FakeGameSessionMonitor>(graph.Get<IGameSessionMonitor>());
         monitor.Transition(GameSessionState.Running);
         now = now.AddMinutes(2);
-        Assert.Equal(localizer.F(LocalizationKeys.PlayTimeTotal, 1L, 1L), vm.Tools.PlayTimeText);
+        Assert.Equal(localizer.F(LocalizationKeys.PlayTimeToday, 1L, 1L), vm.Tools.TodayPlayTimeText);
         monitor.Transition(GameSessionState.Exited);
         await vm.Tools.FlushAsync();
-        Assert.Equal(localizer.F(LocalizationKeys.PlayTimeTotal, 1L, 1L), vm.Tools.PlayTimeText);
+        Assert.Equal(localizer.F(LocalizationKeys.PlayTimeToday, 1L, 1L), vm.Tools.TodayPlayTimeText);
         Assert.False(vm.Tools.ActivityVisible);
     }
 
@@ -71,7 +75,7 @@ public sealed class LauncherToolsViewModelTests
         using var dir = TestDirectory.Create();
         var now = new DateTime(2026, 12, 26, 1, 30, 0);
         var midnight = PlayInterval.Timestamp(now.Date);
-        var type = UiStorageJsonContext.Default.ActivityData;
+        var type = CoreStrictStorageJsonContext.Default.ActivityData;
         await AtomicJsonFileStore.WriteAsync(dir.DataRoot.ActivityPath, new ActivityData
         {
             Seconds = 7200,
@@ -107,7 +111,7 @@ public sealed class LauncherToolsViewModelTests
         vm.Operations.BeginTask(GameOperationKind.Repair, false);
         ((IGameOperationJourneyHost)vm.Operations).Present(new GameOperationPresentation.Completed(new() { Success = true }));
         await vm.Tools.FlushAsync();
-        var data = await AtomicJsonFileStore.ReadAsync(dir.DataRoot.ActivityPath, UiStorageJsonContext.Default.ActivityData);
+        var data = await AtomicJsonFileStore.ReadAsync(dir.DataRoot.ActivityPath, CoreStrictStorageJsonContext.Default.ActivityData);
         Assert.NotNull(data);
         Assert.Equal(180, data.Seconds);
         var interval = Assert.Single(data.Intervals);
@@ -115,7 +119,8 @@ public sealed class LauncherToolsViewModelTests
         Assert.Equal(1, data.Sessions);
         Assert.True(Assert.Single(data.Recent).Repair);
         await vm.Tools.ShowActivityCommand.ExecuteAsync(null);
-        Assert.NotEmpty(vm.Tools.ActivitySummary);
+        Assert.NotEmpty(vm.Tools.LifetimeSummary);
+        Assert.NotEmpty(vm.Tools.TaskHistory);
         Assert.DoesNotContain("·", vm.Tools.TaskHistory, StringComparison.Ordinal);
 
         vm.Tools.RequestClearCommand.Execute(null);
@@ -125,7 +130,7 @@ public sealed class LauncherToolsViewModelTests
         now = now.AddMinutes(2);
         monitor.Transition(GameSessionState.Exited);
         await vm.Tools.FlushAsync();
-        var cleared = await AtomicJsonFileStore.ReadAsync(dir.DataRoot.ActivityPath, UiStorageJsonContext.Default.ActivityData);
+        var cleared = await AtomicJsonFileStore.ReadAsync(dir.DataRoot.ActivityPath, CoreStrictStorageJsonContext.Default.ActivityData);
         Assert.NotNull(cleared);
         Assert.Equal(0, cleared.Seconds);
         Assert.Empty(cleared.Recent);
@@ -142,7 +147,8 @@ public sealed class LauncherToolsViewModelTests
         {
             await File.WriteAllTextAsync(dir.DataRoot.ActivityPath, broken);
             await tools.ShowActivityCommand.ExecuteAsync(null);
-            Assert.Equal(graph.Get<LocalizationService>().T(LocalizationKeys.ToolsFailed), tools.ActivitySummary);
+            Assert.Equal(graph.Get<LocalizationService>().T(LocalizationKeys.ToolsFailed), tools.LifetimeSummary);
+            Assert.Equal("", tools.TaskHistory);
             tools.RequestClearCommand.Execute(null);
             tools.CancelClearCommand.Execute(null);
             await tools.ClearActivityCommand.ExecuteAsync(null);
@@ -150,7 +156,25 @@ public sealed class LauncherToolsViewModelTests
         }
         tools.RequestClearCommand.Execute(null);
         await tools.ClearActivityCommand.ExecuteAsync(null);
-        Assert.NotNull(await AtomicJsonFileStore.ReadAsync(dir.DataRoot.ActivityPath, UiStorageJsonContext.Default.ActivityData));
+        Assert.NotNull(await AtomicJsonFileStore.ReadAsync(dir.DataRoot.ActivityPath, CoreStrictStorageJsonContext.Default.ActivityData));
+    }
+
+    [Fact]
+    public async Task ClearActivity_WhenResetFails_ReportsErrorInLifetimeSummary()
+    {
+        using var dir = TestDirectory.Create();
+        using var graph = LauncherTestGraph.Create(dir.DataRoot, alterProductionRegistrations:
+            services => services.AddSingleton<IActivityStore>(new FailingResetActivityStore()));
+        var tools = graph.MainWindow.Tools;
+        await tools.ShowActivityCommand.ExecuteAsync(null);
+        Assert.NotNull(tools.Chart);
+
+        tools.RequestClearCommand.Execute(null);
+        await tools.ClearActivityCommand.ExecuteAsync(null);
+
+        Assert.Equal(graph.Get<LocalizationService>().T(LocalizationKeys.ToolsFailed), tools.LifetimeSummary);
+        Assert.Null(tools.Chart);
+        Assert.Equal("", tools.TaskHistory);
     }
 
     [Fact]
@@ -167,7 +191,7 @@ public sealed class LauncherToolsViewModelTests
         vm.Settings.Editor.ApplySnapshot(new LauncherSettings { RecordActivity = true });
         now = now.AddMinutes(4);
         await vm.Tools.ShowActivityCommand.ExecuteAsync(null);
-        Assert.Equal(graph.Get<LocalizationService>().F(LocalizationKeys.PlaySummary, 0L, 4L, 1), vm.Tools.ActivitySummary);
+        Assert.Equal(graph.Get<LocalizationService>().F(LocalizationKeys.PlaySummary, 0L, 4L, 1), vm.Tools.LifetimeSummary);
         vm.Tools.RequestClearCommand.Execute(null);
         await vm.Tools.ClearActivityCommand.ExecuteAsync(null);
         for (int i = 0; i < 12; i++)
@@ -181,13 +205,13 @@ public sealed class LauncherToolsViewModelTests
         }
         await vm.Tools.FlushAsync();
         await vm.Tools.ShowActivityCommand.ExecuteAsync(null);
-        var data = await AtomicJsonFileStore.ReadAsync(dir.DataRoot.ActivityPath, UiStorageJsonContext.Default.ActivityData);
+        var data = await AtomicJsonFileStore.ReadAsync(dir.DataRoot.ActivityPath, CoreStrictStorageJsonContext.Default.ActivityData);
         Assert.NotNull(data);
         Assert.Equal(720, data.Seconds);
         Assert.Equal(10, data.Recent.Length);
         Assert.Equal(now, data.Recent[0].At);
         Assert.True(data.Recent[1].Stopped);
-        Assert.Contains(graph.Get<LocalizationService>().T(LocalizationKeys.ActivityFailed), vm.Tools.ActivitySummary);
+        Assert.Contains(graph.Get<LocalizationService>().T(LocalizationKeys.ActivityFailed), vm.Tools.TaskHistory);
     }
 
     [Fact]
@@ -201,7 +225,7 @@ public sealed class LauncherToolsViewModelTests
             Seconds = 3600,
             Sessions = 1,
             Intervals = [new(stamp, stamp + 3600)]
-        }, UiStorageJsonContext.Default.ActivityData);
+        }, CoreStrictStorageJsonContext.Default.ActivityData);
         using var graph = LauncherTestGraph.Create(dir.DataRoot, new() { GetLocalNow = () => now });
         var vm = graph.MainWindow;
 
@@ -242,7 +266,7 @@ public sealed class LauncherToolsViewModelTests
         var editor = vm.Settings.Editor;
         editor.ApplySnapshot(new LauncherSettings { ThemeMode = ThemeModes.Dark, ResourcePanelUid = "ABCDEFGH", GamePath = "private-path" });
         await vm.Tools.ExportPreferencesCommand.ExecuteAsync(null);
-        var path = dir.Sub("Cafe.preferences.json");
+        var path = dir.Sub(LauncherPaths.PortablePreferencesFileName);
         var json = await File.ReadAllTextAsync(path);
         Assert.DoesNotContain("ABCDEFGH", json);
         Assert.DoesNotContain("private-path", json);
@@ -257,13 +281,59 @@ public sealed class LauncherToolsViewModelTests
         Assert.False(editor.IsDirty);
         await vm.Tools.ExportPreferencesCommand.ExecuteAsync(null);
         Assert.Equal("{}", await File.ReadAllTextAsync(path));
-        foreach (var bad in new[] { "null", new string(' ', 65537) })
+        foreach (var bad in new[] { "null", new string(' ', PortablePreferences.MaxFileSizeBytes + 1) })
         {
             await File.WriteAllTextAsync(path, bad);
             await vm.Tools.ImportPreferencesCommand.ExecuteAsync(null);
             Assert.False(editor.IsDirty);
             Assert.Equal(graph.Get<LocalizationService>().T(LocalizationKeys.TransferFailed), vm.Tools.TransferResult);
         }
+    }
+
+    [Fact]
+    public async Task PreferencesTransfer_WhileInProgressOrSettingsSaving_BlocksConcurrentExecutionAndMutation()
+    {
+        using var dir = TestDirectory.Create();
+        var exportedPath = dir.Sub(LauncherPaths.PortablePreferencesFileName);
+        await PortablePreferences.From(new LauncherSettings { ThemeMode = ThemeModes.Dark }).WriteNewFileAsync(exportedPath);
+
+        var pickerGate = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pickerCalls = 0;
+        using var graph = LauncherTestGraph.Create(dir.DataRoot, new()
+        {
+            FilePicker = new StubFilePickerService
+            {
+                FolderPicker = (_, _) =>
+                {
+                    pickerCalls++;
+                    return pickerGate.Task;
+                }
+            }
+        });
+        var vm = graph.MainWindow;
+        vm.Settings.Editor.ApplySnapshot(new LauncherSettings { ThemeMode = ThemeModes.Light });
+
+        var importTask = vm.Tools.ImportPreferencesCommand.ExecuteAsync(null);
+        Assert.True(vm.Tools.IsTransferring);
+        Assert.False(vm.Tools.ImportPreferencesCommand.CanExecute(null));
+        Assert.False(vm.Tools.ExportPreferencesCommand.CanExecute(null));
+
+        await vm.Tools.ExportPreferencesCommand.ExecuteAsync(null);
+        Assert.Equal(1, pickerCalls);
+
+        vm.Settings.IsSaving = true;
+        pickerGate.SetResult(dir.Path);
+        await importTask;
+
+        Assert.False(vm.Tools.IsTransferring);
+        Assert.Equal(ThemeModes.Light, vm.Settings.Editor.Current.ThemeMode);
+        Assert.False(vm.Settings.Editor.IsDirty);
+        Assert.False(vm.Tools.ImportPreferencesCommand.CanExecute(null));
+        Assert.False(vm.Tools.ExportPreferencesCommand.CanExecute(null));
+
+        vm.Settings.IsSaving = false;
+        Assert.True(vm.Tools.ImportPreferencesCommand.CanExecute(null));
+        Assert.True(vm.Tools.ExportPreferencesCommand.CanExecute(null));
     }
 
     [Fact]
@@ -287,5 +357,21 @@ public sealed class LauncherToolsViewModelTests
         await vm.Tools.DiagnoseCommand.ExecuteAsync(null);
         Assert.Contains("HTTP 403", vm.Tools.NetworkResult);
         Assert.Contains(graph.Get<LocalizationService>().T(LocalizationKeys.ProbeTimeout), vm.Tools.NetworkResult);
+    }
+
+    private sealed class FailingResetActivityStore : IActivityStore
+    {
+        public Task<ActivityData?> ReadAsync(DateTime localNow) => Task.FromResult<ActivityData?>(new ActivityData
+        {
+            Seconds = 3600,
+            Sessions = 1
+        });
+
+        public Task<ActivityData?> UpdateAsync(DateTime localNow, Func<ActivityData, ActivityData> change) =>
+            Task.FromResult<ActivityData?>(change(new ActivityData()));
+
+        public Task<ActivityData?> ResetAsync(DateTime localNow) => Task.FromResult<ActivityData?>(null);
+
+        public Task FlushAsync() => Task.CompletedTask;
     }
 }

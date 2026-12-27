@@ -26,7 +26,7 @@
             CloseAutomationName="{Binding Shell.I18n[close]}"
             CloseToolTip="{Binding Shell.I18n[close]}">
             <controls:DialogSurface.Content>
-                <StackPanel Classes="settings-group" IsVisible="{Binding Tools.IsReportPanelVisible}" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                <StackPanel Classes="settings-group" Spacing="{StaticResource Launcher.Spacing.Sm}">
             <TextBlock Text="{Binding Tools.LifetimeSummary}" Classes="caption" TextWrapping="Wrap"/>
             <Border Classes="segmented" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal">
@@ -112,7 +112,9 @@
                     <TextBlock Classes="caption" Text="{Binding Tools.Chart.StartLabel}"/>
                     <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Tools.Chart.EndLabel}"/>
                 </Grid>
-                <Expander Header="{Binding Shell.I18n[playDetails]}" HorizontalAlignment="Stretch"
+                <Expander x:Name="PlayDetailsExpander"
+                          Classes="play-time-report-expander"
+                          Header="{Binding Shell.I18n[playDetails]}" HorizontalAlignment="Stretch"
                           HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Shell.I18n[playDetails]}">
                     <ItemsControl ItemsSource="{Binding Tools.Chart.Bars}">
                         <ItemsControl.ItemTemplate>

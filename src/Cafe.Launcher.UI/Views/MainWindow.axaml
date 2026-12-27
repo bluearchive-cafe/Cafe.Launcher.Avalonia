@@ -368,9 +368,9 @@
                                     Classes.play-time-expanded="{Binding Tools.PlayTimeHoverExpanded}"
                                     PointerEntered="OnPlayTimeButtonPointerEnter"
                                     PointerExited="OnPlayTimeButtonPointerLeave">
-                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
-                                            VerticalAlignment="Center" ClipToBounds="True"
-                                            HorizontalAlignment="Left">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
+                                      VerticalAlignment="Center" ClipToBounds="True"
+                                      HorizontalAlignment="Stretch">
                                     <!-- 36 DIP 按钮扣除 2 DIP 焦点预留边框后内容区为 32 DIP；图标槽同宽，收起态图标居中且展开时不位移。 -->
                                     <Panel Width="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"
                                            Height="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"
@@ -379,10 +379,11 @@
                                                                     Height="{StaticResource Launcher.Icon.Sm}"
                                                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Panel>
-                                    <TextBlock x:Name="PlayTimeHoverText" Classes="caption play-time-hover-text"
+                                    <TextBlock Grid.Column="1" x:Name="PlayTimeHoverText" Classes="caption play-time-hover-text"
                                                Text="{Binding Tools.TodayPlayTimeText}" TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Center"/>
-                                </StackPanel>
+                                </Grid>
                             </Button>
                             <controls:GameOperationsSplitButton Grid.Column="1" VerticalAlignment="Center"/>
                             <Canvas Grid.Column="1" VerticalAlignment="Top" Height="{StaticResource Launcher.Spacing.None}"

@@ -21,7 +21,7 @@ public sealed partial class MainWindowHeadlessTests
         }).Where(item => item.End > item.Start).ToArray();
         await AtomicJsonFileStore.WriteAsync(context.Directory.DataRoot.ActivityPath,
             new ActivityData { Intervals = intervals, Seconds = intervals.Sum(item => item.End - item.Start), Sessions = intervals.Length },
-            UiStorageJsonContext.Default.ActivityData);
+            CoreStrictStorageJsonContext.Default.ActivityData);
         context.Window.Show();
         await context.ViewModel.OpenPlayTimeCommand.ExecuteAsync(null);
         context.Flush();
