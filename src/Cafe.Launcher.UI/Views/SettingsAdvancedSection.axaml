@@ -54,16 +54,11 @@
         <StackPanel Classes="settings-group">
             <TextBlock Text="{Binding Shell.I18n[settingsGroupNetworkCompatibility]}" Classes="group-title"/>
 
-            <controls:SettingRow ShowTopDivider="False"
-                                 Title="{Binding Shell.I18n[allowBlockedNetworkAddresses]}"
-                                 Description="{Binding Shell.I18n[allowBlockedNetworkAddressesDescription]}">
-                <controls:SettingRow.Action>
-                    <CheckBox Classes="setting-checkbox"
-                              AutomationProperties.Name="{Binding Shell.I18n[allowBlockedNetworkAddresses]}"
-                              IsChecked="{Binding Settings.Editor.Current.AllowBlockedNetworkAddresses, Mode=TwoWay}"
-                              VerticalAlignment="Center"/>
-                </controls:SettingRow.Action>
-            </controls:SettingRow>
+            <controls:SettingCheckBox ShowTopDivider="False"
+                                      Title="{Binding Shell.I18n[allowBlockedNetworkAddresses]}"
+                                      Description="{Binding Shell.I18n[allowBlockedNetworkAddressesDescription]}"
+                                      AutomationName="{Binding Shell.I18n[allowBlockedNetworkAddresses]}"
+                                      IsChecked="{Binding Settings.Editor.Current.AllowBlockedNetworkAddresses, Mode=TwoWay}"/>
         </StackPanel>
 
         <StackPanel Classes="settings-group">

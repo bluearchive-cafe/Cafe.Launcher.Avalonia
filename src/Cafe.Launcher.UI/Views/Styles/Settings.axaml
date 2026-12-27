@@ -160,11 +160,13 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <!-- 关于分区（ADR-018 融合变体）：左对齐身份卡 + key-value 详情行 + chevron 链接行。 -->
-    <Style Selector="Border.about-identity-card">
+    <Style Selector="Border.about-identity-card, Border.about-kv-list">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Card.Background}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Card.Border}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+    </Style>
+    <Style Selector="Border.about-identity-card">
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
     </Style>
     <Style Selector="TextBlock.about-product-name, Button.about-product-name">
@@ -195,10 +197,6 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
     </Style>
     <Style Selector="Border.about-kv-list">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Card.Background}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Card.Border}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
         <Setter Property="ClipToBounds" Value="True"/>
     </Style>
     <Style Selector="Grid.about-kv-row">
@@ -272,19 +270,11 @@
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.Select.Padding}"/>
     </Style>
-    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Hover}"/>
-    </Style>
-    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:pressed">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
-    </Style>
     <Style Selector="ColorPicker.setting-control /template/ DropDownButton:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
     </Style>
     <Style Selector="ColorPicker.setting-control /template/ DropDownButton:disabled">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Card.Border}"/>
     </Style>
 </Styles>

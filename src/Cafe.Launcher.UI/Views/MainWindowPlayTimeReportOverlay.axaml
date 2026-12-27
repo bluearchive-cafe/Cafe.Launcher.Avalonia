@@ -110,8 +110,8 @@
                 </Grid>
                 <Expander x:Name="PlayDetailsExpander"
                           Classes="play-time-report-expander"
-                          Header="{Binding Shell.I18n[playDetails]}" HorizontalAlignment="Stretch"
-                          HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Shell.I18n[playDetails]}">
+                          Header="{Binding Shell.I18n[playDetails]}"
+                          AutomationProperties.Name="{Binding Shell.I18n[playDetails]}">
                     <ItemsControl ItemsSource="{Binding Tools.Chart.Bars}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:PlayTimeBar">

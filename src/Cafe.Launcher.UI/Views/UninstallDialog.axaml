@@ -162,7 +162,8 @@
                     </StackPanel>
                     <StackPanel IsVisible="{Binding Operations.Uninstall.IsResult}" Spacing="{StaticResource Launcher.Spacing.Lg}">
                         <SelectableTextBlock Text="{Binding Operations.Uninstall.ResultMessage}" TextWrapping="Wrap"
-                                             AutomationProperties.Name="{Binding Operations.Uninstall.Title}"/>
+                                             AutomationProperties.Name="{Binding Operations.Uninstall.Title}"
+                                             AutomationProperties.LiveSetting="Polite"/>
                         <Border Classes="uninstall-directory" IsVisible="{Binding Operations.Uninstall.HasMetrics}">
                             <!-- 两个指标都是「大字数字 + 小字单位」，底边对齐：实测删除大小的单位
                                  （GiB）不该和数字一样大，两列也不该因字号差而错开底边。 -->

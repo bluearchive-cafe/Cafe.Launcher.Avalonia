@@ -107,7 +107,8 @@
                                                         Height="{StaticResource Launcher.Icon.Sm}"
                                                         IsVisible="{Binding ResourcePanel.IsResourcePanelMessageError}"/>
                             <TextBlock Grid.Column="1" Text="{Binding ResourcePanel.ResourcePanelMessage}" Classes="body"
-                                       TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                       TextWrapping="Wrap" VerticalAlignment="Center"
+                                       AutomationProperties.LiveSetting="Polite"/>
                         </Grid>
                     </Border>
 

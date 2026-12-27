@@ -176,6 +176,34 @@
                 <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
             </Style>
         </ControlTheme>
+        <!-- M3 筛选芯片共享主题：用于日志级别筛选等切换型芯片按钮，未选中态使用中性状态层、2 DIP 焦点预留与统一禁用态。 -->
+        <ControlTheme x:Key="Launcher.Component.FilterChip.Theme" TargetType="Button">
+            <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+            <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+            <Setter Property="Padding" Value="{StaticResource Launcher.Component.FilterTab.Padding}"/>
+            <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Chip}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Hover}"/>
+            </Style>
+            <Style Selector="^:pressed">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
+            </Style>
+            <Style Selector="^:focus-visible">
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+                <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+            </Style>
+        </ControlTheme>
         <!-- Expander retains native expansion/keyboard semantics. Own the header
              template, resting geometry, and disabled state so Fluent's nested hover
              border and chevron tile cannot leak through. Hover, pressed, and focus-visible
@@ -1278,6 +1306,10 @@
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Danger.Soft}"/>
         <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Danger}"/>
     </Style>
+    <Style Selector="Border.dialog-alert.warning">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Warning.Background}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Warning}"/>
+    </Style>
     <Style Selector="StackPanel.dialog-alert-heading">
         <Setter Property="Orientation" Value="Horizontal"/>
         <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Xs}"/>
@@ -1340,6 +1372,14 @@
     <Style Selector="TextBox.field-input:pointerover">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
     </Style>
+    <Style Selector="TextBox.field-input:error">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Error}"/>
+    </Style>
+    <Style Selector="TextBox.field-input:disabled">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Card.Border}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+    </Style>
     <!-- UID 输入框叠层：等宽 + Title.Md 字号，与展示值（uid-value）同构，八位大写
          字形易于 O/0、I/1 核对（ADR-041）。须声明在 field-input 之后，两类叠加时
          字体/字号以本层为准（同集合内后声明者胜）。 -->
@@ -1349,7 +1389,6 @@
     </Style>
     <!-- Keep the native slider input model; map the rendered parts to launcher roles. -->
     <Style Selector="Slider.setting-control">
-        <Setter Property="FocusAdorner" Value="{x:Null}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Field.Border}"/>
         <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
@@ -1428,7 +1467,6 @@
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
     </Style>
     <Style Selector="RadioButton.color-swatch-button">
-        <Setter Property="FocusAdorner" Value="{x:Null}"/>
         <Setter Property="Template" Value="{StaticResource Launcher.Component.ColorSwatch.Template}"/>
         <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
         <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>

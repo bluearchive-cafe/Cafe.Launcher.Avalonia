@@ -63,16 +63,11 @@
     </Style>
     <Style Selector="views|UninstallDialog ContentControl.uninstall-step-badge.done TextBlock.uninstall-step-badge-text">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
     </Style>
     <!-- 执行中头部 ✕ 只「点了没反应」会像坏掉的控件：置灰并说明原因。
          :disabled 外观由 Button.dialog-close:disabled 提供，原因由 CloseToolTip 承载。 -->
     <Style Selector="views|UninstallDialog controls|DialogSurface /template/ Button#PART_CloseButton" x:DataType="vm:MainWindowViewModel">
         <Setter Property="IsEnabled"
                 Value="{Binding Operations.Uninstall.IsExecuting, Converter={x:Static BoolConverters.Not}}"/>
-    </Style>
-    <Style Selector="views|UninstallDialog Border.dialog-alert.warning">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Warning.Background}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Warning}"/>
     </Style>
 </Styles>

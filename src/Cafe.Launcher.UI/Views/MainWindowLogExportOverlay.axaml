@@ -52,55 +52,36 @@
                                        Grid.Column="1"
                                        Classes="caption"
                                        TextWrapping="Wrap"
-                                       VerticalAlignment="Center"/>
+                                       VerticalAlignment="Center"
+                                       AutomationProperties.LiveSetting="Polite"/>
                         </Grid>
                     </Border>
 
                     <StackPanel Classes="settings-group">
                         <TextBlock Text="{Binding Shell.I18n[logExportContentGroup]}" Classes="group-title"/>
 
-                        <controls:SettingRow ShowTopDivider="False"
-                                             Title="{Binding Shell.I18n[logExportIncludeLogs]}"
-                                             Description="{Binding Shell.I18n[logExportIncludeLogsDescription]}">
-                            <controls:SettingRow.Action>
-                                <CheckBox Classes="setting-checkbox"
-                                          AutomationProperties.Name="{Binding Shell.I18n[logExportIncludeLogs]}"
-                                          IsChecked="True"
-                                          IsEnabled="False"
-                                          VerticalAlignment="Center"/>
-                            </controls:SettingRow.Action>
-                        </controls:SettingRow>
+                        <controls:SettingCheckBox ShowTopDivider="False"
+                                                  Title="{Binding Shell.I18n[logExportIncludeLogs]}"
+                                                  Description="{Binding Shell.I18n[logExportIncludeLogsDescription]}"
+                                                  AutomationName="{Binding Shell.I18n[logExportIncludeLogs]}"
+                                                  IsChecked="True"
+                                                  IsCheckBoxEnabled="False"/>
 
-                        <controls:SettingRow Title="{Binding Shell.I18n[logExportIncludeSystemInfo]}"
-                                             Description="{Binding Shell.I18n[logExportIncludeSystemInfoDescription]}">
-                            <controls:SettingRow.Action>
-                                <CheckBox Classes="setting-checkbox"
-                                          AutomationProperties.Name="{Binding Shell.I18n[logExportIncludeSystemInfo]}"
-                                          IsChecked="True"
-                                          IsEnabled="False"
-                                          VerticalAlignment="Center"/>
-                            </controls:SettingRow.Action>
-                        </controls:SettingRow>
+                        <controls:SettingCheckBox Title="{Binding Shell.I18n[logExportIncludeSystemInfo]}"
+                                                  Description="{Binding Shell.I18n[logExportIncludeSystemInfoDescription]}"
+                                                  AutomationName="{Binding Shell.I18n[logExportIncludeSystemInfo]}"
+                                                  IsChecked="True"
+                                                  IsCheckBoxEnabled="False"/>
 
-                        <controls:SettingRow Title="{Binding Shell.I18n[logExportIncludeCrashReports]}"
-                                             Description="{Binding Shell.I18n[logExportIncludeCrashReportsDescription]}">
-                            <controls:SettingRow.Action>
-                                <CheckBox Classes="setting-checkbox"
-                                          AutomationProperties.Name="{Binding Shell.I18n[logExportIncludeCrashReports]}"
-                                          IsChecked="{Binding LogExport.IncludeCrashReports, Mode=TwoWay}"
-                                          VerticalAlignment="Center"/>
-                            </controls:SettingRow.Action>
-                        </controls:SettingRow>
+                        <controls:SettingCheckBox Title="{Binding Shell.I18n[logExportIncludeCrashReports]}"
+                                                  Description="{Binding Shell.I18n[logExportIncludeCrashReportsDescription]}"
+                                                  AutomationName="{Binding Shell.I18n[logExportIncludeCrashReports]}"
+                                                  IsChecked="{Binding LogExport.IncludeCrashReports, Mode=TwoWay}"/>
 
-                        <controls:SettingRow Title="{Binding Shell.I18n[logExportIncludeUserData]}"
-                                             Description="{Binding Shell.I18n[logExportIncludeUserDataDescription]}">
-                            <controls:SettingRow.Action>
-                                <CheckBox Classes="setting-checkbox"
-                                          AutomationProperties.Name="{Binding Shell.I18n[logExportIncludeUserData]}"
-                                          IsChecked="{Binding LogExport.IncludeUserData, Mode=TwoWay}"
-                                          VerticalAlignment="Center"/>
-                            </controls:SettingRow.Action>
-                        </controls:SettingRow>
+                        <controls:SettingCheckBox Title="{Binding Shell.I18n[logExportIncludeUserData]}"
+                                                  Description="{Binding Shell.I18n[logExportIncludeUserDataDescription]}"
+                                                  AutomationName="{Binding Shell.I18n[logExportIncludeUserData]}"
+                                                  IsChecked="{Binding LogExport.IncludeUserData, Mode=TwoWay}"/>
                     </StackPanel>
 
                     <Border Classes="dialog-card log-export-warning"
@@ -117,7 +98,8 @@
                                        Grid.Column="1"
                                        Classes="caption"
                                        TextWrapping="Wrap"
-                                       VerticalAlignment="Center"/>
+                                       VerticalAlignment="Center"
+                                       AutomationProperties.LiveSetting="Polite"/>
                         </Grid>
                     </Border>
                 </StackPanel>

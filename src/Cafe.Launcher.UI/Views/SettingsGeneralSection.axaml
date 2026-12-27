@@ -41,14 +41,9 @@
                                     ItemsSource="{Binding Settings.Options.AfterLaunchBehavior}"
                                     SelectedValue="{Binding Settings.Editor.Current.AfterLaunchBehavior, Mode=TwoWay}"/>
 
-            <controls:SettingRow Title="{Binding Shell.I18n[rememberWindowPositionAndSize]}">
-                <controls:SettingRow.Action>
-                    <CheckBox Classes="setting-checkbox"
-                              AutomationProperties.Name="{Binding Shell.I18n[rememberWindowPositionAndSize]}"
-                              IsChecked="{Binding Settings.Editor.Current.RememberWindowPositionAndSize, Mode=TwoWay}"
-                              VerticalAlignment="Center"/>
-                </controls:SettingRow.Action>
-            </controls:SettingRow>
+            <controls:SettingCheckBox Title="{Binding Shell.I18n[rememberWindowPositionAndSize]}"
+                                      AutomationName="{Binding Shell.I18n[rememberWindowPositionAndSize]}"
+                                      IsChecked="{Binding Settings.Editor.Current.RememberWindowPositionAndSize, Mode=TwoWay}"/>
         </StackPanel>
 
         <StackPanel Classes="settings-group">
@@ -73,30 +68,20 @@
                 </controls:SettingRow.Action>
             </controls:SettingRow>
 
-            <controls:SettingRow Title="{Binding Shell.I18n[remoteContentCard]}"
-                                 Description="{Binding Shell.I18n[remoteContentCardDescription]}">
-                <controls:SettingRow.Action>
-                    <CheckBox Classes="setting-checkbox"
-                              AutomationProperties.Name="{Binding Shell.I18n[remoteContentCard]}"
-                              IsChecked="{Binding Settings.Editor.Current.ShowRemoteContentCard, Mode=TwoWay}"
-                              VerticalAlignment="Center"/>
-                </controls:SettingRow.Action>
-            </controls:SettingRow>
+            <controls:SettingCheckBox Title="{Binding Shell.I18n[remoteContentCard]}"
+                                      Description="{Binding Shell.I18n[remoteContentCardDescription]}"
+                                      AutomationName="{Binding Shell.I18n[remoteContentCard]}"
+                                      IsChecked="{Binding Settings.Editor.Current.ShowRemoteContentCard, Mode=TwoWay}"/>
         </StackPanel>
 
         <StackPanel Classes="settings-group">
             <TextBlock Text="{Binding Shell.I18n[settingsGroupUpdates]}" Classes="group-title"/>
 
-            <controls:SettingRow ShowTopDivider="False"
-                                 Title="{Binding Shell.I18n[enableStartupUpdateCheck]}"
-                                 Description="{Binding Shell.I18n[enableStartupUpdateCheckDescription]}">
-                <controls:SettingRow.Action>
-                    <CheckBox Classes="setting-checkbox"
-                              AutomationProperties.Name="{Binding Shell.I18n[enableStartupUpdateCheck]}"
-                              IsChecked="{Binding Settings.Editor.Current.EnableStartupUpdateCheck, Mode=TwoWay}"
-                              VerticalAlignment="Center"/>
-                </controls:SettingRow.Action>
-            </controls:SettingRow>
+            <controls:SettingCheckBox ShowTopDivider="False"
+                                      Title="{Binding Shell.I18n[enableStartupUpdateCheck]}"
+                                      Description="{Binding Shell.I18n[enableStartupUpdateCheckDescription]}"
+                                      AutomationName="{Binding Shell.I18n[enableStartupUpdateCheck]}"
+                                      IsChecked="{Binding Settings.Editor.Current.EnableStartupUpdateCheck, Mode=TwoWay}"/>
 
             <controls:SettingRow Title="{Binding Shell.I18n[launcherUpdateChannel]}"
                                  Description="{Binding Shell.I18n[launcherUpdateChannelDescription]}">

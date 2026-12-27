@@ -196,16 +196,12 @@
                            AutomationProperties.LiveSetting="Polite"/>
             </Grid>
 
-            <controls:SettingRow x:Name="MangoHudSetting"
-                                 IsVisible="{Binding Shell.IsLinuxPlatform}"
-                                 Title="{Binding Shell.I18n[gameRuntimeMangoHud]}"
-                                 Description="{Binding Shell.I18n[gameRuntimeMangoHudDescription]}">
-                <controls:SettingRow.Action>
-                    <CheckBox Classes="setting-checkbox"
-                              AutomationProperties.Name="{Binding Shell.I18n[gameRuntimeMangoHud]}"
-                              IsChecked="{Binding Settings.Editor.Current.GameRuntime.EnableMangoHud, Mode=TwoWay}"/>
-                </controls:SettingRow.Action>
-            </controls:SettingRow>
+            <controls:SettingCheckBox x:Name="MangoHudSetting"
+                                      IsVisible="{Binding Shell.IsLinuxPlatform}"
+                                      Title="{Binding Shell.I18n[gameRuntimeMangoHud]}"
+                                      Description="{Binding Shell.I18n[gameRuntimeMangoHudDescription]}"
+                                      AutomationName="{Binding Shell.I18n[gameRuntimeMangoHud]}"
+                                      IsChecked="{Binding Settings.Editor.Current.GameRuntime.EnableMangoHud, Mode=TwoWay}"/>
 
             <controls:SettingRow Title="{Binding Shell.I18n[gameRuntimeStatusTitle]}"
                                  Description="{Binding Settings.GameRuntime.StatusSummary}">

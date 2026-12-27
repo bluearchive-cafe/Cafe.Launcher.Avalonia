@@ -90,6 +90,27 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
+    public void ToastPrimaryAction_ReusesPrimaryActionAndCompactMetrics()
+    {
+        var toastView = LoadPresentationXaml("Views/MainWindowToastOverlay.axaml");
+        var primaryButton = FindSingle(toastView, "Button", "toast-primary-action");
+        Assert.True(HasClass(primaryButton, "primary-action"));
+
+        var toastStyles = LoadPresentationXaml("Views/Styles/Toast.axaml");
+        AssertStyleSetters(toastStyles, "Button.toast-primary-action",
+            ("MinWidth", "{StaticResource Launcher.Control.MinWidth.None}"),
+            ("MinHeight", "{StaticResource Launcher.Component.Toast.Action.MinHeight}"),
+            ("Padding", "{StaticResource Launcher.Component.Toast.Action.Padding}"),
+            ("Margin", "{StaticResource Launcher.Component.Toast.Action.Primary.Margin}"),
+            ("Background", null),
+            ("Foreground", null));
+
+        Assert.DoesNotContain(toastStyles.Descendants(), element =>
+            element.Name.LocalName == "Style"
+            && (element.Attribute("Selector")?.Value?.StartsWith("Button.toast-primary-action:", StringComparison.Ordinal) ?? false));
+    }
+
+    [Fact]
     public void ToastSecondaryAction_ReusesSharedButtonThemeWithoutMaskingFocusRing()
     {
         var toastStyles = LoadPresentationXaml("Views/Styles/Toast.axaml");

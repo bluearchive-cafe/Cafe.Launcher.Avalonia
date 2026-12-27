@@ -100,29 +100,12 @@
     <Style Selector="WrapPanel.toast-actions">
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.Toast.Action.RowMargin}"/>
     </Style>
+    <!-- Toast 主操作复用 Button.primary-action 的填充/状态/焦点/禁用规则，此处仅覆写 36 DIP 紧凑尺寸与右间距。 -->
     <Style Selector="Button.toast-primary-action">
-        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Button.Theme}"/>
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.MinWidth.None}"/>
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Toast.Action.MinHeight}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.Toast.Action.Padding}"/>
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.Toast.Action.Primary.Margin}"/>
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
-    </Style>
-    <Style Selector="Button.toast-primary-action:focus-visible">
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
-    </Style>
-    <Style Selector="Button.toast-primary-action:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
-    </Style>
-    <Style Selector="Button.toast-primary-action:pressed">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
-    </Style>
-    <Style Selector="Button.toast-primary-action:disabled">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
     </Style>
     <!-- Toast 次要操作仅覆写 36 DIP 紧凑尺寸；中性背景、状态层、禁用与键盘焦点由共享按钮主题统一承载。 -->
     <Style Selector="Button.toast-secondary-action">

@@ -20,10 +20,10 @@ public sealed partial class UiStyleContractTests
         Assert.Equal(expectedGroups.Select(key => $"{{Binding Shell.I18n[{key}]}}"),
             groups.Select(group => group.Elements().First().Attribute("Text")?.Value));
         Assert.Equal(rowKeys.Split('|').Select(key => $"{{Binding Shell.I18n[{key}]}}"),
-            groups.SelectMany(group => group.Elements().Where(element => element.Name.LocalName is "SettingRow" or "SettingSelect"))
+            groups.SelectMany(group => group.Elements().Where(element => element.Name.LocalName is "SettingRow" or "SettingSelect" or "SettingCheckBox"))
                 .Select(row => row.Attribute("Title")?.Value));
         foreach (var group in groups)
-            Assert.Equal("False", group.Elements().First(element => element.Name.LocalName is "SettingRow" or "SettingSelect").Attribute("ShowTopDivider")?.Value);
+            Assert.Equal("False", group.Elements().First(element => element.Name.LocalName is "SettingRow" or "SettingSelect" or "SettingCheckBox").Attribute("ShowTopDivider")?.Value);
     }
 
     [Fact]

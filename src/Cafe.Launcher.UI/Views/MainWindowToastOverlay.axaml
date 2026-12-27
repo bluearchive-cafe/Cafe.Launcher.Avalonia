@@ -53,7 +53,7 @@
                                     <WrapPanel Grid.Row="2" Grid.Column="1"
                                                Classes="toast-actions"
                                                HorizontalAlignment="Left">
-                                        <Button Classes="toast-primary-action"
+                                        <Button Classes="primary-action toast-primary-action"
                                                 IsVisible="{Binding HasPrimaryAction}"
                                                 IsEnabled="{Binding IsActionExecuting, Converter={x:Static BoolConverters.Not}}"
                                                 Command="{Binding #ToastOverlayRoot.((vm:MainWindowViewModel)DataContext).Toasts.ExecutePrimaryToastActionCommand}"

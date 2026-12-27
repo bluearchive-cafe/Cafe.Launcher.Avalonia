@@ -77,6 +77,11 @@
   <!-- UID 来源分段按钮的共享视觉契约在 Segmented.axaml。 -->
 
   <!-- 条带前导图标（提案 5）：提示条 info 调，消息条中性/危险两种语调各一枚。 -->
+  <Style Selector="Border.info-strip.resource-panel-status">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Border}"/>
+    <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+  </Style>
   <Style Selector="materialIcons|MaterialIcon.info-strip-icon">
     <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Info}"/>
     <Setter Property="VerticalAlignment" Value="Center"/>

@@ -71,4 +71,32 @@ public sealed class ReusableSettingsControlsContractTests
                 .Attribute(XName.Get("DataType", "http://schemas.microsoft.com/winfx/2006/xaml"))
                 ?.Value);
     }
+
+    [Fact]
+    public void SettingCheckBox_ProvidesTypedTwoWayCheckAndEnabledBinding()
+    {
+        var document = XDocument.Load(TestRepository.FromPresentationRoot("Controls/SettingCheckBox.axaml"));
+        var checkBox = document
+            .Descendants()
+            .Single(element => element.Name.LocalName == "CheckBox");
+
+        Assert.Equal("setting-checkbox", checkBox.Attribute("Classes")?.Value);
+        Assert.Equal("{Binding IsChecked, ElementName=Root, Mode=TwoWay}", checkBox.Attribute("IsChecked")?.Value);
+        Assert.Equal("{Binding IsCheckBoxEnabled, ElementName=Root}", checkBox.Attribute("IsEnabled")?.Value);
+        Assert.Equal("Center", checkBox.Attribute("VerticalAlignment")?.Value);
+
+        var viewsUsingSettingCheckBox = new[]
+        {
+            "Views/SettingsGeneralSection.axaml",
+            "Views/SettingsGameSection.axaml",
+            "Views/SettingsDownloadNetworkSection.axaml",
+            "Views/SettingsAdvancedSection.axaml",
+            "Views/MainWindowLogExportOverlay.axaml"
+        };
+        foreach (var path in viewsUsingSettingCheckBox)
+        {
+            var view = XDocument.Load(TestRepository.FromPresentationRoot(path));
+            Assert.Contains(view.Descendants(), e => e.Name.LocalName == "SettingCheckBox");
+        }
+    }
 }

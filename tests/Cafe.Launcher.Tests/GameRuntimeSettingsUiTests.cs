@@ -18,9 +18,9 @@ public sealed class GameRuntimeSettingsUiTests
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
         var row = Assert.Single(doc.Descendants(), e => e.Attribute(xaml + "Name")?.Value == "MangoHudSetting");
+        Assert.Equal("SettingCheckBox", row.Name.LocalName);
         Assert.Equal("{Binding Shell.IsLinuxPlatform}", row.Attribute("IsVisible")?.Value);
-        var toggle = Assert.Single(row.Descendants(), e => e.Name.LocalName == "CheckBox");
-        Assert.Equal("{Binding Settings.Editor.Current.GameRuntime.EnableMangoHud, Mode=TwoWay}", toggle.Attribute("IsChecked")?.Value);
+        Assert.Equal("{Binding Settings.Editor.Current.GameRuntime.EnableMangoHud, Mode=TwoWay}", row.Attribute("IsChecked")?.Value);
 
         var chooseButtons = doc.Descendants()
             .Where(e => e.Name.LocalName == "Button" && e.Attribute("Command")?.Value is "{Binding Settings.GameRuntime.ChoosePrefixPathCommand}" or "{Binding Settings.GameRuntime.ChooseProtonPathCommand}")

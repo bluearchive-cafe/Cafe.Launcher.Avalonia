@@ -308,13 +308,27 @@ public sealed partial class UiStyleContractTests
             ("BorderBrush", "{DynamicResource Launcher.Color.Primary.Pressed}"));
         AssertStyleSetters(remote, "Button.social-chip:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
 
+        var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var filterChip = GetControlThemeSetters(mainStyles, "Launcher.Component.FilterChip.Theme");
+        Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", filterChip["Template"]);
+        Assert.Equal("{StaticResource Launcher.Radius.Sm}", filterChip["CornerRadius"]);
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Hover}",
+            GetControlThemeStyleSetters(mainStyles, "Launcher.Component.FilterChip.Theme", "^:pointerover")["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Pressed}",
+            GetControlThemeStyleSetters(mainStyles, "Launcher.Component.FilterChip.Theme", "^:pressed")["Background"]);
+        Assert.Equal("{StaticResource Launcher.StateLayer.Disabled.Content}",
+            GetControlThemeStyleSetters(mainStyles, "Launcher.Component.FilterChip.Theme", "^:disabled")["Opacity"]);
+
         var diag = LoadPresentationXaml("Views/Styles/Diagnostics.axaml");
-        AssertStyleSetters(diag, "Button.filter-tab",
-            ("Template", "{StaticResource LauncherBorderButtonTemplate}"),
-            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"));
-        AssertStyleSetters(diag, "Button.filter-tab:pressed", ("Background", "{DynamicResource Launcher.Color.Primary.Pressed}"));
-        AssertStyleSetters(diag, "Button.filter-tab:disabled", ("Opacity", "{StaticResource Launcher.StateLayer.Disabled.Content}"));
-        AssertStyleSetters(LoadPresentationXaml("Views/MainWindow.Styles.axaml"), "Grid.settings-row", ("VerticalAlignment", "Center"));
+        AssertStyleSetters(diag, "Button.filter-tab", ("Theme", "{StaticResource Launcher.Component.FilterChip.Theme}"));
+        AssertStyleSetters(diag, "Button.filter-tab.active:pressed", ("Background", "{DynamicResource Launcher.Color.Primary.Pressed}"));
+        AssertStyleSetters(diag, "Button.filter-tab.active:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.OnPrimary}"));
+        AssertStyleSetters(mainStyles, "Grid.settings-row", ("VerticalAlignment", "Center"));
+        AssertStyleSetters(mainStyles, "TextBox.field-input:error", ("BorderBrush", "{DynamicResource Launcher.Color.Error}"));
+        AssertStyleSetters(mainStyles, "TextBox.field-input:disabled",
+            ("Background", "{DynamicResource Launcher.Color.Content.Row}"),
+            ("BorderBrush", "{DynamicResource Launcher.Color.Card.Border}"),
+            ("Foreground", "{DynamicResource Launcher.Text.Secondary}"));
     }
 
     [Fact]
@@ -511,14 +525,18 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void LogFilterTabs_UseNoThemeBorderForAccentStates()
     {
+        var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var filterChip = GetControlThemeSetters(mainStyles, "Launcher.Component.FilterChip.Theme");
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", filterChip["BorderBrush"]);
+        Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", filterChip["BorderThickness"]);
+        var focus = GetControlThemeStyleSetters(mainStyles, "Launcher.Component.FilterChip.Theme", "^:focus-visible");
+        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}", focus["BorderBrush"]);
+        Assert.False(focus.ContainsKey("BorderThickness"));
+
         var styles = LoadPresentationXaml("Views/Styles/Diagnostics.axaml");
-        AssertStyleSetters(styles, "Button.filter-tab",
-            ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"),
-            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
-        AssertStyleSetters(styles, "Button.filter-tab:focus-visible",
-            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
-            ("BorderThickness", null));
+        AssertStyleSetters(styles, "Button.filter-tab", ("Theme", "{StaticResource Launcher.Component.FilterChip.Theme}"));
         AssertStyleSetters(styles, "Button.filter-tab.active", ("Background", "{DynamicResource Launcher.Color.Primary}"));
+        AssertStyleSetters(styles, "Button.filter-tab.active:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.OnPrimary}"));
     }
 
     [Fact]
@@ -526,9 +544,7 @@ public sealed partial class UiStyleContractTests
     {
         var styles = LoadPresentationXaml("Views/Styles/RemoteContent.axaml");
         AssertStyleSetters(styles, "Button.social-chip",
-            ("Template", "{StaticResource LauncherBorderButtonTemplate}"),
-            ("HorizontalContentAlignment", "Center"),
-            ("VerticalContentAlignment", "Center"));
+            ("Theme", "{StaticResource Launcher.Component.IconButton.Theme}"));
         AssertStyleSetters(styles, "Button.social-chip:disabled",
             ("Opacity", "1"),
             ("BorderBrush", "{DynamicResource Launcher.Color.Button.Border}"));
