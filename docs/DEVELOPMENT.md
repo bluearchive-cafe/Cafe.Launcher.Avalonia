@@ -40,7 +40,7 @@ Windows x64 首次构建还需要 curl 与 7-Zip，见下方[视频背景运行�
 pwsh ./verify.ps1
 ```
 
-验证顺序为：本地化契约 → Debug 构建 → 两套测试与覆盖率 → 当前平台 RID 还原及 Release 构建 → Release 资源契约。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。覆盖率口径与平台门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)；RID 还原改写的 `packages.lock.json` 会在 `finally` 中通过 `PackageLockSnapshot.ps1` 按验证前字节自动恢复，无需手动 `git restore`。
+验证顺序为：本地化契约 → Debug 构建（含独立 Updater，`build.ps1 -IncludeUpdater`）→ 两套测试与覆盖率 → 当前平台本机架构 RID（`win-x64`／`win-arm64`／`osx-x64`／`osx-arm64`／`linux-x64`／`linux-arm64`）下宿主与单元测试工程的还原、Release 构建与 Release 资源契约测试。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。覆盖率口径与平台门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)；RID 还原改写的 `packages.lock.json` 会在 `finally` 中通过 `PackageLockSnapshot.ps1` 按验证前字节自动恢复，无需手动 `git restore`。
 
 ### 按改动类型选择检查
 
@@ -134,7 +134,7 @@ pwsh ./scripts/Test-VideoBackgroundRetention.ps1 -ExerciseSettings -Cycles 8 -St
 
 ## 依赖与 CI
 
-NuGet 版本集中维护在 [Directory.Packages.props](../Directory.Packages.props)，工程文件不单独写 `Version`；Headless xUnit 的 `VersionOverride` 是已记录例外。CI 使用 `RestoreLockedMode`，升级时按顺序完成：
+NuGet 版本集中维护在 [Directory.Packages.props](../Directory.Packages.props)，工程文件不单独写 `Version`；Headless xUnit 的 `VersionOverride` 是已记录例外。公共 MSBuild 属性按归属集中：根 [Directory.Build.props](../Directory.Build.props) 统一 `IsPackable=false` 与 Release `DebugType=none`（并声明 `packages.lock.json` 只提交无 RID 形态），`tests/Directory.Build.props` 集中测试工程的 Microsoft.Testing.Platform 属性与公共测试包引用。CI 使用 `RestoreLockedMode`，升级时按顺序完成：
 
 1. 修改中央版本，运行 `dotnet restore`，检查并提交相应 `packages.lock.json`；`NU1004` 表示锁文件未同步。
 2. 同步[规范 §12 工具链表](../PROJECT_CONVENTIONS.md#12-工具链与依赖)，运行 `InstallerContractTests` 验证版本一致性。

@@ -94,7 +94,7 @@
 ### 4.2 控件、样式与无障碍
 
 - 每个交互控件都必须有绑定到本地化字符串的 `AutomationProperties.Name`；契约测试全量扫描 `Views/` 与 `Controls/` 下的 XAML。
-- 控件使用语义化 `Classes`，不写内联 Style。样式归档：窗口级共享样式（标题栏、内容面板、共享按钮/文本/控件主题与对话框基础类）留在 `Views/MainWindow.Styles.axaml`；只服务单一覆盖层或功能、且类名已带组件限定的样式放 `Views/Styles/<Feature>.axaml`，由 `MainWindow.Styles.axaml` 末尾按固定顺序 `StyleInclude`（Diagnostics → RemoteContent → SetupWizard → Toast → DialogSurface → Segmented → ResourcePanel → GameTask → PlayTimeReport → Settings → Markdown）。同优先级选择器按包含顺序后者胜出，新增文件追加在末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。
+- 控件使用语义化 `Classes`，不写内联 Style。样式归档：窗口级共享样式（标题栏、内容面板、共享按钮/文本/控件主题与对话框基础类）留在 `Views/MainWindow.Styles.axaml`；只服务单一覆盖层或功能、且类名已带组件限定的样式放 `Views/Styles/<Feature>.axaml`，由 `MainWindow.Styles.axaml` 末尾按固定顺序 `StyleInclude`（Diagnostics → RemoteContent → SetupWizard → Toast → DialogSurface → Segmented → ResourcePanel → GameTask → PlayTimeReport → Settings → Markdown → Uninstall）。同优先级选择器按包含顺序后者胜出，新增文件追加在末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。2–3 项互斥短选项的分段按钮组统一复用 `Controls/SegmentedGroup`（自带 `segmented` 胶囊边框并自动生成分隔线），各选项的 `GroupName`、双值绑定与无障碍名称仍在调用处声明；注意 Avalonia 类型选择器默认不匹配子类，`Border.segmented` 需与 `controls|SegmentedGroup` 并列书写。
 - Avalonia 使用编译绑定与显式绑定，没有反射式 view locator。
 - 崩溃窗口独立使用 `Crash.*` 令牌，就近定义在自身资源中；隔离报告进程没有 `App.axaml`，见 [ADR-020](docs/design/adr/ADR-020-崩溃窗口独立Fluent设计系统.md)。
 

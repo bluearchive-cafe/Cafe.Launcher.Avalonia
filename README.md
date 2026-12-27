@@ -73,7 +73,7 @@ Linux 的反作弊兼容性取决于发行版、运行器、Proton 版本和驱�
 - **内置默认壁纸**：[めるき（Meruki）](https://www.pixiv.net/users/15737611) 的 [《初めてのゲーム》](https://www.pixiv.net/artworks/142932674)，版权归原作者，不在本项目 MIT 许可范围内。
 - **12 月 8 日彩蛋壁纸**：B 站 UP主 与星bot 的 Midori & Momoi [生日贺图](https://www.bilibili.com/opus/1279448041433071621)，已获原作者授权使用，版权归原作者，同样不在本项目 MIT 许可范围内。
 - **远程与自定义媒体**：远程背景来自官方配置地址，按需缓存到本机，发行包不包含该图片；自定义图片、视频或文件夹仅在本地读取，不会上传。
-- **视频背景**：Windows x64 及 Linux / macOS 便携包随包提供视频运行库，Linux 系统包通过包管理器声明依赖。默认音量为 0（独立静音开关会保留音量）；最小化、隐藏到托盘时暂停，开启减少动态效果时暂停并显示首帧静帧；主题色取自视频封面或首帧。详见[背景设置](https://docs.bluearchive.cafe/cafe-launcher/settings#背景)。
+- **视频背景**：Windows x64 及 Linux / macOS 便携包随包提供视频运行库，Linux 系统包通过包管理器声明依赖。默认音量为 0（独立静音开关会保留音量）；最小化、隐藏到托盘或窗口失去焦点时暂停，开启减少动态效果时暂停并显示首帧静帧；主题色取自视频封面或首帧。详见[背景设置](https://docs.bluearchive.cafe/cafe-launcher/settings#背景)。
 
 </details>
 
