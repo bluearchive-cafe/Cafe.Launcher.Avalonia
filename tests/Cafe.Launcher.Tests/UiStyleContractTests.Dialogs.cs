@@ -384,7 +384,8 @@ public sealed partial class UiStyleContractTests
             s.Attribute("IsChecked")?.Value.Contains("Converter={x:Static converters:SegmentOptionConverter.Instance}", StringComparison.Ordinal) == true
             && s.Attribute("IsChecked")?.Value.EndsWith(", Mode=TwoWay}", StringComparison.Ordinal) == true));
 
-        AssertAttributes(FindSingle(doc, "Border", "segmented"),
+        AssertAttributes(FindSingle(doc, "SegmentedGroup"),
+            ("Grid.Column", "1"),
             ("IsEnabled", "{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}"));
         AssertStyleSetters(doc, "RadioButton.segment-option:checked",
             ("Background", "{DynamicResource Launcher.Color.Primary.Soft}"),
@@ -450,8 +451,13 @@ public sealed partial class UiStyleContractTests
         var styles = string.Join("\n", StyleFiles.Select(f => File.ReadAllText(TestRepository.FromPresentationRoot(f))));
         var behavior = File.ReadAllText(TestRepository.FromPresentationRoot("Views/OverlayFocusBehavior.cs"));
 
-        Assert.Equal(3, Regex.Count(styles, "KeyboardNavigation.TabNavigation\" Value=\"Cycle", RegexOptions.CultureInvariant));
-        Assert.Equal(3, Regex.Count(styles, "OverlayFocusBehavior.IsEnabled\" Value=\"True", RegexOptions.CultureInvariant));
+        Assert.Equal(1, Regex.Count(styles, "KeyboardNavigation.TabNavigation\" Value=\"Cycle", RegexOptions.CultureInvariant));
+        Assert.Equal(1, Regex.Count(styles, "OverlayFocusBehavior.IsEnabled\" Value=\"True", RegexOptions.CultureInvariant));
+        AssertStyleSetters(LoadPresentationXaml("Views/MainWindow.Styles.axaml"),
+            "Grid.settings-overlay, Grid.dialog-overlay, Grid.setup-wizard-overlay",
+            ("Background", "{StaticResource Launcher.Color.Overlay.Scrim.Md}"),
+            ("KeyboardNavigation.TabNavigation", "Cycle"),
+            ("views:OverlayFocusBehavior.IsEnabled", "True"));
         Assert.Contains("previousFocus = focusManager.GetFocusedElement()", behavior, StringComparison.Ordinal);
         Assert.Contains("?.Focus(NavigationMethod.Unspecified)", behavior, StringComparison.Ordinal);
         Assert.Contains("focus?.Focus(NavigationMethod.Unspecified)", behavior, StringComparison.Ordinal);

@@ -3,7 +3,6 @@
              xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
              xmlns:coreModels="using:Cafe.Launcher.Core.Models"
              xmlns:converters="using:Cafe.Launcher.UI.Converters"
-             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:controls="using:Cafe.Launcher.UI.Controls"
              x:Class="Cafe.Launcher.UI.Views.SettingsDownloadNetworkSection"
              x:Name="SettingsRoot"
@@ -17,21 +16,18 @@
             <controls:SettingRow ShowTopDivider="False" Title="{Binding Shell.I18n[downloadSource]}"
                                  Description="{Binding Shell.I18n[downloadSourceDescription]}">
                 <controls:SettingRow.Action>
-                    <Border Classes="segmented">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Classes="segment-option"
-                                         GroupName="SettingsDownloadSource"
-                                         IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Official}, Mode=TwoWay}"
-                                         Content="{Binding Shell.I18n[downloadSourceOfficial]}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[downloadSourceOfficial]}"/>
-                            <Border Classes="segmented-divider"/>
-                            <RadioButton Classes="segment-option"
-                                         GroupName="SettingsDownloadSource"
-                                         IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Cafe}, Mode=TwoWay}"
-                                         Content="{Binding Shell.I18n[downloadSourceCafe]}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[downloadSourceCafe]}"/>
-                        </StackPanel>
-                    </Border>
+                    <controls:SegmentedGroup>
+                        <RadioButton Classes="segment-option"
+                                     GroupName="SettingsDownloadSource"
+                                     IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Official}, Mode=TwoWay}"
+                                     Content="{Binding Shell.I18n[downloadSourceOfficial]}"
+                                     AutomationProperties.Name="{Binding Shell.I18n[downloadSourceOfficial]}"/>
+                        <RadioButton Classes="segment-option"
+                                     GroupName="SettingsDownloadSource"
+                                     IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Cafe}, Mode=TwoWay}"
+                                     Content="{Binding Shell.I18n[downloadSourceCafe]}"
+                                     AutomationProperties.Name="{Binding Shell.I18n[downloadSourceCafe]}"/>
+                    </controls:SegmentedGroup>
                 </controls:SettingRow.Action>
             </controls:SettingRow>
 

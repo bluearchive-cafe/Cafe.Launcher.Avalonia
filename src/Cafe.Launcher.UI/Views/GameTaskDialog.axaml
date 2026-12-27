@@ -18,35 +18,33 @@
                                 CloseAutomationName="{Binding Operations.TaskCloseText}"
                                 CloseToolTip="{Binding Operations.TaskCloseText}">
             <controls:DialogSurface.Content>
-                <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
-                    <StackPanel IsVisible="{Binding Operations.IsInstallPreparing}" Spacing="{StaticResource Launcher.Spacing.Md}">
-                        <TextBlock Text="{Binding Shell.I18n[taskInstallSelectPath]}" Classes="dialog-alert-content"/>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                            <TextBox x:Name="InstallPathInput"
-                                     Classes="field-input"
-                                     Text="{Binding Operations.InstallPathDraft, Mode=TwoWay}"
-                                     IsEnabled="{Binding Operations.CanChooseInstallPath}"
-                                     AutomationProperties.Name="{Binding Shell.I18n[taskInstallSelectPath]}"/>
-                            <HyperlinkButton Grid.Column="1" Classes="inline-link" VerticalAlignment="Center"
-                                    IsEnabled="{Binding Operations.CanChooseInstallPath}"
-                                    Content="{Binding Shell.I18n[taskInstallChangePath]}" AutomationProperties.Name="{Binding Shell.I18n[taskInstallChangePath]}"
-                                    Command="{Binding Operations.ChooseInstallPathCommand}"/>
-                        </Grid>
-                        <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Xs}">
-                            <TextBlock Text="{Binding Operations.InstallDownloadSizeText}" Classes="caption"/>
-                            <TextBlock Text="|" Classes="caption"/>
-                            <TextBlock Text="{Binding Operations.InstallRequiredSizeText}" Classes="caption"/>
-                        </WrapPanel>
-                        <CheckBox x:Name="InstallShortcutCheckBox" Classes="setting-checkbox"
-                                  IsChecked="{Binding Operations.CreateInstallDesktopShortcut}"
-                                  IsEnabled="{Binding Operations.CanChooseInstallPath}"
-                                  AutomationProperties.Name="{Binding Shell.I18n[taskInstallDesktopShortcut]}">
-                            <TextBlock Text="{Binding Shell.I18n[taskInstallDesktopShortcut]}" Classes="dialog-alert-content" TextWrapping="Wrap"/>
-                        </CheckBox>
-                        <TextBlock Text="{Binding Shell.I18n[taskIdentifyInstallationHint]}"
-                                   Classes="caption"
-                                   TextWrapping="Wrap"/>
-                    </StackPanel>
+                <StackPanel IsVisible="{Binding Operations.IsInstallPreparing}" Spacing="{StaticResource Launcher.Spacing.Md}">
+                    <TextBlock Text="{Binding Shell.I18n[taskInstallSelectPath]}" Classes="dialog-alert-content"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <TextBox x:Name="InstallPathInput"
+                                 Classes="field-input"
+                                 Text="{Binding Operations.InstallPathDraft, Mode=TwoWay}"
+                                 IsEnabled="{Binding Operations.CanChooseInstallPath}"
+                                 AutomationProperties.Name="{Binding Shell.I18n[taskInstallSelectPath]}"/>
+                        <HyperlinkButton Grid.Column="1" Classes="inline-link" VerticalAlignment="Center"
+                                IsEnabled="{Binding Operations.CanChooseInstallPath}"
+                                Content="{Binding Shell.I18n[taskInstallChangePath]}" AutomationProperties.Name="{Binding Shell.I18n[taskInstallChangePath]}"
+                                Command="{Binding Operations.ChooseInstallPathCommand}"/>
+                    </Grid>
+                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Xs}">
+                        <TextBlock Text="{Binding Operations.InstallDownloadSizeText}" Classes="caption"/>
+                        <TextBlock Text="|" Classes="caption"/>
+                        <TextBlock Text="{Binding Operations.InstallRequiredSizeText}" Classes="caption"/>
+                    </WrapPanel>
+                    <CheckBox x:Name="InstallShortcutCheckBox" Classes="setting-checkbox"
+                              IsChecked="{Binding Operations.CreateInstallDesktopShortcut}"
+                              IsEnabled="{Binding Operations.CanChooseInstallPath}"
+                              AutomationProperties.Name="{Binding Shell.I18n[taskInstallDesktopShortcut]}">
+                        <TextBlock Text="{Binding Shell.I18n[taskInstallDesktopShortcut]}" Classes="dialog-alert-content" TextWrapping="Wrap"/>
+                    </CheckBox>
+                    <TextBlock Text="{Binding Shell.I18n[taskIdentifyInstallationHint]}"
+                               Classes="caption"
+                               TextWrapping="Wrap"/>
                 </StackPanel>
             </controls:DialogSurface.Content>
             <controls:DialogSurface.Footer>

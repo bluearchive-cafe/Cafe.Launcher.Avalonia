@@ -1,5 +1,4 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
   <!-- 资源面板 MD3 结构级重设计的视觉契约（ADR-041）。
        骨架仍由 DialogSurface（ADR-015）承担；本文件只描述面板正文内的解剖：
@@ -27,11 +26,7 @@
   </Style>
 
   <!-- 卡内发丝分隔线（正文内一阶，弱于 Card.Border）：uid 来源行与资源条目行共用。 -->
-  <Style Selector="Border.uid-section-divider">
-    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
-    <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Footer.BorderThickness}"/>
-  </Style>
-  <Style Selector="Border.resource-row-divider">
+  <Style Selector="Border.uid-section-divider, Border.resource-row-divider">
     <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
     <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Footer.BorderThickness}"/>
   </Style>

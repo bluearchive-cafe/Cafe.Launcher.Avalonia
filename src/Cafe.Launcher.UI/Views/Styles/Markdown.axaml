@@ -1,5 +1,4 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:Cafe.Launcher.UI.Controls">
     <!-- MarkView supplies the Markdown structure and alert variants; these scoped
          overrides bind the release-notes surface to the launcher theme tokens. -->

@@ -1,5 +1,4 @@
-<Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Styles xmlns="https://github.com/avaloniaui">
     <Style Selector="Grid.log-filter-bar">
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.LogViewer.FilterBar.Margin}"/>
     </Style>
@@ -17,7 +16,7 @@
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.filter-tab.log-filter">
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
     </Style>
     <Style Selector="Button.filter-tab:pointerover">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>

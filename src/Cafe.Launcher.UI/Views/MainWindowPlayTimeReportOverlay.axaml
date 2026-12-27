@@ -26,26 +26,22 @@
             CloseAutomationName="{Binding Shell.I18n[close]}"
             CloseToolTip="{Binding Shell.I18n[close]}">
             <controls:DialogSurface.Content>
-                <StackPanel Classes="settings-group" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
             <TextBlock Text="{Binding Tools.LifetimeSummary}" Classes="caption" TextWrapping="Wrap"/>
-            <Border Classes="segmented" HorizontalAlignment="Left">
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeDay"
-                                 IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Day}, Mode=TwoWay}"
-                                 Content="{Binding Shell.I18n[playRangeDay]}"
-                                 AutomationProperties.Name="{Binding Shell.I18n[playRangeDay]}"/>
-                    <Border Classes="segmented-divider"/>
-                    <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeWeek"
-                                 IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Week}, Mode=TwoWay}"
-                                 Content="{Binding Shell.I18n[playRangeWeek]}"
-                                 AutomationProperties.Name="{Binding Shell.I18n[playRangeWeek]}"/>
-                    <Border Classes="segmented-divider"/>
-                    <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeMonth"
-                                 IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Month}, Mode=TwoWay}"
-                                 Content="{Binding Shell.I18n[playRangeMonth]}"
-                                 AutomationProperties.Name="{Binding Shell.I18n[playRangeMonth]}"/>
-                </StackPanel>
-            </Border>
+            <controls:SegmentedGroup>
+                <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeDay"
+                             IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Day}, Mode=TwoWay}"
+                             Content="{Binding Shell.I18n[playRangeDay]}"
+                             AutomationProperties.Name="{Binding Shell.I18n[playRangeDay]}"/>
+                <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeWeek"
+                             IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Week}, Mode=TwoWay}"
+                             Content="{Binding Shell.I18n[playRangeWeek]}"
+                             AutomationProperties.Name="{Binding Shell.I18n[playRangeWeek]}"/>
+                <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeMonth"
+                             IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Month}, Mode=TwoWay}"
+                             Content="{Binding Shell.I18n[playRangeMonth]}"
+                             AutomationProperties.Name="{Binding Shell.I18n[playRangeMonth]}"/>
+            </controls:SegmentedGroup>
             <StackPanel IsVisible="{Binding Tools.Chart, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Spacing="{StaticResource Launcher.Spacing.Sm}">
                 <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Section}" LineSpacing="{StaticResource Launcher.Spacing.Xs}">
@@ -141,7 +137,7 @@
             <WrapPanel IsVisible="{Binding Tools.ConfirmingClear}" ItemSpacing="{StaticResource Launcher.Spacing.Sm}">
                 <Button Classes="flat-action" Content="{Binding Shell.I18n[cancel]}" AutomationProperties.Name="{Binding Shell.I18n[cancel]}"
                         Command="{Binding Tools.CancelClearCommand}"/>
-                <Button Classes="flat-action danger-action" Content="{Binding Shell.I18n[confirmClearActivity]}"
+                <Button Classes="danger-action" Content="{Binding Shell.I18n[confirmClearActivity]}"
                         AutomationProperties.Name="{Binding Shell.I18n[confirmClearActivity]}" Command="{Binding Tools.ClearActivityCommand}"/>
             </WrapPanel>
         </StackPanel>

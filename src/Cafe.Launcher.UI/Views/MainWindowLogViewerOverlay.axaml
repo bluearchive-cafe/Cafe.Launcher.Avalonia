@@ -74,7 +74,7 @@
                              Width="{StaticResource Launcher.Component.LogViewer.Search.MinWidth}"
                              MinWidth="{StaticResource Launcher.Component.LogViewer.Search.MinWidth}"
                              AutomationProperties.Name="{Binding Shell.I18n[logSearchPlaceholder]}"
-                             Height="{StaticResource Launcher.Control.Height.Setting}" VerticalAlignment="Center"/>
+                             MinHeight="{StaticResource Launcher.Control.Height.Setting}" VerticalAlignment="Center"/>
                 </Grid>
             </controls:DialogSurface.Toolbar>
             <controls:DialogSurface.Content>

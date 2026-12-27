@@ -875,7 +875,7 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Equal(2, logButtons.Length);
 
         var resetButton = rows.SelectMany(r => r.GetVisualDescendants().OfType<Button>()).Single(b => b.Classes.Contains("danger-action"));
-        Assert.Contains("flat-action", resetButton.Classes);
+        Assert.DoesNotContain("flat-action", resetButton.Classes);
         Assert.Equal(logButtons[0].Bounds.Height, resetButton.Bounds.Height);
 
         var levelRight = levelControl.TranslatePoint(default, context.Window)!.Value.X + levelControl.Bounds.Width;
@@ -998,7 +998,7 @@ public sealed partial class MainWindowHeadlessTests
         var repairButton = Assert.Single(buttons, b => ReferenceEquals(b.Command, context.ViewModel.Operations.RequestRepairCommand));
         var uninstallButton = Assert.Single(buttons, b => b.Classes.Contains("danger-action"));
 
-        Assert.Contains("flat-action", uninstallButton.Classes);
+        Assert.DoesNotContain("flat-action", uninstallButton.Classes);
         Assert.Equal(repairButton.Bounds.Height, uninstallButton.Bounds.Height);
     }
 

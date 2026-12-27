@@ -246,7 +246,7 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:selected materialIcons|MaterialIcon.settings-navigation-icon-outline", ("IsVisible", "False"));
         AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:selected materialIcons|MaterialIcon.settings-navigation-icon-filled", ("IsVisible", "True"));
         AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:selected",
-            ("BorderThickness", "{StaticResource Launcher.Spacing.Thickness.None}"),
+            ("BorderThickness", null),
             ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"),
             ("FontWeight", "{StaticResource Launcher.Typography.FontWeight.Strong}"),
             ("Background", "{DynamicResource Launcher.Color.SecondaryContainer}"));
@@ -254,10 +254,14 @@ public sealed partial class UiStyleContractTests
             ("Background", "{DynamicResource Launcher.Color.SecondaryContainer}"),
             ("Foreground", "{DynamicResource Launcher.Color.OnSecondaryContainer}"),
             ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"),
-            ("BorderThickness", "{StaticResource Launcher.Spacing.Thickness.None}"));
+            ("BorderThickness", null));
+        foreach (var state in new[] { ":pointerover", ":selected:pointerover", ":selected:pressed", ":disabled" })
+            AssertStyleSetters(styles, $"ListBox.settings-navigation > ListBoxItem{state}", ("BorderThickness", null));
         AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:focus-visible",
             ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
+        AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem:selected:focus-visible",
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
         AssertStyleSetters(styles, "Grid.settings-content",
             ("RowSpacing", null),
             ("Background", "{DynamicResource Launcher.Color.Dialog.Background}"));
@@ -359,7 +363,10 @@ public sealed partial class UiStyleContractTests
             Assert.Contains("Shell.I18n[", segment.Attribute("Content")?.Value ?? "", StringComparison.Ordinal);
             Assert.Contains("Shell.I18n[", segment.Attribute("AutomationProperties.Name")?.Value ?? "", StringComparison.Ordinal);
         });
-        Assert.Equal(expectedGroups, document.Descendants().Count(e => e.Name.LocalName == "Border" && HasClass(e, "segmented")));
+        Assert.Equal(expectedGroups, document.Descendants().Count(e => e.Name.LocalName == "SegmentedGroup"));
+        Assert.DoesNotContain(document.Descendants(), e => e.Name.LocalName == "Border" && HasClass(e, "segmented"));
+        Assert.DoesNotContain(document.Descendants(), e => HasClass(e, "segmented-divider"));
+        Assert.All(segments, segment => Assert.Equal("SegmentedGroup", segment.Parent?.Name.LocalName));
 
         if (sectionPath == "Views/SettingsAppearanceSection.axaml")
         {
@@ -530,11 +537,12 @@ public sealed partial class UiStyleContractTests
     [Theory]
     [InlineData("Views/SettingsGameSection.axaml", "{Binding Operations.RequestUninstallCommand}")]
     [InlineData("Views/SettingsAdvancedSection.axaml", "{Binding Settings.RequestResetSettingsCommand}")]
+    [InlineData("Views/MainWindowPlayTimeReportOverlay.axaml", "{Binding Tools.ClearActivityCommand}")]
     public void SettingsDangerActions_WithDestructiveCommands_UseDangerActionStyle(string sectionPath, string command)
     {
         var button = LoadPresentationXaml(sectionPath).Descendants()
             .Single(e => e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == command);
-        Assert.True(HasClass(button, "flat-action"), $"{command} must inherit flat-action geometry.");
+        Assert.False(HasClass(button, "flat-action"), $"{command} must not duplicate flat-action on danger-action.");
         Assert.True(HasClass(button, "danger-action"), $"{command} must use danger-action.");
     }
 
@@ -546,6 +554,19 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Button.danger-action", ("Background", "{DynamicResource Launcher.Color.Error}"));
         Assert.Equal("{StaticResource Launcher.Control.Height.Dialog}", GetActionThemeSetters(styles)["MinHeight"]);
         Assert.DoesNotContain(styles.Descendants(), e => e.Attribute("Selector")?.Value == "Button.flat-action.danger-action");
+    }
+
+    [Fact]
+    public void GameSection_ProtonDiscoveryWarning_ReusesSharedWarningRowContract()
+    {
+        var section = LoadPresentationXaml("Views/SettingsGameSection.axaml");
+        var warning = section.Descendants().Single(e =>
+            e.Name.LocalName == "Grid" && e.Attribute("IsVisible")?.Value == "{Binding Settings.GameRuntime.BuildDiscoveryFailed}");
+        Assert.True(HasClass(warning, "settings-appearance-warning"));
+        var styles = LoadPresentationXaml("Views/Styles/Settings.axaml");
+        AssertStyleSetters(styles, "Grid.settings-appearance-warning",
+            ("Margin", "{StaticResource Launcher.Component.Settings.Row.Content.Padding}"),
+            ("TextElement.Foreground", "{DynamicResource Launcher.Color.Warning}"));
     }
 
     [Fact]

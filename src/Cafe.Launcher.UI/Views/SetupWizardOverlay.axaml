@@ -218,23 +218,21 @@
                                 <TextBlock Text="{Binding Shell.I18n[setupWizardLanguageHint]}" Classes="wizard-step-hint"/>
                             </StackPanel>
                             <Border Grid.Column="1" Classes="wizard-panel" Margin="{StaticResource Launcher.Component.Wizard.Body.Margin}">
-                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}" VerticalAlignment="Center">
-                                    <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
-                                        <TextBlock Text="{Binding Shell.I18n[setupWizardLanguageField]}" Classes="caption"/>
-                                        <ComboBox Classes="setting-control"
-                                                  ItemsSource="{Binding Dialogs.LanguageOptions}"
-                                                  SelectedValue="{Binding Dialogs.SetupWizard.Language, Mode=TwoWay}"
-                                                  SelectedValueBinding="{Binding Code}"
-                                                  HorizontalAlignment="Stretch"
-                                                  MinWidth="{StaticResource Launcher.Component.SetupWizard.Select.MinWidth}"
-                                                  AutomationProperties.Name="{Binding Shell.I18n[setupWizardLanguageField]}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="models:LanguageOption">
-                                                    <TextBlock Text="{Binding DisplayName}"/>
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
-                                    </StackPanel>
+                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Shell.I18n[setupWizardLanguageField]}" Classes="caption"/>
+                                    <ComboBox Classes="setting-control"
+                                              ItemsSource="{Binding Dialogs.LanguageOptions}"
+                                              SelectedValue="{Binding Dialogs.SetupWizard.Language, Mode=TwoWay}"
+                                              SelectedValueBinding="{Binding Code}"
+                                              HorizontalAlignment="Stretch"
+                                              MinWidth="{StaticResource Launcher.Component.SetupWizard.Select.MinWidth}"
+                                              AutomationProperties.Name="{Binding Shell.I18n[setupWizardLanguageField]}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="models:LanguageOption">
+                                                <TextBlock Text="{Binding DisplayName}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
                                 </StackPanel>
                             </Border>
                         </Grid>

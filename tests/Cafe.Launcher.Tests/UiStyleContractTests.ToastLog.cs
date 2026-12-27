@@ -90,14 +90,37 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
+    public void ToastSecondaryAction_FocusRingIsDeclaredAfterHoverAndDisabledStates()
+    {
+        var doc = LoadPresentationXaml("Views/Styles/Toast.axaml");
+        AssertStyleSetters(doc, "Button.toast-secondary-action:focus-visible",
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
+
+        var styleElements = doc.Descendants().Where(e => e.Name.LocalName == "Style").ToList();
+        int FocusIndex() => styleElements.FindIndex(e =>
+            (e.Attribute("Selector")?.Value ?? "").Split(", ").Contains("Button.toast-secondary-action:focus-visible"));
+        int StateIndex(string state) => styleElements.FindIndex(e =>
+            e.Attribute("Selector")?.Value == $"Button.toast-secondary-action:{state}");
+
+        Assert.True(FocusIndex() > 0);
+        Assert.True(FocusIndex() > StateIndex("pointerover"));
+        Assert.True(FocusIndex() > StateIndex("pressed"));
+        Assert.True(FocusIndex() > StateIndex("disabled"));
+    }
+
+    [Fact]
     public void LogViewer_FilterControlsShareHeightAndSingleBottomGap()
     {
         var document = LoadPresentationXaml("Views/MainWindowLogViewerOverlay.axaml");
         Assert.Equal(7, document.Descendants().Count(e => e.Name.LocalName == "Button" && HasClass(e, "log-filter")));
-        AssertAttributes(FindSingle(document, "TextBox", "log-search"), ("Height", "{StaticResource Launcher.Control.Height.Setting}"));
+        AssertAttributes(FindSingle(document, "TextBox", "log-search"),
+            ("MinHeight", "{StaticResource Launcher.Control.Height.Setting}"),
+            ("Height", null));
 
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        AssertStyleSetters(styles, "Button.filter-tab.log-filter", ("Height", "{StaticResource Launcher.Control.Height.Setting}"));
+        AssertStyleSetters(styles, "Button.filter-tab.log-filter",
+            ("MinHeight", "{StaticResource Launcher.Control.Height.Setting}"),
+            ("Height", null));
         AssertStyleSetters(styles, "Grid.log-filter-bar", ("Margin", "{StaticResource Launcher.Component.LogViewer.FilterBar.Margin}"));
 
         var app = LoadHostXaml("App.axaml");
@@ -121,10 +144,15 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void LogViewer_ListTopIsFlush_GapLivesInFixedFilterBarRow()
     {
-        Assert.True(HasClass(FindSingle(LoadPresentationXaml("Views/MainWindowLogViewerOverlay.axaml"), "DialogSurface"), "log-surface"));
-        AssertStyleSetters(LoadPresentationXaml("Views/Styles/DialogSurface.axaml"),
-            "controls|DialogSurface.log-surface:panel /template/ ScrollViewer#PART_ScrollViewer",
-            ("Padding", "{StaticResource Launcher.Component.LogViewer.Body.Padding}"));
+        var logDoc = LoadPresentationXaml("Views/MainWindowLogViewerOverlay.axaml");
+        var surface = FindSingle(logDoc, "DialogSurface");
+        Assert.True(HasClass(surface, "log-surface"));
+        Assert.Equal("True", surface.Attribute("UseDirectContent")?.Value);
+        AssertAttributes(FindSingle(logDoc, "Grid", "log-content"),
+            ("Margin", "{StaticResource Launcher.Component.LogViewer.Body.Padding}"));
+        // The template ScrollViewer is collapsed under UseDirectContent=True; its padding override was dead.
+        Assert.DoesNotContain(LoadPresentationXaml("Views/Styles/DialogSurface.axaml").Descendants(),
+            e => e.Name.LocalName == "Style" && (e.Attribute("Selector")?.Value?.Contains("log-surface", StringComparison.Ordinal) ?? false));
 
         var app = LoadHostXaml("App.axaml");
         var bodyPadding = GetResourceValue(app, "Launcher.Component.LogViewer.Body.Padding").Split(',');

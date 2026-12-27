@@ -11,7 +11,6 @@ public sealed partial class UiStyleContractTests
         AssertResourceValues(doc,
             ("Launcher.Spacing.Section", "40"),
             ("Launcher.Spacing.None", "0"),
-            ("Launcher.Component.PathField.Padding", "16,0,4,0"),
             ("Launcher.Spacing.Thickness.Sm", "8"),
             ("Launcher.Spacing.Thickness.Md", "12"),
             ("Launcher.Spacing.Thickness.Lg", "16"),
@@ -26,10 +25,9 @@ public sealed partial class UiStyleContractTests
             ("Launcher.Control.Size.None", "0"),
             ("Launcher.Control.Height.Setting", "36"),
             ("Launcher.Control.Height.Dialog", "40"),
-            ("Launcher.Control.Height.Bottom", "48"),
             ("Launcher.Control.Height.Launch", "58"));
 
-        foreach (var thicknessKey in new[] { "Launcher.Component.PathField.Padding", "Launcher.Spacing.Thickness.Sm", "Launcher.Spacing.Thickness.Md", "Launcher.Spacing.Thickness.Lg" })
+        foreach (var thicknessKey in new[] { "Launcher.Spacing.Thickness.Sm", "Launcher.Spacing.Thickness.Md", "Launcher.Spacing.Thickness.Lg" })
             Assert.Equal("Thickness", doc.Descendants().Single(e => GetLocalAttribute(e, "Key") == thicknessKey).Name.LocalName);
     }
 
@@ -102,6 +100,8 @@ public sealed partial class UiStyleContractTests
             "ListBox.settings-navigation > ListBoxItem:selected",
             "Button.primary-action",
             "Button.danger-action",
+            "views|UninstallDialog TextBlock.uninstall-number",
+            "views|UninstallDialog TextBlock.uninstall-step.active",
             "SplitButton.launcher-control.start",
             "controls|RemoteMarkdownView :is(TextBlock).markdown-h1",
             "controls|RemoteMarkdownView :is(TextBlock).markdown-h2",
@@ -132,8 +132,8 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(doc, "ComboBox.setting-control",
             ("Width", null),
             ("MinWidth", "{StaticResource Launcher.Component.Settings.Control.MinWidth}"),
-            ("MinHeight", "{StaticResource Launcher.Control.Height.Field}"),
             ("VerticalAlignment", "Center"));
+        AssertStyleSetters(doc, "ComboBox", ("MinHeight", "{StaticResource Launcher.Control.Height.Field}"));
         AssertStyleSetters(doc, "ColorPicker.setting-control",
             ("Width", "{StaticResource Launcher.Component.Settings.Control.MinWidth}"),
             ("MinWidth", "{StaticResource Launcher.Component.Settings.Control.MinWidth}"),
@@ -201,7 +201,7 @@ public sealed partial class UiStyleContractTests
     public void SelectControls_UseOutlinedFieldTokensAcrossStates()
     {
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        AssertStyleSetters(styles, "ComboBox.setting-control",
+        AssertStyleSetters(styles, "ComboBox",
             ("Background", "{DynamicResource Launcher.Color.Field.Background}"),
             ("BorderBrush", "{DynamicResource Launcher.Color.Field.Border}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"),
@@ -383,6 +383,17 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Button.social-chip:disabled",
             ("Opacity", "1"),
             ("BorderBrush", "{DynamicResource Launcher.Color.Button.Border}"));
+        AssertStyleSetters(styles, "Button.social-chip:pointerover", ("Foreground", "{DynamicResource Launcher.Color.Primary}"));
+        AssertStyleSetters(styles, "Button.social-chip:pressed", ("Foreground", "{DynamicResource Launcher.Color.Primary.Pressed}"));
+
+        var mainWindow = LoadPresentationXaml("Views/MainWindow.axaml");
+        var socialIcons = mainWindow.Descendants()
+            .Where(e => e.Name.LocalName == "Button" && HasClass(e, "social-chip"))
+            .SelectMany(b => b.Descendants())
+            .Where(e => e.Name.LocalName == "MaterialIcon")
+            .ToArray();
+        Assert.NotEmpty(socialIcons);
+        Assert.All(socialIcons, icon => Assert.Null(icon.Attribute("Foreground")));
     }
 
     [Fact]

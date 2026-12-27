@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:Cafe.Launcher.UI.Controls"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
   <!-- MD3 分段按钮的共享视觉契约：用于 2–3 个短标签的互斥单选
        （资源面板 UID 来源；常规页关闭行为/状态面板/更新通道；下载源；外观页主题/背景来源/适配方式/中性色）。
@@ -38,7 +39,7 @@
 
   <!-- 两端整圆、段间发丝竖线、选中段 accent 家族、段内勾选图标仅 :checked 显形
        （非颜色线索）；禁用整组时降低不透明度。 -->
-  <Style Selector="Border.segmented">
+  <Style Selector="Border.segmented, controls|SegmentedGroup">
     <Setter Property="HorizontalAlignment" Value="Left"/>
     <!-- 分段是行内控件而非行容器：不要让 Grid 操作列把它拉满整行高度。 -->
     <Setter Property="VerticalAlignment" Value="Center"/>

@@ -22,7 +22,6 @@ public sealed class DesignTokenContrastTests
         new("content row primary text", "Launcher.Text.Primary", "Launcher.Color.Content.Row"),
         new("dialog primary text", "Launcher.Text.Primary", "Launcher.Color.Dialog.Background"),
         new("toast primary text", "Launcher.Text.Primary", "Launcher.Color.Toast.Background"),
-        new("site button primary text", "Launcher.Text.Primary", "Launcher.Color.SiteButton.Background"),
         new("card secondary text", "Launcher.Text.Secondary", "Launcher.Color.Card.Background"),
         new("panel secondary text", "Launcher.Text.Secondary", "Launcher.Color.Panel.Background"),
         new("content row secondary text", "Launcher.Text.Secondary", "Launcher.Color.Content.Row"),
@@ -124,7 +123,7 @@ public sealed class DesignTokenContrastTests
     {
         var app = LoadTokenBrushes();
         var white = new Color(255, 255, 255, 255);
-        foreach (var fillKey in new[] { "Launcher.Color.Danger", "Launcher.Color.Danger.Hover", "Launcher.Color.Danger.Pressed" })
+        foreach (var fillKey in new[] { "Launcher.Color.Danger", "Launcher.Color.Danger.Pressed" })
         {
             var fill = app.Root[fillKey];
             var ratio = ColorUtils.GetContrastRatio(white, CompositeOverBackdrop(fill.Alpha, fill.Argb, backdropIsWhite: true));

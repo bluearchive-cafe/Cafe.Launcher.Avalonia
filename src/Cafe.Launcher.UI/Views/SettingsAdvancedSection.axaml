@@ -104,7 +104,7 @@
             <controls:SettingRow Title="{Binding Shell.I18n[resetSettingsConfirm]}"
                                  Description="{Binding Shell.I18n[resetSettingsDescription]}">
                 <controls:SettingRow.Action>
-                    <Button Classes="flat-action danger-action"
+                    <Button Classes="danger-action"
                             Command="{Binding Settings.RequestResetSettingsCommand}"
                             AutomationProperties.Name="{Binding Shell.I18n[resetSettingsTitle]}">
                         <StackPanel Classes="button-content">

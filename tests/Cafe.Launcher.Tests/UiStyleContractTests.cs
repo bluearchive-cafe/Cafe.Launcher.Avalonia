@@ -430,17 +430,22 @@ public sealed partial class UiStyleContractTests
         XDocument document,
         string selector)
     {
+        static bool MatchesSelector(XElement element, string target) =>
+            element.Attribute("Selector")?.Value is string raw
+            && (raw == target || raw.Split(", ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Contains(target, StringComparer.Ordinal));
+
         var matchingStyle = document
             .Descendants()
             .SingleOrDefault(element =>
                 element.Name.LocalName == "Style"
-                && element.Attribute("Selector")?.Value == selector);
+                && MatchesSelector(element, selector));
         matchingStyle ??= StyleFiles
             .Select(LoadPresentationXaml)
             .SelectMany(styleDocument => styleDocument.Descendants())
             .Single(element =>
                 element.Name.LocalName == "Style"
-                && element.Attribute("Selector")?.Value == selector);
+                && MatchesSelector(element, selector));
 
         return matchingStyle
             .Elements()

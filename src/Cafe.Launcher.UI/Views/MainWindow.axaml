@@ -2,7 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
         xmlns:models="using:Cafe.Launcher.UI.Models"
-        xmlns:services="using:Cafe.Launcher.UI.Services"
         xmlns:constants="using:Cafe.Launcher.Core.Constants"
         xmlns:views="using:Cafe.Launcher.UI.Views"
         xmlns:controls="using:Cafe.Launcher.UI.Controls"
@@ -317,8 +316,7 @@
                             Command="{Binding WindowChrome.OpenOfficialSiteCommand}">
                         <materialIcons:MaterialIcon Kind="Web"
                                                     Width="{StaticResource Launcher.Icon.Md}"
-                                                    Height="{StaticResource Launcher.Icon.Md}"
-                                                    Foreground="{DynamicResource Launcher.Text.Secondary}"/>
+                                                    Height="{StaticResource Launcher.Icon.Md}"/>
                     </Button>
                     <ItemsControl IsVisible="{Binding RemoteContent.HasRemoteContent}"
                                   ItemsSource="{Binding RemoteContent.SocialMediaItems}">
@@ -338,8 +336,7 @@
                                         CommandParameter="{Binding Url}">
                                     <materialIcons:MaterialIcon Kind="{Binding SocialIconKind}"
                                                                 Width="{StaticResource Launcher.Icon.Md}"
-                                                                Height="{StaticResource Launcher.Icon.Md}"
-                                                                Foreground="{DynamicResource Launcher.Text.Secondary}"/>
+                                                                Height="{StaticResource Launcher.Icon.Md}"/>
                                 </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

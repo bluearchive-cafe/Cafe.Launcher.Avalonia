@@ -163,11 +163,7 @@
         <Setter Property="VerticalAlignment" Value="Stretch"/>
         <Setter Property="ClipToBounds" Value="True"/>
     </Style>
-    <Style Selector="Border.banner-media">
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="ClipToBounds" Value="True"/>
-    </Style>
-    <Style Selector="Border.banner-frame">
+    <Style Selector="Border.banner-media, Border.banner-frame">
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
         <Setter Property="ClipToBounds" Value="True"/>
     </Style>
@@ -215,11 +211,7 @@
         <Setter Property="Opacity" Value="0"/>
         <Setter Property="ZIndex" Value="1"/>
     </Style>
-    <Style Selector="Grid.banner-stage.active > Button.banner-control">
-        <Setter Property="Opacity" Value="1"/>
-        <Setter Property="IsHitTestVisible" Value="True"/>
-    </Style>
-    <Style Selector="Grid.banner-stage.active > Grid.banner-control">
+    <Style Selector="Grid.banner-stage.active > Button.banner-control, Grid.banner-stage.active > Grid.banner-control">
         <Setter Property="Opacity" Value="1"/>
         <Setter Property="IsHitTestVisible" Value="True"/>
     </Style>
