@@ -6,7 +6,6 @@
          与生成的 Designer 完全对齐。 -->
     <RootNamespace>Cafe.Launcher.UI</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>

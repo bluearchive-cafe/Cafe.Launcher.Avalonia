@@ -284,7 +284,7 @@ cask "cafe-launcher" do
   sha256 "$zipHash"
   url "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/$Tag/Cafe.Launcher_${Tag}_osx-arm64.zip"
   name "Cafe Launcher"
-  desc "Launcher for Blue Archive and Stella Sora"
+  desc "Launcher for Blue Archive"
   homepage "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia"
   depends_on :macos
   depends_on arch: :arm64
@@ -313,9 +313,18 @@ if ($Rids -contains "linux-x64") {
         Write-Warning "Non-Unix host: the tar.gz may lose executable bits. Build the Linux archive from Linux for release (the release workflow does this)."
     }
     # Pack with a relative archive name: GNU tar reads "E:\...\x.tar.gz" as a remote host path.
+    # macOS ships bsdtar, which lacks --sort and rejects GNU --mtime="@..."; require gtar there.
+    $tarExecutable = 'tar'
+    if ($IsMacOS) {
+        $gnuTar = Get-Command gtar -ErrorAction SilentlyContinue
+        if ($null -eq $gnuTar) {
+            throw "Creating the Linux tar.gz on macOS requires GNU tar (gtar); the built-in BSD tar is incompatible. Install it with 'brew install gnu-tar' (or package on Linux)."
+        }
+        $tarExecutable = $gnuTar.Source
+    }
     Push-Location $DistributionDir
     try {
-        & tar --sort=name --mtime="@$sourceDateEpoch" --owner=0 --group=0 --numeric-owner -czf $linuxTarName -C $linuxPortableDir .
+        & $tarExecutable --sort=name --mtime="@$sourceDateEpoch" --owner=0 --group=0 --numeric-owner -czf $linuxTarName -C $linuxPortableDir .
         if ($LASTEXITCODE -ne 0) {
             throw "tar failed for the Linux package."
         }

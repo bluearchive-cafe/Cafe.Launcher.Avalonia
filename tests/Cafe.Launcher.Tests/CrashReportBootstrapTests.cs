@@ -134,25 +134,4 @@ public sealed class CrashReportBootstrapTests : IDisposable
     {
         tempDirectory.Dispose();
     }
-
-    /// <summary>
-    /// Restores the four process-wide culture slots a test may overwrite. Unlike the
-    /// production <c>SystemCultureSnapshot</c> (current-thread slots only), this also
-    /// restores the default-thread slots that <c>ApplyCulture</c> writes.
-    /// </summary>
-    private sealed class CultureScope : IDisposable
-    {
-        private readonly CultureInfo culture = CultureInfo.CurrentCulture;
-        private readonly CultureInfo uiCulture = CultureInfo.CurrentUICulture;
-        private readonly CultureInfo? defaultCulture = CultureInfo.DefaultThreadCurrentCulture;
-        private readonly CultureInfo? defaultUiCulture = CultureInfo.DefaultThreadCurrentUICulture;
-
-        public void Dispose()
-        {
-            CultureInfo.CurrentCulture = culture;
-            CultureInfo.CurrentUICulture = uiCulture;
-            CultureInfo.DefaultThreadCurrentCulture = defaultCulture;
-            CultureInfo.DefaultThreadCurrentUICulture = defaultUiCulture;
-        }
-    }
 }

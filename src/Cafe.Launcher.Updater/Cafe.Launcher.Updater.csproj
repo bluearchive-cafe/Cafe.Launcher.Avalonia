@@ -13,7 +13,6 @@
     <PublishSingleFile Condition="'$(RuntimeIdentifier)' != 'win-x64'">true</PublishSingleFile>
     <PublishAot Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</PublishAot>
     <PublishTrimmed>true</PublishTrimmed>
-    <DebugType>none</DebugType>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'linux-x64'">

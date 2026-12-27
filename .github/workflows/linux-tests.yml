@@ -1,9 +1,10 @@
 name: Linux Tests
 
-# push 与 PR 上的 Linux 单元测试已由 build.yml 的 linux-unit-tests 作业覆盖；
-# 本工作流作为每周定时与手动触发的独立健康检查，用于及早暴露 ubuntu-24.04
+# 通过 workflow_call 被 build.yml 的 linux-unit-tests 作业复用，覆盖 push 与 PR；
+# 本工作流同时作为每周定时与手动触发的独立健康检查，用于及早暴露 ubuntu-24.04
 # runner 镜像更新带来的环境漂移。Headless/golden 套件按设计仍保持 Windows-only。
 on:
+  workflow_call:
   workflow_dispatch:
   schedule:
     - cron: "0 3 * * 1"

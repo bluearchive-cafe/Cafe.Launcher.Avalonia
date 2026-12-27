@@ -1,4 +1,3 @@
-using System.Windows.Input;
 using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Material.Icons.Avalonia;
@@ -7,21 +6,6 @@ namespace Cafe.Launcher.HeadlessTests;
 
 public sealed class DialogSurfaceHeadlessTests
 {
-    private sealed class RecorderCommand : ICommand
-    {
-        public event EventHandler? CanExecuteChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public int ExecuteCount { get; private set; }
-
-        public bool CanExecute(object? parameter) => true;
-
-        public void Execute(object? parameter) => ExecuteCount++;
-    }
-
     [AvaloniaFact]
     public void DefaultForm_ShowsBasicChromeOnly()
     {

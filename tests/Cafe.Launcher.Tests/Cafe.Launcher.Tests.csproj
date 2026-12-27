@@ -3,9 +3,6 @@
   <PropertyGroup>
     <AssemblyName>Cafe.Launcher.Tests</AssemblyName>
     <RootNamespace>Cafe.Launcher.Tests</RootNamespace>
-    <OutputType>Exe</OutputType>
-    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
-    <ImplicitUsings>enable</ImplicitUsings>
     <!--
       xUnit1051 要求所有带可选 CancellationToken 的调用（含全部文件 IO）显式传
       TestContext.Current.CancellationToken，全项目约 1100+ 处，故按项目整体抑制。
@@ -17,15 +14,9 @@
         覆盖扫描不到的一次性任务局部变量与未来新增站点。
     -->
     <NoWarn>$(NoWarn);xUnit1051</NoWarn>
-    <IsPackable>false</IsPackable>
-    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.Testing.Platform.MSBuild" PrivateAssets="all" />
     <PackageReference Include="xunit.v3.mtp-v2" />
   </ItemGroup>
 
@@ -74,6 +65,7 @@
     <Compile Include="..\TestDoubles\RecordingDiagnostics.cs" Link="TestDoubles\RecordingDiagnostics.cs" />
     <Compile Include="..\TestDoubles\RecordingErrorHandlingService.cs" Link="TestDoubles\RecordingErrorHandlingService.cs" />
     <Compile Include="..\TestDoubles\StubLauncherUpdateApplier.cs" Link="TestDoubles\StubLauncherUpdateApplier.cs" />
+    <Compile Include="..\TestDoubles\CountingCoreService.cs" Link="TestDoubles\CountingCoreService.cs" />
   </ItemGroup>
 
 </Project>

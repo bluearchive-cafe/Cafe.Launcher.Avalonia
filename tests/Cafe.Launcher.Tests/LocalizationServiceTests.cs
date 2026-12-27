@@ -332,26 +332,4 @@ public sealed class LocalizationServiceTests
         Regex.Matches(value, @"\{\d+(?:[^}]*)\}").Select(m => m.Value).OrderBy(p => p, StringComparer.Ordinal).ToArray();
 
     private static CultureScope UseCulture(string? culture = null, string? uiCulture = null) => new(culture, uiCulture);
-
-    private sealed class CultureScope : IDisposable
-    {
-        private readonly CultureInfo savedCulture = CultureInfo.CurrentCulture;
-        private readonly CultureInfo savedUi = CultureInfo.CurrentUICulture;
-        private readonly CultureInfo? savedDefault = CultureInfo.DefaultThreadCurrentCulture;
-        private readonly CultureInfo? savedDefaultUi = CultureInfo.DefaultThreadCurrentUICulture;
-
-        public CultureScope(string? culture, string? uiCulture)
-        {
-            if (culture is not null) { CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = new CultureInfo(culture); }
-            if (uiCulture is not null) { CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo(uiCulture); }
-        }
-
-        public void Dispose()
-        {
-            CultureInfo.CurrentCulture = savedCulture;
-            CultureInfo.CurrentUICulture = savedUi;
-            CultureInfo.DefaultThreadCurrentCulture = savedDefault;
-            CultureInfo.DefaultThreadCurrentUICulture = savedDefaultUi;
-        }
-    }
 }

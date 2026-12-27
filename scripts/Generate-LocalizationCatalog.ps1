@@ -4,7 +4,9 @@ param(
     [switch]$Check
 )
 
-$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/ScriptCommon.ps1"
+$repoRoot = Initialize-RepoScript
+
 $tables = @{}
 foreach ($locale in @('', 'zh-Hans', 'zh-Hant', 'ja')) {
     $suffix = if ($locale) { ".$locale" } else { '' }

@@ -4,8 +4,8 @@ param(
     [string]$PublishDir
 )
 
-$ErrorActionPreference = 'Stop'
-$repository = Split-Path $PSScriptRoot -Parent
+. "$PSScriptRoot/ScriptCommon.ps1"
+$repository = Initialize-RepoScript
 $manifestPath = Join-Path $repository 'native/libmpv/manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 

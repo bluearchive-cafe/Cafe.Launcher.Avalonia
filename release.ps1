@@ -64,7 +64,8 @@ param(
     [switch]$Force
 )
 
-$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/scripts/ScriptCommon.ps1"
+$repoRoot = Initialize-RepoScript
 
 # ── Paths ──────────────────────────────────────────────────────────────────
 $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path

@@ -94,7 +94,7 @@ public sealed class InstallerContractTests
                 "depends_on formula: \"mpv\"", "depends_on :macos", "Get-FileHash -LiteralPath $osxZipPath -Algorithm SHA256",
                 "Cafe.Launcher_${Tag}_win-x64.zip", "Cafe.Launcher_${Tag}_osx-arm64.zip", "Cafe.Launcher_${Tag}_linux-x64.tar.gz",
                 "Cafe.Launcher_${Tag}_linux-x64.AppImage", "Cafe.Launcher_${Tag}_linux-x64.deb", "Cafe.Launcher_${Tag}_linux-x64.rpm",
-                "SOURCE_DATE_EPOCH", "function New-DeterministicZip", "tar --sort=name --mtime=\"@$sourceDateEpoch\"",
+                "SOURCE_DATE_EPOCH", "function New-DeterministicZip", "$tarExecutable --sort=name --mtime=\"@$sourceDateEpoch\"",
                 "linux-x64/deb-root", "opt/cafe-launcher", "usr/bin", "usr/share/applications", "--root-owner-group",
                 "Invoke-Checked \"dpkg-deb\"", "Invoke-Checked \"dpkg-deb\" @(\"--info\", $debPath)",
                 "$debianVersion = \"$linuxUpstreamVersion-1\"", "usr/share/doc/cafe-launcher", "changelog.Debian", "cafe-launcher.metainfo.xml",

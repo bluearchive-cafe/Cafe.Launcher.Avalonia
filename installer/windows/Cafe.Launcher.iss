@@ -1,7 +1,7 @@
 ﻿; Cafe Launcher — Inno Setup installer script.
 ; Replaces the retired NSIS installer (installer/Cafe.Launcher.Avalonia.nsi).
-; Build through scripts/New-WindowsInstaller.ps1 (called by
-; scripts/Build-Distribution.ps1). Requires Inno Setup 7.x (ISCC).
+; Build through scripts/New-WindowsInstaller.ps1 after scripts/Build-Distribution.ps1
+; (CI invokes them as separate steps). Requires Inno Setup 7.x (ISCC).
 ;
 ; Required ISCC /D defines (enforced by the preprocessor below):
 ;   APP_VERSION       e.g. 1.0.1-beta.1  — the <VersionPrefix> from the main .csproj

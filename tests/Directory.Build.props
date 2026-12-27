@@ -1,0 +1,25 @@
+<Project>
+  <!-- MSBuild 默认只导入最近一个 Directory.Build.props，显式导入根 props 以保留
+       TargetFramework、锁文件与零警告等仓库级设置。 -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!--
+      When the CI release build adds a RID (-r win-x64), referencing the self-contained main
+      app trips NETSDK1151 (non-self-contained exe references self-contained exe). The test
+      host only needs the app's managed assemblies, not its bundled runtime, so allow the
+      mismatch.
+    -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Testing.Platform.MSBuild" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

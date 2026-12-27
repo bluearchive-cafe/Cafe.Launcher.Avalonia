@@ -3,8 +3,8 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory
 )
 
-$ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
+. "$PSScriptRoot/ScriptCommon.ps1"
+$root = Initialize-RepoScript
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $root 'native/libmpv/unix-manifest.json') | ConvertFrom-Json -AsHashtable
 $destination = Join-Path $OutputDirectory "libmpv/$Rid"
 New-Item -ItemType Directory -Path $destination -Force | Out-Null

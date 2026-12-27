@@ -4,10 +4,5 @@
     <RootNamespace>Cafe.Launcher.Updater.Core</RootNamespace>
     <ImplicitUsings>disable</ImplicitUsings>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <IsPackable>false</IsPackable>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <DebugType>none</DebugType>
   </PropertyGroup>
 </Project>

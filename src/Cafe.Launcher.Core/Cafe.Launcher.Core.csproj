@@ -3,7 +3,6 @@
     <AssemblyName>Cafe.Launcher.Core</AssemblyName>
     <RootNamespace>Cafe.Launcher.Core</RootNamespace>
     <ImplicitUsings>disable</ImplicitUsings>
-    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>

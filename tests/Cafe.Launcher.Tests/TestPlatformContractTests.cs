@@ -22,9 +22,12 @@ public sealed class TestPlatformContractTests
     public void TestProjects_KeepTheirFrameworkVersionOnTheSameMtpGeneration(string projectName, string frameworkVersionPrefix)
     {
         var project = XDocument.Load(TestRepository.FromRepositoryRoot($"tests/{projectName}/{projectName}.csproj"));
-        Assert.Equal("Exe", project.Descendants("OutputType").Single().Value);
-        Assert.Null(project.Descendants("OutputType").Single().Attribute("Condition"));
-        Assert.Equal("true", project.Descendants("UseMicrosoftTestingPlatformRunner").Single().Value);
+        var sharedProps = XDocument.Load(TestRepository.FromRepositoryRoot("tests/Directory.Build.props"));
+        Assert.Empty(project.Descendants("OutputType"));
+        Assert.Empty(project.Descendants("UseMicrosoftTestingPlatformRunner"));
+        Assert.Equal("Exe", sharedProps.Descendants("OutputType").Single().Value);
+        Assert.Null(sharedProps.Descendants("OutputType").Single().Attribute("Condition"));
+        Assert.Equal("true", sharedProps.Descendants("UseMicrosoftTestingPlatformRunner").Single().Value);
 
         using var dependencies = JsonDocument.Parse(File.ReadAllText(
             TestRepository.FromRepositoryRoot($"tests/{projectName}/packages.lock.json")));

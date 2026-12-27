@@ -160,24 +160,6 @@ public sealed partial class MainWindowViewModelTests : IDisposable
         tempDir.Dispose();
     }
 
-    private sealed class CountingCoreService : ILauncherStatusSnapshotService
-    {
-        private readonly LauncherStatusSnapshot snapshot;
-
-        public CountingCoreService(LauncherStatusSnapshot snapshot)
-        {
-            this.snapshot = snapshot;
-        }
-
-        public int LoadCount { get; private set; }
-
-        public Task<LauncherStatusSnapshot> LoadAsync(CancellationToken cancellationToken = default)
-        {
-            LoadCount++;
-            return Task.FromResult(snapshot);
-        }
-    }
-
     private sealed class ThrowingCoreService : ILauncherStatusSnapshotService
     {
         public Task<LauncherStatusSnapshot> LoadAsync(CancellationToken cancellationToken = default)

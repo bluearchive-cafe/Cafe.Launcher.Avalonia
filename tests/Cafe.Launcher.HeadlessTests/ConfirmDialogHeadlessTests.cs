@@ -1,4 +1,3 @@
-using System.Windows.Input;
 using Avalonia.Interactivity;
 
 namespace Cafe.Launcher.HeadlessTests;
@@ -10,23 +9,6 @@ namespace Cafe.Launcher.HeadlessTests;
 /// </summary>
 public sealed class ConfirmDialogHeadlessTests
 {
-    private sealed class RecorderCommand : ICommand
-    {
-        public event EventHandler? CanExecuteChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public bool CanExecuteResult { get; set; } = true;
-
-        public int ExecuteCount { get; private set; }
-
-        public bool CanExecute(object? parameter) => CanExecuteResult;
-
-        public void Execute(object? parameter) => ExecuteCount++;
-    }
-
     [AvaloniaFact]
     public void ActionBand_PlacesConfirmBeforeCancel()
     {

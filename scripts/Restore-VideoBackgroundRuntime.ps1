@@ -1,7 +1,7 @@
 param([string]$Proxy)
 
-$ErrorActionPreference = 'Stop'
-$repository = Split-Path $PSScriptRoot -Parent
+. "$PSScriptRoot/ScriptCommon.ps1"
+$repository = Initialize-RepoScript
 $manifest = Get-Content -LiteralPath (Join-Path $repository 'native/libmpv/manifest.json') -Raw | ConvertFrom-Json
 $cache = Join-Path $repository '.artifacts/native/libmpv'
 $destination = Join-Path $cache 'win-x64'

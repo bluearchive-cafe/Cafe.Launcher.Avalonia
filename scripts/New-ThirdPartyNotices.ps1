@@ -27,7 +27,7 @@ if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $OutputPath = Join-Path $RootDir "THIRD-PARTY-NOTICES.md"
 }
 
-# Short label used in the "Required by" column: "Cafe.Launcher.UI" -> "Avalonia.UI".
+# Short label used in the "Required by" column: "Cafe.Launcher.UI" -> "UI" (the host stays "Cafe.Launcher").
 function Get-ProjectLabel([string]$path) {
     $name = [System.IO.Path]::GetFileNameWithoutExtension($path)
     if ($name.StartsWith("Cafe.Launcher.", [System.StringComparison]::Ordinal)) {

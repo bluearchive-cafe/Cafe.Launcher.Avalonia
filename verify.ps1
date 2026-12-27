@@ -10,20 +10,21 @@ if (-not $?) { exit ($LASTEXITCODE ? $LASTEXITCODE : 1) }
 dotnet restore "$repoRoot/Cafe.Launcher.slnx"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-& "$repoRoot/build.ps1" -NoRestore
+& "$repoRoot/build.ps1" -NoRestore -IncludeUpdater
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 & "$repoRoot/coverage.ps1" -NoRestore
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+$osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
 $releaseRid = if ($IsWindows) {
-    'win-x64'
+    if ($osArch -eq [System.Runtime.InteropServices.Architecture]::Arm64) { 'win-arm64' } else { 'win-x64' }
 }
 elseif ($IsMacOS) {
-    'osx-arm64'
+    if ($osArch -eq [System.Runtime.InteropServices.Architecture]::X64) { 'osx-x64' } else { 'osx-arm64' }
 }
 else {
-    'linux-x64'
+    if ($osArch -eq [System.Runtime.InteropServices.Architecture]::Arm64) { 'linux-arm64' } else { 'linux-x64' }
 }
 
 # RID restore rewrites packages.lock.json with runtime-specific sections, which breaks locked mode.
@@ -33,10 +34,12 @@ $lockSnapshot = Save-PackageLockSnapshot -RootDirectories @("$repoRoot/src", "$r
 try {
     dotnet restore "$repoRoot/src/Cafe.Launcher/Cafe.Launcher.csproj" -r $releaseRid
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    dotnet build "$repoRoot/src/Cafe.Launcher/Cafe.Launcher.csproj" -c Release --no-restore
+    dotnet restore "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj" -r $releaseRid
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    dotnet build "$repoRoot/src/Cafe.Launcher/Cafe.Launcher.csproj" -c Release -r $releaseRid --no-restore
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    dotnet test --project "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj" -c Release --no-restore --filter-class '*ResxResourceContractTests' --hangdump --hangdump-timeout 5m --hangdump-type None
+    dotnet test --project "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj" -c Release -r $releaseRid --no-restore --filter-class '*ResxResourceContractTests' --hangdump --hangdump-timeout 5m --hangdump-type None
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally {

@@ -315,17 +315,6 @@ public sealed class LauncherPresentationSessionTests
         return viewModel;
     }
 
-    private sealed class CountingCoreService : ILauncherStatusSnapshotService
-    {
-        private int loadCount;
-        public int LoadCount => Volatile.Read(ref loadCount);
-        public Task<LauncherStatusSnapshot> LoadAsync(CancellationToken cancellationToken = default)
-        {
-            Interlocked.Increment(ref loadCount);
-            return Task.FromResult(new LauncherStatusSnapshot());
-        }
-    }
-
     private sealed class BlockingStartupRead(bool honorCancel, CancellationToken shutdownToken) : ILauncherSettingsService
     {
         private readonly TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
