@@ -55,15 +55,28 @@ public sealed class RuntimeVersionProbeTests
     [Fact]
     public async Task ProbeAsync_WhenTimeoutElapses_ReturnsNullInsteadOfHanging()
     {
-        var dotnetPath = FindDotnet();
-        Assert.SkipUnless(dotnetPath is not null, "needs a dotnet executable on PATH");
+        using var tempDir = TestDirectory.Create();
+        string hangingExecutable;
+        if (OperatingSystem.IsWindows())
+        {
+            hangingExecutable = Path.Combine(tempDir, "hang.cmd");
+            await File.WriteAllTextAsync(hangingExecutable, "@echo off\r\nping -n 30 127.0.0.1 >nul\r\n");
+        }
+        else
+        {
+            hangingExecutable = Path.Combine(tempDir, "hang.sh");
+            await File.WriteAllTextAsync(hangingExecutable, "#!/bin/sh\nsleep 30\n");
+            File.SetUnixFileMode(
+                hangingExecutable,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
 
-        // A deliberately impossible budget: process spawn alone outlasts it, so the
-        // probe must give up and kill the child rather than wait forever.
+        // A child that never exits on its own exercises the timeout path without
+        // racing a fast probe (such as "dotnet --version") against a 1ms budget.
         var result = await RuntimeVersionProbe.ProbeAsync(
-            dotnetPath!,
+            hangingExecutable,
             "--version",
-            TimeSpan.FromMilliseconds(1));
+            TimeSpan.FromMilliseconds(200));
 
         Assert.Equal(RuntimeProbeFailureKind.TimedOut, result.FailureKind);
     }
