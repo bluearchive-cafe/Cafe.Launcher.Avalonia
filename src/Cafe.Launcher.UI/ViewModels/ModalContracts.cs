@@ -10,7 +10,6 @@ public enum ModalKind
     PlayTimeReport,
     Notice,
     Update,
-    Error,
     SetupWizard,
     SetupWizardExitConfirmation,
     UnsavedSettingsConfirmation,

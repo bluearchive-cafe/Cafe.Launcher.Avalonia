@@ -182,7 +182,6 @@ public sealed class ModalHostViewModelTests
     [
         ModalKind.Notice,
         ModalKind.Update,
-        ModalKind.Error,
         ModalKind.SetupWizardExitConfirmation,
         ModalKind.UnsavedSettingsConfirmation,
         ModalKind.SettingsResetConfirmation,

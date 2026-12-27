@@ -108,12 +108,6 @@ public partial class MainWindowViewModelTests
             case ModalKind.Update:
                 viewModel.Dialogs.LauncherUpdate.Show("1.0.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported);
                 break;
-            case ModalKind.Error:
-                // Set the flag directly: ShowCriticalError posts to the dispatcher when the
-                // calling thread is not the UI thread, which makes the modal registration
-                // order-dependent. The Escape routing under test is the same either way.
-                viewModel.Dialogs.IsErrorDialogVisible = true;
-                break;
             case ModalKind.SetupWizard:
                 viewModel.Dialogs.ShowSetupWizard();
                 break;

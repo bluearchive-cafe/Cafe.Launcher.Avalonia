@@ -74,7 +74,7 @@ internal sealed class ShellLifecycle : IDisposable
     /// <summary>Gets the active startup update check so tests can coordinate without timing delays.</summary>
     public Task PendingStartupUpdateCheck => refreshCoordinator.PendingAfterLoadWork;
 
-    /// <summary>Initializes shell lifecycle dependencies and subscribes error handling callbacks.</summary>
+    /// <summary>Initializes shell lifecycle dependencies and subscribes localization failure callbacks.</summary>
     public ShellLifecycle(
         ILauncherStatusSnapshotService launcherStatusSnapshotService,
         ILauncherSettingsService settingsService,
@@ -122,7 +122,6 @@ internal sealed class ShellLifecycle : IDisposable
         ];
         shell.LanguageAwarePresentations = languageAwarePresentations;
 
-        errorHandling.CriticalErrorRequested += OnCriticalError;
         localizer.LocalizationFailure += OnLocalizationFailure;
         refreshCoordinator = new ShellRefreshCoordinator(
             LoadHostStateAsync,
@@ -476,7 +475,6 @@ internal sealed class ShellLifecycle : IDisposable
         selfUpdateFlow.Dispose();
         Unwire();
         operations.StopOperation(GameOperationStopIntent.ProcessExit);
-        errorHandling.CriticalErrorRequested -= OnCriticalError;
         localizer.LocalizationFailure -= OnLocalizationFailure;
 
         Task pendingWork = refreshCoordinator.WaitForShutdownWorkAsync(pendingRefreshes);
@@ -665,11 +663,6 @@ internal sealed class ShellLifecycle : IDisposable
 
         field = value;
         PresentationChanged?.Invoke();
-    }
-
-    private void OnCriticalError(CriticalErrorInfo info)
-    {
-        dialogs.ShowCriticalError(info.Message, info.Details);
     }
 
 }

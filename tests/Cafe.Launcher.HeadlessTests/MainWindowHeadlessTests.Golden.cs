@@ -156,19 +156,6 @@ public sealed partial class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
-    public void Golden_ErrorDialog_MatchesBaseline()
-    {
-        using var context = CreateContext();
-        PrepareGoldenWindow(context);
-        context.Window.Show();
-        context.ViewModel.Dialogs.ShowCriticalError(
-            "The launcher could not start the game.",
-            "Exit code 1 while launching BlueArchive.exe.");
-        Dispatcher.UIThread.RunJobs();
-        GoldenScreenshot.Compare(context.Window, "error-dialog");
-    }
-
-    [AvaloniaFact]
     public void Golden_SetupWizard_MatchesBaseline()
     {
         using var context = CreateContext();

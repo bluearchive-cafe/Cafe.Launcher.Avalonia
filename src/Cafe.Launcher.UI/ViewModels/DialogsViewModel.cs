@@ -80,52 +80,6 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
         IsSetupWizardVisible = true;
     }
 
-    // ── Critical error ────────────────────────────────────────────────────
-
-    [ObservableProperty]
-    private bool isErrorDialogVisible;
-
-    [ObservableProperty]
-    private string errorDialogMessage = "";
-
-    [ObservableProperty]
-    private string errorDialogDetails = "";
-
-    public event Action? ErrorViewLogRequested;
-    public event Action<string>? ErrorCopyDetailsRequested;
-
-    public void ShowCriticalError(string message, string details)
-    {
-        if (Dispatcher.UIThread.CheckAccess())
-        {
-            ErrorDialogMessage = message;
-            ErrorDialogDetails = details;
-            IsErrorDialogVisible = true;
-            return;
-        }
-
-        Dispatcher.UIThread.Post(() => ShowCriticalError(message, details));
-    }
-
-    [RelayCommand]
-    private void ContinueAfterError()
-    {
-        IsErrorDialogVisible = false;
-    }
-
-    [RelayCommand]
-    private void ViewErrorLog()
-    {
-        IsErrorDialogVisible = false;
-        ErrorViewLogRequested?.Invoke();
-    }
-
-    [RelayCommand]
-    private void CopyErrorDetails()
-    {
-        ErrorCopyDetailsRequested?.Invoke(ErrorDialogDetails);
-    }
-
     // ── Update ────────────────────────────────────────────────────────
 
     /// <summary>更新横幅与形态判定；检查结果的转译留给 <see cref="LauncherUpdatePresenter"/>。</summary>

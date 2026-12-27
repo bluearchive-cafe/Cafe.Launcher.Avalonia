@@ -79,7 +79,7 @@ public sealed partial class UiStyleContractTests
             [
                 "Settings.CheckForUpdatesCommand", "WindowChrome.OpenAboutOfficialSiteCommand",
                 "WindowChrome.OpenHelpDocsCommand", "WindowChrome.OpenGitHubRepositoryCommand",
-                "WindowChrome.OpenGitHubReleaseRepositoryCommand", "WindowChrome.OpenIssueTrackerCommand",
+                "WindowChrome.OpenIssueTrackerCommand",
                 "WindowChrome.OpenPrivacyPolicyCommand", "WindowChrome.OpenDefaultBackgroundArtworkCommand",
                 "WindowChrome.OpenDecemberEighthBackgroundArtworkCommand"
             ]
@@ -621,7 +621,7 @@ public sealed partial class UiStyleContractTests
             aboutText,
             "Settings.CheckForUpdatesCommand", "WindowChrome.OpenAboutOfficialSiteCommand",
             "WindowChrome.OpenHelpDocsCommand", "WindowChrome.OpenGitHubRepositoryCommand",
-            "WindowChrome.OpenGitHubReleaseRepositoryCommand", "WindowChrome.OpenIssueTrackerCommand",
+            "WindowChrome.OpenIssueTrackerCommand",
             "Shell.I18n[aboutContributors]", "Shell.I18n[aboutSpecialThanks]",
             "Shell.I18n[aboutCommunityThanks]", "Shell.I18n[aboutBuildInformation]",
             "Shell.I18n[aboutCopyrightText]", "WindowChrome.OpenPrivacyPolicyCommand",
@@ -629,6 +629,11 @@ public sealed partial class UiStyleContractTests
             "Shell.I18n[decemberEighthBackgroundCopyrightText]", "WindowChrome.OpenDecemberEighthBackgroundArtworkCommand",
             "Shell.I18n[aboutDisclaimerText]");
         AssertOrdered(advancedText, "LogViewer.OpenCommand", "LogExport.OpenCommand", "WindowChrome.OpenDataDirectoryCommand");
+
+        var aboutDoc = LoadPresentationXaml("Views/SettingsAboutSection.axaml");
+        var githubButton = Assert.Single(aboutDoc.Descendants(), e =>
+            e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding WindowChrome.OpenGitHubRepositoryCommand}");
+        Assert.Equal("{Binding Shell.I18n[gitHubRepository]}", GetLocalAttribute(githubButton, "AutomationProperties.Name"));
 
         Assert.DoesNotContain("LogViewer.OpenCommand", aboutText, StringComparison.Ordinal);
         Assert.DoesNotContain("LogExport.OpenCommand", aboutText, StringComparison.Ordinal);

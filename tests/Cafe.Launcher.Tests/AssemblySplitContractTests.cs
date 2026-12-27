@@ -239,7 +239,7 @@ public sealed class AssemblySplitContractTests
             "LauncherPresentationServiceRegistrations", "LauncherPresentationSession",
             "BannerCarouselTransition", "LocalizationKeys", "LocalizationService", "LocalizedTextCatalog",
             "LocalizationFailureEventArgs", "LanguageFontFamilyService", "SystemCultureSnapshot",
-            "CriticalErrorInfo", "ErrorHandlingOptions",
+            "ErrorHandlingOptions",
             "LanguageOption", "ModalKind", "SelectableOption",
             "ToastDuration", "ToastSeverity"
         ];

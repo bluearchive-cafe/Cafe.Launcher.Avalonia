@@ -48,7 +48,7 @@
                     <controls:DialogSurface.Footer>
                         <StackPanel Classes="confirm-actions">
                             <Button Classes="primary-action dialog-action" Command="{Binding Dialogs.DismissNoticeCommand}"
-                                    AutomationProperties.Name="{Binding Shell.I18n[noticeConfirm]}">
+                                    AutomationProperties.Name="{Binding Dialogs.NoticeDialogConfirmText}">
                                 <StackPanel Classes="button-content" HorizontalAlignment="Center">
                                     <TextBlock Text="{Binding Dialogs.NoticeDialogConfirmText}"/>
                                 </StackPanel>
@@ -263,62 +263,6 @@
                                 ConfirmText="{Binding Shell.I18n[discardChanges]}"
                                 ConfirmCommand="{Binding ResourcePanel.DiscardChangesConfirm.ConfirmCommand}"
                                 IsDangerConfirm="True"/>
-
-        <!-- Critical error dialog -->
-        <Grid x:Name="ErrorDialogLayer"
-              Classes="dialog-overlay motion-overlay"
-              ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
-              Classes.motion-enabled="{Binding IsMotionEnabled}"
-              controls:MotionVisibility.IsOpen="{Binding Dialogs.IsErrorDialogVisible}"
-              controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
-            <!-- Panel 形态：警示显示在正文，诊断动作放在左侧。 -->
-            <controls:DialogSurface
-                Form="Panel"
-                Classes="motion-surface"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
-                MaxWidth="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
-                Title="{Binding Shell.I18n[errorDialogTitle]}"
-                CloseCommand="{Binding Dialogs.ContinueAfterErrorCommand}"
-                CloseAutomationName="{Binding Shell.I18n[close]}"
-                CloseToolTip="{Binding Shell.I18n[close]}">
-                <controls:DialogSurface.Content>
-                        <Border Classes="dialog-alert danger">
-                            <TextBlock Text="{Binding Dialogs.ErrorDialogMessage}" Classes="dialog-alert-content"/>
-                        </Border>
-                </controls:DialogSurface.Content>
-                <controls:DialogSurface.FooterLeading>
-                    <StackPanel Classes="confirm-actions">
-                        <Button Classes="flat-action dialog-action" Command="{Binding Dialogs.ViewErrorLogCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[errorDialogViewLog]}">
-                            <StackPanel Classes="button-content">
-                                <materialIcons:MaterialIcon Kind="TextBoxOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                <TextBlock Text="{Binding Shell.I18n[errorDialogViewLog]}"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Classes="flat-action dialog-action" Command="{Binding Dialogs.CopyErrorDetailsCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[errorDialogCopyDetails]}">
-                            <StackPanel Classes="button-content">
-                                <materialIcons:MaterialIcon Kind="ContentCopy" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                <TextBlock Text="{Binding Shell.I18n[errorDialogCopyDetails]}"/>
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </controls:DialogSurface.FooterLeading>
-                <controls:DialogSurface.Footer>
-                    <StackPanel Classes="confirm-actions">
-                        <Button Classes="primary-action dialog-action" Command="{Binding Dialogs.ContinueAfterErrorCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[errorDialogContinue]}">
-                            <StackPanel Classes="button-content">
-                                <materialIcons:MaterialIcon Kind="Check" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                <TextBlock Text="{Binding Shell.I18n[errorDialogContinue]}"/>
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </controls:DialogSurface.Footer>
-            </controls:DialogSurface>
-        </Grid>
 
         <views:SetupWizardOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexSetupWizard}"/>
         <controls:ConfirmDialog x:Name="SetupWizardExitConfirmLayer"

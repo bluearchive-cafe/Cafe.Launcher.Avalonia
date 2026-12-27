@@ -95,7 +95,8 @@ public sealed class DialogActionButtonContractTests
         // ADR-037：更新对话框在“就绪待重启”时把主按钮换成重启按钮，两个按钮都在本计数内。
         // 更新说明失败时新增独立的「前往发布页」恢复动作。
         // 头带「跳过」降为安静文本钮（wizard-skip），离开本计数（28 → 27）。
-        Assert.Equal(27, actionButtons.Length);
+        // 窗口内严重错误弹窗遮罩废弃移除，减少 3 个动作钮（27 → 24）。
+        Assert.Equal(24, actionButtons.Length);
         Assert.All(
             actionButtons,
             button =>

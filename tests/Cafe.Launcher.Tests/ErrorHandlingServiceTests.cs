@@ -223,26 +223,6 @@ public sealed class ErrorHandlingServiceTests
     }
 
     [Fact]
-    public async Task HandleCriticalErrorAsync_RaisesRequestedEventWithDetailsAndNoToast()
-    {
-        var (service, toastService) = CreateService();
-        var exception = new InvalidOperationException("critical failure");
-        CriticalErrorInfo? info = null;
-        service.CriticalErrorRequested += i => info = i;
-        ToastNotification? toast = null;
-        toastService.ToastRaised += t => toast = t;
-
-        await service.HandleCriticalErrorAsync("CriticalContext", exception);
-
-        Assert.Null(toast);
-        Assert.NotNull(info);
-        Assert.Equal("CriticalContext", info!.Context);
-        Assert.Equal("critical failure", info.Message);
-        Assert.Contains("CriticalContext", info.Details, StringComparison.Ordinal);
-        Assert.Contains("InvalidOperationException", info.Details, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task HandleErrorAsync_WhenDiagnosticsFails_DoesNotThrow()
     {
         var localizer = new LocalizationService();

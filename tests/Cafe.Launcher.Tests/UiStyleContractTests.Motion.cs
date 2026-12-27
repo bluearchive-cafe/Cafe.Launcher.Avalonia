@@ -115,7 +115,7 @@ public sealed partial class UiStyleContractTests
                 "Views/SetupWizardOverlay.axaml", "Views/UninstallDialog.axaml"
             },
             overlays.Select(o => o.File).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
-        Assert.Equal(11, overlays.Count);
+        Assert.Equal(10, overlays.Count);
 
         Assert.All(overlays, overlay =>
         {

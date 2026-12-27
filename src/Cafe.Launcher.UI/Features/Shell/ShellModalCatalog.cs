@@ -78,13 +78,6 @@ internal static class ShellModalCatalog
                 dialogs.LauncherUpdate,
                 dialogs.LauncherUpdate.CancelCommand),
             new ModalRegistration(
-                ModalKind.Error,
-                dialogs,
-                nameof(DialogsViewModel.IsErrorDialogVisible),
-                () => dialogs.IsErrorDialogVisible,
-                dialogs,
-                dialogs.ContinueAfterErrorCommand),
-            new ModalRegistration(
                 ModalKind.SetupWizard,
                 dialogs,
                 nameof(DialogsViewModel.IsSetupWizardVisible),

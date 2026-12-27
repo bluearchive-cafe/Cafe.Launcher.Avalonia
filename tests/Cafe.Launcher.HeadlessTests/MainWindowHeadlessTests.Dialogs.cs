@@ -1,5 +1,6 @@
 using Avalonia.Controls.Presenters;
 using Cafe.Launcher.Core.Constants;
+using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.Update;
 using Cafe.Launcher.Core.Models;
@@ -372,7 +373,6 @@ public sealed partial class MainWindowHeadlessTests
         context.Window.Show();
         context.ViewModel.Dialogs.ShowSetupWizard();
         context.ViewModel.Dialogs.SetupWizardExitConfirm.Show();
-        context.ViewModel.Dialogs.ShowCriticalError("boom", "details");
         context.Flush();
 
         var settings = context.Single<MainWindowSettingsOverlay>();
@@ -387,17 +387,34 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Equal(LauncherConstants.ZIndexToast, toast.ZIndex);
 
         var wizard = context.Single<SetupWizardOverlay>();
-        var errorLayer = context.ByName<Grid>("ErrorDialogLayer");
         var exitConfirm = context.ByName<Control>("SetupWizardExitConfirmLayer");
         var dialogsRoot = wizard.GetVisualParent();
         Assert.NotNull(dialogsRoot);
-        Assert.Same(dialogsRoot, errorLayer.GetVisualParent());
         Assert.Same(dialogsRoot, exitConfirm.GetVisualParent());
         Assert.True(wizard.IsEffectivelyVisible);
-        Assert.True(errorLayer.IsEffectivelyVisible);
-        Assert.Equal(LauncherConstants.ZIndexDialog, errorLayer.ZIndex);
         Assert.Equal(LauncherConstants.ZIndexSetupWizard, wizard.ZIndex);
         Assert.Equal(LauncherConstants.ZIndexSetupWizardConfirmation, exitConfirm.ZIndex);
+    }
+
+    [AvaloniaFact]
+    public async Task NoticeDialog_ExitConfirmation_UsesDisplayedLocalizedConfirmTextForAutomationName()
+    {
+        using var context = CreateContext();
+        context.Window.Show();
+        await context.ViewModel.Dialogs.ShowNoticeDialogIfNeededAsync(
+            new BaseConfigResponse
+            {
+                NoticePopOpen = true,
+                NoticeContent = "Exit notice " + Guid.NewGuid().ToString("N"),
+                ExitLauncherOpen = true
+            },
+            CancellationToken.None);
+        context.Flush();
+
+        var button = context.ByCommand(context.ViewModel.Dialogs.DismissNoticeCommand);
+        var expected = context.ViewModel.Shell.I18n[LocalizationKeys.NoticeExit];
+        Assert.Equal(expected, context.ViewModel.Dialogs.NoticeDialogConfirmText);
+        Assert.Equal(expected, AutomationProperties.GetName(button));
     }
 
     [AvaloniaTheory]

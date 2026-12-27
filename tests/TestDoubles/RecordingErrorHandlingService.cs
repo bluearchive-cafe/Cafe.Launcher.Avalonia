@@ -37,8 +37,4 @@ public sealed class RecordingErrorHandlingService : IErrorHandlingService
         Handled.Add(new HandledError(context, exception, options));
         return Task.CompletedTask;
     }
-
-    public Task HandleCriticalErrorAsync(string context, Exception exception) => Task.CompletedTask;
-
-    public event Action<CriticalErrorInfo>? CriticalErrorRequested { add { } remove { } }
 }

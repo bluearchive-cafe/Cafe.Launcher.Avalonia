@@ -160,19 +160,6 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void ErrorDialog_HeaderProvidesLocalizedCloseAction() // ADR-015 dialog surface anatomy
-    {
-        var doc = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml");
-        var errorSurface = doc.Descendants().Single(e =>
-            e.Name.LocalName == "DialogSurface" && e.Attribute("Title")?.Value == "{Binding Shell.I18n[errorDialogTitle]}");
-
-        AssertAttributes(errorSurface,
-            ("CloseCommand", "{Binding Dialogs.ContinueAfterErrorCommand}"),
-            ("CloseAutomationName", "{Binding Shell.I18n[close]}"),
-            ("CloseToolTip", "{Binding Shell.I18n[close]}"));
-    }
-
-    [Fact]
     public void AppDialogSurfaceTokens_MatchGeneratorDeclaredDefaults() // ADR-010
     {
         var doc = LoadHostXaml("App.axaml");
@@ -215,17 +202,21 @@ public sealed partial class UiStyleContractTests
     public void DialogsOverlay_DialogsUseHairlineFooterForActions()
     {
         var text = File.ReadAllText(TestRepository.FromPresentationRoot("Views/MainWindowDialogsOverlay.axaml"));
-        Assert.Equal(2, Regex.Count(text, @"Form=""Panel""", RegexOptions.CultureInvariant));
+        Assert.Equal(1, Regex.Count(text, @"Form=""Panel""", RegexOptions.CultureInvariant));
         Assert.Equal(1, Regex.Count(text, @"Form=""Basic""", RegexOptions.CultureInvariant));
-        Assert.Equal(3, Regex.Count(text, @"Classes=""motion-surface""", RegexOptions.CultureInvariant));
+        Assert.Equal(2, Regex.Count(text, @"Classes=""motion-surface""", RegexOptions.CultureInvariant));
         Assert.DoesNotContain("dialog-footer", text, StringComparison.Ordinal);
 
         var panels = Regex.Matches(text, @"<controls:DialogSurface\b[^>]*>", RegexOptions.CultureInvariant)
             .Count(m => m.Value.Contains(@"Form=""Panel""", StringComparison.Ordinal));
-        Assert.Equal(2, panels);
-        Assert.Matches(
-            """(?s)<controls:DialogSurface\b[^>]*Form="Panel"[^>]*>.*?<controls:DialogSurface\.FooterLeading>.*?</controls:DialogSurface\.FooterLeading>.*?</controls:DialogSurface>""",
-            text);
+        Assert.Equal(1, panels);
+
+        var overlayDoc = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml");
+        var noticeSurface = Assert.Single(overlayDoc.Descendants(), e =>
+            e.Name.LocalName == "DialogSurface" && e.Attribute("Form")?.Value == "Basic");
+        var noticeConfirm = Assert.Single(noticeSurface.Descendants(), e =>
+            e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding Dialogs.DismissNoticeCommand}");
+        Assert.Equal("{Binding Dialogs.NoticeDialogConfirmText}", GetLocalAttribute(noticeConfirm, "AutomationProperties.Name"));
 
         var resourcePanelText = File.ReadAllText(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml"));
         Assert.Equal(1, Regex.Count(resourcePanelText, @"Form=""Panel""", RegexOptions.CultureInvariant));

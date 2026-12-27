@@ -150,12 +150,6 @@ internal partial class WindowChromeViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenGitHubReleaseRepository()
-    {
-        openExternalUrl(productProfile.GitHubReleaseRepositoryUrl);
-    }
-
-    [RelayCommand]
     private void OpenIssueTracker()
     {
         openExternalUrl(productProfile.IssueTrackerUrl);

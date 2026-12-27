@@ -119,10 +119,6 @@ internal sealed class ShellPresentationWiring : IDisposable
             () => dialogs.LauncherUpdate.CancelRequested += actions.CancelUpdatePreparation,
             () => dialogs.LauncherUpdate.CancelRequested -= actions.CancelUpdatePreparation);
         Attach(
-            () => dialogs.ErrorViewLogRequested += OpenLogViewer,
-            () => dialogs.ErrorViewLogRequested -= OpenLogViewer);
-
-        Attach(
             () => dialogs.SettingsResetConfirm.Confirmed += actions.ResetSettingsFromSettingsPageAsync,
             () => dialogs.SettingsResetConfirm.Confirmed -= actions.ResetSettingsFromSettingsPageAsync);
 
@@ -201,8 +197,6 @@ internal sealed class ShellPresentationWiring : IDisposable
     }
 
     private Task OpenLogViewerAsync() => family.LogViewer.OpenCommand.ExecuteAsync(null);
-
-    private void OpenLogViewer() => family.LogViewer.OpenCommand.Execute(null);
 
     private void OnUpdateAvailableConfirmed(string url) => family.WindowChrome.OpenExternalUrl(url);
 

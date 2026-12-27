@@ -27,14 +27,6 @@ public sealed class ErrorHandlingOptions
     public bool IncludeExceptionDetails { get; init; } = true;
 }
 
-/// <summary>Payload for the critical-error dialog requested event.</summary>
-public sealed class CriticalErrorInfo
-{
-    public string Context { get; init; } = "";
-    public string Message { get; init; } = "";
-    public string Details { get; init; } = "";
-}
-
 /// <summary>
 /// Centralized error handling for ViewModel-layer exceptions.
 /// Combines diagnostic logging, toast notification, and inline status update
@@ -47,19 +39,10 @@ internal interface IErrorHandlingService
     /// Use for recoverable failures where the user can continue.
     /// </summary>
     Task HandleErrorAsync(string context, Exception exception, ErrorHandlingOptions? options = null);
-
-    /// <summary>
-    /// Logs the error and raises <see cref="CriticalErrorRequested"/> so the shell
-    /// can present a modal error dialog. Does NOT show a toast.
-    /// </summary>
-    Task HandleCriticalErrorAsync(string context, Exception exception);
-
-    /// <summary>Raised when a critical error requires a modal dialog.</summary>
-    event Action<CriticalErrorInfo>? CriticalErrorRequested;
 }
 
 /// <summary>
-/// Implements recoverable and critical error handling with local diagnostics and shell notifications.
+/// Implements recoverable error handling with local diagnostics and shell notifications.
 /// </summary>
 internal sealed class ErrorHandlingService : IErrorHandlingService
 {
@@ -77,9 +60,6 @@ internal sealed class ErrorHandlingService : IErrorHandlingService
         this.diagnostics = diagnostics;
         this.toastService = toastService;
     }
-
-    /// <summary>Raised when a critical failure must be presented in a modal dialog.</summary>
-    public event Action<CriticalErrorInfo>? CriticalErrorRequested;
 
     /// <summary>Logs a recoverable failure and applies its requested shell notification behavior.</summary>
     public async Task HandleErrorAsync(string context, Exception exception, ErrorHandlingOptions? options = null)
@@ -180,17 +160,4 @@ internal sealed class ErrorHandlingService : IErrorHandlingService
             or WebException
             or TimeoutException
             or TaskCanceledException;
-
-    /// <summary>Logs a critical failure and requests that the shell show its modal error dialog.</summary>
-    public async Task HandleCriticalErrorAsync(string context, Exception exception)
-    {
-        await diagnostics.ErrorAsync("ErrorHandling", exception, CancellationToken.None);
-
-        CriticalErrorRequested?.Invoke(new CriticalErrorInfo
-        {
-            Context = context,
-            Message = exception.Message,
-            Details = $"{context}{Environment.NewLine}{exception}"
-        });
-    }
 }
