@@ -226,7 +226,7 @@
 | .NET SDK | 10.0.404 | Runtime / SDK（`global.json` 钉住，`latestFeature` 滚动） |
 | Avalonia / Avalonia.Desktop | 12.2.2 | UI Framework |
 | Avalonia.Controls.ColorPicker | 12.2.2 | 自定义主题色取色器 |
-| MarkView.Avalonia | 12.5.0 | 基于 Markdig 的更新说明 Markdown 预览 |
+| MarkView.Avalonia | 12.5.1 | 基于 Markdig 的更新说明 Markdown 预览 |
 | Avalonia.Themes.Fluent | 12.2.2 | Fluent 主题 |
 | Avalonia.Headless.XUnit | 12.2.2 | Headless UI testing |
 | AvaloniaUI.DiagnosticsSupport | 2.2.3 | 调试期 UI 诊断（Debug 专用，Release 不分发） |

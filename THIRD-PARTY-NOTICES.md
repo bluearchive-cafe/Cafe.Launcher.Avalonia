@@ -37,7 +37,7 @@ The archives carry this file and `LICENSE` next to the binaries.
 | Avalonia.HarfBuzz | 12.2.2 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
 | Avalonia.Native | 12.2.2 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
 | Avalonia.Remote.Protocol | 12.2.2 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.Skia | 12.2.2 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.Skia | 12.2.2 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
 | Avalonia.Themes.Fluent | 12.2.2 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
 | Avalonia.Win32 | 12.2.2 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
 | Avalonia.X11 | 12.2.2 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
@@ -48,8 +48,8 @@ The archives carry this file and `LICENSE` next to the binaries.
 | HarfBuzzSharp.NativeAssets.macOS | 8.3.1.3 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
 | HarfBuzzSharp.NativeAssets.WebAssembly | 8.3.1.3 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
 | HarfBuzzSharp.NativeAssets.Win32 | 8.3.1.3 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
-| Markdig | 1.6.0 | BSD-2-Clause ([text](https://licenses.nuget.org/BSD-2-Clause)) | UI, Cafe.Launcher | https://xoofx.github.io/markdig |
-| MarkView.Avalonia | 12.5.0 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://kryptos-fr.github.io/MarkView.Avalonia/ |
+| Markdig | 1.8.0 | BSD-2-Clause ([text](https://licenses.nuget.org/BSD-2-Clause)) | UI, Cafe.Launcher | https://xoofx.github.io/markdig |
+| MarkView.Avalonia | 12.5.1 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://kryptos-fr.github.io/MarkView.Avalonia/ |
 | Material.Icons | 3.0.2 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://github.com/SKProCH/Material.Icons/ |
 | Material.Icons.Avalonia | 3.0.2 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://github.com/AvaloniaUtils/Material.Icons.Avalonia/ |
 | MicroCom.Runtime | 0.11.7 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | - |
@@ -61,11 +61,11 @@ The archives carry this file and `LICENSE` next to the binaries.
 | Serilog.Sinks.Async | 2.2.0 | Apache-2.0 ([text](https://licenses.nuget.org/Apache-2.0)) | Core, UI, Cafe.Launcher | https://github.com/serilog/serilog/tree/main/src/Serilog.Sinks.Async |
 | Serilog.Sinks.File | 8.0.0 | Apache-2.0 ([text](https://licenses.nuget.org/Apache-2.0)) | Core, UI, Cafe.Launcher | https://github.com/serilog/serilog/tree/main/src/Serilog.Sinks.File |
 | Shirasagi0012.MaterialColorUtilities | 0.2.0 | Apache-2.0 ([text](https://licenses.nuget.org/Apache-2.0)) | UI, Cafe.Launcher | https://github.com/Shirasagi0012/MaterialColorUtilities |
-| SkiaSharp | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
-| SkiaSharp.NativeAssets.Linux | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
-| SkiaSharp.NativeAssets.macOS | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
-| SkiaSharp.NativeAssets.WebAssembly | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
-| SkiaSharp.NativeAssets.Win32 | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
+| SkiaSharp | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
+| SkiaSharp.NativeAssets.Linux | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
+| SkiaSharp.NativeAssets.macOS | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
+| SkiaSharp.NativeAssets.WebAssembly | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
+| SkiaSharp.NativeAssets.Win32 | 3.119.4 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://go.microsoft.com/fwlink/?linkid=868515 |
 | Tmds.DBus.Protocol | 0.94.1 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | - |
 
 ## Windows video background runtime
