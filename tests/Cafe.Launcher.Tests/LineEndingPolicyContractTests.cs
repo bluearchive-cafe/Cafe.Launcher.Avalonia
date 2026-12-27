@@ -166,13 +166,13 @@ public sealed class LineEndingPolicyContractTests
     }
 
     private static string ReadRepoFile(string relativePath) =>
-        File.ReadAllText(Path.Combine(TestLocalizationHelper.FindRepositoryRoot(), relativePath));
+        File.ReadAllText(Path.Combine(TestRepository.Root, relativePath));
 
     private static async Task<string> ReadGitOutputAsync(params string[] arguments)
     {
         var startInfo = new ProcessStartInfo("git")
         {
-            WorkingDirectory = TestLocalizationHelper.FindRepositoryRoot(),
+            WorkingDirectory = TestRepository.Root,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

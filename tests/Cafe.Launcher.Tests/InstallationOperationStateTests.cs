@@ -34,7 +34,7 @@ public sealed class InstallationOperationStateTests : IDisposable
     private static async Task<(GameLaunchResult Result, GameLaunchRequest? Request)> LaunchWithCaptureAsync(LauncherStatusSnapshot snapshot)
     {
         GameLaunchRequest? launchedRequest = null;
-        var runtime = new StubLaunchRuntime(request =>
+        var runtime = new StubGameRuntime(request =>
         {
             launchedRequest = request;
             return new GameRuntimeLaunchResult(true, "native", null,
@@ -121,7 +121,7 @@ public sealed class InstallationOperationStateTests : IDisposable
 
         GameLaunchRequest? launchedRequest = null;
         var services = new ServiceCollection();
-        services.AddSingleton<IGameRuntime>(new StubLaunchRuntime(request =>
+        services.AddSingleton<IGameRuntime>(new StubGameRuntime(request =>
         {
             launchedRequest = request;
             return new GameRuntimeLaunchResult(true, "native", null,
@@ -360,7 +360,7 @@ public sealed class InstallationOperationStateTests : IDisposable
     {
         var gamePath = CreateGameDir(createExe: true);
         var exception = new InvalidOperationException("runtime unavailable");
-        var service = CreateLaunchService(new StubLaunchRuntime(_ => throw exception));
+        var service = CreateLaunchService(new StubGameRuntime(_ => throw exception));
 
         var result = await service.StartAsync(ReadySnapshot(gamePath,
             runtimeSettings: new GameRuntimeSettings { Runner = "umu" }));
@@ -379,7 +379,7 @@ public sealed class InstallationOperationStateTests : IDisposable
         var localizer = new LocalizationService();
         const string prefix = "/home/user/pfx";
         var failure = new GameEnvironmentFailure(CompatibilityFindingCode.PrefixNotWritable, prefix);
-        var service = CreateLaunchService(new StubLaunchRuntime(request => new GameRuntimeLaunchResult(
+        var service = CreateLaunchService(new StubGameRuntime(request => new GameRuntimeLaunchResult(
             false, "umu", null,
             new GameRuntimeDiagnosticSnapshot("umu", "1.0.0", "/usr/bin/umu-run", prefix, "auto", request.GameId, request.ExecutablePath, request.WorkingDirectory),
             [], Failure: GameRuntimeLaunchFailure.EnvironmentPrecheckFailed, EnvironmentFailures: [failure])));
@@ -591,15 +591,6 @@ public sealed class InstallationOperationStateTests : IDisposable
     }
 
     public void Dispose() => tempDir.Dispose();
-
-    private sealed class StubLaunchRuntime(Func<GameLaunchRequest, GameRuntimeLaunchResult> launch) : IGameRuntime
-    {
-        public Task<GameRuntimeLaunchResult> LaunchAsync(GameLaunchRequest request, GameRuntimeConfiguration configuration, CancellationToken cancellationToken = default) =>
-            Task.FromResult(launch(request));
-
-        public Task<IReadOnlyList<GameRuntimeStatusEntry>> GetStatusesAsync(GameRuntimeConfiguration configuration, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<GameRuntimeStatusEntry>>([]);
-    }
 
     private sealed class FailingProcessLauncher : IProcessLauncher
     {

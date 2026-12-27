@@ -272,20 +272,4 @@ public sealed class GameRuntimeSettingsUiTests
         public Queue<Func<IReadOnlyList<ProtonBuild>>> Responses { get; } = new();
         public IReadOnlyList<ProtonBuild> Discover() => Responses.Count > 0 ? Responses.Dequeue()() : [];
     }
-
-    private sealed class StubGameRuntime(IReadOnlyList<GameRuntimeStatusEntry> entries) : IGameRuntime
-    {
-        public IReadOnlyList<GameRuntimeStatusEntry> Entries { get; set; } = entries;
-        public GameRuntimeConfiguration? LastConfiguration { get; private set; }
-        public Func<GameRuntimeConfiguration, CancellationToken, Task<IReadOnlyList<GameRuntimeStatusEntry>>>? Respond { get; set; }
-
-        public Task<GameRuntimeLaunchResult> LaunchAsync(GameLaunchRequest request, GameRuntimeConfiguration configuration, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException("StubGameRuntime never launches games.");
-
-        public Task<IReadOnlyList<GameRuntimeStatusEntry>> GetStatusesAsync(GameRuntimeConfiguration configuration, CancellationToken cancellationToken = default)
-        {
-            LastConfiguration = configuration;
-            return Respond?.Invoke(configuration, cancellationToken) ?? Task.FromResult(Entries);
-        }
-    }
 }

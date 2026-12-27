@@ -80,7 +80,7 @@ public sealed class ShellStartupTests : IDisposable
                 sequence.Add("save");
                 return Task.FromResult(settings);
             },
-            followThrough: new RecordingFollowThrough(sequence),
+            followThrough: new RecordingSavedSettingsFollowThrough(sequence),
             hide: () => sequence.Add("hide"));
 
         await startup.HandleSetupWizardCompletedAsync(LauncherSettings.CreateDefaults());
@@ -91,7 +91,7 @@ public sealed class ShellStartupTests : IDisposable
     [Fact]
     public async Task Wire_WhenWizardCompletes_RunsCompletionFlow()
     {
-        var followThrough = new RecordingFollowThrough();
+        var followThrough = new RecordingSavedSettingsFollowThrough();
         var startup = CreateStartup(followThrough: followThrough);
 
         startup.Wire();
@@ -107,7 +107,7 @@ public sealed class ShellStartupTests : IDisposable
     [Fact]
     public async Task Unwire_WhenWizardCompletes_DoesNotRunCompletionFlow()
     {
-        var followThrough = new RecordingFollowThrough();
+        var followThrough = new RecordingSavedSettingsFollowThrough();
         var startup = CreateStartup(followThrough: followThrough);
 
         startup.Wire();
@@ -134,28 +134,8 @@ public sealed class ShellStartupTests : IDisposable
             applyMotion ?? (_ => { }),
             applyLanguage ?? (_ => { }),
             save ?? (settings => Task.FromResult(settings)),
-            followThrough ?? new RecordingFollowThrough(),
+            followThrough ?? new RecordingSavedSettingsFollowThrough(),
             hide ?? (() => { }),
             isWizardVisible ?? (() => true),
             wizard);
-
-    private sealed class RecordingFollowThrough(List<string>? sequence = null) : ISavedSettingsFollowThrough
-    {
-        public int ApplyCount { get; private set; }
-        public int CompleteCount { get; private set; }
-
-        public SavedSettingsHandoff Apply(LauncherSettings savedSettings)
-        {
-            ApplyCount++;
-            sequence?.Add("effects");
-            return new SavedSettingsHandoff(savedSettings, null);
-        }
-
-        public Task CompleteAsync(SavedSettingsHandoff handoff)
-        {
-            CompleteCount++;
-            sequence?.Add("complete");
-            return Task.CompletedTask;
-        }
-    }
 }

@@ -140,14 +140,14 @@ public sealed class DiagnosticsLogTitleContractTests
     private static IEnumerable<string> EnumerateSourceFiles() =>
         Directory
             .EnumerateFiles(
-                Path.Combine(TestLocalizationHelper.FindRepositoryRoot(), "src"),
+                Path.Combine(TestRepository.Root, "src"),
                 "*.cs",
                 SearchOption.AllDirectories)
             // Generated sources (source generators, assembly attributes) are not the contract's subject.
             .Where(file => !HasIntermediateSegment(file));
 
     private static string Relative(string file) =>
-        Path.GetRelativePath(TestLocalizationHelper.FindRepositoryRoot(), file);
+        Path.GetRelativePath(TestRepository.Root, file);
 
     private static bool HasIntermediateSegment(string file) =>
         file.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)

@@ -309,7 +309,7 @@ public sealed class LocalizationServiceTests
     }
 
     private static Dictionary<string, string> ReadResx(string fileName) =>
-        TestLocalizationHelper.ReadResx(Path.Combine(TestLocalizationHelper.FindProjectRoot(), "Resources", fileName));
+        TestRepository.ReadResx(Path.Combine(TestRepository.PresentationPath, "Resources", fileName));
 
     private static void AssertGamePathStatusKeys(LocalizationService service, LocalizedTextCatalog strings)
     {

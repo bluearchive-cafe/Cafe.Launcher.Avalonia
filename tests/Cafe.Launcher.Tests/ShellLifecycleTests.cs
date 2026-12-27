@@ -199,10 +199,10 @@ public sealed class ShellLifecycleTests : IDisposable
         Assert.Single(openedUrls);
     }
 
-    private (ShellFixture Fixture, ReleaseFile[] Files, RecordingUpdateApplier Applier) CreateSelfUpdateFixture(
+    private (ShellFixture Fixture, ReleaseFile[] Files, StubLauncherUpdateApplier Applier) CreateSelfUpdateFixture(
         Func<Uri, object> responder, byte[] payload)
     {
-        var applier = new RecordingUpdateApplier();
+        var applier = new StubLauncherUpdateApplier();
         var selfUpdate = new LauncherSelfUpdateService(
             new LauncherUpdateDownloader(new StubRemoteHttpTransport(responder)),
             new FixedHostInfoProvider(new LauncherUpdateHostInfo(IsWindows: true, IsX64: true, IsInstallerInstall: false)),
@@ -236,7 +236,7 @@ public sealed class ShellLifecycleTests : IDisposable
         fixture.WindowChrome.CloseRequested += () => closeCount++;
         fixture.WindowChrome.ShutdownRequested += () => shutdownCount++;
         fixture.Dialogs.LauncherUpdate.ConfirmCommand.Execute(null);
-        Assert.Equal((1, 0, 1, LauncherUpdateTarget.WindowsPortable), (applier.StartCount, closeCount, shutdownCount, applier.LastTarget));
+        Assert.Equal((1, 0, 1, LauncherUpdateTarget.WindowsPortable), (applier.StartCount, closeCount, shutdownCount, applier.LastPreparation?.Target));
     }
 
     [Fact]
@@ -445,7 +445,6 @@ public sealed class ShellLifecycleTests : IDisposable
 
         core.ReleaseFirst.TrySetResult();
         await core.FirstFinished.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        await Task.Delay(100);
         await fixture.Lifecycle.PrepareForShutdownAsync().WaitAsync(TimeSpan.FromSeconds(2));
 
         Assert.Equal("fresh second notice", fixture.Dialogs.NoticeDialogContent);
@@ -545,15 +544,6 @@ public sealed class ShellLifecycleTests : IDisposable
                 _ => throw new InvalidOperationException("Unexpected script step.")
             });
         }
-    }
-
-    private sealed class RecordingUpdateApplier : ILauncherUpdateApplier
-    {
-        public bool IsAvailable => true;
-        public int StartCount { get; private set; }
-        public LauncherUpdateTarget LastTarget { get; private set; }
-        public bool TryStartApply(LauncherSelfUpdatePreparation preparation) { StartCount++; LastTarget = preparation.Target; return true; }
-        public void CleanupAbandonedHelperDirectories() { }
     }
 
     private sealed class FixedHostInfoProvider(LauncherUpdateHostInfo info) : ILauncherUpdateHostInfoProvider

@@ -265,8 +265,8 @@ public sealed class LocalizationTerminologyTests
         var resxFile = locale == "en"
             ? "LauncherStrings.resx"
             : $"LauncherStrings.{locale}.resx";
-        var path = Path.Combine(TestLocalizationHelper.FindProjectRoot(), "Resources", resxFile);
-        return TestLocalizationHelper.ReadResx(path);
+        var path = Path.Combine(TestRepository.PresentationPath, "Resources", resxFile);
+        return TestRepository.ReadResx(path);
     }
 
     private static string GetRequiredValue(Dictionary<string, string> locale, string key)

@@ -11,7 +11,7 @@ namespace Cafe.Launcher.Tests;
 [Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed class SettingsCategoryTests
 {
-    private static readonly string ResourceDirectory = Path.Combine(TestLocalizationHelper.FindProjectRoot(), "Resources");
+    private static readonly string ResourceDirectory = Path.Combine(TestRepository.PresentationPath, "Resources");
 
     private static readonly string[] CategoryCodes =
     [
@@ -142,7 +142,7 @@ public sealed class SettingsCategoryTests
     [InlineData("LauncherStrings.ja.resx")]
     public void CategoryLocaleFile_DefinesAllCategoryKeysDirectly(string fileName)
     {
-        var resources = TestLocalizationHelper.ReadResx(Path.Combine(ResourceDirectory, fileName));
+        var resources = TestRepository.ReadResx(Path.Combine(ResourceDirectory, fileName));
         Assert.NotNull(resources);
 
         foreach (var key in CategoryNameKeys.Concat(CategoryDescriptionKeys))
@@ -251,7 +251,7 @@ public sealed class SettingsCategoryTests
         const string original = "{\"language\":\"en\"}";
         Directory.CreateDirectory(Path.GetDirectoryName(scope.SettingsPath)!);
         await File.WriteAllTextAsync(scope.SettingsPath, original);
-        var followThrough = new RecordingFollowThrough();
+        var followThrough = new RecordingSavedSettingsFollowThrough();
         scope.ViewModel.SavedSettingsFollowThrough = followThrough;
 
         scope.ViewModel.SelectedCategory = SettingsCategoryCodes.About;
@@ -304,7 +304,7 @@ public sealed class SettingsCategoryTests
         scope.ViewModel.LoadFromSnapshot(new LauncherSettings { Language = LauncherLanguages.English });
         var toasts = new List<ToastNotification>();
         scope.Provider.GetRequiredService<ToastService>().ToastRaised += toasts.Add;
-        scope.ViewModel.SavedSettingsFollowThrough = new RecordingFollowThrough
+        scope.ViewModel.SavedSettingsFollowThrough = new RecordingSavedSettingsFollowThrough
         {
             OnComplete = () => Task.FromException(new InvalidOperationException("follow-through failed"))
         };
@@ -338,7 +338,7 @@ public sealed class SettingsCategoryTests
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        vm.SavedSettingsFollowThrough = new RecordingFollowThrough
+        vm.SavedSettingsFollowThrough = new RecordingSavedSettingsFollowThrough
         {
             OnComplete = async () => { started.SetResult(); await release.Task; }
         };
@@ -354,25 +354,6 @@ public sealed class SettingsCategoryTests
         services.Replace(ServiceDescriptor.Singleton(new LauncherSettingsService(TestDataRoot.ForFile(settingsPath))));
         var provider = services.BuildServiceProvider();
         return new SettingsViewModelScope(provider, provider.GetRequiredService<SettingsViewModel>(), settingsPath, directory);
-    }
-
-    private sealed class RecordingFollowThrough : ISavedSettingsFollowThrough
-    {
-        public Func<Task>? OnComplete { get; init; }
-        public int ApplyCount { get; private set; }
-        public int CompleteCount { get; private set; }
-
-        public SavedSettingsHandoff Apply(LauncherSettings savedSettings)
-        {
-            ApplyCount++;
-            return new SavedSettingsHandoff(savedSettings, null);
-        }
-
-        public Task CompleteAsync(SavedSettingsHandoff handoff)
-        {
-            CompleteCount++;
-            return OnComplete?.Invoke() ?? Task.CompletedTask;
-        }
     }
 
     private sealed class SettingsViewModelScope(

@@ -6,13 +6,16 @@ namespace Cafe.Launcher.Tests;
 public sealed class CrossProcessPollingListenerTests
 {
     [Fact]
-    public void Listen_WhenSignalWaitReportsSignal_RaisesCallbackOncePerSignal()
+    public async Task Listen_WhenSignalWaitReportsSignal_RaisesCallbackOncePerSignal()
     {
         var firstWaitEntered = new ManualResetEventSlim(false);
         var callbackInvoked = new ManualResetEventSlim(false);
+        var observedEmptyPolls = new ManualResetEventSlim(false);
+        var releaseIdle = new ManualResetEventSlim(false);
         var callbackCount = 0;
+        var emptyPollCount = 0;
         var isFirstWait = true;
-        using var listener = new CrossProcessPollingListener(
+        var listener = new CrossProcessPollingListener(
             _ =>
             {
                 if (isFirstWait)
@@ -22,7 +25,12 @@ public sealed class CrossProcessPollingListenerTests
                     return true;
                 }
 
-                Thread.Sleep(5);
+                if (Interlocked.Increment(ref emptyPollCount) >= 3)
+                {
+                    observedEmptyPolls.Set();
+                    releaseIdle.Wait(CrossProcessPollingListener.PollInterval);
+                }
+
                 return false;
             },
             () =>
@@ -31,87 +39,117 @@ public sealed class CrossProcessPollingListenerTests
                 callbackInvoked.Set();
             });
 
-        Assert.True(firstWaitEntered.Wait(TimeSpan.FromSeconds(5)), "listener never started polling");
-        Assert.True(callbackInvoked.Wait(TimeSpan.FromSeconds(5)), "callback was never raised");
+        try
+        {
+            Assert.True(firstWaitEntered.Wait(TimeSpan.FromSeconds(5)), "listener never started polling");
+            Assert.True(callbackInvoked.Wait(TimeSpan.FromSeconds(5)), "callback was never raised");
 
-        // 一次信号只触发一次回调；随后的空轮询不得再触发。
-        Thread.Sleep(60);
-        Assert.Equal(1, Volatile.Read(ref callbackCount));
-        Assert.False(listener.IsCancellationRequested);
+            // 一次信号只触发一次回调；随后的空轮询不得再触发。
+            Assert.True(observedEmptyPolls.Wait(TimeSpan.FromSeconds(5)), "subsequent empty polls never ran");
+            Assert.Equal(1, Volatile.Read(ref callbackCount));
+            Assert.False(listener.IsCancellationRequested);
+        }
+        finally
+        {
+            releaseIdle.Set();
+            listener.Dispose();
+            await listener.PollingLoopCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+        }
     }
 
     [Fact]
-    public void Listen_WhenCancelledDuringWait_DropsLateSignalWithoutCallback()
+    public async Task Listen_WhenCancelledDuringWait_DropsLateSignalWithoutCallback()
     {
         var enteredWait = new ManualResetEventSlim(false);
+        var releaseWait = new ManualResetEventSlim(false);
         var callbackCount = 0;
-        CrossProcessPollingListener? listener = null;
-        using var owned = new CrossProcessPollingListener(
+        var listener = new CrossProcessPollingListener(
             _ =>
             {
-                if (!enteredWait.IsSet)
-                {
-                    enteredWait.Set();
-                    // 阻塞"等待"直到外部 Dispose 取消，然后上报一个"迟到"的信号。
-                    var startedAt = Stopwatch.GetTimestamp();
-                    var timeout = TimeSpan.FromSeconds(5);
-                    while (listener is null
-                        || (!listener.IsCancellationRequested && Stopwatch.GetElapsedTime(startedAt) < timeout))
-                    {
-                        Thread.Sleep(5);
-                    }
-
-                    return true;
-                }
-
-                Thread.Sleep(5);
-                return false;
+                enteredWait.Set();
+                // 阻塞"等待"直到外部 Dispose 取消，然后上报一个"迟到"的信号。
+                releaseWait.Wait(TimeSpan.FromSeconds(5));
+                return true;
             },
             () => Interlocked.Increment(ref callbackCount));
-        listener = owned;
 
-        Assert.True(enteredWait.Wait(TimeSpan.FromSeconds(5)), "listener never started polling");
-        owned.Dispose();
+        try
+        {
+            Assert.True(enteredWait.Wait(TimeSpan.FromSeconds(5)), "listener never started polling");
+            listener.Dispose();
+            releaseWait.Set();
+            await listener.PollingLoopCompletion.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.Equal(0, Volatile.Read(ref callbackCount));
+            Assert.Equal(0, Volatile.Read(ref callbackCount));
+        }
+        finally
+        {
+            releaseWait.Set();
+            listener.Dispose();
+        }
     }
 
     [Fact]
-    public void Dispose_StopsPollingLoopAndIsIdempotent()
+    public async Task Dispose_StopsPollingLoopAndIsIdempotent()
     {
         var waitCallCount = 0;
+        using var enteredWait = new ManualResetEventSlim(false);
+        using var idleGate = new ManualResetEventSlim(false);
         var listener = new CrossProcessPollingListener(
             _ =>
             {
                 Interlocked.Increment(ref waitCallCount);
-                Thread.Sleep(5);
+                enteredWait.Set();
+                idleGate.Wait(TimeSpan.FromMilliseconds(5));
                 return false;
             },
             () => { });
 
+        Assert.True(enteredWait.Wait(TimeSpan.FromSeconds(5)), "listener never started polling");
+
         listener.Dispose();
+        idleGate.Set();
+        await listener.PollingLoopCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+
         var countAfterDispose = Volatile.Read(ref waitCallCount);
 
         listener.Dispose();
 
-        // 观察窗必须大于 1× 生产轮询间隔（250ms）：注入缝的假等待只睡 5ms，因此
-        // 紧旋式泄漏几毫秒就能暴露；但一个「忽略取消、仍按生产节奏自延时 250ms
+        // 观察窗必须大于 1× 生产轮询间隔（250ms）：一个「忽略取消、仍按生产节奏自延时 250ms
         // 运行」的回归只有超过一个完整轮询间隔的窗口才能被抓到。
-        Thread.Sleep(400);
-        Assert.True(Volatile.Read(ref waitCallCount) <= countAfterDispose + 1,
+        await TestWait.HoldsForAsync(
+            CrossProcessPollingListener.PollInterval + TimeSpan.FromMilliseconds(150),
+            () => Volatile.Read(ref waitCallCount) == countAfterDispose,
             "polling loop kept running after disposal");
         Assert.True(listener.IsCancellationRequested);
     }
 
     [Fact]
-    public void Listen_WhenSignalWaitReturnsTrueTwice_RaisesOneCallbackPerSignal()
+    public async Task Listen_WhenSignalWaitReturnsTrueTwice_RaisesOneCallbackPerSignal()
     {
         var secondCallbackInvoked = new ManualResetEventSlim(false);
+        var observedEmptyPolls = new ManualResetEventSlim(false);
+        var releaseIdle = new ManualResetEventSlim(false);
         var callbackCount = 0;
+        var emptyPollCount = 0;
         // 前两次“等待”报告有信号，之后恒为空轮询；每次 true 应恰好触发一次回调。
         var remainingTrues = 2;
-        using var listener = new CrossProcessPollingListener(
-            _ => remainingTrues-- > 0,
+        var listener = new CrossProcessPollingListener(
+            _ =>
+            {
+                if (remainingTrues-- > 0)
+                {
+                    return true;
+                }
+
+                if (Interlocked.Increment(ref emptyPollCount) >= 3)
+                {
+                    observedEmptyPolls.Set();
+                    releaseIdle.Wait(CrossProcessPollingListener.PollInterval);
+                }
+
+                return false;
+            },
             () =>
             {
                 if (Interlocked.Increment(ref callbackCount) == 2)
@@ -120,16 +158,25 @@ public sealed class CrossProcessPollingListenerTests
                 }
             });
 
-        Assert.True(secondCallbackInvoked.Wait(TimeSpan.FromSeconds(5)), "second callback was never raised");
+        try
+        {
+            Assert.True(secondCallbackInvoked.Wait(TimeSpan.FromSeconds(5)), "second callback was never raised");
 
-        // 两次 true → 恰好两次回调；之后的空轮询不得追加。
-        Thread.Sleep(60);
-        Assert.Equal(2, Volatile.Read(ref callbackCount));
-        Assert.False(listener.IsCancellationRequested);
+            // 两次 true → 恰好两次回调；之后的空轮询不得追加。
+            Assert.True(observedEmptyPolls.Wait(TimeSpan.FromSeconds(5)), "subsequent empty polls never ran");
+            Assert.Equal(2, Volatile.Read(ref callbackCount));
+            Assert.False(listener.IsCancellationRequested);
+        }
+        finally
+        {
+            releaseIdle.Set();
+            listener.Dispose();
+            await listener.PollingLoopCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+        }
     }
 
     [Fact]
-    public void Listen_WhenSignalWaitThrows_StopsLoopSilentlyAndRemainsDisposable()
+    public async Task Listen_WhenSignalWaitThrows_StopsLoopSilentlyAndRemainsDisposable()
     {
         var waitCallCount = 0;
         var callbackCount = 0;
@@ -146,8 +193,8 @@ public sealed class CrossProcessPollingListenerTests
             () => Interlocked.Increment(ref callbackCount));
 
         // 等待委托抛异常 → 监听循环按设计静默退出：不触发回调，Dispose 仍然安全。
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref waitCallCount) >= 1, TimeSpan.FromSeconds(5)));
-        Thread.Sleep(50);
+        await listener.PollingLoopCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, Volatile.Read(ref waitCallCount));
         Assert.Equal(0, Volatile.Read(ref callbackCount));
 
         listener.Dispose();

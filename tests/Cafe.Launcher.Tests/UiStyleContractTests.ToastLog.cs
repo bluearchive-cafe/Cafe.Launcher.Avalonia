@@ -15,7 +15,7 @@ public sealed partial class UiStyleContractTests
     [InlineData("LauncherStrings.zh-Hant.resx")]
     public void LogSeverityNames_MatchBetweenViewerFiltersAndSettings(string resxFile)
     {
-        var values = TestLocalizationHelper.ReadResx(TestRepository.FromPresentationRoot($"Resources/{resxFile}"));
+        var values = TestRepository.ReadResx(TestRepository.FromPresentationRoot($"Resources/{resxFile}"));
         foreach (var (filterKey, settingKey) in new (string, string)[]
         {
             ("logFilterVerbose", "logLevelVerbose"), ("logFilterDebug", "logLevelDebug"),

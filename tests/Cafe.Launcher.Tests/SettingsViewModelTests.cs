@@ -438,18 +438,4 @@ public sealed class SettingsViewModelTests : IDisposable
 
             throw new InvalidOperationException($"Unexpected request URI: {uri}");
         });
-
-    private sealed class StubGameRuntime : IGameRuntime
-    {
-        public Task<GameRuntimeLaunchResult> LaunchAsync(
-            GameLaunchRequest request,
-            GameRuntimeConfiguration configuration,
-            System.Threading.CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException("StubGameRuntime never launches games.");
-
-        public Task<IReadOnlyList<GameRuntimeStatusEntry>> GetStatusesAsync(
-            GameRuntimeConfiguration configuration,
-            System.Threading.CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<GameRuntimeStatusEntry>>([]);
-    }
 }
