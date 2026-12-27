@@ -59,8 +59,9 @@ internal sealed class LauncherUpdateService : ILauncherUpdateService
 
     /// <summary>
     /// Checks for launcher self-updates via the server proxy endpoint.
-    /// The <paramref name="updateChannel"/> controls whether pre-releases are considered:
-    /// <see cref="UpdateChannels.Beta"/> includes pre-releases, <see cref="UpdateChannels.Stable"/> skips them.
+    /// The <paramref name="updateChannel"/> controls whether test pre-releases are considered:
+    /// <see cref="UpdateChannels.Beta"/> includes them, <see cref="UpdateChannels.Stable"/> skips them.
+    /// Named version codenames (e.g. <c>2.0.0-nexon</c>) are treated as stable releases.
     /// </summary>
     public async Task<LauncherUpdateCheckResult> CheckForUpdateAsync(
         string updateChannel,
@@ -96,10 +97,11 @@ internal sealed class LauncherUpdateService : ILauncherUpdateService
                 return 0;
             });
 
-            // Filter: beta channel sees all releases; stable channel skips pre-releases.
+            // Filter: beta channel sees all releases; stable channel skips test pre-releases
+            // (alpha/beta/rc) while keeping version-codename releases such as 2.0.0-nexon.
             var targetRelease = updateChannel == UpdateChannels.Beta
                 ? validReleases[0]
-                : validReleases.FirstOrDefault(r => !IsPrereleaseVersion(r.Version));
+                : validReleases.FirstOrDefault(r => !LauncherVersionParser.IsPrereleaseVersion(r.Version));
 
             if (targetRelease is null)
             {
@@ -314,13 +316,6 @@ internal sealed class LauncherUpdateService : ILauncherUpdateService
         tagName.StartsWith("v", StringComparison.OrdinalIgnoreCase)
             ? tagName[1..]
             : tagName;
-
-    /// <summary>
-    /// Detects whether a version string represents a SemVer pre-release (ignoring build metadata
-    /// after <c>+</c>, which may itself contain hyphens).
-    /// </summary>
-    private static bool IsPrereleaseVersion(string version) =>
-        LauncherVersionParser.TryParse(version, out var parsed) && parsed.IsPrerelease;
 
     internal static bool IsNewerVersion(string latestVersion, string currentVersion)
     {

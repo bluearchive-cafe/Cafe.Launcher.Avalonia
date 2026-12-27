@@ -282,6 +282,10 @@ public sealed class LauncherUpdateServiceTests
     [InlineData(UpdateChannels.Stable, "1.0.0", "1.5.0-beta.1", null, false, null)]
     [InlineData(UpdateChannels.Stable, "1.0.0-beta.10", "1.0.0", null, true, "1.0.0")]
     [InlineData(UpdateChannels.Stable, "1.0.0", "1.2.0+build-1", null, true, "1.2.0+build-1")]
+    [InlineData(UpdateChannels.Stable, "1.9.0", "2.0.0-beta.1", "2.0.0-nexon", true, "2.0.0-nexon")]
+    [InlineData(UpdateChannels.Stable, "2.0.0-beta.1", "2.0.0-rc.1", "2.0.0-nexon", true, "2.0.0-nexon")]
+    [InlineData(UpdateChannels.Beta, "2.0.0-nexon", "2.1.0-rc.1", "2.1.0-beta.1", true, "2.1.0-rc.1")]
+    [InlineData(UpdateChannels.Stable, "2.0.0-nexon", "2.0.0-beta.1", "2.0.0-rc.1", false, null)]
     public async Task CheckForUpdateAsync_FiltersReleasesByChannel(
         string channel, string currentVersion, string firstVersion, string? secondVersion, bool expectedAvailable, string? expectedLatest)
     {
@@ -302,7 +306,8 @@ public sealed class LauncherUpdateServiceTests
         { "1.2.0", "1.2.0-beta.1", true }, { "1.2.0", "1.2.0", false }, { "1.1.9", "1.2.0-beta.1", false },
         { "1.2.0-beta.2", "1.2.0-beta.1", true }, { "1.2.0-beta.1", "1.2.0-beta.1", false }, { "1.2.0-beta.1", "1.2.0", false },
         { "1.2.0-beta.1", "1.2.0-alpha.1", true }, { "1.2.0-1", "1.2.0-alpha", false }, { "1.2.0-beta.1.fix", "1.2.0-beta.1", true },
-        { "1.0.0-beta.11", "1.0.0-beta.2", true }, { "not-a-version", "1.0.0", false }, { "1.0.0", "not-a-version", false }
+        { "1.0.0-beta.11", "1.0.0-beta.2", true }, { "not-a-version", "1.0.0", false }, { "1.0.0", "not-a-version", false },
+        { "2.0.0-nexon", "2.0.0-beta.1", true }, { "2.0.0", "2.0.0-nexon", true }, { "2.0.0-nexon", "2.0.0", false }
     };
 
     [Theory]

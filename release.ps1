@@ -24,6 +24,8 @@
       "minor"   → 1.0.0 → 1.1.0
       "major"   → 1.0.0 → 2.0.0
       "1.2.3"   → explicit version number
+      Codename releases use a non-test hyphen label (e.g. "2.0.0-nexon"); alpha/beta/rc
+      labels (e.g. "2.0.0-beta.1") are test pre-releases.
 
 .PARAMETER DryRun
     Preview changes without modifying any files or creating commits/tags.
@@ -46,6 +48,10 @@
 .EXAMPLE
     .\release.ps1 2.0.0-beta.1
     Set an explicit prerelease version.
+
+.EXAMPLE
+    .\release.ps1 2.0.0-nexon
+    Set an explicit version-codename release on the stable update channel.
 
 .EXAMPLE
     .\release.ps1 patch -SkipPush
@@ -190,7 +196,7 @@ if (-not $SkipPush -and -not $DryRun) {
 }
 
 Write-Step "Checking release notes"
-$isPrerelease = $tagName -match '-'
+$isPrerelease = Test-ReleasePrereleaseVersion -Version $tagName
 
 $changelog = Assert-ReleaseChangelog -ChangelogPath $ChangelogFile -NewVersion $newVersion
 

@@ -64,6 +64,13 @@ public sealed class ReleaseScriptTests
             if ((Resolve-ReleaseVersion -CurrentVersion '1.6.1' -VersionBump '1.6.1-rc.1') -ne '1.6.1-rc.1') { throw 'explicit failed' }
             if ((ConvertTo-ArchPackageVersion '1.6.1-beta.2') -ne '1.6.1beta.2') { throw 'arch semver failed' }
 
+            foreach ($testVersion in @('v2.0.0-beta.1', '2.0.0-alpha', '2.0.0-RC.2')) {
+                if (-not (Test-ReleasePrereleaseVersion $testVersion)) { throw "expected prerelease: $testVersion" }
+            }
+            foreach ($stableVersion in @('v2.0.0', '2.0.0-nexon', '2.0.0-fix', '2.0.0+build-1')) {
+                if (Test-ReleasePrereleaseVersion $stableVersion) { throw "expected stable: $stableVersion" }
+            }
+
             Set-ArchPackageVersion -Version '1.6.2-beta.1' -PkgbuildPath '{{pkgbuild}}' -SrcinfoPath '{{srcinfo}}'
             $pkg = Get-Content -Raw '{{pkgbuild}}'
             $info = Get-Content -Raw '{{srcinfo}}'
@@ -195,6 +202,9 @@ public sealed class ReleaseScriptTests
         Assert.Contains("Copy-Item \"CHANGELOG_RELEASE.md\" \"changelog.md\"", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("New-ReleaseChangelog", script, StringComparison.Ordinal);
         Assert.DoesNotContain("New-ReleaseChangelog", workflow, StringComparison.Ordinal);
+        Assert.Contains("Test-ReleasePrereleaseVersion -Version $tagName", script, StringComparison.Ordinal);
+        Assert.Contains("Test-ReleasePrereleaseVersion -Version $env:Release_Tag", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("contains(github.ref_name, '-')", workflow, StringComparison.Ordinal);
     }
 
     private static async Task<(int ExitCode, string StdOut, string StdErr)> RunPwshScriptAsync(string command)

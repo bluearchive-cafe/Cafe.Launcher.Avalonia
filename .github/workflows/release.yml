@@ -536,6 +536,21 @@ jobs:
           # 本工作流在此 tag 上构建（AUD-SEC-005）。
           subject-path: artifacts/distribution/*
 
+      - name: Checkout release channel helper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Classify release channel
+        id: channel
+        shell: pwsh
+        env:
+          Release_Tag: ${{ github.ref_name }}
+        run: |
+          . ./scripts/ReleaseVersion.ps1
+          $isPrerelease = Test-ReleasePrereleaseVersion -Version $env:Release_Tag
+          "prerelease=$($isPrerelease.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
       - name: Create source repository release
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
@@ -553,7 +568,7 @@ jobs:
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.rpm
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.pkg.tar.zst
             artifacts/distribution/SHA256SUMS
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ steps.channel.outputs.prerelease == 'true' }}
           fail_on_unmatched_files: true
 
       - name: Create distribution repository release
@@ -576,5 +591,5 @@ jobs:
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.rpm
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.pkg.tar.zst
             artifacts/distribution/SHA256SUMS
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ steps.channel.outputs.prerelease == 'true' }}
           fail_on_unmatched_files: true

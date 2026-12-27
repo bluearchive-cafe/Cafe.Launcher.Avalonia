@@ -29,6 +29,26 @@ public sealed class LauncherSettingsDefaultsTests
     }
 
     [Fact]
+    public void CreateDefaults_ForACodenameIdentity_DefaultsToTheStableChannel()
+    {
+        var settings = LauncherSettings.CreateDefaults(
+            new LauncherBuildIdentity("2.0.0-nexon", "abc1234", "2026-12-27 17:06", "Release"));
+
+        Assert.Equal(UpdateChannels.Stable, settings.UpdateChannel);
+    }
+
+    [Theory]
+    [InlineData("2.0.0-alpha.1")]
+    [InlineData("2.0.0-rc.1")]
+    public void CreateDefaults_ForAlphaOrRcIdentity_DefaultsToTheBetaChannel(string version)
+    {
+        var settings = LauncherSettings.CreateDefaults(
+            new LauncherBuildIdentity(version, "abc1234", "2026-12-27 17:06", "Release"));
+
+        Assert.Equal(UpdateChannels.Beta, settings.UpdateChannel);
+    }
+
+    [Fact]
     public void CreateDefaults_WithoutAnIdentity_DoesNotGuessFromTheEntryAssembly()
     {
         // 不传 identity 只允许出现在「与渠道无关」的调用点：它们必须拿到确定值，

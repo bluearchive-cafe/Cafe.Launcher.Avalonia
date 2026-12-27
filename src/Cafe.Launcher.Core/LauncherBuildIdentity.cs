@@ -20,11 +20,12 @@ public sealed record LauncherBuildIdentity(
     public string UserAgent => Helpers.LauncherUserAgent.Create(LauncherVersion);
 
     /// <summary>
-    /// Whether this build is a pre-release (SemVer hyphen suffix). The single place that
-    /// decides "am I a beta build"; defaults that depend on the release channel consume this
-    /// instead of reflecting over the entry assembly.
+    /// Whether this build is a test pre-release (<c>alpha</c>, <c>beta</c> or <c>rc</c> hyphen
+    /// suffix). Named version codenames such as <c>2.0.0-nexon</c> and build metadata after
+    /// <c>+</c> are release builds. The single place that decides "am I a beta build"; defaults
+    /// that depend on the release channel consume this instead of reflecting over the entry assembly.
     /// </summary>
-    public bool IsPrerelease => LauncherVersion.Contains('-', StringComparison.Ordinal);
+    public bool IsPrerelease => Services.Update.LauncherVersionParser.IsPrereleaseVersion(LauncherVersion);
 
     public static LauncherBuildIdentity FromAssembly(Assembly assembly)
     {

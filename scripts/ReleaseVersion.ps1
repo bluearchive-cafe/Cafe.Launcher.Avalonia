@@ -30,6 +30,17 @@ function Resolve-ReleaseVersion {
     return "$major.$minor.$patch"
 }
 
+# Mirrors LauncherVersionParser: alpha/beta/rc hyphen suffixes are test pre-releases,
+# while other hyphen labels (for example -nexon) are release codenames on stable.
+function Test-ReleasePrereleaseVersion {
+    param(
+        [Parameter(Mandatory)][string]$Version
+    )
+
+    $bare = $Version -replace '^v', ''
+    return $bare -match '^[0-9]+\.[0-9]+\.[0-9]+-(?:alpha|beta|rc)(?:[^a-zA-Z]|$)'
+}
+
 function Assert-ReleaseChangelog {
     param(
         [Parameter(Mandatory)][string]$ChangelogPath,
