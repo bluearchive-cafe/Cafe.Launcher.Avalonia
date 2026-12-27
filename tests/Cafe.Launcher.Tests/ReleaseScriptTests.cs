@@ -205,6 +205,13 @@ public sealed class ReleaseScriptTests
         Assert.Contains("Test-ReleasePrereleaseVersion -Version $tagName", script, StringComparison.Ordinal);
         Assert.Contains("Test-ReleasePrereleaseVersion -Version $env:Release_Tag", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("contains(github.ref_name, '-')", workflow, StringComparison.Ordinal);
+
+        // actions/checkout defaults to clean: true, so checking out after downloading release
+        // artifacts wipes artifacts/distribution and changelog*.md before action-gh-release runs.
+        var checkoutIndex = workflow.IndexOf("      - name: Checkout release channel helper", StringComparison.Ordinal);
+        var downloadIndex = workflow.IndexOf("      - name: Download platform packages", StringComparison.Ordinal);
+        Assert.True(checkoutIndex >= 0 && downloadIndex > checkoutIndex,
+            "Release job must check out before downloading artifacts so actions/checkout does not wipe staged release files.");
     }
 
     private static async Task<(int ExitCode, string StdOut, string StdErr)> RunPwshScriptAsync(string command)
