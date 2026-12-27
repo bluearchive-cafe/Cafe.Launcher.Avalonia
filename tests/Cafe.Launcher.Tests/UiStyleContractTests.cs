@@ -443,7 +443,7 @@ public sealed partial class UiStyleContractTests
             .Elements()
             .Single(element => element.Name.LocalName == "Style" && MatchesSelector(element, selector))
             .Elements()
-            .Where(element => element.Name.LocalName == "Setter")
+            .Where(element => element.Name.LocalName == "Setter" && element.Attribute("Value") is not null)
             .ToDictionary(element => element.Attribute("Property")!.Value, element => element.Attribute("Value")!.Value, StringComparer.Ordinal);
     }
 

@@ -155,8 +155,9 @@ public sealed partial class UiStyleContractTests
 
         foreach (var selector in new[] { "Button.primary-action", "Button.flat-action", "Button.danger-action" })
             AssertStyleSetters(doc, selector, ("Theme", "{StaticResource Launcher.Component.Button.Theme}"));
-        foreach (var selector in new[] { "Button.icon-button", "Button.banner-link", "Button.dialog-close", "Button.chrome" })
-            AssertStyleSetters(doc, selector, ("Template", "{StaticResource LauncherBorderButtonTemplate}"));
+        foreach (var selector in new[] { "Button.icon-button", "Button.dialog-close", "Button.chrome" })
+            AssertStyleSetters(doc, selector, ("Theme", "{StaticResource Launcher.Component.IconButton.Theme}"));
+        AssertStyleSetters(doc, "Button.banner-link", ("Template", "{StaticResource LauncherBorderButtonTemplate}"));
         AssertStyleSetters(doc, "Button:focus-visible",
             ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
@@ -237,19 +238,64 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
+    public void IconButtonTheme_IsSharedByIconAndCloseButtons()
+    {
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var icon = GetControlThemeSetters(styles, "Launcher.Component.IconButton.Theme");
+
+        Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", icon["Template"]);
+        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", icon["Width"]);
+        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", icon["Height"]);
+        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.None}", icon["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Radius.Sm}", icon["CornerRadius"]);
+        Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", icon["BorderThickness"]);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", icon["BorderBrush"]);
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", icon["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Secondary}", icon["Foreground"]);
+
+        var hover = GetControlThemeStyleSetters(styles, "Launcher.Component.IconButton.Theme", "^:pointerover");
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Flat.Hover}", hover["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Primary}", hover["Foreground"]);
+
+        var pressed = GetControlThemeStyleSetters(styles, "Launcher.Component.IconButton.Theme", "^:pressed");
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Flat.Pressed}", pressed["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Primary}", pressed["Foreground"]);
+
+        var focus = GetControlThemeStyleSetters(styles, "Launcher.Component.IconButton.Theme", "^:focus-visible");
+        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}", focus["BorderBrush"]);
+
+        var disabled = GetControlThemeStyleSetters(styles, "Launcher.Component.IconButton.Theme", "^:disabled");
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", disabled["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Secondary}", disabled["Foreground"]);
+        Assert.Equal("{StaticResource Launcher.StateLayer.Disabled.Content}", disabled["Opacity"]);
+
+        foreach (var selector in new[] { "Button.icon-button", "Button.dialog-close", "Button.chrome" })
+            AssertStyleSetters(styles, selector, ("Theme", "{StaticResource Launcher.Component.IconButton.Theme}"));
+        AssertStyleSetters(styles, "Button.chrome:disabled",
+            ("Foreground", "{StaticResource Launcher.Text.OnChrome}"),
+            ("Opacity", "1"));
+
+        var toast = LoadPresentationXaml("Views/Styles/Toast.axaml");
+        AssertStyleSetters(toast, "Button.toast-close",
+            ("Theme", "{StaticResource Launcher.Component.IconButton.Theme}"),
+            ("Opacity", "1"),
+            ("VerticalAlignment", "Top"));
+    }
+
+    [Fact]
     public void ButtonVariants_CoverM3InteractiveAndDisabledStates()
     {
         var doc = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        AssertStyleSetters(doc, "Button.icon-button:disabled",
-            ("Background", "{StaticResource Launcher.Color.Transparent}"),
-            ("Foreground", "{DynamicResource Launcher.Text.Secondary}"));
+        var iconDisabled = GetControlThemeStyleSetters(doc, "Launcher.Component.IconButton.Theme", "^:disabled");
+        Assert.Equal("{StaticResource Launcher.Color.Transparent}", iconDisabled["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Text.Secondary}", iconDisabled["Foreground"]);
+        Assert.Equal("{StaticResource Launcher.StateLayer.Disabled.Content}", iconDisabled["Opacity"]);
         foreach (var selector in new[] { "Button.danger-action", "Button.danger-action:pointerover", "Button.danger-action:pressed" })
             AssertStyleSetters(doc, selector, ("Foreground", "{DynamicResource Launcher.Color.OnError}"));
         AssertStyleSetters(doc, "Button.danger-action:disabled",
             ("Background", "{DynamicResource Launcher.Color.Content.Row}"),
             ("BorderBrush", null),
             ("BorderThickness", null));
-        AssertStyleSetters(doc, "Button.dialog-close:disabled", ("Foreground", "{DynamicResource Launcher.Text.Secondary}"));
     }
 
     [Fact]

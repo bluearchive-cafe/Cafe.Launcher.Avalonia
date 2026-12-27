@@ -269,13 +269,16 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void DialogClose_FocusUsesSubtleAccentTreatment()
+    public void DialogClose_UsesSharedIconButtonFocusRing()
     {
         var doc = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        AssertStyleSetters(doc, "Button.dialog-close:focus-visible",
-            ("Background", "{DynamicResource Launcher.Color.Primary.Soft}"),
-            ("BorderBrush", "{DynamicResource Launcher.Color.Primary}"),
-            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"));
+        AssertStyleSetters(doc, "Button.dialog-close",
+            ("Theme", "{StaticResource Launcher.Component.IconButton.Theme}"));
+        Assert.DoesNotContain(doc.Descendants(), element =>
+            element.Name.LocalName == "Style"
+            && element.Attribute("Selector")?.Value == "Button.dialog-close:focus-visible");
+        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}",
+            GetControlThemeStyleSetters(doc, "Launcher.Component.IconButton.Theme", "^:focus-visible")["BorderBrush"]);
     }
 
     [Fact]

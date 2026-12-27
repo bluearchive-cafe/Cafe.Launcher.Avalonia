@@ -126,6 +126,37 @@
                 <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
             </Style>
         </ControlTheme>
+        <!-- 图标与关闭按钮的共享主题：统一 36×36 命中区、圆角、2 DIP 焦点预留与悬停/按下/焦点/禁用态；
+             语义类（dialog-close / toast-close / icon-button / chrome）仅覆写尺寸或表面配色差异。 -->
+        <ControlTheme x:Key="Launcher.Component.IconButton.Theme" TargetType="Button">
+            <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+            <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+            <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+            <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+            <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+            </Style>
+            <Style Selector="^:pressed">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+            </Style>
+            <Style Selector="^:focus-visible">
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+                <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+            </Style>
+        </ControlTheme>
         <!-- Expander retains native expansion/keyboard semantics. Own the header
              template, resting geometry, and disabled state so Fluent's nested hover
              border and chevron tile cannot leak through. Hover, pressed, and focus-visible
@@ -392,16 +423,8 @@
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.TitleBar.Actions.Margin}"/>
     </Style>
     <Style Selector="Button.chrome">
-        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
         <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
-        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
     </Style>
     <Style Selector="Button.chrome.settings">
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.TitleBar.Settings.Margin}"/>
@@ -413,6 +436,11 @@
     <Style Selector="Button.chrome:pressed">
         <Setter Property="Background" Value="{StaticResource Launcher.Color.Chrome.Pressed}"/>
         <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+    </Style>
+    <!-- 模态遮罩已整体压暗标题栏；禁用态保持 OnChrome 前景与不透明，避免在遮罩下双重变暗。 -->
+    <Style Selector="Button.chrome:disabled">
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+        <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector="Button.chrome.close:pointerover">
         <Setter Property="Background" Value="{StaticResource Launcher.Color.Danger}"/>
@@ -737,16 +765,9 @@
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
     </Style>
     <Style Selector="Button.icon-button">
-        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
         <Setter Property="Width" Value="{StaticResource Launcher.Control.Size.Swatch}"/>
         <Setter Property="Height" Value="{StaticResource Launcher.Control.Size.Swatch}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
     </Style>
     <Style Selector="Button.icon-button.carousel-navigation">
         <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
@@ -759,11 +780,6 @@
     <Style Selector="Button.icon-button:pressed">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
-    </Style>
-    <Style Selector="Button.icon-button:disabled">
-        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
     </Style>
     <!-- carousel 箭头压在壁纸上，状态反馈走 chrome 态（与 banner-link 同配方）；
          图标前景保持 OnChrome 豁免（spec §7），反馈由背景状态层承担。 -->
@@ -878,16 +894,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnError}"/>
     </Style>
     <Style Selector="Button.dialog-close">
-        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
     </Style>
     <Style Selector="Button.dialog-close:pointerover">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Close.Hover}"/>
@@ -896,16 +903,6 @@
     <Style Selector="Button.dialog-close:pressed">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Close.Pressed}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-    </Style>
-    <Style Selector="Button.dialog-close:disabled">
-        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
-    </Style>
-    <Style Selector="Button.dialog-close:focus-visible">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
     </Style>
     <Style Selector="SplitButton.launcher-control.start">
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Launch}"/>
@@ -1419,7 +1416,7 @@
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-    <!-- 跨功能共享折叠面板外壳：设置高级配色与游戏报告明细共用，标题与交互态由 ExpanderHeader.Theme 统一承载。 -->
+    <!-- 跨功能共享折叠面板外壳：设置页折叠面板与游戏报告明细共用，标题与交互态由 ExpanderHeader.Theme 统一承载。 -->
     <Style Selector="Expander.play-time-report-expander, Expander.settings-appearance-expander">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>

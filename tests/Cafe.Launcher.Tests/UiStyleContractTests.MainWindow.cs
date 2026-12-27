@@ -182,8 +182,11 @@ public sealed partial class UiStyleContractTests
         }
 
         AssertStyleSetters(styles, "Button.chrome",
-            ("Width", "{StaticResource Launcher.Control.Height.Setting}"),
-            ("Height", "{StaticResource Launcher.Control.Height.Setting}"));
+            ("Theme", "{StaticResource Launcher.Component.IconButton.Theme}"),
+            ("Foreground", "{StaticResource Launcher.Text.OnChrome}"));
+        var iconTheme = GetControlThemeSetters(styles, "Launcher.Component.IconButton.Theme");
+        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", iconTheme["Width"]);
+        Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", iconTheme["Height"]);
         AssertStyleSetters(styles, "Button.chrome:pointerover", ("Background", "{StaticResource Launcher.Color.Chrome.Hover}"));
         AssertStyleSetters(styles, "Button.chrome.close:pointerover", ("Background", "{StaticResource Launcher.Color.Danger}"));
         AssertStyleSetters(styles, "Button.chrome.close:pressed", ("Background", "{StaticResource Launcher.Color.Danger.Pressed}"));
