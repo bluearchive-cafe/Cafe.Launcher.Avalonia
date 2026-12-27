@@ -17,6 +17,37 @@ public sealed partial class MainWindowHeadlessTests
     };
 
     [AvaloniaFact]
+    public void MainWindow_CarouselTimer_StopsWhenMinimizedOrHiddenAndResumesWhenShown()
+    {
+        using var context = CreateContext();
+        ApplyRemoteState(context, state => state.OperationsResource = new OperationsResourceResponse
+        {
+            OperationsResourceOpen = true,
+            BannerLoop = true,
+            OperationsBannerList = [new(), new()]
+        });
+        Assert.True(context.Window.IsVisible);
+        Assert.True(context.ViewModel.RemoteContent.IsCarouselTimerRunning);
+
+        context.Window.WindowState = WindowState.Minimized;
+        context.Flush();
+        Assert.False(context.ViewModel.RemoteContent.IsCarouselTimerRunning);
+
+        context.Window.WindowState = WindowState.Normal;
+        context.Flush();
+        Assert.True(context.ViewModel.RemoteContent.IsCarouselTimerRunning);
+
+        context.Window.Hide();
+        context.Flush();
+        Assert.False(context.Window.IsVisible);
+        Assert.False(context.ViewModel.RemoteContent.IsCarouselTimerRunning);
+
+        context.Window.Show();
+        context.Flush();
+        Assert.True(context.ViewModel.RemoteContent.IsCarouselTimerRunning);
+    }
+
+    [AvaloniaFact]
     public void MainWindow_BannerControls_HideAfterPointerLeavesBannerStage()
     {
         using var context = CreateContext();

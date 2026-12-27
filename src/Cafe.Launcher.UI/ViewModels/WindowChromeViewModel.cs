@@ -19,7 +19,6 @@ internal partial class WindowChromeViewModel : ObservableObject
     private readonly YostarGameProfile gameProfile;
     private readonly LauncherDataRoot dataRoot;
     private readonly SettingsViewModel settings;
-    private readonly RemoteContentViewModel remoteContent;
     private readonly DialogsViewModel dialogs;
     private readonly IGameOperationActivity operations;
     private readonly Action<string?> openExternalUrl;
@@ -38,7 +37,6 @@ internal partial class WindowChromeViewModel : ObservableObject
         YostarGameProfile gameProfile,
         LauncherDataRoot dataRoot,
         SettingsViewModel settings,
-        RemoteContentViewModel remoteContent,
         DialogsViewModel dialogs,
         IGameOperationActivity operations)
         : this(
@@ -46,7 +44,6 @@ internal partial class WindowChromeViewModel : ObservableObject
             gameProfile,
             dataRoot,
             settings,
-            remoteContent,
             dialogs,
             operations,
             ExternalLinkService.Open,
@@ -59,7 +56,6 @@ internal partial class WindowChromeViewModel : ObservableObject
         YostarGameProfile gameProfile,
         LauncherDataRoot dataRoot,
         SettingsViewModel settings,
-        RemoteContentViewModel remoteContent,
         DialogsViewModel dialogs,
         IGameOperationActivity operations,
         Action<string?> openExternalUrl,
@@ -70,7 +66,6 @@ internal partial class WindowChromeViewModel : ObservableObject
         this.gameProfile = gameProfile;
         this.dataRoot = dataRoot;
         this.settings = settings;
-        this.remoteContent = remoteContent;
         this.dialogs = dialogs;
         this.operations = operations;
         this.openExternalUrl = openExternalUrl;
@@ -116,18 +111,12 @@ internal partial class WindowChromeViewModel : ObservableObject
     [RelayCommand]
     private void Minimize()
     {
-        remoteContent.StopCarouselTimer();
         MinimizeRequested?.Invoke();
     }
 
     [RelayCommand]
     private void ExecuteRestoreWindow()
     {
-        if (remoteContent.HasBannerItems)
-        {
-            remoteContent.StartCarouselTimer();
-        }
-
         RestoreRequested?.Invoke();
     }
 

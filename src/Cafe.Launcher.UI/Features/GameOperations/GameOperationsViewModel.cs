@@ -368,7 +368,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
                 RuntimeState = snapshot.RuntimeState,
                 CheckedAt = snapshot.CheckedAt
             };
-            if (snapshot.Settings.GameWindowMode == GameWindowModes.Windowed
+            if (launchSnapshot.Settings.GameWindowMode == GameWindowModes.Windowed
                 && launchSnapshot.Settings.GameWindowSizeMode == GameWindowSizeModes.FollowLauncher)
             {
                 var clientSize = windowMetrics?.GetPhysicalClientSize();
@@ -633,7 +633,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         {
             ProgressSpeed = clearsDownloadMetrics || progress.BytesPerSecond <= 0
                 ? ""
-                : $"{FileSizeFormatter.Format(progress.BytesPerSecond)}/S";
+                : $"{FileSizeFormatter.Format(progress.BytesPerSecond)}/s";
         }
         IsPaused = progress.IsPaused;
         CanPauseOperation = progress.CanPause;

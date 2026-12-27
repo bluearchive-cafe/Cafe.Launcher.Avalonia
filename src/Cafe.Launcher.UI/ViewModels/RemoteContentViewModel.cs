@@ -27,6 +27,7 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
     private readonly ILauncherDiagnostics diagnostics;
     private readonly Func<TimeSpan, CancellationToken, Task> delayAsync;
     private readonly ICarouselTimer carouselTimer;
+    private readonly Func<Action, Task> invokeOnUiAsync;
     private BannerCarouselTransition bannerTransition = new(MotionTokens.NormalDuration);
     private CancellationTokenSource? carouselDelayCts;
     private Task carouselResumeTask = Task.CompletedTask;
@@ -36,6 +37,7 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
     private bool isBannerPointerOver;
     private bool isBannerFocused;
     private bool isBannerControlsSuppressed;
+    private bool isWindowVisible = true;
     private bool disposed;
 
     [ObservableProperty]
@@ -121,7 +123,8 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
             remoteImageStore,
             diagnostics,
             static (delay, cancellationToken) => Task.Delay(delay, cancellationToken),
-            environment.CreateCarouselTimer())
+            environment.CreateCarouselTimer(),
+            environment.InvokeOnUiAsync)
     {
     }
 
@@ -130,13 +133,16 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
         IRemoteImageStore remoteImageStore,
         ILauncherDiagnostics diagnostics,
         Func<TimeSpan, CancellationToken, Task> delayAsync,
-        ICarouselTimer carouselTimer)
+        ICarouselTimer carouselTimer,
+        Func<Action, Task>? invokeOnUiAsync = null)
     {
         this.localizer = localizer;
         this.remoteImageStore = remoteImageStore;
         this.diagnostics = diagnostics;
         this.delayAsync = delayAsync;
         this.carouselTimer = carouselTimer;
+        this.invokeOnUiAsync = invokeOnUiAsync
+            ?? (static action => Dispatcher.UIThread.InvokeAsync(action).GetTask());
         carouselTransition = bannerTransition;
     }
 
@@ -343,12 +349,33 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
     public void StartCarouselTimer()
     {
         StopCarouselTimer();
-        if (!BannerIsLooping || BannerItems.Count <= 1 || IsCarouselPaused)
+        if (!isWindowVisible || !BannerIsLooping || BannerItems.Count <= 1 || IsCarouselPaused)
         {
             return;
         }
 
         carouselTimer.Start(TimeSpan.FromMilliseconds(BannerIntervalMs), () => TryAdvanceCarousel());
+    }
+
+    /// <summary>
+    /// Updates whether the window is currently visible to the user (not hidden and not minimized).
+    /// </summary>
+    public void SetWindowVisible(bool isVisible)
+    {
+        if (disposed || isWindowVisible == isVisible)
+        {
+            return;
+        }
+
+        isWindowVisible = isVisible;
+        if (isWindowVisible)
+        {
+            StartCarouselTimer();
+        }
+        else
+        {
+            StopCarouselTimer();
+        }
     }
 
     internal bool TryAdvanceCarousel()
@@ -604,20 +631,20 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
         }
     }
 
-    private Task InvokeOnUiThreadAsync(Action action)
+    private async Task InvokeOnUiThreadAsync(Action action)
     {
         if (disposed)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         if (Dispatcher.UIThread.CheckAccess())
         {
             action();
-            return Task.CompletedTask;
+            return;
         }
 
-        return Dispatcher.UIThread.InvokeAsync(action).GetTask();
+        await invokeOnUiAsync(action);
     }
 
     private async Task ScheduleCarouselResumeAfterDelayAsync()
@@ -629,7 +656,7 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
         try
         {
             await delayAsync(TimeSpan.FromMilliseconds(ManualNavResumeDelayMs), token);
-            if (!IsCarouselPaused && BannerIsLooping && BannerItems.Count > 1)
+            if (isWindowVisible && !IsCarouselPaused && BannerIsLooping && BannerItems.Count > 1)
             {
                 StartCarouselTimer();
             }

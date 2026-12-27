@@ -184,11 +184,12 @@ internal partial class MainWindow : Window
         viewModel.WindowChrome.CloseRequested += PerformClose;
         viewModel.WindowChrome.ShutdownRequested += RequestShutdown;
         viewModel.WindowChrome.RestoreRequested += ShowWindow;
-        viewModel.Dialogs.ErrorCopyDetailsRequested += CopyErrorDetailsToClipboard;
         viewModel.Background.PreviousWallpaperFadingOut += FadeOutPreviousWallpaper;
         viewModel.Background.PropertyChanged += OnVideoBackgroundSettingChanged;
         viewModel.Operations.PropertyChanged += OnOperationsPropertyChanged;
         viewModel.PropertyChanged += OnRootMotionPreferenceChanged;
+        PropertyChanged += OnCarouselWindowPropertyChanged;
+        SyncCarouselWindowVisibility();
         UpdateVideoBackground();
     }
 
@@ -321,10 +322,11 @@ internal partial class MainWindow : Window
         viewModel.WindowChrome.CloseRequested -= PerformClose;
         viewModel.WindowChrome.ShutdownRequested -= RequestShutdown;
         viewModel.WindowChrome.RestoreRequested -= ShowWindow;
-        viewModel.Dialogs.ErrorCopyDetailsRequested -= CopyErrorDetailsToClipboard;
         viewModel.Operations.PropertyChanged -= OnOperationsPropertyChanged;
         viewModel.PropertyChanged -= OnRootMotionPreferenceChanged;
+        PropertyChanged -= OnCarouselWindowPropertyChanged;
         operationSurfaceAnimator.Settle(OperationSurface);
+        viewModel.RemoteContent.SetWindowVisible(false);
         viewModel.RemoteContent.SetBannerPointerOver(false);
         viewModel.RemoteContent.SetBannerFocusWithin(false);
 
@@ -537,27 +539,14 @@ internal partial class MainWindow : Window
         Activate();
     }
 
-    private void CopyErrorDetailsToClipboard(string details)
+    private void OnCarouselWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        // ErrorCopyDetailsRequested 是 Action<string> 事件；异步主体自带 try/catch，
-        // 丢弃 Task 不会产生未观察异常。
-        _ = CopyErrorDetailsToClipboardAsync(details);
-    }
-
-    private async Task CopyErrorDetailsToClipboardAsync(string details)
-    {
-        if (Clipboard is not null)
+        if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty)
         {
-            try
-            {
-                await Clipboard.SetTextAsync(details);
-            }
-            catch (Exception ex)
-            {
-                _ = diagnostics?.WarningAsync(
-                    "ClipboardCopyFailed",
-                    $"Failed to copy error details to clipboard: {ex.Message}");
-            }
+            SyncCarouselWindowVisibility();
         }
     }
+
+    private void SyncCarouselWindowVisibility() =>
+        configuredViewModel?.RemoteContent.SetWindowVisible(IsVisible && WindowState != WindowState.Minimized);
 }

@@ -30,6 +30,7 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
     private readonly IPlatformSettings? platformSettings;
     private readonly ILauncherDiagnostics? diagnostics;
     private readonly SettingsOptionsViewModel? options;
+    private readonly Func<Action, Task> invokeOnUiAsync;
     private PlatformColorValues? latestPlatformColors;
     private bool suppressEditorUpdates;
     private bool disposed;
@@ -39,12 +40,15 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
         SettingsEditor editor,
         ThemeApplier themeApplier,
         ILauncherDiagnostics? diagnostics = null,
-        SettingsOptionsViewModel? options = null)
+        SettingsOptionsViewModel? options = null,
+        PresentationEnvironment? environment = null)
     {
         this.editor = editor;
         this.themeApplier = themeApplier;
         this.diagnostics = diagnostics;
         this.options = options;
+        invokeOnUiAsync = environment?.InvokeOnUiAsync
+            ?? (static action => Dispatcher.UIThread.InvokeAsync(action).GetTask());
         editor.CurrentPropertyChanged += OnCurrentSettingChanged;
         platformSettings = Application.Current?.PlatformSettings;
         if (platformSettings is not null)
@@ -275,16 +279,15 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
         }
     }
 
-    private static async Task RunOnUiAsync(Action action)
+    private async Task RunOnUiAsync(Action action)
     {
         if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
         {
             action();
+            return;
         }
-        else
-        {
-            await Dispatcher.UIThread.InvokeAsync(action);
-        }
+
+        await invokeOnUiAsync(action);
     }
 
     public List<string> GetThemeColorPaletteHexes() =>

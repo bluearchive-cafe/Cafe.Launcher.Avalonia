@@ -232,6 +232,33 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task StartGameCommand_WhenSavedWindowModeDiffersFromSnapshot_ComputesSizeFromLatestSettings()
+    {
+        var saved = new LauncherSettings
+        {
+            GameWindowMode = GameWindowModes.Windowed,
+            GameWindowSizeMode = GameWindowSizeModes.FollowLauncher
+        };
+        var ctx = CreateContext(
+            settingsService: new StubLauncherSettingsService(saved),
+            windowMetrics: new StubWindowMetricsService(new Avalonia.PixelSize(1440, 900)));
+        ctx.Backend.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot());
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
+
+        Assert.Equal(GameWindowModes.Windowed, ctx.Backend.LastLaunchSnapshot?.Settings.GameWindowMode);
+        Assert.Equal(1440, ctx.Backend.LastLaunchSnapshot?.LauncherClientWidth);
+        Assert.Equal(900, ctx.Backend.LastLaunchSnapshot?.LauncherClientHeight);
+
+        saved.GameWindowMode = GameWindowModes.Minimized;
+        await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
+
+        Assert.Equal(GameWindowModes.Minimized, ctx.Backend.LastLaunchSnapshot?.Settings.GameWindowMode);
+        Assert.Null(ctx.Backend.LastLaunchSnapshot?.LauncherClientWidth);
+        Assert.Null(ctx.Backend.LastLaunchSnapshot?.LauncherClientHeight);
+    }
+
+    [Fact]
     public async Task StartGameCommand_WhenAfterLaunchBehaviorExits_RaisesExitInsteadOfMinimize()
     {
         var ctx = CreateContext();
@@ -1304,7 +1331,10 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
 
     private string NextDataRoot() => tempDir.Sub(Guid.NewGuid().ToString("N"));
 
-    private TestContext CreateContext(LocalDiagnostics? diagnostics = null, ILauncherSettingsService? settingsService = null)
+    private TestContext CreateContext(
+        LocalDiagnostics? diagnostics = null,
+        ILauncherSettingsService? settingsService = null,
+        IWindowMetricsService? windowMetrics = null)
     {
         diagnostics ??= new LocalDiagnostics();
         var localizer = new LocalizationService();
@@ -1324,7 +1354,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var viewModel = new GameOperationsViewModel(
             backend, shortcutService, sessionMonitor, localizer, toastService, diagnostics, shell, dialogs,
             new ErrorHandlingService(localizer, diagnostics, toastService), _ => Task.CompletedTask,
-            windowMetrics: null, settingsService: settingsService);
+            windowMetrics: windowMetrics, settingsService: settingsService);
         return new TestContext(viewModel, backend, sessionMonitor, shortcutService, shell, dialogs, toastService, localizer);
     }
 
@@ -1346,6 +1376,13 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         DialogsViewModel Dialogs,
         ToastService ToastService,
         LocalizationService Localizer);
+
+    private sealed class StubWindowMetricsService(Avalonia.PixelSize size) : IWindowMetricsService
+    {
+        public Avalonia.PixelSize GetPhysicalClientSize() => size;
+
+        public event Action? PhysicalSizeChanged { add { } remove { } }
+    }
 
     private sealed class StubLauncherSettingsService(LauncherSettings settings) : ILauncherSettingsService
     {

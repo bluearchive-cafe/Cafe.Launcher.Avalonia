@@ -340,6 +340,35 @@ public sealed class ToastHostViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task RepeatedPointerPauseResumeAndClose_DetachEveryInterruptionSource()
+    {
+        await using var h = CreateControlledHarness(out var delays);
+        var toast = await h.ShowSingleAsync(Brief());
+
+        for (var round = 1; round <= 5; round++)
+        {
+            h.Vm.SetToastPointerOver(toast.Id, isPointerOver: true);
+            await WaitUntilAsync(() => delays.CancellationCount == round);
+            Assert.True(h.Vm.IsCountdownSuspended(toast.Id));
+
+            h.Vm.SetToastPointerOver(toast.Id, isPointerOver: false);
+            await WaitUntilAsync(() => delays.RequestCount == round + 1);
+            Assert.False(h.Vm.IsCountdownSuspended(toast.Id));
+            await TestWait.UntilAsync(
+                () => h.Vm.HasCountdownInterruption(toast.Id),
+                TimeSpan.FromSeconds(2),
+                "Next countdown attempt did not install its interruption source.");
+        }
+
+        await h.DismissAsync(toast.Id);
+        await WaitUntilAsync(() => !h.Vm.HasCountdownInterruption(toast.Id));
+        h.Vm.SetToastPointerOver(toast.Id, isPointerOver: true);
+        h.Vm.SetToastPointerOver(toast.Id, isPointerOver: false);
+        Assert.Empty(h.Vm.ActiveToasts);
+        Assert.Equal(6, delays.RequestCount);
+    }
+
+    [Fact]
     public async Task DismissToast_WhilePointerRestsOnIt_EndsTheSuspendedCountdown()
     {
         await using var h = CreateControlledHarness(out var delays);

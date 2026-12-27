@@ -96,6 +96,11 @@ internal partial class ToastHostViewModel : ObservableObject, IDisposable
         lifecycles.TryGetValue(toastId, out var lifecycle)
         && lifecycle.Countdown is { Resumed: not null };
 
+    /// <summary>Gets whether a display-attempt interruption source is currently owned by the countdown.</summary>
+    internal bool HasCountdownInterruption(string toastId) =>
+        lifecycles.TryGetValue(toastId, out var lifecycle)
+        && lifecycle.Countdown is { Interruption: not null };
+
     /// <summary>Gets the in-flight display countdown task of <paramref name="toastId"/>, if any.</summary>
     internal Task? PendingCountdownTask(string toastId) =>
         lifecycles.TryGetValue(toastId, out var lifecycle)
@@ -251,11 +256,11 @@ internal partial class ToastHostViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken,
-                interruption.Token);
             try
             {
+                using var attempt = CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken,
+                    interruption.Token);
                 await delayAsync(duration, attempt.Token);
                 return;
             }
@@ -265,6 +270,32 @@ internal partial class ToastHostViewModel : ObservableObject, IDisposable
             {
                 // Suspended by the pointer, or stopped along with the toast — re-evaluate.
             }
+            finally
+            {
+                await ReleaseInterruptionAsync(toast.Id, interruption);
+            }
+        }
+    }
+
+    private async Task ReleaseInterruptionAsync(string toastId, CancellationTokenSource interruption)
+    {
+        var ownsInterruption = false;
+        await invokeOnUiAsync(() =>
+        {
+            // Compare-and-clear on the UI thread: a newer attempt may already have installed
+            // its own source, and only the party that detaches the source may dispose it.
+            if (lifecycles.TryGetValue(toastId, out var lifecycle)
+                && lifecycle.Countdown is { } countdown
+                && ReferenceEquals(countdown.Interruption, interruption))
+            {
+                countdown.Interruption = null;
+                ownsInterruption = true;
+            }
+        });
+
+        if (ownsInterruption)
+        {
+            interruption.Dispose();
         }
     }
 
@@ -330,7 +361,21 @@ internal partial class ToastHostViewModel : ObservableObject, IDisposable
 
         if (lifecycle.Countdown is { } countdown)
         {
-            countdown.Interruption?.Cancel();
+            var interruption = countdown.Interruption;
+            countdown.Interruption = null;
+            if (interruption is not null)
+            {
+                // Detach before Cancel: callbacks may re-enter pointer/dismiss handlers.
+                try
+                {
+                    interruption.Cancel();
+                }
+                finally
+                {
+                    interruption.Dispose();
+                }
+            }
+
             ResumeCountdown(countdown);
         }
     }

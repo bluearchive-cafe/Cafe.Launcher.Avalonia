@@ -163,15 +163,27 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
             localizer.T(LocalizationKeys.ResourcePanelMainVoice),
             localizer.T(LocalizationKeys.ResourcePanelMedia)
         };
-        for (var i = 0; i < ResourcePanelItems.Count; i++)
-        {
-            ResourcePanelItems[i].DisplayName = displayNames[i];
-        }
         if (ResourcePanelItems.All(item => string.IsNullOrWhiteSpace(item.StatusText)))
         {
             MarkItemsLoading(preserveVersions: true);
         }
+
+        for (var i = 0; i < ResourcePanelItems.Count; i++)
+        {
+            var item = ResourcePanelItems[i];
+            item.DisplayName = displayNames[i];
+            item.StatusText = ResolveStatusText(item.Status);
+        }
     }
+
+    private string ResolveStatusText(ResourcePanelItemStatus status) => status switch
+    {
+        ResourcePanelItemStatus.Ready => localizer.T(LocalizationKeys.ResourcePanelReady),
+        ResourcePanelItemStatus.Waiting => localizer.T(LocalizationKeys.ResourcePanelWaiting),
+        ResourcePanelItemStatus.Loading => localizer.T(LocalizationKeys.ResourcePanelLoading),
+        ResourcePanelItemStatus.Failed => localizer.T(LocalizationKeys.ResourcePanelFailed),
+        _ => localizer.T(LocalizationKeys.ResourcePanelLoading)
+    };
 
     public void ApplySettings(LauncherSettings settings)
     {

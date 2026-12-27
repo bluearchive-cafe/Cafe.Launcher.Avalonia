@@ -100,6 +100,37 @@ public sealed class ResourcePanelViewModelTests
     }
 
     [Fact]
+    public async Task RefreshLocalizedText_AfterLanguageChange_RecomputesStatusTextFromItemStatus()
+    {
+        using var ctx = await CreateContextAsync("UIDTESTA");
+        var localizer = ctx.Localizer;
+        localizer.SetLanguage(LauncherLanguages.SimplifiedChinese);
+        ctx.ViewModel.RefreshLocalizedText();
+
+        (ResourcePanelItemStatus Status, LocalizationKeys Key)[] cases =
+        [
+            (ResourcePanelItemStatus.Ready, LocalizationKeys.ResourcePanelReady),
+            (ResourcePanelItemStatus.Waiting, LocalizationKeys.ResourcePanelWaiting),
+            (ResourcePanelItemStatus.Loading, LocalizationKeys.ResourcePanelLoading),
+            (ResourcePanelItemStatus.Failed, LocalizationKeys.ResourcePanelFailed)
+        ];
+        foreach (var (status, _) in cases)
+        {
+            foreach (var item in ctx.ViewModel.ResourcePanelItems) item.Status = status;
+            localizer.SetLanguage(LauncherLanguages.SimplifiedChinese);
+            ctx.ViewModel.RefreshLocalizedText();
+            var chineseText = localizer.T(cases.First(c => c.Status == status).Key);
+            Assert.All(ctx.ViewModel.ResourcePanelItems, item => Assert.Equal(chineseText, item.StatusText));
+
+            localizer.SetLanguage(LauncherLanguages.English);
+            ctx.ViewModel.RefreshLocalizedText();
+            var englishText = localizer.T(cases.First(c => c.Status == status).Key);
+            Assert.NotEqual(chineseText, englishText);
+            Assert.All(ctx.ViewModel.ResourcePanelItems, item => Assert.Equal(englishText, item.StatusText));
+        }
+    }
+
+    [Fact]
     public async Task SaveManualResourcePanelUid_WhenUidIsValid_PersistsUidSwitchesToCustomAndReloads()
     {
         using var ctx = await CreateContextAsync(applyCafeSettings: true);

@@ -159,7 +159,6 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<YostarGameProfile>(),
             sp.GetRequiredService<LauncherDataRoot>(),
             sp.GetRequiredService<SettingsViewModel>(),
-            sp.GetRequiredService<RemoteContentViewModel>(),
             sp.GetRequiredService<DialogsViewModel>(),
             sp.GetRequiredService<IGameOperationActivity>(),
             sp.GetRequiredService<PresentationEnvironment>().OpenExternalUrl,

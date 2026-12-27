@@ -445,6 +445,45 @@ public sealed class RemoteContentViewModelTests
         await WaitUntil(() => ctx.Timer.IsRunning);
     }
 
+    [Fact]
+    public void SetWindowVisible_TogglesCarouselWithoutRestartingWhilePaused()
+    {
+        using var ctx = CreateSeamedContext();
+        ctx.ViewModel.Apply(CreateBannerState(2, loop: true), new LauncherSettings(), CancellationToken.None);
+        Assert.True(ctx.Timer.IsRunning);
+
+        ctx.ViewModel.SetWindowVisible(false);
+        Assert.False(ctx.Timer.IsRunning);
+        ctx.Timer.Fire();
+        Assert.Equal(0, ctx.ViewModel.CarouselSelectedIndex);
+
+        ctx.ViewModel.SetWindowVisible(true);
+        Assert.True(ctx.Timer.IsRunning);
+
+        ctx.ViewModel.SetWindowVisible(false);
+        ctx.ViewModel.SetBannerPointerOver(true);
+        ctx.ViewModel.SetWindowVisible(true);
+        Assert.False(ctx.Timer.IsRunning);
+    }
+
+    [Fact]
+    public async Task SetWindowVisible_WhenHiddenDuringManualResumeDelay_DoesNotRestartUntilVisible()
+    {
+        using var ctx = CreateSeamedContext();
+        ctx.ViewModel.Apply(CreateBannerState(2, loop: true), new LauncherSettings(), CancellationToken.None);
+
+        ctx.ViewModel.SelectNextBannerCommand.Execute(null);
+        Assert.False(ctx.Timer.IsRunning);
+        ctx.ViewModel.SetWindowVisible(false);
+
+        ctx.Delay.Gates[0].TrySetResult();
+        await ctx.ViewModel.CarouselResumeTask.WaitAsync(GateTimeout);
+        Assert.False(ctx.Timer.IsRunning);
+
+        ctx.ViewModel.SetWindowVisible(true);
+        Assert.True(ctx.Timer.IsRunning);
+    }
+
     private static BannerCarouselTransition CarouselTransition(TestContext ctx) =>
         Assert.IsType<BannerCarouselTransition>(ctx.ViewModel.CarouselTransition);
 

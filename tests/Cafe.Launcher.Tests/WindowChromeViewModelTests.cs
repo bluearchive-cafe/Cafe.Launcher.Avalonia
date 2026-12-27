@@ -1,4 +1,4 @@
-﻿using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.Composition;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Features.Diagnostics;
@@ -97,7 +97,7 @@ public sealed class WindowChromeViewModelTests : IDisposable
     }
 
     [Fact]
-    public void MinimizeAndRestoreCommands_ControlCarouselAndWindowDelegates()
+    public void MinimizeAndRestoreCommands_OnlyRaiseWindowDelegates()
     {
         using var context = CreateContext();
         var minimized = false;
@@ -124,7 +124,7 @@ public sealed class WindowChromeViewModelTests : IDisposable
         context.ViewModel.MinimizeCommand.Execute(null);
 
         Assert.True(minimized);
-        Assert.False(context.RemoteContent.IsCarouselTimerRunning);
+        Assert.True(context.RemoteContent.IsCarouselTimerRunning);
 
         context.ViewModel.ExecuteRestoreWindowCommand.Execute(null);
 
@@ -226,7 +226,6 @@ public sealed class WindowChromeViewModelTests : IDisposable
         string? openedDirectory = null;
         var viewModel = new WindowChromeViewModel(LauncherProfiles.Cafe, LauncherProfiles.BlueArchiveJapan,  tempDir.DataRoot ,
             context.Settings,
-            context.RemoteContent,
             context.Dialogs,
             context.Operations,
             openedUrls.Add,
@@ -265,7 +264,7 @@ public sealed class WindowChromeViewModelTests : IDisposable
         using var context = CreateContext();
         var attempted = false;
         var viewModel = new WindowChromeViewModel(LauncherProfiles.Cafe, LauncherProfiles.BlueArchiveJapan,
-            tempDir.DataRoot, context.Settings, context.RemoteContent, context.Dialogs, context.Operations,
+            tempDir.DataRoot, context.Settings, context.Dialogs, context.Operations,
             _ => { }, path => ShellFolderOpener.OpenInFileManager(path, _ =>
             {
                 attempted = true;
@@ -376,7 +375,6 @@ public sealed class WindowChromeViewModelTests : IDisposable
             _ => Task.CompletedTask);
         var viewModel = new WindowChromeViewModel(LauncherProfiles.Cafe, LauncherProfiles.BlueArchiveJapan,  tempDir.DataRoot ,
             settings,
-            remoteContent,
             dialogs,
             operations);
         return new TestContext(
