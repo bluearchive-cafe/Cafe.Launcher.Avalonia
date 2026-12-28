@@ -109,7 +109,7 @@
 | Launch verification | 启动校验 | 啟動校驗 | 起動チェック |
 | Local manifest | 本地文件清单 | 本地檔案清單 | ローカルマニフェスト |
 | Remote manifest | 远程文件清单 | 遠端檔案清單 | リモートマニフェスト |
-| None | 无 | 無 | なし |
+| Off (launch verification) | 不校验 | 不校驗 | なし |
 | Download source | 下载源 | 下載來源 | ダウンロードソース |
 | Cafe download source | Cafe 下载源 | Cafe 下載來源 | Cafe ダウンロードソース |
 | Official download source | 官方下载源 | 官方下載來源 | 公式ダウンロードソース |
@@ -143,8 +143,8 @@
 | Follow system | 跟随系统 | 跟隨系統 | システム設定に従う |
 | Full motion | 完整动态效果 | 完整動態效果 | フルモーション |
 | Reduced motion | 减少动态效果 | 減少動態效果 | モーションを減らす |
-| Close behavior | 关闭行为 | 關閉行為 | 閉じる動作 |
-| After game launch | 游戏启动后的行为 | 遊戲啟動後的行為 | ゲーム起動後の動作 |
+| When closing window | 关闭窗口时 | 關閉視窗時 | ウィンドウを閉じるとき |
+| After launching game | 启动游戏后 | 啟動遊戲後 | ゲーム起動後 |
 | Follow game settings | 跟随游戏设置 | 跟隨遊戲設定 | ゲームの設定に従う |
 | Windowed launch | 窗口化启动 | 視窗化啟動 | ウィンドウモードで起動 |
 | Window size | 窗口尺寸 | 視窗尺寸 | ウィンドウサイズ |

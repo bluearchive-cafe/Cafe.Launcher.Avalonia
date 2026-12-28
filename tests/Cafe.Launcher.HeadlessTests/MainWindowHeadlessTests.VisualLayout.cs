@@ -66,7 +66,7 @@ public sealed partial class MainWindowHeadlessTests
         var rows = context.All<SettingRow>()
             .Where(r => r.IsEffectivelyVisible && string.IsNullOrEmpty(r.Description) && r.FindControl<TextBlock>("RowHint") is not { IsVisible: true })
             .ToArray();
-        Assert.Equal(4, rows.Length);
+        Assert.Equal(5, rows.Length);
         foreach (var row in rows)
         {
             var title = row.FindControl<TextBlock>("RowTitle")!;

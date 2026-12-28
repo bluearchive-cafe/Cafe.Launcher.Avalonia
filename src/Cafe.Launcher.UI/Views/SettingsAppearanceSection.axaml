@@ -52,8 +52,7 @@
             <Border Classes="settings-section-card">
                 <StackPanel>
                     <controls:SettingRow ShowTopDivider="False"
-                                         Title="{Binding Shell.I18n[backgroundSource]}"
-                                         Description="{Binding Shell.I18n[backgroundSourceDescription]}">
+                                         Title="{Binding Shell.I18n[backgroundSource]}">
                         <controls:SettingRow.Action>
                             <controls:SegmentedGroup>
                                 <RadioButton Classes="segment-option"
@@ -284,7 +283,6 @@
                     </controls:SettingRow>
 
                     <controls:SettingRow Title="{Binding Shell.I18n[themeColorCustom]}"
-                                         Description="{Binding Shell.I18n[themeColorDescription]}"
                                          IsVisible="{Binding Settings.Appearance.IsCustomThemeColorSelected}">
                         <controls:SettingRow.Action>
                             <ColorPicker Classes="setting-control"

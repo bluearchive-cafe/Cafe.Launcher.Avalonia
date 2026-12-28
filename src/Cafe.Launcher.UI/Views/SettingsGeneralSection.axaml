@@ -90,8 +90,7 @@
                                             AutomationName="{Binding Shell.I18n[enableStartupUpdateCheck]}"
                                             IsChecked="{Binding Settings.Editor.Current.EnableStartupUpdateCheck, Mode=TwoWay}"/>
 
-                    <controls:SettingRow Title="{Binding Shell.I18n[launcherUpdateChannel]}"
-                                         Description="{Binding Shell.I18n[launcherUpdateChannelDescription]}">
+                    <controls:SettingRow Title="{Binding Shell.I18n[launcherUpdateChannel]}">
                         <controls:SettingRow.Action>
                             <controls:SegmentedGroup>
                                 <RadioButton Classes="segment-option"
