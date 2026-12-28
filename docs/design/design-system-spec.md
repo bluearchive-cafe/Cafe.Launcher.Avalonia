@@ -29,15 +29,15 @@
 |---|---|---|
 | `Launcher.Color.*` | M3 scheme 角色（primary/secondary/tertiary + containers + surface/outline/error 族）+ 业务语义色（Success/Warning/Info）+ 主题无关特殊色（Chrome/Overlay/scrim/媒体占位） | `Color.Primary`、`Color.OnPrimary`、`Color.PrimaryContainer`、`Color.Surface`、`Color.Outline`、`Color.Danger`、`Color.Success`、`Color.Overlay.Scrim` |
 | `Launcher.Text.*` | 应用文本专用角色（Primary/Secondary/Body/Link/OnChrome/OnDark/Placeholder 等） | `Text.Primary`、`Text.OnChrome` |
-| `Launcher.Spacing.*` | 间距 0/4/8/12/16/20/24/32/40 全档（Double，`Spacing.None`=0 为零间距显式档）+ Thickness 全档（`Spacing.Thickness.*`） | `Spacing.Md`、`Spacing.Thickness.Lg` |
-| `Launcher.Radius.*` | 目标字阶 0/4/8/12/16（`None/Xs/Sm/Md/Lg`，`None` 为段内方角等显式零档）；28（`Xxl` 或 full）无消费面，暂不落地（仅重标四档） | `Radius.None`、`Radius.Xs`、`Radius.Md` |
-| `Launcher.Typography.*` | M3 角色字阶（Display/Headline/Title/Body/Label × 字号/字重/字距）+ 字体族 | `Typography.FontSize.Body.Md`、`Typography.FontWeight.Strong`、`Typography.FontFamily.Monospace` |
-| `Launcher.Icon.*` | 图标尺寸 16/18/20/22/24 | `Icon.Md` |
-| `Launcher.Control.*` | 控件高度/宽度（Setting36/Dialog40/Bottom48/Launch58/Field40/Chip32/Swatch28 等） | `Control.Height.Setting` |
+| `Launcher.Spacing.*` | 间距 0/4/8/12/16/20/24/32/40 全档（Double，含 `Spacing.None`=0、`Spacing.Xxl`=24）+ 通用 `Spacing.Thickness.*`（含 `Horizontal.Md/Lg`、`Right.Sm`、`Compact`、`Row`、`Pill` 共享内缩/边距） | `Spacing.Md`、`Spacing.Thickness.Lg` |
+| `Launcher.Radius.*` | 目标字阶 0/4/8/12/16/999（`None/Xs/Sm/Md/Lg/Full`）；对话框直接复用 `Radius.Lg`（16），页面内分组与内容卡片统一 `Radius.Md`（12） | `Radius.None`、`Radius.Md`、`Radius.Lg` |
+| `Launcher.Typography.*` | M3 桌面 6 档字阶（Label.Md 12 / Body.Sm 13 / Body.Md 14 / Title.Md 16 / Headline.Md 18 / Display 22）+ 字重 + 字体族 + `LetterSpacing.Lg` | `Typography.FontSize.Body.Md`、`Typography.FontWeight.Strong`、`Typography.FontFamily.Monospace` |
+| `Launcher.Icon.*` | 图标尺寸 16/18/20/24（`Sm/Md/Lg/Xxl`） | `Icon.Md` |
+| `Launcher.Control.*` | 控件高度/宽度（Setting36/Dialog40/Launch56/Field40/Chip32/Swatch28 等，全量对齐 4dp 网格） | `Control.Height.Setting` |
 | `Launcher.Layout.*` | 视口级布局常量（banner 高 220、news 视口 184、日志窗 720×592 等） | `Layout.Banner.Height` |
 | `Launcher.Motion.*` | 时长/缓动/偏移（见 §2.7） | `Motion.Duration.Normal` |
-| `Launcher.Elevation.*` | 阴影 0–3 档（颜色/偏移/模糊 token 化） | `Elevation.Shadow.Md`、`Elevation.Level.Card` |
-| `Launcher.StateLayer.*` | 状态层不透明度 8%/12%/16%/24% + `Disabled.Content` 38%；**消费纪律（统一-0921）**：样式/视图/控件的 `Opacity` 只允许结构性 `0`/`1` 或引用本族——分数透明度的唯一合法来源（契约锁定）；半透明视觉（hover/pressed 叠加、scrim、阴影）以画刷 alpha 在 token 定义处表达，不写元素 Opacity | `StateLayer.Hover`、`StateLayer.Disabled.Content` |
+| `Launcher.Elevation.*` | 模态表面双层阴影（`Elevation.Shadow.Dialog`，经 `BoxShadowsExtension` 解析） | `Elevation.Shadow.Dialog` |
+| `Launcher.StateLayer.*` | `Selected` 24% + `Disabled.Content` 38%（悬停/按压由 `MaterialSchemeGenerator` 预混画刷表达）；**消费纪律（统一-0921）**：样式/视图/控件的 `Opacity` 只允许结构性 `0`/`1` 或引用本族 | `StateLayer.Selected`、`StateLayer.Disabled.Content` |
 | `Launcher.Border.*` | 边框厚度刻度（Default 1 / Focus 2，2026-08-26 补录） | `Border.Thickness.Default` |
 | `Launcher.Component.*` | 组件专属覆盖（Toast 宽度、对话框标题高度等） | `Component.Toast.Width` |
 
@@ -67,24 +67,31 @@
 
 - （2026-11-07）`ThemeApplier` 原位更新已有方案画刷时同时同步 `Color` 与 `Opacity`，保留画刷实例；生成颜色中的 alpha 不再乘以静态占位画刷的旧透明度。`Primary.Soft` 的有效 alpha 为 `0x24`（约 14%），分段按钮、设置下拉和其他消费者共用该修正；`Primary.Border` 与 `FocusRing` 同样不保留过时的额外透明度。
 
-### 2.5 字阶与字体（Q14）
+### 2.5 字阶与字体（Q14，2026-12-28 修订）
 
-| M3 角色 | 字号 | 字重 | 用途映射（现有） |
+| M3 角色 | 字号 | 字重 | 用途映射 |
 |---|---|---|---|
-| Display | 22 | SemiBold | `heading`（主标题） |
-| Headline | 19 / 18 | SemiBold | Basic 对话框标题（19）、分类/设置窗口标题（18） |
-| Title | 17 / 16 | SemiBold | Panel 对话框标题（17）、`titlebar-brand`（16） |
-| Body | 15 / 14 / 13 | Normal/SemiBold | 进度标题（15）、正文/设置行标题（14）、说明（13） |
-| Label | 12（两个兼容角色键） | Normal/SemiBold | 状态 chip、卸载步骤编号 |
+| Display | 22 | SemiBold | 向导步骤标题、卸载大号指标、游戏报告总计时 |
+| Headline.Md | 18 | SemiBold | Basic 对话框标题、分类/设置窗口标题、关于产品名、UID 展示值 |
+| Title.Md | 16 | SemiBold | Panel 对话框标题、`titlebar-brand`、主启动分体按钮、进度标题 |
+| Body.Md | 14 | Normal/SemiBold | 正文、设置行标题、分组标题、按钮与输入控件 |
+| Body.Sm | 13 | Normal | 次要说明（`caption`）、轻操作标签、芯片文本 |
+| Label.Md | 12 | Normal/SemiBold | 状态 chip、标题栏版本徽标、工具提示、卸载步骤编号 |
 
 - 字体栈：`Noto Sans`（若系统可用/安装）→ `Segoe UI` → `Microsoft YaHei`（CJK 回退）→ `sans-serif`；等宽 `Consolas`。沿用 `Shell.FontFamily` 机制；**不内嵌字体文件**（Q14-a）。
-- 保留现有 10 个 `Typography.FontSize.*` 角色键；2026-10-24 将 `Label.Sm` 从 11 提至 12（与 `Label.Md` 同值，以兼容既有引用），范围为 12–22。普通设置页以 13/14/18 三档为主，优先使用字重与间距建立层级。
+- 收敛为 **M3 桌面 6 档字阶**（`12 / 13 / 14 / 16 / 18 / 22`），移除重复键 `Label.Sm` 与 1px 碎步档（`Body.Lg=15`、`Title.Lg=17`、`Headline.Lg=19`）；等价文本样式类（`panel-title`/`section-title`/`group-title`/`wizard-welcome-name` 与 `dialog-title`/`category-title`/`about-product-name`）在 `MainWindow.Styles.axaml` 合并维护。
 
 ### 2.6 尺寸与形状
 
-- 间距：0/4/8/12/16/20/24/32/40（含对应 `Spacing.Thickness.*`）。
-- 圆角目标字阶：0（None）/ 4（Xs）/ 8（Sm）/ 12（Md）/ 16（Lg）；28（Xxl 或 full）无消费面，暂不落地。
-- 图标 16/18/20/22/24；控件高度 Setting36/Dialog40/Bottom48/Launch58/Field40/Chip32/Swatch28/DialogTitle56（[ADR-050](adr/ADR-050-跨功能共享组件视觉基准.md)）。
+- 间距与内边距全面对齐 **4dp 网格**：基础刻度 0/4/8/12/16/20/24/32/40（含 `Spacing.Xxl=24` 与共享 `Spacing.Thickness.Horizontal.*`/`Compact`/`Row`/`Pill`）；消除零散非 4dp 组件内边距（如 6/9/10/13/14/18/28/58 等，主启动分体钮对齐 56 DIP + 192 DIP、Basic 对话框对齐 24 DIP 内边距）。
+- 圆角目标字阶：0（None）/ 4（Xs）/ 8（Sm）/ 12（Md）/ 16（Lg）/ 999（Full）。对话框外壳复用 `Radius.Lg`（16）；页面内分组与内容卡片统一为 12 DIP 无边框 `SurfaceContainerLow` 色调卡（`Border.dialog-card`、`Border.settings-section-card`、`Border.wizard-panel`、`Border.uninstall-directory`）；独立浮层/Toast 保留 `Card.Border` 描边。
+- 图标 16/18/20/24（`Sm/Md/Lg/Xxl`）；控件高度 Setting36/Dialog40/Launch56/Field40/Chip32/Swatch28/DialogTitle56（[ADR-050](adr/ADR-050-跨功能共享组件视觉基准.md)）；所有筛选芯片（含日志级别筛选）统一使用 32 DIP（`Height.Chip`）。
+- **跨功能统一复用控件（2026-12-28）**：
+  - `Controls/SettingsCardGroup`：封装设置页 20 处重复分组标题 + 无边框色调卡 + 可选描述/页脚。
+  - `Controls/InlineBanner`：统一原 `dialog-alert`、`info-strip`、`settings-inline-banner` 为单一四语义（Neutral/Info/Warning/Danger）8 DIP 圆角 + 12 DIP 内边距提示条。
+  - `Controls/IconLabel`：封装跨视图高频重复的水平图标 + 文本按钮内容（`button-content`）。
+  - `Controls/WizardStepLayout`：封装设置向导 7 步统一左引导 + 右卡片双栏舞台。
+  - `DialogSurface` 默认自带 24 DIP（`Spacing.Thickness.Xxl`）视口外边距；全应用 1 DIP 分隔线统一复用 `Dialog.Section.Divider`（`Border.m3-divider` 族）。
 
 #### 描边、分隔线与像素对齐
 

@@ -108,7 +108,6 @@ public sealed partial class MainWindowHeadlessTests
         context.ViewModel.ResourcePanel.IsResourcePanelVisible = true;
         AssertAtEachScale(s =>
         {
-            AssertBorders(s, "dialog-card", new Thickness(1));
             AssertBorders(s, "uid-section-divider", topEdge);
             AssertBorders(s, "resource-row-divider", topEdge);
             AssertBorders(s, "PART_FooterBand", topEdge);
@@ -116,15 +115,15 @@ public sealed partial class MainWindowHeadlessTests
         context.ViewModel.ResourcePanel.IsResourcePanelVisible = false;
 
         context.ViewModel.Operations.Uninstall.Open(UninstallSnapshot());
-        AssertAtEachScale(s => { AssertBorders(s, "uninstall-divider"); AssertBorders(s, "PART_FooterBand", topEdge); });
+        AssertAtEachScale(s => { AssertBorders(s, "uninstall-divider", topEdge); AssertBorders(s, "PART_FooterBand", topEdge); });
         context.ViewModel.Operations.Uninstall.CloseCommand.Execute(null);
 
         context.ViewModel.Dialogs.ShowSetupWizard();
         var wizard = context.ViewModel.Dialogs.SetupWizard;
-        AssertAtEachScale(s => Assert.Equal(6, AssertBorders(s, "wizard-divider")));
+        AssertAtEachScale(s => Assert.Equal(6, AssertBorders(s, "wizard-divider", topEdge)));
         wizard.NextCommand.Execute(null);
         wizard.NextCommand.Execute(null);
-        AssertAtEachScale(s => Assert.Equal(3, AssertBorders(s, "wizard-divider")));
+        AssertAtEachScale(s => Assert.Equal(3, AssertBorders(s, "wizard-divider", topEdge)));
         AcceptAgreement(wizard);
         wizard.NextCommand.Execute(null);
         wizard.GamePath = Path.Combine(context.Directory.Path, "available-installation");
@@ -132,7 +131,7 @@ public sealed partial class MainWindowHeadlessTests
         for (var i = 0; i < 3; i++) wizard.NextCommand.Execute(null);
         Assert.True(wizard.IsLastStep);
         var summaryDividerCount = 2 + wizard.SummaryItems.Count(item => item.HasDivider);
-        AssertAtEachScale(s => Assert.Equal(summaryDividerCount, AssertBorders(s, "wizard-divider")));
+        AssertAtEachScale(s => Assert.Equal(summaryDividerCount, AssertBorders(s, "wizard-divider", topEdge)));
 
         void AssertAtEachScale(Action<double> assertLayout)
         {

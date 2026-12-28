@@ -28,10 +28,6 @@ public sealed partial class UiStyleContractTests
 
         foreach (var (key, value) in new Dictionary<string, string>(StringComparer.Ordinal)
                  {
-                     ["Launcher.Elevation.Shadow.None"] = "0 0 0 0 #00000000",
-                     ["Launcher.Elevation.Shadow.Sm"] = "0 4 8 0 #26000000",
-                     ["Launcher.Elevation.Shadow.Md"] = "0 12 32 0 #33000000",
-                     ["Launcher.Elevation.Shadow.Lg"] = "0 22 55 0 #66000000",
                      ["Launcher.Layout.Banner.Height"] = "220",
                      ["Launcher.Layout.Banner.EdgeGradient.Width"] = "180",
                      ["Launcher.Component.Banner.Indicator.CornerRadius"] = "1",
@@ -50,20 +46,13 @@ public sealed partial class UiStyleContractTests
 
         foreach (var (key, value) in new Dictionary<string, string>(StringComparer.Ordinal)
                  {
-                     ["Launcher.StateLayer.Hover"] = "0.08",
-                     ["Launcher.StateLayer.Focus"] = "0.12",
-                     ["Launcher.StateLayer.Pressed"] = "0.16",
                      ["Launcher.StateLayer.Selected"] = "0.24",
+                     ["Launcher.StateLayer.Disabled.Content"] = "0.38",
+                     ["Launcher.Spacing.Xxl"] = "24",
                      ["Launcher.Spacing.Thickness.Xxl"] = "24",
-                     ["Launcher.Spacing.Thickness.Xxxl"] = "32",
-                     ["Launcher.Spacing.Thickness.Section"] = "40",
                      ["Launcher.Component.Wizard.Option.Radio.Size"] = "20",
                      ["Launcher.Component.Wizard.Option.Radio.Dot.Size"] = "10",
-                     ["Launcher.Component.Wizard.Option.Radio.BorderThickness"] = "2",
                      ["Launcher.Component.Banner.Indicator.Margin"] = "0,0,0,16",
-                     ["Launcher.Typography.LetterSpacing.None"] = "0",
-                     ["Launcher.Typography.LetterSpacing.Sm"] = "0.5",
-                     ["Launcher.Typography.LetterSpacing.Md"] = "1",
                      ["Launcher.Typography.LetterSpacing.Lg"] = "2"
                  })
         {
@@ -72,7 +61,6 @@ public sealed partial class UiStyleContractTests
 
         Assert.Equal("#40000000", keyed["Launcher.Color.Overlay.Scrim.Sm"].Attribute("Color")?.Value);
         Assert.Equal("#99000000", keyed["Launcher.Color.Overlay.Scrim.Md"].Attribute("Color")?.Value);
-        Assert.Equal("#E6000000", keyed["Launcher.Color.Overlay.Scrim.Lg"].Attribute("Color")?.Value);
         Assert.Equal(
             "#FFFFFFFF",
             keyed["Launcher.Color.Carousel.Dot.Active"].Attribute("Color")?.Value);

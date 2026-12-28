@@ -185,8 +185,8 @@ public sealed partial class MainWindowHeadlessTests
                 Assert.Equal(width, surface.Bounds.Width);
                 Assert.True(confirm.IsEffectivelyVisible);
                 Assert.True(cancel.IsEffectivelyVisible);
-                Assert.InRange(confirmStart.X, 28, surface.Bounds.Width);
-                Assert.InRange(cancelEnd.X, confirmStart.X, surface.Bounds.Width - 28);
+                Assert.InRange(confirmStart.X, 24, surface.Bounds.Width);
+                Assert.InRange(cancelEnd.X, confirmStart.X, surface.Bounds.Width - 24);
                 Assert.InRange(cancelEnd.Y, 0, surface.Bounds.Height);
             }
             hide();

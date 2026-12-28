@@ -137,7 +137,7 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
 
         var expectedNotice = context.ViewModel.Shell.I18n[LocalizationKeys.LauncherUpdateInAppUnavailableHelper];
-        var notice = context.Single<Border>(b => b.Classes.Contains("dialog-alert") && b.IsEffectivelyVisible
+        var notice = context.Single<Border>(b => b.Classes.Contains("inline-banner") && b.IsEffectivelyVisible
             && b.GetVisualDescendants().OfType<TextBlock>().Any(t => string.Equals(t.Text, expectedNotice, StringComparison.Ordinal)));
         var primary = context.Single<Button>(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, context.ViewModel.Dialogs.LauncherUpdate.ConfirmCommand));
 
@@ -167,7 +167,7 @@ public sealed partial class MainWindowHeadlessTests
         ShowResourcePanel(context);
         var expectedHint = context.ViewModel.Shell.I18n[LocalizationKeys.ResourcePanelUidGenerationHint];
 
-        var hintStrip = context.Single<Border>(b => b.Classes.Contains("info-strip") && !b.Classes.Contains("resource-panel-status")
+        var hintStrip = context.Single<Border>(b => b.Classes.Contains("inline-banner") && b.Classes.Contains("info")
             && b.GetVisualDescendants().OfType<TextBlock>().Any(t => string.Equals(t.Text, expectedHint, StringComparison.Ordinal)));
         Assert.True(hintStrip.IsEffectivelyVisible);
         Assert.Empty(hintStrip.GetVisualDescendants().OfType<Button>());
@@ -211,13 +211,15 @@ public sealed partial class MainWindowHeadlessTests
         Assert.DoesNotContain("loading", chips[0].Classes);
         Assert.True(switches[1].IsChecked == true);
 
-        var statusStrip = context.ByClass<Border>("resource-panel-status");
-        Assert.False(statusStrip.IsEffectivelyVisible);
+        var resourcePanelOverlay = Assert.Single(context.All<ResourcePanelOverlay>());
+        var dangerBanner = resourcePanelOverlay.GetVisualDescendants().OfType<Border>()
+            .Single(b => b.Classes.Contains("inline-banner") && b.Classes.Contains("danger"));
+        Assert.False(dangerBanner.IsEffectivelyVisible);
         resourcePanel.ResourcePanelMessage = "boom";
         resourcePanel.IsResourcePanelMessageError = true;
         context.Flush();
-        Assert.True(statusStrip.IsEffectivelyVisible);
-        Assert.Contains("danger", statusStrip.Classes);
+        Assert.True(dangerBanner.IsEffectivelyVisible);
+        Assert.Contains("danger", dangerBanner.Classes);
     }
 
     [AvaloniaFact]
@@ -291,7 +293,7 @@ public sealed partial class MainWindowHeadlessTests
         var expectedWarning = context.ViewModel.Shell.I18n[LocalizationKeys.LogExportUserDataWarning];
         var warning = context.Single<Border>(b => b.Classes.Contains("log-export-warning") && b.IsEffectivelyVisible
             && b.GetVisualDescendants().OfType<TextBlock>().Any(t => string.Equals(t.Text, expectedWarning, StringComparison.Ordinal)));
-        var warningText = warning.GetVisualDescendants().OfType<TextBlock>().Single();
+        var warningText = warning.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("inline-banner-message"));
         warningText.Text = string.Concat(Enumerable.Repeat("Wrap this deliberately long warning line. ", 5));
         context.Flush();
 

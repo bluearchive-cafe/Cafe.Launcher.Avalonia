@@ -14,8 +14,7 @@
           controls:MotionVisibility.IsOpen="{Binding Dialogs.IsSetupWizardVisible}"
           controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
             <!-- 统一舞台（ADR-059）：全幅头部（标题 + 步骤计数 + 跳过 + 七段进度轨）
-                 与全幅动作带贴表面边缘；正文为 300 左引导 + 32 间距 + 528 右面板的双栏舞台，
-                 七个步骤结构一致，仅右面板随步骤变化。步骤面板由后置代码顺序换页。
+                 与全幅动作带贴表面边缘；正文由 Controls/WizardStepLayout 承载七步双栏舞台。
                  外壳模式无标题，表面对外语义复用「Setup Wizard」本地化键。 -->
             <controls:DialogSurface
                 Form="Panel"
@@ -23,7 +22,6 @@
                 AutomationProperties.Name="{Binding Shell.I18n[setupWizardStepTitle]}"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
-                Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
                 MaxWidth="{StaticResource Launcher.Layout.SetupWizard.Width}"
                 MaxHeight="{StaticResource Launcher.Layout.SetupWizard.Height}">
             <controls:DialogSurface.Content>
@@ -46,13 +44,9 @@
                                     Command="{Binding Dialogs.ShowSetupWizardExitConfirmCommand}"
                                     ToolTip.Tip="{Binding Shell.I18n[setupWizardSkip]}"
                                     AutomationProperties.Name="{Binding Shell.I18n[setupWizardSkip]}">
-                                <StackPanel Classes="button-content">
-                                    <materialIcons:MaterialIcon Kind="SkipNextOutline"
-                                                               Width="{StaticResource Launcher.Icon.Sm}"
-                                                               Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[setupWizardSkip]}"
-                                               Classes="wizard-skip-label"/>
-                                </StackPanel>
+                                <controls:IconLabel IconKind="SkipNextOutline"
+                                                    Text="{Binding Shell.I18n[setupWizardSkip]}"
+                                                    LabelClass="wizard-skip-label"/>
                             </Button>
                         </Grid>
                         <!-- 单步的协议更新模式没有「第几步」可表达，进度轨整体折叠。 -->
@@ -80,473 +74,319 @@
                               VerticalScrollBarVisibility="Auto">
                     <Grid MinHeight="{Binding $parent[ScrollViewer].Viewport.Height}">
 
-                        <!-- Step 0: Welcome
-                             左引导承载欢迎语；右面板按后续顺序预览将要配置的五项，
-                             让用户在进入具体步骤前先建立整体预期。 -->
-                        <Grid x:Name="WizardStep0"
-                              Classes="wizard-step"
-                              ColumnDefinitions="Auto,*"
-                              ColumnSpacing="{StaticResource Launcher.Spacing.Xxxl}"
-                              Width="{StaticResource Launcher.Component.Wizard.Stage.Width}"
-                              IsVisible="False"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Stretch">
-                            <Grid.RenderTransform>
-                                <TranslateTransform/>
-                            </Grid.RenderTransform>
-                            <StackPanel Classes="wizard-context">
-                                <Border Classes="wizard-context-icon">
-                                    <materialIcons:MaterialIcon Kind="HandWave"
-                                                               Width="{StaticResource Launcher.Icon.Xxl}"
-                                                               Height="{StaticResource Launcher.Icon.Xxl}"
-                                                               Foreground="{DynamicResource Launcher.Color.Primary}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeTitle]}" Classes="wizard-step-title"/>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeText]}" Classes="wizard-step-hint"/>
-                            </StackPanel>
-                            <Border Grid.Column="1" Classes="wizard-panel" Margin="{StaticResource Launcher.Component.Wizard.Body.Margin}">
-                                <Grid RowDefinitions="Auto,Auto"
-                                      RowSpacing="{StaticResource Launcher.Spacing.Xs}"
-                                      VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomePlan]}" Classes="caption"/>
-                                    <StackPanel Grid.Row="1">
-                                        <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                                            <Border Classes="wizard-welcome-icon">
-                                                <materialIcons:MaterialIcon Kind="Translate"
-                                                                           Width="{StaticResource Launcher.Icon.Md}"
-                                                                           Height="{StaticResource Launcher.Icon.Md}"
-                                                                           Foreground="{DynamicResource Launcher.Text.Secondary}"
-                                                                           HorizontalAlignment="Center"
-                                                                           VerticalAlignment="Center"/>
-                                            </Border>
-                                            <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Shell.I18n[setupWizardLanguage]}" Classes="wizard-welcome-name"/>
-                                                <TextBlock Text="{Binding Shell.I18n[setupWizardLanguageHint]}" Classes="wizard-welcome-desc"/>
-                                            </StackPanel>
-                                        </Grid>
-                                        <Border Classes="wizard-divider"/>
-                                        <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                                            <Border Classes="wizard-welcome-icon">
-                                                <materialIcons:MaterialIcon Kind="ScriptText"
-                                                                           Width="{StaticResource Launcher.Icon.Md}"
-                                                                           Height="{StaticResource Launcher.Icon.Md}"
-                                                                           Foreground="{DynamicResource Launcher.Text.Secondary}"
-                                                                           HorizontalAlignment="Center"
-                                                                           VerticalAlignment="Center"/>
-                                            </Border>
-                                            <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Shell.I18n[agreementTitle]}" Classes="wizard-welcome-name"/>
-                                                <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeAgreementDescription]}" Classes="wizard-welcome-desc"/>
-                                            </StackPanel>
-                                        </Grid>
-                                        <Border Classes="wizard-divider"/>
-                                        <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                                            <Border Classes="wizard-welcome-icon">
-                                                <materialIcons:MaterialIcon Kind="FolderSearch"
-                                                                           Width="{StaticResource Launcher.Icon.Md}"
-                                                                           Height="{StaticResource Launcher.Icon.Md}"
-                                                                           Foreground="{DynamicResource Launcher.Text.Secondary}"
-                                                                           HorizontalAlignment="Center"
-                                                                           VerticalAlignment="Center"/>
-                                            </Border>
-                                            <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Shell.I18n[setupWizardGamePath]}" Classes="wizard-welcome-name"/>
-                                                <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeGamePathDescription]}" Classes="wizard-welcome-desc"/>
-                                            </StackPanel>
-                                        </Grid>
-                                        <Border Classes="wizard-divider"/>
-                                        <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                                            <Border Classes="wizard-welcome-icon">
-                                                <materialIcons:MaterialIcon Kind="CloudDownload"
-                                                                           Width="{StaticResource Launcher.Icon.Md}"
-                                                                           Height="{StaticResource Launcher.Icon.Md}"
-                                                                           Foreground="{DynamicResource Launcher.Text.Secondary}"
-                                                                           HorizontalAlignment="Center"
-                                                                           VerticalAlignment="Center"/>
-                                            </Border>
-                                            <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Shell.I18n[setupWizardDownloadSource]}" Classes="wizard-welcome-name"/>
-                                                <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeDownloadSourceDescription]}" Classes="wizard-welcome-desc"/>
-                                            </StackPanel>
-                                        </Grid>
-                                        <Border Classes="wizard-divider"/>
-                                        <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                                            <Border Classes="wizard-welcome-icon">
-                                                <materialIcons:MaterialIcon Kind="SwapHorizontal"
-                                                                           Width="{StaticResource Launcher.Icon.Md}"
-                                                                           Height="{StaticResource Launcher.Icon.Md}"
-                                                                           Foreground="{DynamicResource Launcher.Text.Secondary}"
-                                                                           HorizontalAlignment="Center"
-                                                                           VerticalAlignment="Center"/>
-                                            </Border>
-                                            <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Shell.I18n[setupWizardProxy]}" Classes="wizard-welcome-name"/>
-                                                <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeProxyDescription]}" Classes="wizard-welcome-desc"/>
-                                            </StackPanel>
-                                        </Grid>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </Grid>
+                        <!-- Step 0: Welcome -->
+                        <controls:WizardStepLayout x:Name="WizardStep0"
+                                                   IconKind="HandWave"
+                                                   Title="{Binding Shell.I18n[setupWizardWelcomeTitle]}"
+                                                   Hint="{Binding Shell.I18n[setupWizardWelcomeText]}">
+                            <Grid RowDefinitions="Auto,Auto"
+                                  RowSpacing="{StaticResource Launcher.Spacing.Xs}"
+                                  VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomePlan]}" Classes="caption"/>
+                                <StackPanel Grid.Row="1">
+                                    <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                        <Border Classes="wizard-welcome-icon">
+                                            <materialIcons:MaterialIcon Kind="Translate"
+                                                                       Width="{StaticResource Launcher.Icon.Md}"
+                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Foreground="{DynamicResource Launcher.Text.Secondary}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Shell.I18n[setupWizardLanguage]}" Classes="wizard-welcome-name"/>
+                                            <TextBlock Text="{Binding Shell.I18n[setupWizardLanguageHint]}" Classes="wizard-welcome-desc"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Classes="wizard-divider"/>
+                                    <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                        <Border Classes="wizard-welcome-icon">
+                                            <materialIcons:MaterialIcon Kind="ScriptText"
+                                                                       Width="{StaticResource Launcher.Icon.Md}"
+                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Foreground="{DynamicResource Launcher.Text.Secondary}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Shell.I18n[agreementTitle]}" Classes="wizard-welcome-name"/>
+                                            <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeAgreementDescription]}" Classes="wizard-welcome-desc"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Classes="wizard-divider"/>
+                                    <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                        <Border Classes="wizard-welcome-icon">
+                                            <materialIcons:MaterialIcon Kind="FolderSearch"
+                                                                       Width="{StaticResource Launcher.Icon.Md}"
+                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Foreground="{DynamicResource Launcher.Text.Secondary}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Shell.I18n[setupWizardGamePath]}" Classes="wizard-welcome-name"/>
+                                            <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeGamePathDescription]}" Classes="wizard-welcome-desc"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Classes="wizard-divider"/>
+                                    <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                        <Border Classes="wizard-welcome-icon">
+                                            <materialIcons:MaterialIcon Kind="CloudDownload"
+                                                                       Width="{StaticResource Launcher.Icon.Md}"
+                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Foreground="{DynamicResource Launcher.Text.Secondary}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Shell.I18n[setupWizardDownloadSource]}" Classes="wizard-welcome-name"/>
+                                            <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeDownloadSourceDescription]}" Classes="wizard-welcome-desc"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Classes="wizard-divider"/>
+                                    <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                        <Border Classes="wizard-welcome-icon">
+                                            <materialIcons:MaterialIcon Kind="SwapHorizontal"
+                                                                       Width="{StaticResource Launcher.Icon.Md}"
+                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Foreground="{DynamicResource Launcher.Text.Secondary}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Shell.I18n[setupWizardProxy]}" Classes="wizard-welcome-name"/>
+                                            <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeProxyDescription]}" Classes="wizard-welcome-desc"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                        </controls:WizardStepLayout>
 
                         <!-- Step 1: Language -->
-                        <Grid x:Name="WizardStep1"
-                              Classes="wizard-step"
-                              ColumnDefinitions="Auto,*"
-                              ColumnSpacing="{StaticResource Launcher.Spacing.Xxxl}"
-                              Width="{StaticResource Launcher.Component.Wizard.Stage.Width}"
-                              IsVisible="False"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Stretch">
-                            <Grid.RenderTransform>
-                                <TranslateTransform/>
-                            </Grid.RenderTransform>
-                            <!-- 各面板标题静态绑定自身资源键：共享 StepTitle 会在 Step 变化的
-                                 t=0 让七块标题（含淡出中的旧面板）同时跳到新步骤标题。 -->
-                            <StackPanel Classes="wizard-context">
-                                <Border Classes="wizard-context-icon">
-                                    <materialIcons:MaterialIcon Kind="Translate"
-                                                               Width="{StaticResource Launcher.Icon.Xxl}"
-                                                               Height="{StaticResource Launcher.Icon.Xxl}"
-                                                               Foreground="{DynamicResource Launcher.Color.Primary}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardLanguage]}" Classes="wizard-step-title"/>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardLanguageHint]}" Classes="wizard-step-hint"/>
+                        <controls:WizardStepLayout x:Name="WizardStep1"
+                                                   IconKind="Translate"
+                                                   Title="{Binding Shell.I18n[setupWizardLanguage]}"
+                                                   Hint="{Binding Shell.I18n[setupWizardLanguageHint]}">
+                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Shell.I18n[setupWizardLanguageField]}" Classes="caption"/>
+                                <ComboBox Classes="setting-control"
+                                          ItemsSource="{Binding Dialogs.LanguageOptions}"
+                                          SelectedValue="{Binding Dialogs.SetupWizard.Language, Mode=TwoWay}"
+                                          SelectedValueBinding="{Binding Code}"
+                                          HorizontalAlignment="Stretch"
+                                          MinWidth="{StaticResource Launcher.Component.SetupWizard.Select.MinWidth}"
+                                          AutomationProperties.Name="{Binding Shell.I18n[setupWizardLanguageField]}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:LanguageOption">
+                                            <TextBlock Text="{Binding DisplayName}"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                             </StackPanel>
-                            <Border Grid.Column="1" Classes="wizard-panel" Margin="{StaticResource Launcher.Component.Wizard.Body.Margin}">
-                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Shell.I18n[setupWizardLanguageField]}" Classes="caption"/>
-                                    <ComboBox Classes="setting-control"
-                                              ItemsSource="{Binding Dialogs.LanguageOptions}"
-                                              SelectedValue="{Binding Dialogs.SetupWizard.Language, Mode=TwoWay}"
-                                              SelectedValueBinding="{Binding Code}"
-                                              HorizontalAlignment="Stretch"
-                                              MinWidth="{StaticResource Launcher.Component.SetupWizard.Select.MinWidth}"
-                                              AutomationProperties.Name="{Binding Shell.I18n[setupWizardLanguageField]}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="models:LanguageOption">
-                                                <TextBlock Text="{Binding DisplayName}"/>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
+                        </controls:WizardStepLayout>
 
-                        <!-- Step 2: Agreement & Privacy
-                             与其他步骤同构：左引导承载标题、版次与语言声明；右面板为
-                             文档阅读器（铺满剩余高度）加固定底栏同意项。 -->
-                        <Grid x:Name="WizardStep2"
-                              Classes="wizard-step"
-                              ColumnDefinitions="Auto,*"
-                              ColumnSpacing="{StaticResource Launcher.Spacing.Xxxl}"
-                              Width="{StaticResource Launcher.Component.Wizard.Stage.Width}"
-                              Height="{Binding $parent[ScrollViewer].Viewport.Height}"
-                              IsVisible="False"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Stretch">
-                            <Grid.RenderTransform>
-                                <TranslateTransform/>
-                            </Grid.RenderTransform>
-                            <StackPanel Classes="wizard-context">
-                                <Border Classes="wizard-context-icon">
-                                    <materialIcons:MaterialIcon Kind="ScriptText"
-                                                               Width="{StaticResource Launcher.Icon.Xxl}"
-                                                               Height="{StaticResource Launcher.Icon.Xxl}"
-                                                               Foreground="{DynamicResource Launcher.Color.Primary}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding Shell.I18n[agreementTitle]}" Classes="wizard-step-title"/>
-                                <TextBlock Text="{Binding Shell.I18n[agreementIntro]}" Classes="wizard-step-hint"/>
-                                <Border Classes="wizard-agreement-version">
-                                    <TextBlock Text="{Binding Dialogs.SetupWizard.AgreementVersionText}"
-                                               Classes="caption"/>
-                                </Border>
-                                <Grid ColumnDefinitions="Auto,*"
-                                      ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                                    <!-- 顶部对齐首行：说明文字可能换行，图标须随首行而非整块居中；
-                                         不加额外上边距，图标墨迹中心与 13px 说明行重合。 -->
-                                    <materialIcons:MaterialIcon Kind="InformationOutline"
-                                                               Width="{StaticResource Launcher.Icon.Sm}"
-                                                               Height="{StaticResource Launcher.Icon.Sm}"
-                                                               Foreground="{DynamicResource Launcher.Text.Secondary}"
-                                                               VerticalAlignment="Top"/>
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding Shell.I18n[agreementLanguageNote]}"
-                                               Classes="caption"
-                                               TextWrapping="Wrap"/>
-                                </Grid>
-                            </StackPanel>
-                            <Border Grid.Column="1" Classes="wizard-panel wizard-agreement-panel" Margin="{StaticResource Launcher.Component.Wizard.Body.Margin}">
-                                <Grid RowDefinitions="*,Auto">
-                                    <ScrollViewer x:Name="AgreementScrollViewer"
-                                                  VerticalScrollBarVisibility="Auto"
-                                                  ScrollChanged="OnAgreementScrollChanged">
-                                        <controls:RemoteMarkdownView
-                                            Markdown="{Binding Dialogs.SetupWizard.AgreementMarkdown}"
-                                            FontFamily="{StaticResource Launcher.Typography.FontFamily.Document}"
-                                            Margin="{StaticResource Launcher.Spacing.Thickness.Xl}"/>
-                                    </ScrollViewer>
-                                    <!-- 同意项固定在文档面板底栏；阅读门禁由滚动到底驱动，
-                                         提示文案仅作为自动化帮助文本保留。 -->
-                                    <Border Grid.Row="1" Classes="wizard-agreement-footer">
-                                        <Grid RowDefinitions="Auto,Auto">
-                                            <Border Classes="wizard-divider"/>
-                                            <CheckBox Grid.Row="1"
-                                                      Classes="setting-checkbox"
-                                                      Margin="{StaticResource Launcher.Component.Wizard.Agreement.Consent.Padding}"
-                                                      IsChecked="{Binding Dialogs.SetupWizard.IsAgreementAccepted, Mode=TwoWay}"
-                                                      IsEnabled="{Binding Dialogs.SetupWizard.HasReadAgreement}"
-                                                      AutomationProperties.Name="{Binding Shell.I18n[agreementCheckbox]}"
-                                                      AutomationProperties.HelpText="{Binding Shell.I18n[agreementScrollHint]}">
-                                                <TextBlock Text="{Binding Shell.I18n[agreementCheckbox]}"
-                                                           TextWrapping="Wrap"/>
-                                            </CheckBox>
-                                        </Grid>
+                        <!-- Step 2: Agreement & Privacy -->
+                        <controls:WizardStepLayout x:Name="WizardStep2"
+                                                   Height="{Binding $parent[ScrollViewer].Viewport.Height}"
+                                                   IconKind="ScriptText"
+                                                   Title="{Binding Shell.I18n[agreementTitle]}"
+                                                   Hint="{Binding Shell.I18n[agreementIntro]}"
+                                                   IsFlushPanel="True">
+                            <controls:WizardStepLayout.ContextExtra>
+                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
+                                    <Border Classes="wizard-agreement-version">
+                                        <TextBlock Text="{Binding Dialogs.SetupWizard.AgreementVersionText}"
+                                                   Classes="caption"/>
                                     </Border>
-                                </Grid>
-                            </Border>
-                        </Grid>
-
-                        <!-- Step 3: Game Path -->
-                        <Grid x:Name="WizardStep3"
-                              Classes="wizard-step"
-                              ColumnDefinitions="Auto,*"
-                              ColumnSpacing="{StaticResource Launcher.Spacing.Xxxl}"
-                              Width="{StaticResource Launcher.Component.Wizard.Stage.Width}"
-                              IsVisible="False"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Stretch">
-                            <Grid.RenderTransform>
-                                <TranslateTransform/>
-                            </Grid.RenderTransform>
-                            <StackPanel Classes="wizard-context">
-                                <Border Classes="wizard-context-icon">
-                                    <materialIcons:MaterialIcon Kind="FolderSearch"
-                                                               Width="{StaticResource Launcher.Icon.Xxl}"
-                                                               Height="{StaticResource Launcher.Icon.Xxl}"
-                                                               Foreground="{DynamicResource Launcher.Color.Primary}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardGamePath]}" Classes="wizard-step-title"/>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathHint]}" Classes="wizard-step-hint"/>
-                            </StackPanel>
-                            <Border Grid.Column="1" Classes="wizard-panel" Margin="{StaticResource Launcher.Component.Wizard.Body.Margin}">
-                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}" VerticalAlignment="Center">
-                                    <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
-                                        <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathLocation]}" Classes="caption"/>
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                                            <TextBox Classes="field-input"
-                                                     Text="{Binding Dialogs.SetupWizard.GamePath, Mode=TwoWay}"
-                                                     AutomationProperties.Name="{Binding Shell.I18n[setupWizardGamePath]}"/>
-                                            <Button Grid.Column="1"
-                                                    Classes="flat-action dialog-action"
-                                                    Command="{Binding Dialogs.SetupWizard.BrowseGamePathCommand}"
-                                                    AutomationProperties.Name="{Binding Shell.I18n[setupWizardBrowse]}">
-                                                <StackPanel Classes="button-content">
-                                                    <materialIcons:MaterialIcon Kind="FolderOpen"
-                                                                               Width="{StaticResource Launcher.Icon.Sm}"
-                                                                               Height="{StaticResource Launcher.Icon.Sm}"/>
-                                                    <TextBlock Text="{Binding Shell.I18n[setupWizardBrowse]}"/>
-                                                </StackPanel>
-                                            </Button>
-                                        </Grid>
-                                    </StackPanel>
-                                    <!-- M3 状态行：图标 + 文本共同表达状态，色彩不作唯一信号。 -->
-                                    <Grid Classes="wizard-status-row"
-                                          ColumnDefinitions="Auto,*"
-                                          ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
-                                          IsVisible="{Binding Dialogs.SetupWizard.IsGamePathEmpty, Converter={x:Static BoolConverters.Not}}">
-                                        <materialIcons:MaterialIcon Kind="Sync"
+                                    <Grid ColumnDefinitions="Auto,*"
+                                          ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                                        <materialIcons:MaterialIcon Kind="InformationOutline"
                                                                    Width="{StaticResource Launcher.Icon.Sm}"
                                                                    Height="{StaticResource Launcher.Icon.Sm}"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{DynamicResource Launcher.Color.Primary}"
-                                                                   IsVisible="{Binding Dialogs.SetupWizard.IsGamePathChecking}"/>
-                                        <materialIcons:MaterialIcon Kind="CheckCircle"
-                                                                   Width="{StaticResource Launcher.Icon.Sm}"
-                                                                   Height="{StaticResource Launcher.Icon.Sm}"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{DynamicResource Launcher.Color.Success}"
-                                                                   IsVisible="{Binding Dialogs.SetupWizard.IsGamePathReady}"/>
-                                        <materialIcons:MaterialIcon Kind="AlertCircle"
-                                                                   Width="{StaticResource Launcher.Icon.Sm}"
-                                                                   Height="{StaticResource Launcher.Icon.Sm}"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{StaticResource Launcher.Color.Danger}"
-                                                                   IsVisible="{Binding Dialogs.SetupWizard.IsGamePathCorruptedInstallation}"/>
-                                        <materialIcons:MaterialIcon Kind="AlertCircle"
-                                                                   Width="{StaticResource Launcher.Icon.Sm}"
-                                                                   Height="{StaticResource Launcher.Icon.Sm}"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{StaticResource Launcher.Color.Danger}"
-                                                                   IsVisible="{Binding Dialogs.SetupWizard.IsGamePathInaccessible}"/>
-                                        <materialIcons:MaterialIcon Kind="Lock"
-                                                                   Width="{StaticResource Launcher.Icon.Sm}"
-                                                                   Height="{StaticResource Launcher.Icon.Sm}"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{StaticResource Launcher.Color.Danger}"
-                                                                   IsVisible="{Binding Dialogs.SetupWizard.IsGamePathNotWritable}"/>
+                                                                   Foreground="{DynamicResource Launcher.Text.Secondary}"
+                                                                   VerticalAlignment="Top"/>
                                         <TextBlock Grid.Column="1"
-                                                   Text="{Binding Dialogs.SetupWizard.GamePathStatusText}"
-                                                   AutomationProperties.Name="{Binding Dialogs.SetupWizard.GamePathStatusText}"
-                                                   Classes="caption wizard-game-path-status"
-                                                   Classes.checking="{Binding Dialogs.SetupWizard.IsGamePathChecking}"
-                                                   Classes.ready="{Binding Dialogs.SetupWizard.IsGamePathReady}"
-                                                   Classes.corrupted="{Binding Dialogs.SetupWizard.IsGamePathCorruptedInstallation}"
-                                                   Classes.inaccessible="{Binding Dialogs.SetupWizard.IsGamePathInaccessible}"
-                                                   Classes.notwritable="{Binding Dialogs.SetupWizard.IsGamePathNotWritable}"
-                                                   VerticalAlignment="Center"
+                                                   Text="{Binding Shell.I18n[agreementLanguageNote]}"
+                                                   Classes="caption"
                                                    TextWrapping="Wrap"/>
                                     </Grid>
-                                    <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathEmpty]}"
-                                               Classes="caption"
-                                               Foreground="{DynamicResource Launcher.Color.Danger.OnSoft}"
-                                               TextWrapping="Wrap"
-                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathEmpty}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathRecheckHint]}"
-                                               Classes="wizard-step-hint"/>
                                 </StackPanel>
-                            </Border>
-                        </Grid>
+                            </controls:WizardStepLayout.ContextExtra>
+                            <Grid RowDefinitions="*,Auto">
+                                <ScrollViewer x:Name="AgreementScrollViewer"
+                                              VerticalScrollBarVisibility="Auto"
+                                              ScrollChanged="OnAgreementScrollChanged">
+                                    <controls:RemoteMarkdownView
+                                        Markdown="{Binding Dialogs.SetupWizard.AgreementMarkdown}"
+                                        FontFamily="{StaticResource Launcher.Typography.FontFamily.Document}"
+                                        Margin="{StaticResource Launcher.Spacing.Thickness.Xl}"/>
+                                </ScrollViewer>
+                                <!-- 同意项固定在文档面板底栏；阅读门禁由滚动到底驱动，
+                                     提示文案仅作为自动化帮助文本保留。 -->
+                                <Border Grid.Row="1" Classes="wizard-agreement-footer">
+                                    <Grid RowDefinitions="Auto,Auto">
+                                        <Border Classes="wizard-divider"/>
+                                        <CheckBox Grid.Row="1"
+                                                  Classes="setting-checkbox"
+                                                  Margin="{StaticResource Launcher.Component.Wizard.Agreement.Consent.Padding}"
+                                                  IsChecked="{Binding Dialogs.SetupWizard.IsAgreementAccepted, Mode=TwoWay}"
+                                                  IsEnabled="{Binding Dialogs.SetupWizard.HasReadAgreement}"
+                                                  AutomationProperties.Name="{Binding Shell.I18n[agreementCheckbox]}"
+                                                  AutomationProperties.HelpText="{Binding Shell.I18n[agreementScrollHint]}">
+                                            <TextBlock Text="{Binding Shell.I18n[agreementCheckbox]}"
+                                                       TextWrapping="Wrap"/>
+                                        </CheckBox>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </controls:WizardStepLayout>
+
+                        <!-- Step 3: Game Path -->
+                        <controls:WizardStepLayout x:Name="WizardStep3"
+                                                   IconKind="FolderSearch"
+                                                   Title="{Binding Shell.I18n[setupWizardGamePath]}"
+                                                   Hint="{Binding Shell.I18n[setupWizardGamePathHint]}">
+                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}" VerticalAlignment="Center">
+                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
+                                    <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathLocation]}" Classes="caption"/>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                        <TextBox Classes="field-input"
+                                                 Text="{Binding Dialogs.SetupWizard.GamePath, Mode=TwoWay}"
+                                                 AutomationProperties.Name="{Binding Shell.I18n[setupWizardGamePath]}"/>
+                                        <Button Grid.Column="1"
+                                                Classes="flat-action dialog-action"
+                                                Command="{Binding Dialogs.SetupWizard.BrowseGamePathCommand}"
+                                                AutomationProperties.Name="{Binding Shell.I18n[setupWizardBrowse]}">
+                                            <controls:IconLabel IconKind="FolderOpen" Text="{Binding Shell.I18n[setupWizardBrowse]}"/>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                                <!-- M3 状态行：图标 + 文本共同表达状态，色彩不作唯一信号。 -->
+                                <Grid Classes="wizard-status-row"
+                                      ColumnDefinitions="Auto,*"
+                                      ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
+                                      IsVisible="{Binding Dialogs.SetupWizard.IsGamePathEmpty, Converter={x:Static BoolConverters.Not}}">
+                                    <materialIcons:MaterialIcon Kind="Sync"
+                                                               Width="{StaticResource Launcher.Icon.Sm}"
+                                                               Height="{StaticResource Launcher.Icon.Sm}"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Launcher.Color.Primary}"
+                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathChecking}"/>
+                                    <materialIcons:MaterialIcon Kind="CheckCircle"
+                                                               Width="{StaticResource Launcher.Icon.Sm}"
+                                                               Height="{StaticResource Launcher.Icon.Sm}"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Launcher.Color.Success}"
+                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathReady}"/>
+                                    <materialIcons:MaterialIcon Kind="AlertCircle"
+                                                               Width="{StaticResource Launcher.Icon.Sm}"
+                                                               Height="{StaticResource Launcher.Icon.Sm}"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{StaticResource Launcher.Color.Danger}"
+                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathCorruptedInstallation}"/>
+                                    <materialIcons:MaterialIcon Kind="AlertCircle"
+                                                               Width="{StaticResource Launcher.Icon.Sm}"
+                                                               Height="{StaticResource Launcher.Icon.Sm}"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{StaticResource Launcher.Color.Danger}"
+                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathInaccessible}"/>
+                                    <materialIcons:MaterialIcon Kind="Lock"
+                                                               Width="{StaticResource Launcher.Icon.Sm}"
+                                                               Height="{StaticResource Launcher.Icon.Sm}"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{StaticResource Launcher.Color.Danger}"
+                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathNotWritable}"/>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Dialogs.SetupWizard.GamePathStatusText}"
+                                               AutomationProperties.Name="{Binding Dialogs.SetupWizard.GamePathStatusText}"
+                                               Classes="caption wizard-game-path-status"
+                                               Classes.checking="{Binding Dialogs.SetupWizard.IsGamePathChecking}"
+                                               Classes.ready="{Binding Dialogs.SetupWizard.IsGamePathReady}"
+                                               Classes.corrupted="{Binding Dialogs.SetupWizard.IsGamePathCorruptedInstallation}"
+                                               Classes.inaccessible="{Binding Dialogs.SetupWizard.IsGamePathInaccessible}"
+                                               Classes.notwritable="{Binding Dialogs.SetupWizard.IsGamePathNotWritable}"
+                                               VerticalAlignment="Center"
+                                               TextWrapping="Wrap"/>
+                                </Grid>
+                                <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathEmpty]}"
+                                           Classes="caption"
+                                           Foreground="{DynamicResource Launcher.Color.Danger.OnSoft}"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding Dialogs.SetupWizard.IsGamePathEmpty}"/>
+                                <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathRecheckHint]}"
+                                           Classes="wizard-step-hint"/>
+                            </StackPanel>
+                        </controls:WizardStepLayout>
 
                         <!-- Step 4: Download Source -->
-                        <Grid x:Name="WizardStep4"
-                              Classes="wizard-step"
-                              ColumnDefinitions="Auto,*"
-                              ColumnSpacing="{StaticResource Launcher.Spacing.Xxxl}"
-                              Width="{StaticResource Launcher.Component.Wizard.Stage.Width}"
-                              IsVisible="False"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Stretch">
-                            <Grid.RenderTransform>
-                                <TranslateTransform/>
-                            </Grid.RenderTransform>
-                            <StackPanel Classes="wizard-context">
-                                <Border Classes="wizard-context-icon">
-                                    <materialIcons:MaterialIcon Kind="CloudDownload"
-                                                               Width="{StaticResource Launcher.Icon.Xxl}"
-                                                               Height="{StaticResource Launcher.Icon.Xxl}"
-                                                               Foreground="{DynamicResource Launcher.Color.Primary}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardDownloadSource]}" Classes="wizard-step-title"/>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardDownloadSourceHint]}" Classes="wizard-step-hint"/>
+                        <controls:WizardStepLayout x:Name="WizardStep4"
+                                                   IconKind="CloudDownload"
+                                                   Title="{Binding Shell.I18n[setupWizardDownloadSource]}"
+                                                   Hint="{Binding Shell.I18n[setupWizardDownloadSourceHint]}">
+                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}" VerticalAlignment="Center">
+                                <RadioButton Classes="wizard-option"
+                                        GroupName="SetupWizardDownloadSource"
+                                        IsChecked="{Binding Dialogs.SetupWizard.IsPatchUrlGroupCafe, Mode=TwoWay}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[downloadSourceCafe]}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Shell.I18n[downloadSourceCafe]}" Classes="value"/>
+                                        <TextBlock Text="{Binding Shell.I18n[setupWizardDownloadSourceCafeDescription]}" Classes="caption"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Classes="wizard-option"
+                                        GroupName="SetupWizardDownloadSource"
+                                        IsChecked="{Binding Dialogs.SetupWizard.IsPatchUrlGroupOfficial, Mode=TwoWay}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[downloadSourceOfficial]}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Shell.I18n[downloadSourceOfficial]}" Classes="value"/>
+                                        <TextBlock Text="{Binding Shell.I18n[setupWizardDownloadSourceOfficialDescription]}" Classes="caption"/>
+                                    </StackPanel>
+                                </RadioButton>
                             </StackPanel>
-                            <Border Grid.Column="1" Classes="wizard-panel" Margin="{StaticResource Launcher.Component.Wizard.Body.Margin}">
-                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}" VerticalAlignment="Center">
-                                    <RadioButton Classes="wizard-option"
-                                            GroupName="SetupWizardDownloadSource"
-                                            IsChecked="{Binding Dialogs.SetupWizard.IsPatchUrlGroupCafe, Mode=TwoWay}"
-                                            AutomationProperties.Name="{Binding Shell.I18n[downloadSourceCafe]}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Shell.I18n[downloadSourceCafe]}" Classes="value"/>
-                                            <TextBlock Text="{Binding Shell.I18n[setupWizardDownloadSourceCafeDescription]}" Classes="caption"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton Classes="wizard-option"
-                                            GroupName="SetupWizardDownloadSource"
-                                            IsChecked="{Binding Dialogs.SetupWizard.IsPatchUrlGroupOfficial, Mode=TwoWay}"
-                                            AutomationProperties.Name="{Binding Shell.I18n[downloadSourceOfficial]}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Shell.I18n[downloadSourceOfficial]}" Classes="value"/>
-                                            <TextBlock Text="{Binding Shell.I18n[setupWizardDownloadSourceOfficialDescription]}" Classes="caption"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
+                        </controls:WizardStepLayout>
 
                         <!-- Step 5: Proxy -->
-                        <Grid x:Name="WizardStep5"
-                              Classes="wizard-step"
-                              ColumnDefinitions="Auto,*"
-                              ColumnSpacing="{StaticResource Launcher.Spacing.Xxxl}"
-                              Width="{StaticResource Launcher.Component.Wizard.Stage.Width}"
-                              IsVisible="False"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Stretch">
-                            <Grid.RenderTransform>
-                                <TranslateTransform/>
-                            </Grid.RenderTransform>
-                            <StackPanel Classes="wizard-context">
-                                <Border Classes="wizard-context-icon">
-                                    <materialIcons:MaterialIcon Kind="SwapHorizontal"
-                                                               Width="{StaticResource Launcher.Icon.Xxl}"
-                                                               Height="{StaticResource Launcher.Icon.Xxl}"
-                                                               Foreground="{DynamicResource Launcher.Color.Primary}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardProxy]}" Classes="wizard-step-title"/>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardProxyHint]}" Classes="wizard-step-hint"/>
+                        <controls:WizardStepLayout x:Name="WizardStep5"
+                                                   IconKind="SwapHorizontal"
+                                                   Title="{Binding Shell.I18n[setupWizardProxy]}"
+                                                   Hint="{Binding Shell.I18n[setupWizardProxyHint]}">
+                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}" VerticalAlignment="Center">
+                                <RadioButton Classes="wizard-option"
+                                        GroupName="SetupWizardProxy"
+                                        IsChecked="{Binding Dialogs.SetupWizard.IsProxyAuto, Mode=TwoWay}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[proxyAuto]}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Shell.I18n[proxyAuto]}" Classes="value"/>
+                                        <TextBlock Text="{Binding Shell.I18n[setupWizardProxyAutoDescription]}" Classes="caption"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Classes="wizard-option"
+                                        GroupName="SetupWizardProxy"
+                                        IsChecked="{Binding Dialogs.SetupWizard.IsProxyDirect, Mode=TwoWay}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[proxyDirect]}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Shell.I18n[proxyDirect]}" Classes="value"/>
+                                        <TextBlock Text="{Binding Shell.I18n[setupWizardProxyDirectDescription]}" Classes="caption"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Classes="wizard-option"
+                                        GroupName="SetupWizardProxy"
+                                        IsChecked="{Binding Dialogs.SetupWizard.IsProxySystem, Mode=TwoWay}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[proxySystem]}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Shell.I18n[proxySystem]}" Classes="value"/>
+                                        <TextBlock Text="{Binding Shell.I18n[setupWizardProxySystemDescription]}" Classes="caption"/>
+                                    </StackPanel>
+                                </RadioButton>
                             </StackPanel>
-                            <Border Grid.Column="1" Classes="wizard-panel" Margin="{StaticResource Launcher.Component.Wizard.Body.Margin}">
-                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}" VerticalAlignment="Center">
-                                    <RadioButton Classes="wizard-option"
-                                            GroupName="SetupWizardProxy"
-                                            IsChecked="{Binding Dialogs.SetupWizard.IsProxyAuto, Mode=TwoWay}"
-                                            AutomationProperties.Name="{Binding Shell.I18n[proxyAuto]}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Shell.I18n[proxyAuto]}" Classes="value"/>
-                                            <TextBlock Text="{Binding Shell.I18n[setupWizardProxyAutoDescription]}" Classes="caption"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton Classes="wizard-option"
-                                            GroupName="SetupWizardProxy"
-                                            IsChecked="{Binding Dialogs.SetupWizard.IsProxyDirect, Mode=TwoWay}"
-                                            AutomationProperties.Name="{Binding Shell.I18n[proxyDirect]}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Shell.I18n[proxyDirect]}" Classes="value"/>
-                                            <TextBlock Text="{Binding Shell.I18n[setupWizardProxyDirectDescription]}" Classes="caption"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton Classes="wizard-option"
-                                            GroupName="SetupWizardProxy"
-                                            IsChecked="{Binding Dialogs.SetupWizard.IsProxySystem, Mode=TwoWay}"
-                                            AutomationProperties.Name="{Binding Shell.I18n[proxySystem]}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Shell.I18n[proxySystem]}" Classes="value"/>
-                                            <TextBlock Text="{Binding Shell.I18n[setupWizardProxySystemDescription]}" Classes="caption"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
+                        </controls:WizardStepLayout>
 
-                        <!-- Step 6: Review（完成语义由左栏 Success 徽章承载，标题回归中性；
-                             摘要为图标摘要行列表，不用着色卡承载。） -->
-                        <Grid x:Name="WizardStep6"
-                              Classes="wizard-step"
-                              ColumnDefinitions="Auto,*"
-                              ColumnSpacing="{StaticResource Launcher.Spacing.Xxxl}"
-                              Width="{StaticResource Launcher.Component.Wizard.Stage.Width}"
-                              IsVisible="False"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Stretch">
-                            <Grid.RenderTransform>
-                                <TranslateTransform/>
-                            </Grid.RenderTransform>
-                            <StackPanel Classes="wizard-context">
-                                <Border Classes="wizard-context-icon success">
-                                    <materialIcons:MaterialIcon Kind="ClipboardCheck"
-                                                               Width="{StaticResource Launcher.Icon.Xxl}"
-                                                               Height="{StaticResource Launcher.Icon.Xxl}"
-                                                               Foreground="{DynamicResource Launcher.Color.Success}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardReview]}" Classes="wizard-step-title"/>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardReviewHint]}" Classes="wizard-step-hint"/>
-                            </StackPanel>
-                            <Border Grid.Column="1" Classes="wizard-panel" Margin="{StaticResource Launcher.Component.Wizard.Body.Margin}">
+                        <!-- Step 6: Review -->
+                        <controls:WizardStepLayout x:Name="WizardStep6"
+                                                   IconKind="ClipboardCheck"
+                                                   IsSuccessBadge="True"
+                                                   Title="{Binding Shell.I18n[setupWizardReview]}"
+                                                   Hint="{Binding Shell.I18n[setupWizardReviewHint]}">
                             <StackPanel Spacing="{StaticResource Launcher.Spacing.None}" VerticalAlignment="Center">
                                 <ItemsControl ItemsSource="{Binding Dialogs.SetupWizard.SummaryItems}">
                                     <ItemsControl.ItemTemplate>
@@ -576,13 +416,9 @@
                                                             VerticalAlignment="Center"
                                                             ToolTip.Tip="{Binding EditLabel}"
                                                             AutomationProperties.Name="{Binding EditLabel}">
-                                                        <StackPanel Classes="button-content">
-                                                            <materialIcons:MaterialIcon Kind="Pencil"
-                                                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                                                        Height="{StaticResource Launcher.Icon.Sm}"/>
-                                                            <TextBlock Text="{Binding EditLabel}"
-                                                                       Classes="wizard-summary-edit-label"/>
-                                                        </StackPanel>
+                                                        <controls:IconLabel IconKind="Pencil"
+                                                                            Text="{Binding EditLabel}"
+                                                                            LabelClass="wizard-summary-edit-label"/>
                                                     </Button>
                                                 </Grid>
                                             </StackPanel>
@@ -590,8 +426,7 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
-                            </Border>
-                        </Grid>
+                        </controls:WizardStepLayout>
 
                     </Grid>
                 </ScrollViewer>
@@ -605,12 +440,7 @@
                             IsVisible="False"
                             Command="{Binding Dialogs.SetupWizard.PreviousCommand}"
                             AutomationProperties.Name="{Binding Shell.I18n[setupWizardPrevious]}">
-                        <StackPanel Classes="button-content">
-                            <materialIcons:MaterialIcon Kind="ArrowLeft"
-                                                       Width="{StaticResource Launcher.Icon.Sm}"
-                                                       Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[setupWizardPrevious]}"/>
-                        </StackPanel>
+                        <controls:IconLabel IconKind="ArrowLeft" Text="{Binding Shell.I18n[setupWizardPrevious]}"/>
                     </Button>
                     <Button x:Name="NextButton" Grid.Column="2"
                             Classes="wizard-action primary-action dialog-action"

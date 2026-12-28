@@ -27,7 +27,9 @@ public sealed class GameRuntimeSettingsUiTests
             .ToArray();
         Assert.Equal(2, chooseButtons.Length);
         Assert.All(chooseButtons, b => Assert.Equal("{Binding Shell.I18n[choose]}", b.Attribute("AutomationProperties.Name")?.Value));
-        Assert.Contains(doc.Descendants(), e => e.Attribute("Text")?.Value == "{Binding Shell.I18n[gameRuntimeProtonDiscoveryFailed]}");
+        Assert.Contains(doc.Descendants(), e =>
+            e.Attribute("Text")?.Value == "{Binding Shell.I18n[gameRuntimeProtonDiscoveryFailed]}"
+            || e.Attribute("Message")?.Value == "{Binding Shell.I18n[gameRuntimeProtonDiscoveryFailed]}");
     }
 
     [Fact]

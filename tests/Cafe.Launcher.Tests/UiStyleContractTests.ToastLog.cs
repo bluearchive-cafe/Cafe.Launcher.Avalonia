@@ -98,10 +98,10 @@ public sealed partial class UiStyleContractTests
 
         var toastStyles = LoadPresentationXaml("Views/Styles/Toast.axaml");
         AssertStyleSetters(toastStyles, "Button.toast-primary-action",
-            ("MinWidth", "{StaticResource Launcher.Control.MinWidth.None}"),
+            ("MinWidth", "{StaticResource Launcher.Control.Size.None}"),
             ("MinHeight", "{StaticResource Launcher.Component.Toast.Action.MinHeight}"),
-            ("Padding", "{StaticResource Launcher.Component.Toast.Action.Padding}"),
-            ("Margin", "{StaticResource Launcher.Component.Toast.Action.Primary.Margin}"),
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"),
+            ("Margin", "{StaticResource Launcher.Spacing.Thickness.Right.Sm}"),
             ("Background", null),
             ("Foreground", null));
 
@@ -116,9 +116,9 @@ public sealed partial class UiStyleContractTests
         var toastStyles = LoadPresentationXaml("Views/Styles/Toast.axaml");
         AssertStyleSetters(toastStyles, "Button.toast-secondary-action",
             ("Theme", "{StaticResource Launcher.Component.Button.Theme}"),
-            ("MinWidth", "{StaticResource Launcher.Control.MinWidth.None}"),
+            ("MinWidth", "{StaticResource Launcher.Control.Size.None}"),
             ("MinHeight", "{StaticResource Launcher.Component.Toast.Action.MinHeight}"),
-            ("Padding", "{StaticResource Launcher.Component.Toast.Action.Padding}"),
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"),
             ("BorderBrush", null));
 
         Assert.DoesNotContain(toastStyles.Descendants(), element =>
@@ -142,9 +142,8 @@ public sealed partial class UiStyleContractTests
             ("Height", null));
 
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        AssertStyleSetters(styles, "Button.filter-tab.log-filter",
-            ("MinHeight", "{StaticResource Launcher.Control.Height.Setting}"),
-            ("Height", null));
+        Assert.Equal("{StaticResource Launcher.Control.Height.Chip}",
+            GetControlThemeSetters(styles, "Launcher.Component.FilterChip.Theme")["MinHeight"]);
         AssertStyleSetters(styles, "Grid.log-filter-bar", ("Margin", "{StaticResource Launcher.Component.LogViewer.FilterBar.Margin}"));
 
         var app = LoadHostXaml("App.axaml");

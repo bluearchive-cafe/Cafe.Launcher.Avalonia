@@ -18,7 +18,9 @@ public sealed partial class UiStyleContractTests
         Assert.Equal("ClipboardText", FindSingle(resourcePanelButton, "MaterialIcon").Attribute("Kind")?.Value);
 
         var settingsFooterIcons = settingsOverlay.Descendants()
-            .Where(e => e.Name.LocalName == "MaterialIcon").Select(e => e.Attribute("Kind")?.Value).ToArray();
+            .Where(e => e.Name.LocalName is "MaterialIcon" or "IconLabel")
+            .Select(e => e.Attribute("Kind")?.Value ?? e.Attribute("IconKind")?.Value)
+            .ToArray();
         Assert.Contains("CloseCircleOutline", settingsFooterIcons);
         Assert.Contains("ContentSave", settingsFooterIcons);
     }
@@ -86,7 +88,9 @@ public sealed partial class UiStyleContractTests
         var resetButton = LoadPresentationXaml("Views/SettingsAdvancedSection.axaml").Descendants().Single(e =>
             e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding Settings.RequestResetSettingsCommand}");
         AssertAttributes(resetButton, ("AutomationProperties.Name", "{Binding Shell.I18n[resetSettingsTitle]}"));
-        Assert.Contains(resetButton.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.I18n[resetSettingsConfirm]}");
+        Assert.Contains(resetButton.Descendants(), e =>
+            (e.Name.LocalName == "TextBlock" || e.Name.LocalName == "IconLabel")
+            && e.Attribute("Text")?.Value == "{Binding Shell.I18n[resetSettingsConfirm]}");
 
         var dialog = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml").Descendants().Single(e =>
             e.Name.LocalName == "ConfirmDialog" && e.Attribute("IsOpen")?.Value == "{Binding Dialogs.SettingsResetConfirm.IsVisible}");
@@ -346,7 +350,7 @@ public sealed partial class UiStyleContractTests
         Assert.Equal("{StaticResource Launcher.Component.Tabs.Indicator.Margin}", TabItemStyleSetter("^[TabStripPlacement=Top] /template/ Border#PART_SelectedPipe"));
 
         AssertResourceValues(LoadHostXaml("App.axaml"),
-            ("Launcher.Component.Tabs.Indicator.Margin", "0,4,0,2"),
+            ("Launcher.Component.Tabs.Indicator.Margin", "0,4,0,0"),
             ("Launcher.Component.Tabs.Header.Margin", "0,0,0,4"));
 
         Assert.DoesNotContain(newsCard.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.I18n[news]}");

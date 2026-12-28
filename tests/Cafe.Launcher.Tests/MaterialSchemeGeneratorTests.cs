@@ -244,7 +244,6 @@ public sealed class MaterialSchemeGeneratorTests
                         Assert.True(ColorUtils.GetContrastRatio(brushes["Launcher.Text.Primary"].Color, bg) >= 4.5, $"{variant}/{seed}/{isDark}/{seedFollowing}/{suffix}: secondary text");
                         Assert.True(ColorUtils.GetContrastRatio(brushes["Launcher.Color.FocusRing"].Color, bg) >= 3, $"{variant}/{seed}/{isDark}/{seedFollowing}/{suffix}: focus");
                     }
-                    Assert.Equal(brushes["Launcher.Color.Button.Secondary.Background"].Color, brushes["Launcher.Color.Dialog.Action.Background"].Color);
 
                     foreach (var state in new[] { "", ".Hover", ".Pressed" })
                         Assert.True(ColorUtils.GetContrastRatio(brushes[$"Launcher.Color.OnSecondaryContainer{state}"].Color, brushes[$"Launcher.Color.SecondaryContainer{state}"].Color) >= 4.5,

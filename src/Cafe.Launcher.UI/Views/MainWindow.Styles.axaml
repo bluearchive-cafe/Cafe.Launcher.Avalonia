@@ -91,7 +91,7 @@
             <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
             <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Dialog}"/>
             <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Dialog.Action.MinWidth}"/>
-            <Setter Property="Padding" Value="{StaticResource Launcher.Component.Action.Dialog.Padding}"/>
+            <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
             <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
             <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
             <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
@@ -121,7 +121,7 @@
         <ControlTheme x:Key="Launcher.Component.QuietAction.Theme" TargetType="Button">
             <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
             <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-            <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.MinWidth.None}"/>
+            <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Size.None}"/>
             <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Sm}"/>
             <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
@@ -229,9 +229,9 @@
                       BasedOn="{StaticResource Launcher.Component.Button.Theme}">
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.MinWidth.None}"/>
+            <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Size.None}"/>
             <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Settings.Expander.Header.MinHeight}"/>
-            <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Expander.Header.Padding}"/>
+            <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Compact}"/>
             <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
             <Setter Property="Template">
                 <ControlTemplate>
@@ -283,7 +283,7 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border x:Name="SwitchFocus"
-                            Padding="{StaticResource Launcher.Component.Switch.Focus.Padding}"
+                            Padding="{StaticResource Launcher.Border.Thickness.Focus}"
                             BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
                             BorderBrush="{StaticResource Launcher.Color.Transparent}"
                             CornerRadius="{StaticResource Launcher.Radius.Full}"
@@ -376,7 +376,7 @@
             <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
             <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Margin}"/>
             <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-            <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Padding}"/>
+            <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Template">
@@ -612,10 +612,10 @@
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
-    <Style Selector="TextBlock.dialog-title">
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Md}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    <Style Selector="TextBlock.dialog-title, TextBlock.category-title, TextBlock.about-product-name, Button.about-product-name">
+        <Setter Property="TextElement.FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Md}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="TextElement.FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
     </Style>
     <Style Selector="TextBlock.titlebar-brand">
         <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
@@ -624,19 +624,19 @@
     </Style>
     <Style Selector="Border.titlebar-version-badge">
         <Setter Property="Background" Value="{StaticResource Launcher.Color.TitleBar.Version.Background}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.TitleBar.Version.Padding}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Pill}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Xs}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="TextBlock.titlebar-version">
         <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome.Muted}"/>
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Sm}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="TextBlock.progress-title">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Lg}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
     </Style>
     <Style Selector="TextBlock.on-dark-caption">
@@ -651,7 +651,7 @@
     </Style>
     <Style Selector="StackPanel.titlebar-actions">
         <Setter Property="Orientation" Value="Horizontal"/>
-        <Setter Property="Margin" Value="{StaticResource Launcher.Component.TitleBar.Actions.Margin}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Right.Sm}"/>
     </Style>
     <Style Selector="Button.chrome">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
@@ -696,7 +696,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Field.Border}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Select.Padding}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
@@ -759,7 +759,7 @@
         <Setter Property="FocusAdorner" Value="{x:Null}"/>
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Dialog}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Input.Padding}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Compact}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
         <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
@@ -811,10 +811,10 @@
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.InverseOnSurface}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Xs}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.ToolTip.Padding}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Pill}"/>
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.ToolTip.MinHeight}"/>
         <Setter Property="MaxWidth" Value="{StaticResource Launcher.Component.ToolTip.MaxWidth}"/>
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Sm}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
     </Style>
     <Style Selector="MenuFlyoutPresenter, ContextMenu">
@@ -951,7 +951,7 @@
         <Setter Property="IsVisible" Value="False"/>
     </Style>
 
-    <Style Selector="HyperlinkButton.inline-legal-link, HyperlinkButton.inline-link">
+    <Style Selector="HyperlinkButton.inline-link">
         <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Link}"/>
@@ -962,17 +962,17 @@
         <Setter Property="TextBlock.TextDecorations" Value="Underline"/>
         <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
     </Style>
-    <Style Selector="HyperlinkButton.inline-legal-link:pointerover, HyperlinkButton.inline-link:pointerover">
+    <Style Selector="HyperlinkButton.inline-link:pointerover">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
     </Style>
-    <Style Selector="HyperlinkButton.inline-legal-link:pressed, HyperlinkButton.inline-link:pressed">
+    <Style Selector="HyperlinkButton.inline-link:pressed">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
     </Style>
-    <Style Selector="HyperlinkButton.inline-legal-link:disabled, HyperlinkButton.inline-link:disabled">
+    <Style Selector="HyperlinkButton.inline-link:disabled">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
         <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
     </Style>
-    <Style Selector="HyperlinkButton.inline-legal-link:focus-visible, HyperlinkButton.inline-link:focus-visible">
+    <Style Selector="HyperlinkButton.inline-link:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
     </Style>
@@ -1094,7 +1094,7 @@
     <Style Selector="Button.dialog-action">
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Dialog}"/>
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Dialog.Action.MinWidth}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Action.Dialog.Padding}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
     </Style>
     <!-- 调用点与自动化保留此类；外观只由主/次/危险语义类决定。 -->
@@ -1119,7 +1119,7 @@
     <Style Selector="SplitButton.launcher-control.start">
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Launch}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Lg}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
@@ -1129,7 +1129,7 @@
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
         <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
     </Style>
-    <Style Selector="TextBlock.panel-title">
+    <Style Selector="TextBlock.panel-title, TextBlock.section-title, TextBlock.group-title, TextBlock.wizard-welcome-name">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
@@ -1156,17 +1156,6 @@
     </Style>
     <Style Selector="Border.remote-content-card.joined-above">
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.RemoteContent.JoinedLower.CornerRadius}"/>
-    </Style>
-    <Style Selector="Border.info-strip">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
-    </Style>
-    <!-- 严重度变体：错误消息（加载/保存失败、校验失败）以 danger 语调重染，与中性/成功消息区分。 -->
-    <Style Selector="Border.info-strip.danger">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Danger.Soft}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Danger}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
     </Style>
     <Style Selector="Border.notice-card">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Notice.Background}"/>
@@ -1396,12 +1385,6 @@
         <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle"/>
         <Setter Property="views:OverlayFocusBehavior.IsEnabled" Value="True"/>
     </Style>
-    <Style Selector="StackPanel.dialog-title-row">
-        <Setter Property="Orientation" Value="Horizontal"/>
-        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Md}"/>
-        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Dialog.Title.Margin}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
     <Style Selector="ScrollViewer.dialog-scroll">
         <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
@@ -1410,61 +1393,94 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="TextBlock.dialog-message">
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Lg}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
     </Style>
-    <Style Selector="Border.dialog-alert">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Info.Background}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Info}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Alert.BorderThickness}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Dialog.Alert.CornerRadius}"/>
+    <!-- 统一 M3 内联提示条（Controls/InlineBanner：Neutral / Info / Warning / Danger 四语义，8 DIP 圆角 + 12 DIP 内边距）。 -->
+    <Style Selector="Border.inline-banner">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
     </Style>
-    <Style Selector="Border.dialog-alert.danger">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Danger.Soft}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Danger}"/>
+    <Style Selector="Border.inline-banner.info">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Info.Background}"/>
     </Style>
-    <Style Selector="Border.dialog-alert.warning">
+    <Style Selector="Border.inline-banner.warning">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Warning.Background}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Warning}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
     </Style>
-    <Style Selector="StackPanel.dialog-alert-heading">
-        <Setter Property="Orientation" Value="Horizontal"/>
+    <Style Selector="Border.inline-banner.danger">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Danger.Soft}"/>
+    </Style>
+    <Style Selector="Grid.inline-banner-layout">
+        <Setter Property="ColumnSpacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+    </Style>
+    <Style Selector="StackPanel.inline-banner-copy">
         <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Xs}"/>
     </Style>
-    <Style Selector="TextBlock.dialog-alert-title">
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
-        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Info}"/>
+    <Style Selector="materialIcons|MaterialIcon.icon-label-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-    <Style Selector="TextBlock.dialog-alert-title.danger">
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
+    <Style Selector="materialIcons|MaterialIcon.inline-banner-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
     </Style>
-    <Style Selector="materialIcons|MaterialIcon.dialog-alert-icon">
+    <Style Selector="Border.inline-banner.info materialIcons|MaterialIcon.inline-banner-icon">
         <Setter Property="Foreground" Value="{StaticResource Launcher.Color.Info}"/>
     </Style>
-    <Style Selector="materialIcons|MaterialIcon.dialog-alert-icon.danger">
-        <Setter Property="Foreground" Value="{StaticResource Launcher.Color.Danger}"/>
+    <Style Selector="Border.inline-banner.warning materialIcons|MaterialIcon.inline-banner-icon">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
     </Style>
-    <Style Selector="TextBlock.dialog-alert-content">
+    <Style Selector="Border.inline-banner.danger materialIcons|MaterialIcon.inline-banner-icon">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
+    </Style>
+    <Style Selector="TextBlock.inline-banner-title">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
     </Style>
+    <Style Selector="Border.inline-banner.info TextBlock.inline-banner-title">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Info}"/>
+    </Style>
+    <Style Selector="Border.inline-banner.warning TextBlock.inline-banner-title">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
+    </Style>
+    <Style Selector="Border.inline-banner.danger TextBlock.inline-banner-title">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
+    </Style>
+    <Style Selector="TextBlock.inline-banner-message">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Border.inline-banner.warning TextBlock.inline-banner-message">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
+    </Style>
+    <Style Selector="Border.inline-banner.danger TextBlock.inline-banner-message">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
+    </Style>
+    <!-- 统一 1 DIP 共享发丝分隔线：跨设置、资源面板、向导、卸载与关于页共用 Dialog.Section.Divider。 -->
+    <Style Selector="Border.m3-divider, Border.settings-row-divider, Border.uid-section-divider, Border.resource-row-divider, Border.wizard-divider, views|UninstallDialog Border.uninstall-divider">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Footer.BorderThickness}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+    <!-- 统一 M3 无边框色调卡片：12 DIP 圆角 + SurfaceContainerLow 底色。 -->
     <Style Selector="Border.dialog-card">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Card.Background}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Outline}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerLow}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
     </Style>
     <!-- 紧凑 dialog-card 变体：§2.3 禁止视图内联 Padding，需要更密内边距的卡片以此类覆盖。 -->
     <Style Selector="Border.dialog-card.compact">
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Sm}"/>
-    </Style>
-    <Style Selector="TextBlock.section-title">
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
-        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     </Style>
 
     <!-- 单行字段基类（field-input）：字段外观（底色/描边/圆角/内边距/高度/字号）。
@@ -1475,7 +1491,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Field.Border}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Input.Padding}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Compact}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Input.MinWidth}"/>
@@ -1613,7 +1629,7 @@
     </Style>
     <!-- Shared utility styles for repeated inline patterns -->
     <Style Selector="ScrollViewer.scroll-pad">
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Scroll.Pad}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Right.Sm}"/>
     </Style>
     <Style Selector="Border.color-swatch-preview">
         <Setter Property="Width" Value="{StaticResource Launcher.Component.ColorSwatch.Preview.Size}"/>

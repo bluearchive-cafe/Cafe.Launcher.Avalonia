@@ -70,7 +70,6 @@
             Classes="motion-surface"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
-            Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
             MaxWidth="{StaticResource Launcher.Layout.ResourcePanel.Width}"
             MaxHeight="{StaticResource Launcher.Layout.ResourcePanel.Height}"
             Title="{Binding Shell.I18n[resourcePanel]}"
@@ -80,37 +79,21 @@
             <controls:DialogSurface.Content>
                 <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
                     <!-- ① 提示条（info 语调）：常驻说明行，无关闭钮（2026-09-28 用户裁决）。 -->
-                    <Border Classes="info-strip">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                            <materialIcons:MaterialIcon Kind="InformationOutline"
-                                                        Classes="info-strip-icon"
-                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                        Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[resourcePanelUidGenerationHint]}" Classes="body"
-                                       TextWrapping="Wrap" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Border>
+                    <controls:InlineBanner Severity="Info"
+                                           Message="{Binding Shell.I18n[resourcePanelUidGenerationHint]}"/>
 
                     <!-- ② 消息条（中性 / 危险两语调；前导图标提供非颜色线索）。 -->
-                    <Border Classes="info-strip resource-panel-status"
-                            Classes.danger="{Binding ResourcePanel.IsResourcePanelMessageError}"
-                            IsVisible="{Binding ResourcePanel.ResourcePanelMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                            <materialIcons:MaterialIcon Kind="CheckCircle"
-                                                        Classes="status-strip-icon"
-                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                        Height="{StaticResource Launcher.Icon.Sm}"
-                                                        IsVisible="{Binding !ResourcePanel.IsResourcePanelMessageError}"/>
-                            <materialIcons:MaterialIcon Kind="AlertCircle"
-                                                        Classes="status-strip-icon danger"
-                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                        Height="{StaticResource Launcher.Icon.Sm}"
-                                                        IsVisible="{Binding ResourcePanel.IsResourcePanelMessageError}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding ResourcePanel.ResourcePanelMessage}" Classes="body"
-                                       TextWrapping="Wrap" VerticalAlignment="Center"
-                                       AutomationProperties.LiveSetting="Polite"/>
-                        </Grid>
-                    </Border>
+                    <StackPanel IsVisible="{Binding ResourcePanel.ResourcePanelMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <controls:InlineBanner IconKind="CheckCircle"
+                                               Message="{Binding ResourcePanel.ResourcePanelMessage}"
+                                               IsVisible="{Binding !ResourcePanel.IsResourcePanelMessageError}"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                        <controls:InlineBanner Severity="Danger"
+                                               IconKind="AlertCircle"
+                                               Message="{Binding ResourcePanel.ResourcePanelMessage}"
+                                               IsVisible="{Binding ResourcePanel.IsResourcePanelMessageError}"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
 
                     <!-- ③ UID 单卡三态（ADR-041）：缺失 / 编辑 / 展示互斥，共用同一份
                          ManualResourcePanelUid；互斥性由 ViewModel 的三个标志保证。 -->
@@ -128,10 +111,7 @@
                                             Command="{Binding ResourcePanel.BeginEditResourcePanelUidCommand}"
                                             AutomationProperties.Name="{Binding Shell.I18n[resourcePanelChangeUid]}"
                                             IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                                        <StackPanel Classes="button-content">
-                                            <materialIcons:MaterialIcon Kind="Pencil" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                            <TextBlock Text="{Binding Shell.I18n[resourcePanelChangeUid]}"/>
-                                        </StackPanel>
+                                        <controls:IconLabel IconKind="Pencil" Text="{Binding Shell.I18n[resourcePanelChangeUid]}"/>
                                     </Button>
                                 </Grid>
                                 <Border Classes="uid-section-divider"/>
@@ -169,19 +149,13 @@
                                             Command="{Binding ResourcePanel.CancelEditResourcePanelUidCommand}"
                                             AutomationProperties.Name="{Binding Shell.I18n[cancel]}"
                                             IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                                        <StackPanel Classes="button-content">
-                                            <materialIcons:MaterialIcon Kind="CloseCircle" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                            <TextBlock Text="{Binding Shell.I18n[cancel]}"/>
-                                        </StackPanel>
+                                        <controls:IconLabel IconKind="CloseCircle" Text="{Binding Shell.I18n[cancel]}"/>
                                     </Button>
                                     <Button Classes="primary-action dialog-action"
                                             Command="{Binding ResourcePanel.SaveManualResourcePanelUidCommand}"
                                             AutomationProperties.Name="{Binding Shell.I18n[resourcePanelSaveUid]}"
                                             IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                                        <StackPanel Classes="button-content">
-                                            <materialIcons:MaterialIcon Kind="ContentSave" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                            <TextBlock Text="{Binding Shell.I18n[resourcePanelSaveUid]}"/>
-                                        </StackPanel>
+                                        <controls:IconLabel IconKind="ContentSave" Text="{Binding Shell.I18n[resourcePanelSaveUid]}"/>
                                     </Button>
                                 </StackPanel>
                             </StackPanel>
@@ -200,10 +174,7 @@
                                             Command="{Binding ResourcePanel.SaveManualResourcePanelUidCommand}"
                                             AutomationProperties.Name="{Binding Shell.I18n[resourcePanelSaveUid]}"
                                             IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                                        <StackPanel Classes="button-content">
-                                            <materialIcons:MaterialIcon Kind="ContentSave" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                            <TextBlock Text="{Binding Shell.I18n[resourcePanelSaveUid]}"/>
-                                        </StackPanel>
+                                        <controls:IconLabel IconKind="ContentSave" Text="{Binding Shell.I18n[resourcePanelSaveUid]}"/>
                                     </Button>
                                 </StackPanel>
                             </StackPanel>
@@ -230,10 +201,7 @@
                     <Button Classes="flat-action dialog-action" Command="{Binding ResourcePanel.RefreshResourcePanelCommand}"
                             AutomationProperties.Name="{Binding Shell.I18n[resourcePanelRefresh]}"
                             IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                        <StackPanel Classes="button-content">
-                            <materialIcons:MaterialIcon Kind="Refresh" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[resourcePanelRefresh]}"/>
-                        </StackPanel>
+                        <controls:IconLabel IconKind="Refresh" Text="{Binding Shell.I18n[resourcePanelRefresh]}"/>
                     </Button>
                     <TextBlock Text="{Binding Shell.I18n[unsavedChanges]}" Classes="caption" VerticalAlignment="Center"
                                ToolTip.Tip="{Binding Shell.I18n[resourcePanelUnsavedChanges]}"
@@ -245,10 +213,7 @@
                     <Button Classes="primary-action dialog-action" Command="{Binding ResourcePanel.SaveResourcePanelCommand}"
                             AutomationProperties.Name="{Binding Shell.I18n[resourcePanelSave]}"
                             IsEnabled="{Binding ResourcePanel.IsResourcePanelSaveEnabled}">
-                        <StackPanel Classes="button-content">
-                            <materialIcons:MaterialIcon Kind="ContentSave" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[resourcePanelSave]}"/>
-                        </StackPanel>
+                        <controls:IconLabel IconKind="ContentSave" Text="{Binding Shell.I18n[resourcePanelSave]}"/>
                     </Button>
                 </StackPanel>
             </controls:DialogSurface.Footer>

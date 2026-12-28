@@ -35,7 +35,7 @@ public sealed partial class UiStyleContractTests
             e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding Dialogs.ShowSetupWizardExitConfirmCommand}");
         Assert.True(HasClass(skipButton, "wizard-skip"));
         Assert.DoesNotContain("flat-action", skipButton.Attribute("Classes")?.Value ?? string.Empty, StringComparison.Ordinal);
-        Assert.True(HasClass(Assert.Single(skipButton.Descendants(), e => e.Name.LocalName == "TextBlock"), "wizard-skip-label"));
+        Assert.Equal("wizard-skip-label", Assert.Single(skipButton.Descendants(), e => e.Name.LocalName == "IconLabel").Attribute("LabelClass")?.Value);
 
         var headerBorder = skipButton.Ancestors().Single(e => e.Name.LocalName == "Border" && HasClass(e, "wizard-header"));
         var heading = skipButton.Parent!.Elements().First(e => e.Name.LocalName == "StackPanel");
@@ -95,52 +95,36 @@ public sealed partial class UiStyleContractTests
         var container = FindNamedElement(document, "StepScroll").Elements().Single(e => e.Name.LocalName == "Grid");
         AssertAttributes(container, ("RowDefinitions", null), ("ColumnDefinitions", null), ("MinHeight", "{Binding $parent[ScrollViewer].Viewport.Height}"));
 
-        var steps = container.Elements().Where(e => HasClass(e, "wizard-step")).ToList();
+        var steps = container.Elements().Where(e => e.Name.LocalName == "WizardStepLayout").ToList();
         Assert.Equal(
             ["WizardStep0", "WizardStep1", "WizardStep2", "WizardStep3", "WizardStep4", "WizardStep5", "WizardStep6"],
             steps.Select(s => s.Attribute(xNamespace + "Name")?.Value));
         Assert.Equal(
             ["HandWave", "Translate", "ScriptText", "FolderSearch", "CloudDownload", "SwapHorizontal", "ClipboardCheck"],
-            steps.Select(s => Assert.Single(s.Descendants(), e => e.Name.LocalName == "MaterialIcon" && e.Ancestors().Any(a => HasClass(a, "wizard-context-icon"))).Attribute("Kind")?.Value));
+            steps.Select(s => s.Attribute("IconKind")?.Value));
+        Assert.Equal(
+            [
+                "{Binding Shell.I18n[setupWizardWelcomeTitle]}",
+                "{Binding Shell.I18n[setupWizardLanguage]}",
+                "{Binding Shell.I18n[agreementTitle]}",
+                "{Binding Shell.I18n[setupWizardGamePath]}",
+                "{Binding Shell.I18n[setupWizardDownloadSource]}",
+                "{Binding Shell.I18n[setupWizardProxy]}",
+                "{Binding Shell.I18n[setupWizardReview]}"
+            ],
+            steps.Select(s => s.Attribute("Title")?.Value));
 
         Assert.All(steps, step =>
         {
-            Assert.Equal("Grid", step.Name.LocalName);
             AssertAttributes(step,
-                ("ColumnDefinitions", "Auto,*"),
-                ("ColumnSpacing", "{StaticResource Launcher.Spacing.Xxxl}"),
-                ("Width", "{StaticResource Launcher.Component.Wizard.Stage.Width}"),
-                ("HorizontalAlignment", "Center"),
-                ("VerticalAlignment", "Stretch"),
-                ("IsVisible", "False"),
                 ("Classes.motion-enter", null),
                 ("Classes.motion-enabled", null),
                 ("Classes.motion-forward", null),
                 ("Classes.motion-backward", null));
-            AssertHasLocalTranslateTransform(step);
             Assert.Null(step.Attribute(controls + "MotionVisibility.IsOpen"));
             Assert.Null(step.Attribute(controls + "MotionVisibility.IsMotionEnabled"));
-
-            var context = Assert.Single(step.Elements(), e => e.Name.LocalName == "StackPanel" && HasClass(e, "wizard-context"));
-            Assert.Single(context.Elements(), e => e.Name.LocalName == "Border" && HasClass(e, "wizard-context-icon"));
-            Assert.Single(context.Elements(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "wizard-step-title"));
-            Assert.Single(context.Elements(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "wizard-step-hint"));
-
-            var panel = Assert.Single(step.Elements(), e => e.Name.LocalName == "Border" && HasClass(e, "wizard-panel") && e.Attribute("Grid.Column")?.Value == "1");
-            AssertAttributes(panel, ("Margin", "{StaticResource Launcher.Component.Wizard.Body.Margin}"));
-            Assert.NotEmpty(panel.Elements());
+            Assert.NotEmpty(step.Elements());
         });
-
-        foreach (var key in new[]
-        {
-            "setupWizardWelcomeTitle", "setupWizardLanguage", "agreementTitle",
-            "setupWizardGamePath", "setupWizardDownloadSource", "setupWizardProxy", "setupWizardReview"
-        })
-        {
-            var headline = Assert.Single(document.Descendants(), e =>
-                e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == $"{{Binding Shell.I18n[{key}]}}" && HasClass(e, "wizard-step-title"));
-            Assert.False(HasClass(headline, "wizard-complete"));
-        }
 
         Assert.DoesNotContain(document.Descendants(), e =>
             e.Name.LocalName == "TextBlock" && (e.Attribute("Text")?.Value.Contains("SetupWizard.StepTitle") ?? false));
@@ -152,15 +136,13 @@ public sealed partial class UiStyleContractTests
         var overlay = LoadPresentationXaml("Views/SetupWizardOverlay.axaml");
         var welcomeStep = FindNamedElement(overlay, "WizardStep0");
 
-        var badgeIcon = Assert.Single(welcomeStep.Descendants(), e =>
-            e.Name.LocalName == "MaterialIcon" && e.Ancestors().Any(a => HasClass(a, "wizard-context-icon")));
-        AssertAttributes(badgeIcon, ("Kind", "HandWave"), ("Foreground", "{DynamicResource Launcher.Color.Primary}"));
-        Assert.Contains(welcomeStep.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.I18n[setupWizardWelcomeText]}");
+        AssertAttributes(welcomeStep,
+            ("IconKind", "HandWave"),
+            ("Hint", "{Binding Shell.I18n[setupWizardWelcomeText]}"));
 
-        var panel = Assert.Single(welcomeStep.Elements(), e => e.Name.LocalName == "Border" && HasClass(e, "wizard-panel"));
-        Assert.Single(panel.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "caption") && e.Attribute("Text")?.Value == "{Binding Shell.I18n[setupWizardWelcomePlan]}");
+        Assert.Single(welcomeStep.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "caption") && e.Attribute("Text")?.Value == "{Binding Shell.I18n[setupWizardWelcomePlan]}");
 
-        var rows = panel.Descendants().Where(e => HasClass(e, "wizard-welcome-row")).ToList();
+        var rows = welcomeStep.Descendants().Where(e => HasClass(e, "wizard-welcome-row")).ToList();
         Assert.Equal(5, rows.Count);
         Assert.Equal(
             ["Translate", "ScriptText", "FolderSearch", "CloudDownload", "SwapHorizontal"],
@@ -171,7 +153,7 @@ public sealed partial class UiStyleContractTests
         Assert.Equal(
             ["{Binding Shell.I18n[setupWizardLanguageHint]}", "{Binding Shell.I18n[setupWizardWelcomeAgreementDescription]}", "{Binding Shell.I18n[setupWizardWelcomeGamePathDescription]}", "{Binding Shell.I18n[setupWizardWelcomeDownloadSourceDescription]}", "{Binding Shell.I18n[setupWizardWelcomeProxyDescription]}"],
             rows.Select(r => Assert.Single(r.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "wizard-welcome-desc")).Attribute("Text")?.Value));
-        Assert.Equal(4, panel.Descendants().Count(e => e.Name.LocalName == "Border" && HasClass(e, "wizard-divider")));
+        Assert.Equal(4, welcomeStep.Descendants().Count(e => e.Name.LocalName == "Border" && HasClass(e, "wizard-divider")));
     }
 
     [Fact]
@@ -180,17 +162,20 @@ public sealed partial class UiStyleContractTests
         var document = LoadPresentationXaml("Views/SetupWizardOverlay.axaml");
         var xNamespace = document.Root!.GetNamespaceOfPrefix("x")!;
         var agreementStep = FindNamedElement(document, "WizardStep2");
-        AssertAttributes(agreementStep, ("RowDefinitions", null), ("Height", "{Binding $parent[ScrollViewer].Viewport.Height}"));
+        AssertAttributes(agreementStep,
+            ("RowDefinitions", null),
+            ("Height", "{Binding $parent[ScrollViewer].Viewport.Height}"),
+            ("IsFlushPanel", "True"));
 
-        var context = Assert.Single(agreementStep.Elements(), e => e.Name.LocalName == "StackPanel" && HasClass(e, "wizard-context"));
+        var context = Assert.Single(agreementStep.Elements(), e => e.Name.LocalName == "WizardStepLayout.ContextExtra");
         Assert.Single(context.Descendants(), e => e.Name.LocalName == "Border" && HasClass(e, "wizard-agreement-version")
             && e.Descendants().Any(c => c.Attribute("Text")?.Value == "{Binding Dialogs.SetupWizard.AgreementVersionText}"));
         Assert.Contains(context.Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Shell.I18n[agreementLanguageNote]}");
         var languageNoteIcon = Assert.Single(context.Descendants(), e => e.Name.LocalName == "MaterialIcon" && e.Attribute("Kind")?.Value == "InformationOutline");
         AssertAttributes(languageNoteIcon, ("VerticalAlignment", "Top"), ("Margin", null));
 
-        var documentPanel = Assert.Single(agreementStep.Elements(), e => e.Name.LocalName == "Border" && HasClass(e, "wizard-panel") && HasClass(e, "wizard-agreement-panel"));
-        AssertAttributes(Assert.Single(documentPanel.Elements(), e => e.Name.LocalName == "Grid"), ("RowDefinitions", "*,Auto"));
+        var documentPanel = Assert.Single(agreementStep.Elements(), e => e.Name.LocalName == "Grid");
+        AssertAttributes(documentPanel, ("RowDefinitions", "*,Auto"));
 
         var reader = Assert.Single(documentPanel.Descendants(), e => e.Name.LocalName == "ScrollViewer" && e.Attribute(xNamespace + "Name")?.Value == "AgreementScrollViewer");
         Assert.Null(reader.Attribute("MaxHeight"));
@@ -223,7 +208,7 @@ public sealed partial class UiStyleContractTests
         var languageSelect = Assert.Single(languageStep.Descendants(), e => e.Name.LocalName == "ComboBox");
         AssertAttributes(languageSelect, ("HorizontalAlignment", "Stretch"), ("AutomationProperties.Name", "{Binding Shell.I18n[setupWizardLanguageField]}"));
         Assert.Contains(languageStep.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "caption") && e.Attribute("Text")?.Value == "{Binding Shell.I18n[setupWizardLanguageField]}");
-        Assert.Contains(languageStep.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "wizard-step-hint") && e.Attribute("Text")?.Value == "{Binding Shell.I18n[setupWizardLanguageHint]}");
+        Assert.Equal("{Binding Shell.I18n[setupWizardLanguageHint]}", languageStep.Attribute("Hint")?.Value);
 
         var pathStep = FindNamedElement(overlay, "WizardStep3");
         Assert.Contains(pathStep.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "caption") && e.Attribute("Text")?.Value == "{Binding Shell.I18n[setupWizardGamePathLocation]}");
@@ -264,10 +249,7 @@ public sealed partial class UiStyleContractTests
 
         // Step 6 (Review) success badge and icon summary rows.
         var reviewStep = FindNamedElement(overlay, "WizardStep6");
-        var successBadge = Assert.Single(reviewStep.Descendants(), e =>
-            e.Name.LocalName == "Border" && HasClass(e, "wizard-context-icon") && HasClass(e, "success"));
-        AssertAttributes(Assert.Single(successBadge.Descendants(), e => e.Name.LocalName == "MaterialIcon"),
-            ("Kind", "ClipboardCheck"), ("Foreground", "{DynamicResource Launcher.Color.Success}"));
+        AssertAttributes(reviewStep, ("IconKind", "ClipboardCheck"), ("IsSuccessBadge", "True"));
 
         var itemsControl = Assert.Single(reviewStep.Descendants(), e =>
             e.Name.LocalName == "ItemsControl" && e.Attribute("ItemsSource")?.Value == "{Binding Dialogs.SetupWizard.SummaryItems}");
@@ -284,9 +266,8 @@ public sealed partial class UiStyleContractTests
 
         var edit = Assert.Single(row.Elements(), e => e.Name.LocalName == "Button" && HasClass(e, "wizard-summary-edit"));
         AssertAttributes(edit, ("Command", "{Binding EditCommand}"), ("CommandParameter", "{Binding EditStep}"), ("AutomationProperties.Name", "{Binding EditLabel}"));
-        var editContent = Assert.Single(edit.Elements(), e => e.Name.LocalName == "StackPanel" && HasClass(e, "button-content"));
-        Assert.Single(editContent.Elements(), e => e.Name.LocalName == "MaterialIcon" && e.Attribute("Kind")?.Value == "Pencil");
-        Assert.Single(editContent.Elements(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding EditLabel}");
+        var editContent = Assert.Single(edit.Elements(), e => e.Name.LocalName == "IconLabel");
+        AssertAttributes(editContent, ("IconKind", "Pencil"), ("Text", "{Binding EditLabel}"), ("LabelClass", "wizard-summary-edit-label"));
     }
 
     [Fact]
@@ -295,7 +276,7 @@ public sealed partial class UiStyleContractTests
         var overlay = LoadPresentationXaml("Views/SetupWizardOverlay.axaml");
         var gamePathPanel = overlay.Descendants()
             .Single(e => e.Name.LocalName == "TextBox" && e.Attribute("Text")?.Value == "{Binding Dialogs.SetupWizard.GamePath, Mode=TwoWay}")
-            .Ancestors().Single(e => e.Name.LocalName == "Border" && HasClass(e, "wizard-panel"));
+            .Ancestors().Single(e => e.Name.LocalName == "WizardStepLayout");
 
         var statusRow = Assert.Single(gamePathPanel.Descendants(), e => e.Name.LocalName == "Grid" && HasClass(e, "wizard-status-row"));
         AssertAttributes(statusRow,
@@ -342,11 +323,10 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Border.wizard-progress-segment.reached", ("Background", "{DynamicResource Launcher.Color.Primary}"));
         AssertStyleSetters(styles, "Grid.wizard-welcome-row", ("MinHeight", "{StaticResource Launcher.Component.Wizard.Welcome.Row.MinHeight}"));
         AssertStyleSetters(styles, "Border.wizard-welcome-icon",
-            ("Width", "{StaticResource Launcher.Component.Wizard.Welcome.Icon.Size}"),
-            ("Height", "{StaticResource Launcher.Component.Wizard.Welcome.Icon.Size}"),
+            ("Width", "{StaticResource Launcher.Control.Height.Setting}"),
+            ("Height", "{StaticResource Launcher.Control.Height.Setting}"),
             ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
             ("Background", "{DynamicResource Launcher.Color.Content.Row}"));
-        AssertStyleSetters(styles, "TextBlock.wizard-welcome-name", ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Md}"));
         AssertStyleSetters(styles, "TextBlock.wizard-welcome-desc", ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Sm}"));
         AssertStyleSetters(styles, "StackPanel.wizard-context", ("Width", "{StaticResource Launcher.Component.Wizard.Context.Width}"), ("VerticalAlignment", "Center"));
         AssertStyleSetters(styles, "Border.wizard-context-icon",
@@ -358,27 +338,21 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Border.wizard-context-icon.success", ("Background", "{DynamicResource Launcher.Color.Success.Soft}"));
         AssertStyleSetters(styles, "Border.wizard-panel",
             ("Padding", "{StaticResource Launcher.Spacing.Thickness.Xl}"),
-            ("Background", "{DynamicResource Launcher.Color.Card.Background}"),
-            ("BorderBrush", "{DynamicResource Launcher.Color.Card.Border}"),
+            ("Background", "{DynamicResource Launcher.Color.SurfaceContainerLow}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Md}"),
             ("ClipToBounds", "True"));
         AssertStyleSetters(styles, "Border.wizard-agreement-panel", ("Padding", "{StaticResource Launcher.Spacing.Thickness.None}"));
         AssertStyleSetters(styles, "Border.wizard-agreement-footer", ("Background", "{StaticResource Launcher.Color.Transparent}"));
-        AssertStyleSetters(styles, "Border.wizard-agreement-version", ("Padding", "{StaticResource Launcher.Component.Wizard.Agreement.Version.Padding}"));
-        AssertStyleSetters(styles, "Button.wizard-skip",
+        AssertStyleSetters(styles, "Border.wizard-agreement-version", ("Padding", "{StaticResource Launcher.Spacing.Thickness.Pill}"));
+        AssertStyleSetters(styles, "Button.wizard-skip, Button.wizard-summary-edit",
             ("Theme", "{StaticResource Launcher.Component.QuietAction.Theme}"));
-        AssertStyleSetters(styles, "TextBlock.wizard-skip-label", ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Sm}"));
+        AssertStyleSetters(styles, "TextBlock.wizard-skip-label, TextBlock.wizard-summary-edit-label", ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Sm}"));
         AssertStyleSetters(styles, "Grid.wizard-summary-row", ("MinHeight", "{StaticResource Launcher.Component.Wizard.Summary.Row.MinHeight}"));
         AssertStyleSetters(styles, "Border.wizard-summary-icon",
             ("Width", "{StaticResource Launcher.Component.Wizard.Summary.IconChip.Size}"),
             ("Height", "{StaticResource Launcher.Component.Wizard.Summary.IconChip.Size}"),
             ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
             ("Background", "{DynamicResource Launcher.Color.Field.Background}"));
-        AssertStyleSetters(styles, "Border.wizard-divider",
-            ("Height", "{StaticResource Launcher.Component.Wizard.Divider.Height}"),
-            ("Background", "{DynamicResource Launcher.Color.Dialog.Section.Divider}"));
-        AssertStyleSetters(styles, "Button.wizard-summary-edit",
-            ("Theme", "{StaticResource Launcher.Component.QuietAction.Theme}"));
-        AssertStyleSetters(styles, "TextBlock.wizard-summary-edit-label", ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Sm}"));
         AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.checking", ("Foreground", "{DynamicResource Launcher.Color.Primary}"));
         AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.ready", ("Foreground", "{DynamicResource Launcher.Color.Success}"));
         AssertStyleSetters(styles, "TextBlock.wizard-game-path-status.corrupted", ("Foreground", "{DynamicResource Launcher.Color.Danger.OnSoft}"));
@@ -420,7 +394,7 @@ public sealed partial class UiStyleContractTests
             e.Name.LocalName == "ControlTemplate" && e.Attribute(xNamespace + "Key")?.Value == "WizardOptionTemplate");
         AssertAttributes(optionTemplate, ("TargetType", "RadioButton"));
         var ring = Assert.Single(optionTemplate.Descendants(), e => e.Name.LocalName == "Border" && e.Attribute(xNamespace + "Name")?.Value == "WizardRadioRing");
-        AssertAttributes(ring, ("BorderThickness", "{StaticResource Launcher.Component.Wizard.Option.Radio.BorderThickness}"), ("BorderBrush", "{DynamicResource Launcher.Color.Field.Border}"));
+        AssertAttributes(ring, ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"), ("BorderBrush", "{DynamicResource Launcher.Color.Field.Border}"));
         AssertAttributes(ring.Parent!, ("Width", "{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"), ("Height", "{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"));
         var dot = Assert.Single(optionTemplate.Descendants(), e => e.Name.LocalName == "Border" && e.Attribute(xNamespace + "Name")?.Value == "WizardRadioDot");
         AssertAttributes(dot, ("Width", "{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"), ("Height", "{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"), ("IsVisible", "False"));

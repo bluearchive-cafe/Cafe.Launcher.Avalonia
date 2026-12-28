@@ -13,7 +13,7 @@
         <ControlTheme x:Key="UninstallStepBadge" TargetType="ContentControl">
             <Setter Property="Width" Value="{StaticResource Launcher.Component.Dialog.Badge.Size}"/>
             <Setter Property="Height" Value="{StaticResource Launcher.Component.Dialog.Badge.Size}"/>
-            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Dialog.Badge.CornerRadius}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Lg}"/>
             <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Card.Border}"/>
             <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
@@ -29,7 +29,6 @@
                                 Form="Panel"
                                 Classes="motion-surface"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
                                 Width="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
                                 MaxWidth="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
                                 MaxHeight="{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"
@@ -198,7 +197,7 @@
                             <TextBlock Text="{Binding Operations.Uninstall.ResultScopeText}" Classes="caption"
                                        TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Border Classes="dialog-alert warning" IsVisible="{Binding Operations.Uninstall.HasLeftovers}">
+                        <Border Classes="inline-banner warning" IsVisible="{Binding Operations.Uninstall.HasLeftovers}">
                             <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
                                 <TextBlock Text="{Binding Operations.Uninstall.LeftoversSummary}" Classes="section-title"/>
                                 <ItemsControl ItemsSource="{Binding Operations.Uninstall.Leftovers}">

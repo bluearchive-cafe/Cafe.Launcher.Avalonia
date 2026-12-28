@@ -17,7 +17,6 @@
             Classes="motion-surface"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
-            Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
             MaxWidth="{StaticResource Launcher.Layout.LogExport.Width}"
             MaxHeight="{StaticResource Launcher.Layout.LogExport.MaxHeight}"
             Title="{Binding Shell.I18n[logExportTitle]}"
@@ -38,24 +37,11 @@
                     </StackPanel>
 
                     <!-- 范围提示紧随范围组：它说的是所选范围里有没有日志，而不是内容清单。 -->
-                    <Border Classes="dialog-card log-export-warning"
-                            IsVisible="{Binding LogExport.IsEmptyRangeWarningVisible}">
-                        <Grid ColumnDefinitions="Auto,*"
-                              ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                            <materialIcons:MaterialIcon Kind="AlertOutline"
-                                                        Grid.Column="0"
-                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                        Height="{StaticResource Launcher.Icon.Sm}"
-                                                        Foreground="{DynamicResource Launcher.Color.Warning}"
-                                                        VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding Shell.I18n[logExportRangeEmpty]}"
-                                       Grid.Column="1"
-                                       Classes="caption"
-                                       TextWrapping="Wrap"
-                                       VerticalAlignment="Center"
-                                       AutomationProperties.LiveSetting="Polite"/>
-                        </Grid>
-                    </Border>
+                    <controls:InlineBanner Severity="Warning"
+                                           Classes="log-export-warning"
+                                           Message="{Binding Shell.I18n[logExportRangeEmpty]}"
+                                           IsVisible="{Binding LogExport.IsEmptyRangeWarningVisible}"
+                                           AutomationProperties.LiveSetting="Polite"/>
 
                     <StackPanel Classes="settings-group">
                         <TextBlock Text="{Binding Shell.I18n[logExportContentGroup]}" Classes="group-title"/>
@@ -84,24 +70,11 @@
                                                   IsChecked="{Binding LogExport.IncludeUserData, Mode=TwoWay}"/>
                     </StackPanel>
 
-                    <Border Classes="dialog-card log-export-warning"
-                            IsVisible="{Binding LogExport.IsUserDataWarningVisible}">
-                        <Grid ColumnDefinitions="Auto,*"
-                              ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                            <materialIcons:MaterialIcon Kind="AlertOutline"
-                                                        Grid.Column="0"
-                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                        Height="{StaticResource Launcher.Icon.Sm}"
-                                                        Foreground="{DynamicResource Launcher.Color.Warning}"
-                                                        VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding Shell.I18n[logExportUserDataWarning]}"
-                                       Grid.Column="1"
-                                       Classes="caption"
-                                       TextWrapping="Wrap"
-                                       VerticalAlignment="Center"
-                                       AutomationProperties.LiveSetting="Polite"/>
-                        </Grid>
-                    </Border>
+                    <controls:InlineBanner Severity="Warning"
+                                           Classes="log-export-warning"
+                                           Message="{Binding Shell.I18n[logExportUserDataWarning]}"
+                                           IsVisible="{Binding LogExport.IsUserDataWarningVisible}"
+                                           AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
             </controls:DialogSurface.Content>
             <controls:DialogSurface.Footer>
@@ -110,18 +83,12 @@
                     <Button Classes="primary-action dialog-action"
                             Command="{Binding LogExport.ExportCommand}"
                             AutomationProperties.Name="{Binding Shell.I18n[logExportConfirm]}">
-                        <StackPanel Classes="button-content">
-                            <materialIcons:MaterialIcon Kind="ExitToApp" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[logExportConfirm]}"/>
-                        </StackPanel>
+                        <controls:IconLabel IconKind="ExitToApp" Text="{Binding Shell.I18n[logExportConfirm]}"/>
                     </Button>
                     <Button Classes="flat-action dialog-action"
                             Command="{Binding LogExport.CloseCommand}"
                             AutomationProperties.Name="{Binding Shell.I18n[cancel]}">
-                        <StackPanel Classes="button-content">
-                            <materialIcons:MaterialIcon Kind="CloseCircleOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[cancel]}"/>
-                        </StackPanel>
+                        <controls:IconLabel IconKind="CloseCircleOutline" Text="{Binding Shell.I18n[cancel]}"/>
                     </Button>
                 </StackPanel>
             </controls:DialogSurface.Footer>

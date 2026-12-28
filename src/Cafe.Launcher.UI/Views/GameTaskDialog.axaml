@@ -10,7 +10,6 @@
           controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
         <controls:DialogSurface x:Name="GameTaskSurface" Form="Panel" Classes="motion-surface"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
                                 Width="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
                                 MaxWidth="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
                                 Title="{Binding Operations.TaskTitle}"
@@ -19,7 +18,7 @@
                                 CloseToolTip="{Binding Operations.TaskCloseText}">
             <controls:DialogSurface.Content>
                 <StackPanel IsVisible="{Binding Operations.IsInstallPreparing}" Spacing="{StaticResource Launcher.Spacing.Md}">
-                    <TextBlock Text="{Binding Shell.I18n[taskInstallSelectPath]}" Classes="dialog-alert-content"/>
+                    <TextBlock Text="{Binding Shell.I18n[taskInstallSelectPath]}" Classes="body"/>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
                         <TextBox x:Name="InstallPathInput"
                                  Classes="field-input"
@@ -40,7 +39,7 @@
                               IsChecked="{Binding Operations.CreateInstallDesktopShortcut}"
                               IsEnabled="{Binding Operations.CanChooseInstallPath}"
                               AutomationProperties.Name="{Binding Shell.I18n[taskInstallDesktopShortcut]}">
-                        <TextBlock Text="{Binding Shell.I18n[taskInstallDesktopShortcut]}" Classes="dialog-alert-content" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Shell.I18n[taskInstallDesktopShortcut]}" Classes="body"/>
                     </CheckBox>
                     <TextBlock Text="{Binding Shell.I18n[taskIdentifyInstallationHint]}"
                                Classes="caption"

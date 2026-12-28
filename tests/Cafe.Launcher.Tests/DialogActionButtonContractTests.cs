@@ -12,7 +12,7 @@ public sealed class DialogActionButtonContractTests
             "{StaticResource Launcher.Control.Height.Dialog}",
             setters["MinHeight"]);
         Assert.Equal("{StaticResource Launcher.Component.Dialog.Action.MinWidth}", setters["MinWidth"]);
-        Assert.Equal("{StaticResource Launcher.Component.Action.Dialog.Padding}", setters["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}", setters["Padding"]);
         Assert.Equal(
             "{StaticResource Launcher.Typography.FontSize.Body.Md}",
             setters["FontSize"]);
@@ -131,9 +131,9 @@ public sealed class DialogActionButtonContractTests
                 && element.Attribute("Command")?.Value == "{Binding LogExport.ExportCommand}");
         var buttonIcon = exportButton
             .Descendants()
-            .Single(element => element.Name.LocalName == "MaterialIcon");
+            .Single(element => element.Name.LocalName is "MaterialIcon" or "IconLabel");
 
-        Assert.Equal("ExitToApp", buttonIcon.Attribute("Kind")?.Value);
+        Assert.Equal("ExitToApp", buttonIcon.Attribute("Kind")?.Value ?? buttonIcon.Attribute("IconKind")?.Value);
     }
 
     private static bool HasAnyClass(XElement element, params string[] classes) =>

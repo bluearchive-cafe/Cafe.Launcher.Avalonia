@@ -171,8 +171,6 @@ internal static class MaterialSchemeGenerator
         var secondaryForeground = result["Launcher.Text.Primary"].Color;
         result["Launcher.Color.Button.Secondary.Hover"] = new SolidColorBrush(Blend(secondaryBackground, secondaryForeground, 0.08));
         result["Launcher.Color.Button.Secondary.Pressed"] = new SolidColorBrush(Blend(secondaryBackground, secondaryForeground, 0.16));
-        // 旧 token 保留为兼容面，每次方案应用都同步，不能残留上一次策略的底色。
-        result["Launcher.Color.Dialog.Action.Background"] = new SolidColorBrush(secondaryBackground);
 
         // 焦点是独立于交互填充的标识。强调色在浅色种子或深色表面上可能不足
         // 3:1，此时使用同一中性方案的 OnSurface；实心按钮另用 OnPrimary/OnError。

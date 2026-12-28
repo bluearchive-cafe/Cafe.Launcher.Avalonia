@@ -10,13 +10,11 @@ public sealed partial class UiStyleContractTests
     public void UpdateProgressArea_UsesTopDividerAndShowsDownloadSpeed()
     {
         var doc = LoadPresentationXaml("Views/MainWindowDialogsOverlay.axaml");
-        var divider = FindSingle(doc, "Separator", "update-progress-divider");
+        var divider = FindSingle(doc, "Border", "update-progress-divider");
         var speed = doc.Descendants().Single(e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Dialogs.LauncherUpdate.DownloadSpeedText}");
 
-        AssertAttributes(divider,
-            ("IsVisible", "{Binding Dialogs.LauncherUpdate.IsApplying}"),
-            ("Margin", "{StaticResource Launcher.Spacing.Thickness.None}"),
-            ("Background", "{DynamicResource Launcher.Color.Outline}"));
+        Assert.True(HasClass(divider, "m3-divider"));
+        AssertAttributes(divider, ("IsVisible", "{Binding Dialogs.LauncherUpdate.IsApplying}"));
         AssertAttributes(speed, ("IsVisible", "{Binding Dialogs.LauncherUpdate.IsDownloading}"));
     }
 
@@ -24,9 +22,9 @@ public sealed partial class UiStyleContractTests
     public void DialogAlert_LeftAccentBar_IsNotClippedByARoundedCorner()
     {
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        AssertStyleSetters(styles, "Border.dialog-alert",
-            ("BorderThickness", "{StaticResource Launcher.Component.Dialog.Alert.BorderThickness}"),
-            ("CornerRadius", "{StaticResource Launcher.Component.Dialog.Alert.CornerRadius}"));
+        AssertStyleSetters(styles, "Border.inline-banner",
+            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Md}"));
     }
 
     [Fact]
@@ -337,19 +335,24 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void ResourcePanel_StatusStripHasVisibleSurfaceAndBorder()
     {
-        var strip = FindSingle(LoadPresentationXaml("Views/ResourcePanelOverlay.axaml"), "Border", "resource-panel-status");
-        Assert.True(HasClass(strip, "info-strip"));
-        AssertAttributes(strip, ("Classes.danger", "{Binding ResourcePanel.IsResourcePanelMessageError}"));
-        Assert.DoesNotContain(strip.Descendants(), e => e.Attribute("Text")?.Value == "{Binding ResourcePanel.ResourcePanelUidText}");
+        var doc = LoadPresentationXaml("Views/ResourcePanelOverlay.axaml");
+        var banners = doc.Descendants().Where(e => e.Name.LocalName == "InlineBanner").ToArray();
+        Assert.Equal(3, banners.Length);
+        Assert.Contains(banners, b => b.Attribute("Severity")?.Value == "Info"
+            && b.Attribute("Message")?.Value == "{Binding Shell.I18n[resourcePanelUidGenerationHint]}");
+        Assert.Contains(banners, b => b.Attribute("Message")?.Value == "{Binding ResourcePanel.ResourcePanelMessage}"
+            && b.Attribute("IsVisible")?.Value == "{Binding !ResourcePanel.IsResourcePanelMessageError}");
+        Assert.Contains(banners, b => b.Attribute("Severity")?.Value == "Danger"
+            && b.Attribute("Message")?.Value == "{Binding ResourcePanel.ResourcePanelMessage}"
+            && b.Attribute("IsVisible")?.Value == "{Binding ResourcePanel.IsResourcePanelMessageError}");
 
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        AssertStyleSetters(styles, "Border.info-strip.resource-panel-status",
-            ("Background", "{DynamicResource Launcher.Color.Content.Row}"),
-            ("BorderBrush", "{DynamicResource Launcher.Color.Primary.Border}"),
-            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"));
-        AssertStyleSetters(styles, "Border.info-strip.danger",
-            ("Background", "{DynamicResource Launcher.Color.Danger.Soft}"),
-            ("BorderBrush", "{DynamicResource Launcher.Color.Danger}"));
+        AssertStyleSetters(styles, "Border.inline-banner",
+            ("Background", "{DynamicResource Launcher.Color.SurfaceContainer}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Md}"));
+        AssertStyleSetters(styles, "Border.inline-banner.danger",
+            ("Background", "{DynamicResource Launcher.Color.Danger.Soft}"));
     }
 
     [Fact]
@@ -368,7 +371,9 @@ public sealed partial class UiStyleContractTests
             Assert.Single(uidCard.Descendants(), e => e.Attribute("IsVisible")?.Value == state);
         }
 
-        AssertStyleSetters(doc, "Border.uid-card", ("CornerRadius", "{StaticResource Launcher.Radius.Md}"));
+        AssertStyleSetters(LoadPresentationXaml("Views/MainWindow.Styles.axaml"), "Border.dialog-card",
+            ("Background", "{DynamicResource Launcher.Color.SurfaceContainerLow}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Md}"));
     }
 
     [Fact]
@@ -401,7 +406,7 @@ public sealed partial class UiStyleContractTests
         var doc = LoadPresentationXaml("Views/ResourcePanelOverlay.axaml");
         var card = FindSingle(doc, "Border", "resource-card");
         Assert.True(HasClass(card, "dialog-card"));
-        AssertStyleSetters(doc, "Border.resource-card", ("CornerRadius", "{StaticResource Launcher.Radius.Md}"));
+        AssertStyleSetters(LoadPresentationXaml("Views/MainWindow.Styles.axaml"), "Border.dialog-card", ("CornerRadius", "{StaticResource Launcher.Radius.Md}"));
 
         var template = doc.Descendants().Single(e => e.Name.LocalName == "DataTemplate" && GetLocalAttribute(e, "Key") == "ResourcePanelItemRowTemplate");
         Assert.DoesNotContain(template.Descendants(), e => e.Name.LocalName == "ToggleSwitch");
@@ -549,8 +554,8 @@ public sealed partial class UiStyleContractTests
         Assert.Empty(GetStyleSetters(styles, "Button.confirm-dialog-action"));
 
         var app = LoadHostXaml("App.axaml");
-        Assert.Equal("#FFEDF0F5", ReadThemeBrushColor(app, "Light", "Launcher.Color.Dialog.Action.Background"));
-        Assert.Equal("#FF303744", ReadThemeBrushColor(app, "Dark", "Launcher.Color.Dialog.Action.Background"));
+        Assert.Equal("#FFEDF0F5", ReadThemeBrushColor(app, "Light", "Launcher.Color.Button.Secondary.Background"));
+        Assert.Equal("#FF303744", ReadThemeBrushColor(app, "Dark", "Launcher.Color.Button.Secondary.Background"));
     }
 
     [Fact]
@@ -581,17 +586,16 @@ public sealed partial class UiStyleContractTests
     {
         var app = LoadHostXaml("App.axaml");
         AssertResourceValues(app,
-            ("Launcher.Component.Dialog.CornerRadius", "16"),
-            ("Launcher.Component.Dialog.Alert.CornerRadius", "8"),
+            ("Launcher.Radius.Lg", "16"),
+            ("Launcher.Radius.Sm", "8"),
             ("Launcher.Component.Dialog.Badge.Size", "32"),
-            ("Launcher.Component.Dialog.Badge.CornerRadius", "16"),
-            ("Launcher.Component.Dialog.Panel.Head.Padding", "20,0,10,0"),
-            ("Launcher.Component.Dialog.Panel.Body.Padding", "24,18,24,18"),
-            ("Launcher.Component.Dialog.Panel.Footer.Padding", "24,14,24,20"),
+            ("Launcher.Component.Dialog.Panel.Head.Padding", "20,0,12,0"),
+            ("Launcher.Component.Dialog.Panel.Body.Padding", "24,16,24,16"),
+            ("Launcher.Component.Dialog.Panel.Footer.Padding", "24,16,24,20"),
             ("Launcher.Component.Dialog.FooterLeading.Margin", "0,0,12,0"),
-            ("Launcher.Component.Dialog.Basic.Head.Padding", "28,28,28,8"),
-            ("Launcher.Component.Dialog.Basic.Content.Padding", "28,0,28,0"),
-            ("Launcher.Component.Dialog.Basic.Actions.Padding", "28,16,28,24"));
+            ("Launcher.Component.Dialog.Basic.Head.Padding", "24,24,24,8"),
+            ("Launcher.Component.Dialog.Basic.Content.Padding", "24,0,24,0"),
+            ("Launcher.Component.Dialog.Basic.Actions.Padding", "24,16,24,24"));
         Assert.Equal(2, GetResourceValue(app, "Launcher.Elevation.Shadow.Dialog").Split(',').Length);
     }
 }

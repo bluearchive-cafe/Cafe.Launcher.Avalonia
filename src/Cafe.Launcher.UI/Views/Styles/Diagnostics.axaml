@@ -5,9 +5,6 @@
     <Style Selector="Button.filter-tab">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.FilterChip.Theme}"/>
     </Style>
-    <Style Selector="Button.filter-tab.log-filter">
-        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-    </Style>
     <Style Selector="Button.filter-tab.active">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>

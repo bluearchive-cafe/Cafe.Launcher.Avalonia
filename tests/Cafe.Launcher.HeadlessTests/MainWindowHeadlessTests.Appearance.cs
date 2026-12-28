@@ -300,7 +300,7 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
         Assert.True(context.ViewModel.Background.HasBackgroundLoadFailure);
 
-        var warning = context.ByClass<Border>("settings-inline-banner");
+        var warning = context.Single<Border>(b => b.Classes.Contains("inline-banner") && b.Classes.Contains("warning") && b.IsEffectivelyVisible);
         Assert.True(warning.IsEffectivelyVisible);
         Assert.True(context.ByCommand(settings.ChooseBackgroundFileCommand).IsEffectivelyVisible);
 

@@ -22,7 +22,6 @@
             AutomationProperties.Name="{Binding Shell.I18n[settings]}"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Stretch"
-            Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
             MaxWidth="{StaticResource Launcher.Layout.Settings.MaxWidth}"
             MaxHeight="{StaticResource Launcher.Layout.Settings.MaxHeight}">
             <controls:DialogSurface.Content>
@@ -152,22 +151,14 @@
                                             IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}"
                                             ToolTip.Tip="{Binding Shell.I18n[cancel]}"
                                             AutomationProperties.Name="{Binding Shell.I18n[cancel]}">
-                                        <StackPanel Classes="button-content" HorizontalAlignment="Center">
-                                            <materialIcons:MaterialIcon Kind="CloseCircleOutline"
-                                                Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                            <TextBlock Text="{Binding Shell.I18n[cancel]}"/>
-                                        </StackPanel>
+                                        <controls:IconLabel IconKind="CloseCircleOutline" Text="{Binding Shell.I18n[cancel]}"/>
                                     </Button>
                                     <Button Classes="primary-action dialog-action"
                                             Command="{Binding Settings.SaveSettingsCommand}"
                                             IsEnabled="{Binding Settings.CanSaveSettings}"
                                             ToolTip.Tip="{Binding Settings.SaveButtonText}"
                                             AutomationProperties.Name="{Binding Settings.SaveButtonText}">
-                                        <StackPanel Classes="button-content" HorizontalAlignment="Center">
-                                            <materialIcons:MaterialIcon Kind="ContentSave"
-                                                Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                            <TextBlock Text="{Binding Settings.SaveButtonText}"/>
-                                        </StackPanel>
+                                        <controls:IconLabel IconKind="ContentSave" Text="{Binding Settings.SaveButtonText}"/>
                                     </Button>
                                 </StackPanel>
                             </Grid>

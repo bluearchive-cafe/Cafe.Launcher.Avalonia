@@ -13,7 +13,8 @@
     <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Background}"/>
     <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     <Setter Property="AutomationProperties.Name" Value="{Binding Title, RelativeSource={RelativeSource Self}}"/>
-    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Dialog.CornerRadius}"/>
+    <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Xxl}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Lg}"/>
     <Setter Property="ClipToBounds" Value="True"/>
     <Setter Property="Focusable" Value="False"/>
     <!-- BoxShadows 缺少 TypeConverter，经 BoxShadowsExtension 消费单一 token。 -->
@@ -34,7 +35,7 @@
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock x:Name="PART_TitleTextBlock"
                            Text="{TemplateBinding Title}"
-                           FontSize="{StaticResource Launcher.Typography.FontSize.Title.Lg}"
+                           FontSize="{StaticResource Launcher.Typography.FontSize.Title.Md}"
                            FontWeight="{StaticResource Launcher.Typography.FontWeight.Strong}"
                            Foreground="{DynamicResource Launcher.Text.Primary}"
                            VerticalAlignment="Center"
@@ -58,7 +59,7 @@
                     Padding="{StaticResource Launcher.Component.Dialog.Basic.Head.Padding}">
               <TextBlock x:Name="PART_BasicTitleTextBlock"
                          Text="{TemplateBinding Title}"
-                         FontSize="{StaticResource Launcher.Typography.FontSize.Headline.Lg}"
+                         FontSize="{StaticResource Launcher.Typography.FontSize.Headline.Md}"
                          FontWeight="{StaticResource Launcher.Typography.FontWeight.Strong}"
                          Foreground="{DynamicResource Launcher.Text.Primary}"
                          TextWrapping="Wrap"/>

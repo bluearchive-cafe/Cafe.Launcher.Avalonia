@@ -16,53 +16,47 @@
             <x:Double x:Key="Launcher.Spacing.Md">12</x:Double>
             <x:Double x:Key="Launcher.Spacing.Lg">16</x:Double>
             <x:Double x:Key="Launcher.Spacing.Xl">20</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Xxl">24</x:Double>
             <x:Double x:Key="Launcher.Spacing.Xxxl">32</x:Double>
             <x:Double x:Key="Launcher.Spacing.Section">40</x:Double>
+            <Thickness x:Key="Launcher.Spacing.Thickness.None">0</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Xs">4</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Sm">8</Thickness>
-            <Thickness x:Key="Launcher.Spacing.Thickness.Xl">20</Thickness>
-            <Thickness x:Key="Launcher.Spacing.Thickness.None">0</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Md">12</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Lg">16</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Xl">20</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Xxl">24</Thickness>
-            <Thickness x:Key="Launcher.Spacing.Thickness.Xxxl">32</Thickness>
-            <Thickness x:Key="Launcher.Spacing.Thickness.Section">40</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Horizontal.Md">12,0</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Horizontal.Lg">16,0</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Right.Sm">0,0,8,0</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Compact">12,8</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Row">16,8</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Pill">8,4</Thickness>
             <Thickness x:Key="Launcher.Component.Toast.Message.Margin">0,4,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.Toast.Action.RowMargin">0,8,0,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Toast.Action.Primary.Margin">0,0,8,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Dialog.Alert.BorderThickness">0</Thickness>
             <Thickness x:Key="Launcher.Component.Markdown.Quote.BorderThickness">3,0,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.Tabs.Header.Margin">0,0,0,4</Thickness>
-            <Thickness x:Key="Launcher.Component.Tabs.Indicator.Margin">0,4,0,2</Thickness>
-            <Thickness x:Key="Launcher.Component.Toast.Content.Padding">12</Thickness>
-            <Thickness x:Key="Launcher.Component.Toast.Action.Padding">12,0</Thickness>
-            <Thickness x:Key="Launcher.Component.FilterTab.Padding">10,4</Thickness>
+            <Thickness x:Key="Launcher.Component.Tabs.Indicator.Margin">0,4,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.FilterTab.Padding">12,4</Thickness>
             <!-- 关于分区解剖（M3 无边框色调分组）：应用图标、致谢/法律行与缩进分隔线密度。 -->
             <x:Double x:Key="Launcher.Component.About.AppIcon.Size">56</x:Double>
             <x:Double x:Key="Launcher.Component.About.KvRow.MinHeight">40</x:Double>
             <x:Double x:Key="Launcher.Component.About.LegalRow.MinHeight">56</x:Double>
             <x:Double x:Key="Launcher.Component.About.CreditRow.MinHeight">64</x:Double>
-            <Thickness x:Key="Launcher.Component.About.CreditRow.Padding">16,8</Thickness>
             <x:Double x:Key="Launcher.Component.About.CreditAvatar.Size">40</x:Double>
             <Thickness x:Key="Launcher.Component.About.Divider.Link.Margin">44,0,16,0</Thickness>
             <Thickness x:Key="Launcher.Component.About.Divider.Credit.Margin">68,0,16,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Input.Padding">12,8</Thickness>
             <Thickness x:Key="Launcher.Component.WrapAction.Margin">0,0,8,8</Thickness>
             <!-- 过滤栏下边距承担与日志列表的间距：位于固定工具行，不随内容滚动。 -->
-            <Thickness x:Key="Launcher.Component.LogViewer.FilterBar.Margin">24,12,24,18</Thickness>
-            <Thickness x:Key="Launcher.Component.Select.Padding">12,0</Thickness>
+            <Thickness x:Key="Launcher.Component.LogViewer.FilterBar.Margin">24,12,24,16</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Navigation.Header.Padding">16,16,16,4</Thickness>
             <x:Double x:Key="Launcher.Component.Settings.Navigation.Width">216</x:Double>
             <Thickness x:Key="Launcher.Component.Settings.Content.Padding">16,16,0,16</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Content.Scroll.Padding">0,0,16,0</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Navigation.List.Padding">16,8,16,16</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Navigation.Item.Margin">0,2</Thickness>
-            <Thickness x:Key="Launcher.Component.Settings.Navigation.Item.Padding">12,0</Thickness>
             <Thickness x:Key="Launcher.Component.TitleBar.Brand.Margin">20,0,0,0</Thickness>
-            <Thickness x:Key="Launcher.Component.TitleBar.Version.Padding">8,2</Thickness>
-            <Thickness x:Key="Launcher.Component.TitleBar.Actions.Margin">0,0,8,0</Thickness>
             <Thickness x:Key="Launcher.Component.TitleBar.Settings.Margin">0,0,4,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Dialog.Title.Margin">16,0,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.Dialog.Footer.BorderThickness">0,1,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.Dialog.FooterLeading.Margin">0,0,12,0</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Group.Margin">0,16,0,0</Thickness>
@@ -74,11 +68,7 @@
             <Thickness x:Key="Launcher.Component.BottomPanel.HiddenStatus.Padding">40,20,40,40</Thickness>
             <Thickness x:Key="Launcher.Component.BottomPanel.Status.Margin">0,16,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.ContentRow.Margin">0,0,0,4</Thickness>
-            <Thickness x:Key="Launcher.Component.Scroll.Pad">0,0,8,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Action.Outlined.Padding">12,8</Thickness>
-            <Thickness x:Key="Launcher.Component.Action.Dialog.Padding">16,0</Thickness>
             <Thickness x:Key="Launcher.Component.Action.Launcher.Padding">20,0</Thickness>
-            <Thickness x:Key="Launcher.Component.ToolTip.Padding">8,4</Thickness>
             <Thickness x:Key="Launcher.Component.Toast.Host.Margin">0,56,16,0</Thickness>
             <!-- 横向条目行共享面板（主壳内容行 / 外观色板行）；值经 StaticResource 引用间距刻度。 -->
             <ItemsPanelTemplate x:Key="Launcher.Component.RowPanel.Sm">
@@ -100,12 +90,10 @@
             <x:Double x:Key="Launcher.Icon.Sm">16</x:Double>
             <x:Double x:Key="Launcher.Icon.Md">18</x:Double>
             <x:Double x:Key="Launcher.Icon.Lg">20</x:Double>
-            <x:Double x:Key="Launcher.Icon.Xl">22</x:Double>
             <x:Double x:Key="Launcher.Icon.Xxl">24</x:Double>
             <x:Double x:Key="Launcher.Control.Height.Setting">36</x:Double>
             <x:Double x:Key="Launcher.Control.Height.Dialog">40</x:Double>
-            <x:Double x:Key="Launcher.Control.Height.Launch">58</x:Double>
-            <x:Double x:Key="Launcher.Control.MinWidth.None">0</x:Double>
+            <x:Double x:Key="Launcher.Control.Height.Launch">56</x:Double>
             <x:Double x:Key="Launcher.Component.Toast.Action.MinHeight">36</x:Double>
             <x:Double x:Key="Launcher.Layout.Window.Width">1300</x:Double>
             <x:Double x:Key="Launcher.Layout.Window.Height">754</x:Double>
@@ -134,30 +122,26 @@
             <x:Double x:Key="Launcher.Component.Dialog.Confirm.MaxWidth">540</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Confirm.MinWidth">392</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Confirm.Short.MaxWidth">440</x:Double>
-            <Thickness x:Key="Launcher.Component.Dialog.Confirm.Short.Content.Padding">28,8,28,12</Thickness>
-            <x:Double x:Key="Launcher.Component.Dialog.Notice.MaxHeight">110</x:Double>
+            <Thickness x:Key="Launcher.Component.Dialog.Confirm.Short.Content.Padding">24,8,24,12</Thickness>
+            <x:Double x:Key="Launcher.Component.Dialog.Notice.MaxHeight">112</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Update.MaxWidth">620</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Update.MinWidth">480</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Update.MinHeight">320</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Update.ReleaseNotes.MaxHeight">240</x:Double>
-            <!-- 对话框家族 v2 表面档案（ADR-015）：组件圆角 20 + 双层阴影，
-                 模态表面比页面常驻面板高一档；-padding 家族按形态区分。 -->
+            <!-- 对话框家族 v2 表面档案（ADR-015）：16 DIP 圆角（Radius.Lg）+ 双层阴影，
+                 模态表面比页面常驻面板高一档；-padding 家族按形态区分并严格对齐 4dp 网格。 -->
             <x:String x:Key="Launcher.Elevation.Shadow.Dialog">0 16 40 0 #330F1222, 0 2 6 0 #140F1222</x:String>
-            <CornerRadius x:Key="Launcher.Component.Dialog.CornerRadius">16</CornerRadius>
-            <!-- 警示由语义图标、文字和背景表达；无需额外强调左边框。 -->
-            <CornerRadius x:Key="Launcher.Component.Dialog.Alert.CornerRadius">8</CornerRadius>
             <x:Double x:Key="Launcher.Component.Dialog.Badge.Size">32</x:Double>
-            <CornerRadius x:Key="Launcher.Component.Dialog.Badge.CornerRadius">16</CornerRadius>
-            <Thickness x:Key="Launcher.Component.Dialog.Panel.Head.Padding">20,0,10,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Dialog.Panel.Body.Padding">24,18,24,18</Thickness>
-            <Thickness x:Key="Launcher.Component.Dialog.Panel.Footer.Padding">24,14,24,20</Thickness>
-            <Thickness x:Key="Launcher.Component.Dialog.Basic.Head.Padding">28,28,28,8</Thickness>
-            <Thickness x:Key="Launcher.Component.Dialog.Basic.Content.Padding">28,0,28,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Dialog.Basic.Actions.Padding">28,16,28,24</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Panel.Head.Padding">20,0,12,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Panel.Body.Padding">24,16,24,16</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Panel.Footer.Padding">24,16,24,20</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Basic.Head.Padding">24,24,24,8</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Basic.Content.Padding">24,0,24,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Basic.Actions.Padding">24,16,24,24</Thickness>
             <x:Double x:Key="Launcher.Layout.LogViewer.Width">720</x:Double>
             <x:Double x:Key="Launcher.Layout.LogViewer.Height">592</x:Double>
             <!-- 日志正文顶端无边距（列表贴过滤栏下方），左右与底边保持对话框内缩。 -->
-            <Thickness x:Key="Launcher.Component.LogViewer.Body.Padding">24,0,24,18</Thickness>
+            <Thickness x:Key="Launcher.Component.LogViewer.Body.Padding">24,0,24,16</Thickness>
             <x:Double x:Key="Launcher.Component.LogViewer.Search.MinWidth">160</x:Double>
             <x:Double x:Key="Launcher.Component.LogViewer.EntryDetails.MaxHeight">120</x:Double>
             <x:Double x:Key="Launcher.Layout.LogExport.Width">560</x:Double>
@@ -165,18 +149,16 @@
             <!-- 资源面板 MD3 重设计（ADR-041）：分段按钮段度量、状态 chip 与条目行密度。
                  旧 ComboBox 的 UidSource.MinWidth=140 随之退场。 -->
             <x:Double x:Key="Launcher.Component.Segmented.Segment.MinWidth">96</x:Double>
-            <Thickness x:Key="Launcher.Component.Segmented.Segment.Padding">12,0</Thickness>
             <x:Double x:Key="Launcher.Component.Segmented.Divider.Width">1</x:Double>
             <x:Double x:Key="Launcher.Component.ResourcePanel.StatusChip.Height">24</x:Double>
-            <Thickness x:Key="Launcher.Component.ResourcePanel.StatusChip.Padding">9,0</Thickness>
-            <Thickness x:Key="Launcher.Component.ResourcePanel.Row.Padding">14,16</Thickness>
+            <Thickness x:Key="Launcher.Component.ResourcePanel.StatusChip.Padding">8,0</Thickness>
             <x:Double x:Key="Launcher.Component.SetupWizard.Select.MinWidth">280</x:Double>
             <Thickness x:Key="Launcher.Component.Dialog.Content.BottomMargin">0,0,0,8</Thickness>
             <x:Double x:Key="Launcher.Component.Settings.Row.Content.MinWidth">0</x:Double>
             <x:Double x:Key="Launcher.Component.Settings.Control.MinWidth">220</x:Double>
             <x:Double x:Key="Launcher.Component.Input.MinWidth">160</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Action.MinWidth">80</x:Double>
-            <x:Double x:Key="Launcher.Component.LauncherControl.Width">190</x:Double>
+            <x:Double x:Key="Launcher.Component.LauncherControl.Width">192</x:Double>
             <x:Double x:Key="Launcher.Component.Menu.Separator.Height">1</x:Double>
             <Thickness x:Key="Launcher.Component.Menu.Separator.Margin">8,4</Thickness>
             <x:Double x:Key="Launcher.Component.LaunchSplit.Separator.Width">1</x:Double>
@@ -189,13 +171,13 @@
             <x:Double x:Key="Launcher.Component.BottomPanel.MinHeight">132</x:Double>
             <x:Double x:Key="Launcher.Component.ControlPanel.MinHeight">156</x:Double>
             <x:Double x:Key="Launcher.Component.ColorSwatch.Preview.Size">16</x:Double>
-            <x:Double x:Key="Launcher.Component.Toast.Message.MaxWidth">282</x:Double>
+            <x:Double x:Key="Launcher.Component.Toast.Message.MaxWidth">280</x:Double>
             <!-- 设置向导舞台（ADR-059）：全幅头部 + 左引导 / 右面板 + 全幅动作带；
                  七个步骤共用同一解剖，仅右面板内容随步骤变化。 -->
             <x:Double x:Key="Launcher.Component.Wizard.Stage.Width">860</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Context.Width">300</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Context.Icon.Size">56</x:Double>
-            <Thickness x:Key="Launcher.Component.Wizard.Header.Padding">24,16,24,14</Thickness>
+            <Thickness x:Key="Launcher.Component.Wizard.Header.Padding">24,16</Thickness>
             <Thickness x:Key="Launcher.Component.Wizard.Body.Margin">0,20,0,16</Thickness>
             <Thickness x:Key="Launcher.Component.Wizard.Footer.Padding">24,0</Thickness>
             <x:Double x:Key="Launcher.Component.Wizard.Footer.Height">64</x:Double>
@@ -205,28 +187,21 @@
             <x:Double x:Key="Launcher.Component.Wizard.Action.MinWidth">100</x:Double>
             <!-- 协议步骤：版次 pill 在左引导，同意项固定在文档面板底栏。
                  左右留白与文档阅读器同取 20，保持面板内边距一致。 -->
-            <Thickness x:Key="Launcher.Component.Wizard.Agreement.Version.Padding">8,2</Thickness>
             <Thickness x:Key="Launcher.Component.Wizard.Agreement.Consent.Padding">20,12</Thickness>
             <x:Double x:Key="Launcher.Component.Wizard.Divider.Height">1</x:Double>
             <!-- 复核页图标摘要行的度量。 -->
             <x:Double x:Key="Launcher.Component.Wizard.Summary.Row.MinHeight">56</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Summary.IconChip.Size">36</x:Double>
-            <!-- 欢迎页配置概览：五行紧凑清单的行高与图标块尺寸。 -->
-            <x:Double x:Key="Launcher.Component.Wizard.Welcome.Row.MinHeight">42</x:Double>
-            <x:Double x:Key="Launcher.Component.Wizard.Welcome.Icon.Size">34</x:Double>
+            <!-- 欢迎页配置概览：五行紧凑清单的行高。 -->
+            <x:Double x:Key="Launcher.Component.Wizard.Welcome.Row.MinHeight">44</x:Double>
             <!-- M3 选项行：两行内容（标题 + 说明）的最小命中行高与内容内边距。 -->
             <x:Double x:Key="Launcher.Component.Wizard.Option.MinHeight">64</x:Double>
-            <Thickness x:Key="Launcher.Component.Wizard.Option.Padding">14,13</Thickness>
+            <Thickness x:Key="Launcher.Component.Wizard.Option.Padding">16,12</Thickness>
             <x:Double x:Key="Launcher.Component.Wizard.Option.Radio.Size">20</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Option.Radio.Dot.Size">10</x:Double>
-            <Thickness x:Key="Launcher.Component.Wizard.Option.Radio.BorderThickness">2</Thickness>
             <x:Double x:Key="Launcher.Component.Settings.Row.MinHeight">52</x:Double>
             <Thickness x:Key="Launcher.Component.Settings.Row.Content.Padding">0,8</Thickness>
-            <Thickness x:Key="Launcher.Component.Settings.CardRow.Padding">16,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Settings.CardDivider.Margin">16,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Settings.ActionRow.Padding">16,8</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Expander.CardHeader.Padding">16,12</Thickness>
-            <Thickness x:Key="Launcher.Component.Settings.InlineBanner.Padding">12,10</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.InlineBanner.Margin">16,0,16,12</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.PreviewCard.Margin">16,4,16,12</Thickness>
             <x:Double x:Key="Launcher.Component.Settings.Row.Action.MaxWidth">440</x:Double>
@@ -237,10 +212,8 @@
             <Thickness x:Key="Launcher.Component.Switch.Track.Padding">2,0</Thickness>
             <x:Double x:Key="Launcher.Component.Switch.Thumb.Unchecked.Size">16</x:Double>
             <x:Double x:Key="Launcher.Component.Switch.Thumb.Checked.Size">20</x:Double>
-            <Thickness x:Key="Launcher.Component.Switch.Focus.Padding">2</Thickness>
             <!-- 折叠标题是独立可点表面：比设置行略矮，左右内缩让文字与箭头不贴边。 -->
             <x:Double x:Key="Launcher.Component.Settings.Expander.Header.MinHeight">48</x:Double>
-            <Thickness x:Key="Launcher.Component.Settings.Expander.Header.Padding">12,6</Thickness>
             <x:Double x:Key="Launcher.Component.Loading.Bar.Width">120</x:Double>
             <x:Double x:Key="Launcher.Component.Loading.Bar.Height">4</x:Double>
             <x:Double x:Key="Launcher.Component.PlayTime.Chart.Height">120</x:Double>
@@ -264,28 +237,15 @@
             <SplineEasing x:Key="Launcher.Motion.Easing.Enter" X1="0" Y1="0" X2="0" Y2="1"/>
             <SplineEasing x:Key="Launcher.Motion.Easing.Exit" X1="1" Y1="0" X2="1" Y2="1"/>
             <SplineEasing x:Key="Launcher.Motion.Easing.PointToPoint" X1="0.55" Y1="0.55" X2="0" Y2="1"/>
-            <!-- Elevation (阴影 0–3 档；颜色/偏移/模糊 token 化；P2 全面消费) -->
-            <!-- 注：BoxShadow 为值类型，只能经转换器加载（AVLN3000），故以 x:String 存储，
-                 由 Helpers.BoxShadowsExtension 在加载期解析（DialogSurface 主题已消费）。 -->
-            <x:String x:Key="Launcher.Elevation.Shadow.None">0 0 0 0 #00000000</x:String>
-            <x:String x:Key="Launcher.Elevation.Shadow.Sm">0 4 8 0 #26000000</x:String>
-            <x:String x:Key="Launcher.Elevation.Shadow.Md">0 12 32 0 #33000000</x:String>
-            <x:String x:Key="Launcher.Elevation.Shadow.Lg">0 22 55 0 #66000000</x:String>
-            <!-- StateLayer (状态层不透明度 8/12/16/24%；P2 状态矩阵消费) -->
-            <x:Double x:Key="Launcher.StateLayer.Hover">0.08</x:Double>
-            <x:Double x:Key="Launcher.StateLayer.Focus">0.12</x:Double>
-            <x:Double x:Key="Launcher.StateLayer.Pressed">0.16</x:Double>
+            <!-- StateLayer (选中与禁用态不透明度；悬停/聚焦/按压由 MaterialSchemeGenerator 预混) -->
             <x:Double x:Key="Launcher.StateLayer.Selected">0.24</x:Double>
             <x:Double x:Key="Launcher.StateLayer.Disabled.Content">0.38</x:Double>
-            <x:Double x:Key="Launcher.Typography.FontSize.Label.Sm">12</x:Double>
+            <!-- M3 桌面 6 档字阶（12 / 13 / 14 / 16 / 18 / 22） -->
             <x:Double x:Key="Launcher.Typography.FontSize.Label.Md">12</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Body.Sm">13</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Body.Md">14</x:Double>
-            <x:Double x:Key="Launcher.Typography.FontSize.Body.Lg">15</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Title.Md">16</x:Double>
-            <x:Double x:Key="Launcher.Typography.FontSize.Title.Lg">17</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Headline.Md">18</x:Double>
-            <x:Double x:Key="Launcher.Typography.FontSize.Headline.Lg">19</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Display">22</x:Double>
             <FontWeight x:Key="Launcher.Typography.FontWeight.Normal">Normal</FontWeight>
             <FontWeight x:Key="Launcher.Typography.FontWeight.Strong">SemiBold</FontWeight>
@@ -293,10 +253,6 @@
             <!-- 协议正文固定为简体中文；显式 CJK 族避免按界面语言继承时把中文交给
                  字体回退链，回退选择随进程内已加载字体变化，截图与实机都可能漂移。 -->
             <FontFamily x:Key="Launcher.Typography.FontFamily.Document">Microsoft YaHei UI, Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif</FontFamily>
-            <!-- LetterSpacing (字距角色键；P1 仅提供刻度，消费与取值校准随 P2 字阶) -->
-            <x:Double x:Key="Launcher.Typography.LetterSpacing.None">0</x:Double>
-            <x:Double x:Key="Launcher.Typography.LetterSpacing.Sm">0.5</x:Double>
-            <x:Double x:Key="Launcher.Typography.LetterSpacing.Md">1</x:Double>
             <x:Double x:Key="Launcher.Typography.LetterSpacing.Lg">2</x:Double>
             <SolidColorBrush x:Key="Launcher.Color.Primary" Color="{DynamicResource SystemAccentColor}"/>
             <SolidColorBrush x:Key="Launcher.Color.Primary.Hover" Color="{DynamicResource SystemAccentColorLight1}"/>
@@ -323,7 +279,6 @@
             <SolidColorBrush x:Key="Launcher.Color.OnError" Color="#FFFFFFFF"/>
             <SolidColorBrush x:Key="Launcher.Color.Overlay.Scrim.Sm" Color="#40000000"/>
             <SolidColorBrush x:Key="Launcher.Color.Overlay.Scrim.Md" Color="#99000000"/>
-            <SolidColorBrush x:Key="Launcher.Color.Overlay.Scrim.Lg" Color="#E6000000"/>
             <SolidColorBrush x:Key="Launcher.Color.FocusRing" Color="{DynamicResource SystemAccentColor}" Opacity="0.60"/>
             <SolidColorBrush x:Key="Launcher.Color.Carousel.Dot.Active" Color="#FFFFFFFF"/>
             <SolidColorBrush x:Key="Launcher.Color.Carousel.Dot.Inactive" Color="#99D0D4DA"/>
@@ -406,8 +361,6 @@
                     <SolidColorBrush x:Key="Launcher.Color.Button.Border" Color="#FFC8D2DE"/>
                     <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Hover" Color="#FFEEF6FF"/>
                     <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#FFDCEFFF"/>
-                    <!-- 对话框动作带的标准（次要）动作底色：Fluent 标准按钮有静止填充，不是透明描边。 -->
-                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Action.Background" Color="#FFEDF0F5"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Hover" Color="#FFE2ECF9"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Pressed" Color="#FFD2E2F9"/>
                     <SolidColorBrush x:Key="Launcher.Color.Toast.Background" Color="#FFFFFFFF"/>
@@ -455,8 +408,6 @@
                     <SolidColorBrush x:Key="Launcher.Color.Button.Border" Color="#FF4A5B73"/>
                     <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Hover" Color="#FF243653"/>
                     <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#FF1D426C"/>
-                    <!-- 对话框动作带的标准（次要）动作底色：Fluent 标准按钮有静止填充，不是透明描边。 -->
-                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Action.Background" Color="#FF303744"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Hover" Color="#FF243653"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Pressed" Color="#FF1D426C"/>
                     <SolidColorBrush x:Key="Launcher.Color.Toast.Background" Color="#FF1C2533"/>

@@ -78,7 +78,7 @@ public sealed class DesignTokenContrastTests
         "Launcher.Text.OnChrome", "Launcher.Text.OnChrome.Muted", "Launcher.Text.OnDark",
         "Launcher.Color.Chrome.Hover", "Launcher.Color.Chrome.Pressed", "Launcher.Color.TitleBar.Gradient",
         "Launcher.Color.TitleBar.Version.Background", "Launcher.Color.Overlay.Scrim.Sm", "Launcher.Color.Overlay.Scrim.Md",
-        "Launcher.Color.Overlay.Scrim.Lg", "Launcher.Color.Primary", "Launcher.Color.Primary.Hover",
+        "Launcher.Color.Primary", "Launcher.Color.Primary.Hover",
         "Launcher.Color.Primary.Pressed", "Launcher.Color.Primary.Soft", "Launcher.Color.Primary.Border",
         "Launcher.Color.OnPrimary", "Launcher.Color.Carousel.Dot.Active", "Launcher.Color.Carousel.Dot.Inactive",
         "Launcher.Color.FocusRing", "Launcher.Color.SecondaryContainer", "Launcher.Color.SecondaryContainer.Hover",

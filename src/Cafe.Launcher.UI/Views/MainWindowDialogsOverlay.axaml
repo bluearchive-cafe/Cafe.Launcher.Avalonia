@@ -29,21 +29,13 @@
                     Classes="motion-surface"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
-                    Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
                     MaxWidth="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
                     MaxHeight="{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"
                     Title="{Binding Shell.I18n[notice]}">
                     <controls:DialogSurface.Content>
-                        <Border Classes="dialog-alert">
-                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
-                                <StackPanel Classes="dialog-alert-heading">
-                                    <materialIcons:MaterialIcon Kind="InformationOutline" Classes="dialog-alert-icon"
-                                                                Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[notice]}" Classes="dialog-alert-title"/>
-                                </StackPanel>
-                                <TextBlock Text="{Binding Dialogs.NoticeDialogContent}" Classes="dialog-alert-content"/>
-                            </StackPanel>
-                            </Border>
+                        <controls:InlineBanner Severity="Info"
+                                               Title="{Binding Shell.I18n[notice]}"
+                                               Message="{Binding Dialogs.NoticeDialogContent}"/>
                     </controls:DialogSurface.Content>
                     <controls:DialogSurface.Footer>
                         <StackPanel Classes="confirm-actions">
@@ -101,7 +93,6 @@
                 Classes="motion-surface"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
-                Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
                 MaxWidth="{StaticResource Launcher.Component.Dialog.Update.MaxWidth}"
                 MinWidth="{StaticResource Launcher.Component.Dialog.Update.MinWidth}"
                 MinHeight="{StaticResource Launcher.Component.Dialog.Update.MinHeight}"
@@ -114,22 +105,20 @@
                         <TextBlock Text="{Binding Dialogs.LauncherUpdate.SummaryText}"
                                    Classes="caption" TextWrapping="Wrap"/>
                         <!-- 本机没有应用内更新路径时，主动作是「前往发布页」；这一行说明出口换了。 -->
-                        <Border Classes="dialog-alert"
-                                IsVisible="{Binding Dialogs.LauncherUpdate.IsInAppUnavailable}">
-                            <TextBlock Text="{Binding Dialogs.LauncherUpdate.InAppUnavailableNoticeText}"
-                                       Classes="dialog-alert-content"/>
-                        </Border>
+                        <controls:InlineBanner Severity="Info"
+                                               Message="{Binding Dialogs.LauncherUpdate.InAppUnavailableNoticeText}"
+                                               IsVisible="{Binding Dialogs.LauncherUpdate.IsInAppUnavailable}"/>
                         <StackPanel IsVisible="{Binding Dialogs.LauncherUpdate.IsReleaseNotesLoading}"
                                     Spacing="{StaticResource Launcher.Spacing.Sm}">
                             <TextBlock Text="{Binding Shell.I18n[launcherUpdateReleaseNotesLoading]}"
-                                       Classes="dialog-alert-content"/>
+                                       Classes="body"/>
                             <ProgressBar IsIndeterminate="True"
                                          Height="{StaticResource Launcher.Component.Loading.Bar.Height}"/>
                         </StackPanel>
                         <StackPanel IsVisible="{Binding Dialogs.LauncherUpdate.HasReleaseNotesFailed}"
                                     Spacing="{StaticResource Launcher.Spacing.Sm}">
                             <TextBlock Text="{Binding Shell.I18n[launcherUpdateReleaseNotesFailed]}"
-                                       Classes="dialog-alert-content" TextWrapping="Wrap"/>
+                                       Classes="body"/>
                             <Button Classes="flat-action dialog-action" HorizontalAlignment="Left"
                                     Content="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"
                                     AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"
@@ -144,23 +133,20 @@
                             MaxHeight="{StaticResource Launcher.Component.Dialog.Update.ReleaseNotes.MaxHeight}"/>
                         <TextBlock IsVisible="{Binding #UpdateReleaseNotesViewer.IsImageLoading}"
                                    Text="{Binding Shell.I18n[bannerLoading]}"
-                                   Classes="dialog-alert-content" TextWrapping="Wrap"/>
+                                   Classes="body"/>
                         <TextBlock IsVisible="{Binding #UpdateReleaseNotesViewer.HasImageLoadFailed}"
                                    Text="{Binding Shell.I18n[bannerLoadingFailed]}"
-                                   Classes="dialog-alert-content" TextWrapping="Wrap"/>
-                        <Separator Classes="update-progress-divider"
-                                   IsVisible="{Binding Dialogs.LauncherUpdate.IsApplying}"
-                                   Margin="{StaticResource Launcher.Spacing.Thickness.None}"
-                                   Background="{DynamicResource Launcher.Color.Outline}"/>
+                                   Classes="body"/>
+                        <Border Classes="m3-divider update-progress-divider"
+                                IsVisible="{Binding Dialogs.LauncherUpdate.IsApplying}"/>
                         <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}"
                                     IsVisible="{Binding Dialogs.LauncherUpdate.IsApplying}">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                 <TextBlock Text="{Binding Dialogs.LauncherUpdate.StatusText}"
-                                           Classes="dialog-alert-content"
-                                           TextWrapping="Wrap"/>
+                                           Classes="body"/>
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding Dialogs.LauncherUpdate.DownloadSpeedText}"
-                                           Classes="dialog-alert-content"
+                                           Classes="body"
                                            IsVisible="{Binding Dialogs.LauncherUpdate.IsDownloading}"
                                            VerticalAlignment="Center"/>
                             </Grid>
@@ -198,17 +184,11 @@
                                 Command="{Binding Dialogs.LauncherUpdate.ConfirmCommand}"
                                 IsVisible="{Binding Dialogs.LauncherUpdate.IsReadyToRestart}"
                                 AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateRestart]}">
-                            <StackPanel Classes="button-content">
-                                <materialIcons:MaterialIcon Kind="Update" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                <TextBlock Text="{Binding Shell.I18n[launcherUpdateRestart]}"/>
-                            </StackPanel>
+                            <controls:IconLabel IconKind="Update" Text="{Binding Shell.I18n[launcherUpdateRestart]}"/>
                         </Button>
                         <Button Classes="flat-action dialog-action" Command="{Binding Dialogs.LauncherUpdate.CancelCommand}"
                                 AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateLater]}">
-                            <StackPanel Classes="button-content">
-                                <materialIcons:MaterialIcon Kind="ClockOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                <TextBlock Text="{Binding Shell.I18n[launcherUpdateLater]}"/>
-                            </StackPanel>
+                            <controls:IconLabel IconKind="ClockOutline" Text="{Binding Shell.I18n[launcherUpdateLater]}"/>
                         </Button>
                     </StackPanel>
                 </controls:DialogSurface.Footer>

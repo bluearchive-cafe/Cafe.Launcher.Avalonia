@@ -14,18 +14,17 @@ public sealed partial class UiStyleContractTests
     public void SettingsGroups_KeepCommonTasksBeforeConnectionAndRecovery(string section, string groupKeys, string rowKeys)
     {
         var document = LoadPresentationXaml($"Views/{section}.axaml");
-        var groups = document.Descendants().Where(element => HasClass(element, "settings-group")).ToArray();
+        var groups = document.Descendants().Where(element => element.Name.LocalName == "SettingsCardGroup").ToArray();
         var expectedGroups = groupKeys.Split('|');
         Assert.Equal(expectedGroups.Length, groups.Length);
         Assert.Equal(expectedGroups.Select(key => $"{{Binding Shell.I18n[{key}]}}"),
-            groups.Select(group => group.Elements().First().Attribute("Text")?.Value));
+            groups.Select(group => group.Attribute("Header")?.Value));
         Assert.Equal(rowKeys.Split('|').Select(key => $"{{Binding Shell.I18n[{key}]}}"),
             groups.SelectMany(group => group.Descendants().Where(element => element.Name.LocalName is "SettingRow" or "SettingSelect" or "SettingSwitch" or "SettingCheckBox"))
                 .Select(row => row.Attribute("Title")?.Value));
         foreach (var group in groups)
         {
-            var card = Assert.Single(group.Elements(), element => element.Name.LocalName == "Border" && HasClass(element, "settings-section-card"));
-            var firstItem = card.Elements().Single().Elements().First();
+            var firstItem = group.Elements().First(element => !element.Name.LocalName.Contains('.', StringComparison.Ordinal));
             if (firstItem.Name.LocalName is "SettingRow" or "SettingSelect" or "SettingSwitch" or "SettingCheckBox")
                 Assert.Equal("False", firstItem.Attribute("ShowTopDivider")?.Value);
             else
@@ -252,7 +251,7 @@ public sealed partial class UiStyleContractTests
         Assert.Equal("{StaticResource Launcher.Radius.Full}", navTheme["CornerRadius"]);
         Assert.Equal("{StaticResource Launcher.Component.Settings.Navigation.Item.Margin}", navTheme["Margin"]);
         Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", navTheme["MinHeight"]);
-        Assert.Equal("{StaticResource Launcher.Component.Settings.Navigation.Item.Padding}", navTheme["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}", navTheme["Padding"]);
         Assert.Equal("{StaticResource Launcher.Typography.FontWeight.Strong}",
             GetControlThemeStyleSetters(styles, "Launcher.Component.Settings.NavItem.Theme", "^:selected")["FontWeight"]);
         Assert.Equal("{DynamicResource Launcher.Color.FocusRing}",
@@ -267,12 +266,13 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Border.control-panel", ("Background", "{StaticResource Launcher.Color.ControlPanel.Gradient}"));
         AssertStyleSetters(styles, "StackPanel.settings-sections", ("Spacing", "{StaticResource Launcher.Spacing.None}"));
         AssertStyleSetters(styles, "StackPanel.settings-group", ("MaxWidth", null), ("HorizontalAlignment", null));
-        AssertStyleSetters(styles, "TextBlock.group-title", ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Md}"));
+        AssertStyleSetters(styles, "TextBlock.panel-title, TextBlock.section-title, TextBlock.group-title, TextBlock.wizard-welcome-name",
+            ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Md}"));
         AssertStyleSetters(styles, "Grid.settings-row",
             ("Margin", "{StaticResource Launcher.Spacing.Thickness.None}"),
             ("MinHeight", "{StaticResource Launcher.Component.Settings.Row.MinHeight}"));
-        AssertStyleSetters(styles, "Border.settings-row-divider",
-            ("BorderBrush", "{DynamicResource Launcher.Color.Card.Border}"),
+        AssertStyleSetters(styles, "Border.m3-divider, Border.settings-row-divider, Border.uid-section-divider, Border.resource-row-divider, Border.wizard-divider, views|UninstallDialog Border.uninstall-divider",
+            ("BorderBrush", "{DynamicResource Launcher.Color.Dialog.Section.Divider}"),
             ("Margin", "{StaticResource Launcher.Spacing.Thickness.None}"));
         Assert.DoesNotContain(styles.Descendants(), e => HasClass(e, "settings-content-divider"));
 
@@ -301,17 +301,17 @@ public sealed partial class UiStyleContractTests
     public void GeneralAndAppearanceSections_KeepGroupOrderAndColorControls()
     {
         var general = LoadPresentationXaml("Views/SettingsGeneralSection.axaml");
-        var generalGroups = general.Descendants().Where(e => e.Name.LocalName == "StackPanel" && HasClass(e, "settings-group")).ToArray();
+        var generalGroups = general.Descendants().Where(e => e.Name.LocalName == "SettingsCardGroup").ToArray();
         Assert.Equal(
             ["{Binding Shell.I18n[settingsGroupAppPreferences]}", "{Binding Shell.I18n[settingsGroupDisplay]}", "{Binding Shell.I18n[settingsGroupUpdates]}"],
-            generalGroups.Select(g => g.Elements().First(e => e.Name.LocalName == "TextBlock").Attribute("Text")?.Value));
+            generalGroups.Select(g => g.Attribute("Header")?.Value));
 
         var appearance = LoadPresentationXaml("Views/SettingsAppearanceSection.axaml");
-        var appearanceGroups = appearance.Descendants().Where(e => e.Name.LocalName == "StackPanel" && HasClass(e, "settings-group")).ToArray();
+        var appearanceGroups = appearance.Descendants().Where(e => e.Name.LocalName == "SettingsCardGroup").ToArray();
         Assert.Equal(4, appearanceGroups.Length);
         Assert.Equal(
             ["{Binding Shell.I18n[settingsGroupThemeMotion]}", "{Binding Shell.I18n[settingsGroupBackground]}", "{Binding Shell.I18n[settingsGroupThemeColor]}"],
-            appearanceGroups.Take(3).Select(g => g.Elements().First().Attribute("Text")?.Value));
+            appearanceGroups.Take(3).Select(g => g.Attribute("Header")?.Value));
 
         var advanced = appearanceGroups[3].Descendants().Single(e => e.Name.LocalName == "Expander");
         AssertAttributes(advanced, ("IsExpanded", "{Binding Settings.Appearance.IsAdvancedColorExpanded, Mode=TwoWay}"));
@@ -385,7 +385,7 @@ public sealed partial class UiStyleContractTests
     {
         var document = LoadPresentationXaml("Views/SettingsAboutSection.axaml");
         Assert.True(HasClass(document.Root!, "settings-section"));
-        var groups = document.Descendants().Where(e => e.Name.LocalName == "StackPanel" && HasClass(e, "settings-group")).ToArray();
+        var groups = document.Descendants().Where(e => e.Name.LocalName == "SettingsCardGroup" || (e.Name.LocalName == "StackPanel" && HasClass(e, "settings-group"))).ToArray();
         Assert.Equal(6, groups.Length);
 
         var legalRows = document.Descendants()
@@ -413,7 +413,7 @@ public sealed partial class UiStyleContractTests
         Assert.Single(document.Descendants(), e => e.Name.LocalName == "Border" && HasClass(e, "about-identity-card"));
         Assert.Single(document.Descendants(), e => e.Name.LocalName == "Image" && HasClass(e, "about-app-icon"));
         Assert.Single(document.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "about-product-name"));
-        Assert.Equal(5, document.Descendants().Count(e => e.Name.LocalName == "Border" && HasClass(e, "settings-section-card")));
+        Assert.Equal(5, document.Descendants().Count(e => e.Name.LocalName == "SettingsCardGroup"));
 
         var kvRows = document.Descendants().Where(e => e.Name.LocalName == "Grid" && HasClass(e, "about-kv-row")).ToList();
         Assert.Equal(5, kvRows.Count);
@@ -455,7 +455,7 @@ public sealed partial class UiStyleContractTests
             Assert.False(HasClass(input, "uid-input"));
         });
 
-        var runtimeGroup = runnerPathInput.Ancestors().Single(e => e.Name.LocalName == "StackPanel" && HasClass(e, "settings-group"));
+        var runtimeGroup = runnerPathInput.Ancestors().Single(e => e.Name.LocalName == "SettingsCardGroup");
         Assert.Contains(runtimeGroup.Descendants(), e =>
             e.Name.LocalName == "SettingSelect" && e.Attribute("Title")?.Value == "{Binding Shell.I18n[gameRuntimeRunner]}");
 
@@ -552,15 +552,13 @@ public sealed partial class UiStyleContractTests
     {
         var section = LoadPresentationXaml("Views/SettingsGameSection.axaml");
         var warning = section.Descendants().Single(e =>
-            e.Name.LocalName == "Border" && e.Attribute("IsVisible")?.Value == "{Binding Settings.GameRuntime.BuildDiscoveryFailed}");
-        Assert.True(HasClass(warning, "settings-inline-banner"));
-        Assert.True(HasClass(warning, "warning"));
-        var styles = LoadPresentationXaml("Views/Styles/Settings.axaml");
-        AssertStyleSetters(styles, "Border.settings-inline-banner",
+            e.Name.LocalName == "InlineBanner" && e.Attribute("IsVisible")?.Value == "{Binding Settings.GameRuntime.BuildDiscoveryFailed}");
+        Assert.Equal("Warning", warning.Attribute("Severity")?.Value);
+        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        AssertStyleSetters(styles, "Border.inline-banner",
             ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
-            ("Padding", "{StaticResource Launcher.Component.Settings.InlineBanner.Padding}"),
-            ("Margin", "{StaticResource Launcher.Component.Settings.InlineBanner.Margin}"));
-        AssertStyleSetters(styles, "Border.settings-inline-banner.warning",
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Md}"));
+        AssertStyleSetters(styles, "Border.inline-banner.warning",
             ("Background", "{DynamicResource Launcher.Color.Warning.Background}"),
             ("TextElement.Foreground", "{DynamicResource Launcher.Color.Warning}"));
     }
@@ -600,8 +598,8 @@ public sealed partial class UiStyleContractTests
     {
         var document = LoadPresentationXaml("Views/SettingsAdvancedSection.axaml");
         var group = document.Descendants().Single(e =>
-            e.Name.LocalName == "StackPanel" && HasClass(e, "settings-group")
-            && e.Elements().Any(c => c.Name.LocalName == "TextBlock" && c.Attribute("Text")?.Value == "{Binding Shell.I18n[settingsGroupDiagnostics]}"));
+            e.Name.LocalName == "SettingsCardGroup"
+            && e.Attribute("Header")?.Value == "{Binding Shell.I18n[settingsGroupDiagnostics]}");
         var rows = group.Descendants().Where(e => e.Name.LocalName is "SettingRow" or "SettingSelect").ToList();
         Assert.Equal(2, rows.Count);
 

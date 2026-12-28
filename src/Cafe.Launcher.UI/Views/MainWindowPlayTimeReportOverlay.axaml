@@ -18,7 +18,6 @@
             Classes="motion-surface settings-surface"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
             MaxWidth="{StaticResource Launcher.Layout.Settings.MaxWidth}"
             MaxHeight="{StaticResource Launcher.Layout.Settings.MaxHeight}"
             Title="{Binding Shell.I18n[activityTitle]}"

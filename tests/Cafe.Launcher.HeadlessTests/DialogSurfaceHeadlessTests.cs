@@ -31,7 +31,7 @@ public sealed class DialogSurfaceHeadlessTests
         Assert.True(scrollViewer.IsVisible);
         Assert.False(directContent.IsVisible);
         Assert.Same(content, scrollContent.Content);
-        Assert.Equal(new Thickness(28, 0, 28, 0), scrollViewer.Padding);
+        Assert.Equal(new Thickness(24, 0, 24, 0), scrollViewer.Padding);
         Assert.True(surfaceBorder.ClipToBounds);
         window.Close();
     }
@@ -70,7 +70,7 @@ public sealed class DialogSurfaceHeadlessTests
         Assert.Equal(panelHead.Padding.Left, titleTopLeft.Value.X);
         Assert.True(scrollViewer.IsVisible);
         Assert.Same(content, scrollContent.Content);
-        Assert.Equal(new Thickness(24, 18, 24, 18), scrollViewer.Padding);
+        Assert.Equal(new Thickness(24, 16, 24, 16), scrollViewer.Padding);
 
         closeButton.Command!.Execute(null);
         Assert.Equal(1, closeCommand.ExecuteCount);

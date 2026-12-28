@@ -10,6 +10,7 @@ public sealed partial class UiStyleContractTests
         var doc = LoadHostXaml("App.axaml");
         AssertResourceValues(doc,
             ("Launcher.Spacing.Section", "40"),
+            ("Launcher.Spacing.Xxl", "24"),
             ("Launcher.Spacing.None", "0"),
             ("Launcher.Spacing.Thickness.Sm", "8"),
             ("Launcher.Spacing.Thickness.Md", "12"),
@@ -20,12 +21,11 @@ public sealed partial class UiStyleContractTests
             ("Launcher.Icon.Sm", "16"),
             ("Launcher.Icon.Md", "18"),
             ("Launcher.Icon.Lg", "20"),
-            ("Launcher.Icon.Xl", "22"),
             ("Launcher.Icon.Xxl", "24"),
             ("Launcher.Control.Size.None", "0"),
             ("Launcher.Control.Height.Setting", "36"),
             ("Launcher.Control.Height.Dialog", "40"),
-            ("Launcher.Control.Height.Launch", "58"));
+            ("Launcher.Control.Height.Launch", "56"));
 
         foreach (var thicknessKey in new[] { "Launcher.Spacing.Thickness.Sm", "Launcher.Spacing.Thickness.Md", "Launcher.Spacing.Thickness.Lg" })
             Assert.Equal("Thickness", doc.Descendants().Single(e => GetLocalAttribute(e, "Key") == thicknessKey).Name.LocalName);
@@ -35,15 +35,11 @@ public sealed partial class UiStyleContractTests
     public void TypographyTokens_ContainExactScaleWeightAndFamilyValues()
     {
         AssertResourceValues(LoadHostXaml("App.axaml"),
-            ("Launcher.Typography.FontSize.Label.Sm", "12"),
             ("Launcher.Typography.FontSize.Label.Md", "12"),
             ("Launcher.Typography.FontSize.Body.Sm", "13"),
             ("Launcher.Typography.FontSize.Body.Md", "14"),
-            ("Launcher.Typography.FontSize.Body.Lg", "15"),
             ("Launcher.Typography.FontSize.Title.Md", "16"),
-            ("Launcher.Typography.FontSize.Title.Lg", "17"),
             ("Launcher.Typography.FontSize.Headline.Md", "18"),
-            ("Launcher.Typography.FontSize.Headline.Lg", "19"),
             ("Launcher.Typography.FontSize.Display", "22"),
             ("Launcher.Typography.FontWeight.Normal", "Normal"),
             ("Launcher.Typography.FontWeight.Strong", "SemiBold"),
@@ -83,19 +79,14 @@ public sealed partial class UiStyleContractTests
 
         HashSet<string> expected = new(StringComparer.Ordinal)
         {
-            "TextBlock.dialog-title",
-            "TextBlock.dialog-alert-title",
+            "TextBlock.dialog-title, TextBlock.category-title, TextBlock.about-product-name, Button.about-product-name",
+            "TextBlock.inline-banner-title",
             "TextBlock.titlebar-brand",
             "TextBlock.progress-title",
-            "TextBlock.panel-title",
-            "TextBlock.section-title",
-            "TextBlock.group-title",
-            "TextBlock.category-title",
-            "TextBlock.about-product-name, Button.about-product-name",
+            "TextBlock.panel-title, TextBlock.section-title, TextBlock.group-title, TextBlock.wizard-welcome-name",
             "TextBlock.uid-value",
             "TextBlock.status-chip-text",
             "TextBlock.wizard-step-title",
-            "TextBlock.wizard-welcome-name",
             "RadioButton.segment-option",
             "^:selected",
             "Button.primary-action",
@@ -126,7 +117,7 @@ public sealed partial class UiStyleContractTests
             ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"));
 
         var dialogTheme = File.ReadAllText(TestRepository.FromPresentationRoot("Views/Styles/DialogSurface.axaml"));
-        Assert.Contains("{StaticResource Launcher.Component.Dialog.CornerRadius}", dialogTheme, StringComparison.Ordinal);
+        Assert.Contains("{StaticResource Launcher.Radius.Lg}", dialogTheme, StringComparison.Ordinal);
         Assert.Contains("{DynamicResource Launcher.Color.Dialog.Background}", dialogTheme, StringComparison.Ordinal);
 
         AssertStyleSetters(doc, "ComboBox.setting-control",
@@ -179,7 +170,7 @@ public sealed partial class UiStyleContractTests
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         var header = GetControlThemeSetters(styles, "Launcher.Component.Settings.ExpanderHeader.Theme");
         Assert.Equal("{StaticResource Launcher.Component.Settings.Expander.Header.MinHeight}", header["MinHeight"]);
-        Assert.Equal("{StaticResource Launcher.Component.Settings.Expander.Header.Padding}", header["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Compact}", header["Padding"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", header["Background"]);
 
         var disabled = GetControlThemeStyleSetters(styles, "Launcher.Component.Settings.ExpanderHeader.Theme", "^:disabled");
@@ -207,7 +198,7 @@ public sealed partial class UiStyleContractTests
 
         Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", quiet["Template"]);
         Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", quiet["MinHeight"]);
-        Assert.Equal("{StaticResource Launcher.Control.MinWidth.None}", quiet["MinWidth"]);
+        Assert.Equal("{StaticResource Launcher.Control.Size.None}", quiet["MinWidth"]);
         Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Sm}", quiet["Padding"]);
         Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", quiet["BorderThickness"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", quiet["BorderBrush"]);
@@ -216,9 +207,7 @@ public sealed partial class UiStyleContractTests
         Assert.Equal("{DynamicResource Launcher.Text.Secondary}", quiet["Foreground"]);
 
         var wizard = LoadPresentationXaml("Views/Styles/SetupWizard.axaml");
-        AssertStyleSetters(wizard, "Button.wizard-skip",
-            ("Theme", "{StaticResource Launcher.Component.QuietAction.Theme}"));
-        AssertStyleSetters(wizard, "Button.wizard-summary-edit",
+        AssertStyleSetters(wizard, "Button.wizard-skip, Button.wizard-summary-edit",
             ("Theme", "{StaticResource Launcher.Component.QuietAction.Theme}"));
 
         foreach (var selector in new[] { "^:pointerover", "^:pressed" })
@@ -340,7 +329,7 @@ public sealed partial class UiStyleContractTests
             ("BorderBrush", "{DynamicResource Launcher.Color.Field.Border}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"),
             ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
-            ("Padding", "{StaticResource Launcher.Component.Select.Padding}"));
+            ("Padding", "{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"));
         AssertStyleSetters(styles, "ComboBox:pointerover", ("BorderBrush", "{DynamicResource Launcher.Text.Secondary}"));
         AssertStyleSetters(styles, "ComboBox:pressed", ("BorderBrush", "{DynamicResource Launcher.Text.Secondary}"));
         AssertStyleSetters(styles, "ComboBox:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));

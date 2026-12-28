@@ -19,7 +19,6 @@
             Classes="log-surface motion-surface"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
-            Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
             MaxWidth="{StaticResource Launcher.Layout.LogViewer.Width}"
             Height="{StaticResource Launcher.Layout.LogViewer.Height}"
             MaxHeight="{StaticResource Launcher.Layout.LogViewer.Height}"
@@ -124,20 +123,14 @@
             <controls:DialogSurface.FooterLeading>
                 <Button Classes="flat-action dialog-action" Command="{Binding LogExport.OpenCommand}"
                         AutomationProperties.Name="{Binding Shell.I18n[exportLogs]}">
-                    <StackPanel Classes="button-content">
-                        <materialIcons:MaterialIcon Kind="ExitToApp" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                        <TextBlock Text="{Binding Shell.I18n[exportLogs]}"/>
-                    </StackPanel>
+                    <controls:IconLabel IconKind="ExitToApp" Text="{Binding Shell.I18n[exportLogs]}"/>
                 </Button>
             </controls:DialogSurface.FooterLeading>
             <controls:DialogSurface.Footer>
                 <StackPanel Classes="confirm-actions">
                     <Button Classes="flat-action dialog-action" Command="{Binding LogViewer.CloseCommand}"
                             AutomationProperties.Name="{Binding Shell.I18n[close]}">
-                        <StackPanel Classes="button-content">
-                            <materialIcons:MaterialIcon Kind="CloseCircleOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[close]}"/>
-                        </StackPanel>
+                        <controls:IconLabel IconKind="CloseCircleOutline" Text="{Binding Shell.I18n[close]}"/>
                     </Button>
                 </StackPanel>
             </controls:DialogSurface.Footer>
