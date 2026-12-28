@@ -103,10 +103,10 @@ public sealed class LocalizationServiceTests
         Assert.Equal(expectedCopyright, CreateService(language).T(LocalizationKeys.AboutCopyrightText));
 
     [Theory]
-    [InlineData(LauncherLanguages.English, "View Original Artwork", "The default background is cropped from \"初めてのゲーム\" by Pixiv artist めるき (Meruki). The artwork copyright belongs to the original artist.")]
-    [InlineData(LauncherLanguages.SimplifiedChinese, "查看原始作品", "默认背景图裁剪自 Pixiv 画师 めるき（Meruki）的作品《初めてのゲーム》，插画版权归原作者所有。")]
-    [InlineData(LauncherLanguages.TraditionalChinese, "查看原始作品", "預設背景圖裁剪自 Pixiv 畫師 めるき（Meruki）的作品《初めてのゲーム》，插畫版權歸原作者所有。")]
-    [InlineData(LauncherLanguages.Japanese, "元作品を見る", "デフォルト背景画像は、Pixiv 作家 めるき（Meruki）による「初めてのゲーム」をトリミングしたものです。イラストの著作権は原作者に帰属します。")]
+    [InlineData(LauncherLanguages.English, "Default Background Artwork", "Cropped from \"初めてのゲーム\" by Pixiv artist めるき (Meruki). Artwork copyright belongs to the original artist.")]
+    [InlineData(LauncherLanguages.SimplifiedChinese, "默认背景插画", "裁剪自 Pixiv 画师 めるき（Meruki）的作品《初めてのゲーム》，插画版权归原作者所有。")]
+    [InlineData(LauncherLanguages.TraditionalChinese, "預設背景插畫", "裁剪自 Pixiv 畫師 めるき（Meruki）的作品《初めてのゲーム》，插畫版權歸原作者所有。")]
+    [InlineData(LauncherLanguages.Japanese, "デフォルト背景イラスト", "Pixiv 作家 めるき（Meruki）による「初めてのゲーム」をトリミング。著作権は原作者に帰属します。")]
     public void T_WhenDefaultBackgroundCreditRequested_ReturnsLocalizedText(string language, string expectedLink, string expectedCopyright)
     {
         var service = CreateService(language);
@@ -168,12 +168,12 @@ public sealed class LocalizationServiceTests
     }
 
     [Fact]
-    public void T_WhenEnglishDisclaimerRequested_ReturnsQuotesWithoutEscapeCharacters()
+    public void T_WhenEnglishDisclaimerRequested_ReturnsTextWithoutEscapeCharacters()
     {
         var disclaimer = ReadResx("LauncherStrings.resx")["aboutDisclaimerText"];
-        Assert.Contains("\"Cafe Launcher\"", disclaimer, StringComparison.Ordinal);
-        Assert.Contains("\"BlueArchive.Cafe\"", disclaimer, StringComparison.Ordinal);
-        Assert.Contains("\"Blue Archive\"", disclaimer, StringComparison.Ordinal);
+        Assert.Contains("Cafe Launcher", disclaimer, StringComparison.Ordinal);
+        Assert.Contains("BlueArchive.Cafe", disclaimer, StringComparison.Ordinal);
+        Assert.Contains("Blue Archive", disclaimer, StringComparison.Ordinal);
         Assert.DoesNotContain("\\\"", disclaimer, StringComparison.Ordinal);
     }
 

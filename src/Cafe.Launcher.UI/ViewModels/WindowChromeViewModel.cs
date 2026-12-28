@@ -162,6 +162,12 @@ internal partial class WindowChromeViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenTermsOfService()
+    {
+        openExternalUrl(productProfile.TermsOfServiceUrl);
+    }
+
+    [RelayCommand]
     private void OpenPrivacyPolicy()
     {
         openExternalUrl(productProfile.PrivacyPolicyUrl);

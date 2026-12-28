@@ -136,6 +136,10 @@ internal static class MaterialSchemeGenerator
         {
             var container = MaterialColorMapper.ToAvaloniaColor(neutralScheme.SurfaceContainerHigh);
             var onSurface = MaterialColorMapper.ToAvaloniaColor(neutralScheme.OnSurface);
+            result["Launcher.Color.SurfaceContainerLow"] = MaterialColorMapper.ToBrush(neutralScheme.SurfaceContainerLow);
+            result["Launcher.Color.SurfaceContainer"] = MaterialColorMapper.ToBrush(neutralScheme.SurfaceContainer);
+            result["Launcher.Color.About.IdentityAction.Background"] = MaterialColorMapper.ToBrush(
+                isDark ? neutralScheme.SurfaceContainerHighest : neutralScheme.SurfaceContainerLowest);
             result["Launcher.Color.Dialog.Background"] = new SolidColorBrush(container);
             result["Launcher.Color.Dialog.Footer"] = new SolidColorBrush(container);
             result["Launcher.Color.Dialog.Header"] = new SolidColorBrush(container);
@@ -238,6 +242,9 @@ internal static class MaterialSchemeGenerator
 
     internal static readonly (string Key, string Light, string Dark)[] NeutralContentDefaults =
     [
+        ("Launcher.Color.SurfaceContainerLow", "#FFF4F7FB", "#FF1D2430"),
+        ("Launcher.Color.SurfaceContainer", "#FFEBF1FA", "#FF232C3B"),
+        ("Launcher.Color.About.IdentityAction.Background", "#FFFFFFFF", "#FF303744"),
         ("Launcher.Text.Primary", "#FF232A31", "#FFE8EEF6"),
         ("Launcher.Text.Secondary", "#FF646D79", "#FFA8B3C2"),
         ("Launcher.Text.Body", "#FF3F4954", "#FFC8D2DF"),

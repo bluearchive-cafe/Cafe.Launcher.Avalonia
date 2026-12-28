@@ -688,6 +688,7 @@ internal static class LauncherResourceCatalog
         "updateAvailable",
         "updateCheckingFiles",
         "updateGame",
+        "userAgreement",
         "verificationFailed",
         "verificationRetry",
         "verifyingDownloadedFiles",

@@ -159,15 +159,34 @@
     <Style Selector="StackPanel.settings-row-copy">
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-    <!-- 关于分区（ADR-018 融合变体）：左对齐身份卡 + key-value 详情行 + chevron 链接行。 -->
-    <Style Selector="Border.about-identity-card, Border.about-kv-list">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Card.Background}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Card.Border}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
-    </Style>
+    <!-- 关于分区（M3 无边框色调分组）：色调身份卡 + 统一无边框分组容器 + 缩进发丝分隔线。 -->
     <Style Selector="Border.about-identity-card">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
+    </Style>
+    <Style Selector="Border.about-identity-card Button.flat-action:not(:pointerover):not(:pressed):not(:disabled)">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.About.IdentityAction.Background}"/>
+    </Style>
+    <Style Selector="Border.about-app-icon-frame">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.About.AppIcon.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.About.AppIcon.Size}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+    <Style Selector="Image.about-app-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.About.AppIcon.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.About.AppIcon.Size}"/>
+    </Style>
+    <Style Selector="Border.about-section-card">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerLow}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="Expander.settings-about-build /template/ ToggleButton">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.About.ExpanderHeader.Padding}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.None}"/>
     </Style>
     <Style Selector="TextBlock.about-product-name, Button.about-product-name">
         <Setter Property="TextElement.FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Md}"/>
@@ -197,7 +216,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
     </Style>
     <Style Selector="Border.about-kv-list">
-        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
     </Style>
     <Style Selector="Grid.about-kv-row">
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.About.KvRow.MinHeight}"/>
@@ -221,21 +240,23 @@
     </Style>
     <Style Selector="Button.about-link-item">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.InteractiveRow.Theme}"/>
-        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.About.KvRow.Margin}"/>
-        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.About.KvRow.MinHeight}"/>
-    </Style>
-    <Style Selector="Button.about-link-item.about-credit-row">
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.About.CreditRow.CornerRadius}"/>
-        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.About.CreditRow.MinHeight}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Component.About.CreditRow.Padding}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.About.LinkRow.Padding}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.About.LinkRow.MinHeight}"/>
     </Style>
-    <Style Selector="Button.about-credit-row /template/ Border#ButtonSurface">
+    <Style Selector="Button.about-link-item /template/ Border#ButtonSurface">
         <Setter Property="BackgroundSizing" Value="OuterBorderEdge"/>
     </Style>
-    <Style Selector="Button.about-credit-row:focus-visible">
+    <Style Selector="Button.about-link-item:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    </Style>
+    <Style Selector="Button.about-link-item.about-legal-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.About.LegalRow.MinHeight}"/>
+    </Style>
+    <Style Selector="Button.about-link-item.about-credit-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.About.CreditRow.MinHeight}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.About.CreditRow.Padding}"/>
     </Style>
     <Style Selector="Border.about-credit-avatar">
         <Setter Property="Width" Value="{StaticResource Launcher.Component.About.CreditAvatar.Size}"/>
@@ -244,13 +265,20 @@
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
     </Style>
+    <Style Selector="Border.about-link-divider">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.About.Divider.Link.Margin}"/>
+    </Style>
+    <Style Selector="Border.about-kv-divider">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.About.Divider.Kv.Margin}"/>
+    </Style>
     <Style Selector="Border.about-credit-divider">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.About.Divider.Credit.Margin}"/>
         <Setter Property="IsVisible" Value="False"/>
     </Style>
     <Style Selector="ItemsControl.about-credit-list ContentPresenter:nth-child(n+2) > Grid > Border.about-credit-divider">
         <Setter Property="IsVisible" Value="True"/>
     </Style>
-    <Style Selector="TextBlock.about-community-thanks">
+    <Style Selector="TextBlock.about-community-thanks, TextBlock.about-disclaimer">
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.About.KvRow.Margin}"/>
     </Style>
     <Style Selector="ColorPicker.setting-control">

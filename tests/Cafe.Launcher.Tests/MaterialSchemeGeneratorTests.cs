@@ -73,7 +73,8 @@ public sealed class MaterialSchemeGeneratorTests
 
         foreach (var key in new[]
         {
-            "Launcher.Color.Surface", "Launcher.Color.OnSurface", "Launcher.Color.Outline",
+            "Launcher.Color.Surface", "Launcher.Color.SurfaceContainerLow", "Launcher.Color.SurfaceContainer",
+            "Launcher.Color.OnSurface", "Launcher.Color.Outline",
             "Launcher.Color.Secondary", "Launcher.Color.TertiaryContainer",
             "Launcher.Color.PrimaryContainer", "Launcher.Color.OnPrimaryContainer",
             "Launcher.Color.Primary", "Launcher.Color.Primary.Hover", "Launcher.Color.Primary.Pressed",
@@ -95,9 +96,11 @@ public sealed class MaterialSchemeGeneratorTests
         Assert.False(brand.ContainsKey("Launcher.Color.Success"));
 
         var seedFollowing = MaterialSchemeGenerator.BuildRoleBrushes(scheme, seedFollowingNeutrals: true);
-        foreach (var key in new[] { "Launcher.Color.Surface", "Launcher.Color.OnSurface", "Launcher.Color.Outline", "Launcher.Color.PrimaryContainer", "Launcher.Color.OnPrimaryContainer", "Launcher.Color.Dialog.Background" })
+        foreach (var key in new[] { "Launcher.Color.Surface", "Launcher.Color.SurfaceContainerLow", "Launcher.Color.SurfaceContainer", "Launcher.Color.OnSurface", "Launcher.Color.Outline", "Launcher.Color.PrimaryContainer", "Launcher.Color.OnPrimaryContainer", "Launcher.Color.Dialog.Background" })
             Assert.True(seedFollowing.ContainsKey(key));
         Assert.Equal(scheme.SurfaceContainerHigh.Value, MaterialColorMapper.ToArgbColor(seedFollowing["Launcher.Color.Dialog.Background"].Color).Value);
+        Assert.Equal(scheme.SurfaceContainerLow.Value, MaterialColorMapper.ToArgbColor(seedFollowing["Launcher.Color.SurfaceContainerLow"].Color).Value);
+        Assert.Equal(scheme.SurfaceContainer.Value, MaterialColorMapper.ToArgbColor(seedFollowing["Launcher.Color.SurfaceContainer"].Color).Value);
     }
 
     [Theory]
@@ -194,7 +197,7 @@ public sealed class MaterialSchemeGeneratorTests
                 var brushes = MaterialSchemeGenerator.BuildRoleBrushes(scheme, true, isDark);
                 Assert.Equal(MaterialColorMapper.ToAvaloniaColor(scheme.OnSurface), brushes["Launcher.Text.Primary"].Color);
                 Assert.Equal(MaterialColorMapper.ToAvaloniaColor(scheme.OnSurfaceVariant), brushes["Launcher.Text.Secondary"].Color);
-                foreach (var bg in new[] { "Launcher.Color.Dialog.Background", "Launcher.Color.Field.Background" })
+                foreach (var bg in new[] { "Launcher.Color.Dialog.Background", "Launcher.Color.Field.Background", "Launcher.Color.SurfaceContainerLow", "Launcher.Color.SurfaceContainer" })
                     foreach (var fg in new[] { "Launcher.Text.Primary", "Launcher.Text.Secondary", "Launcher.Text.Body" })
                         Assert.True(ColorUtils.GetContrastRatio(brushes[fg].Color, brushes[bg].Color) >= 4.5, $"{variant}/{hex}/{isDark}: {fg} on {bg}");
                 Assert.True(ColorUtils.GetContrastRatio(brushes["Launcher.Color.Field.Border"].Color, brushes["Launcher.Color.Field.Background"].Color) >= 3, $"{variant}/{hex}/{isDark}: field border");

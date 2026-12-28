@@ -79,7 +79,7 @@ public sealed partial class UiStyleContractTests
             [
                 "Settings.CheckForUpdatesCommand", "WindowChrome.OpenAboutOfficialSiteCommand",
                 "WindowChrome.OpenHelpDocsCommand", "WindowChrome.OpenGitHubRepositoryCommand",
-                "WindowChrome.OpenIssueTrackerCommand",
+                "WindowChrome.OpenIssueTrackerCommand", "WindowChrome.OpenTermsOfServiceCommand",
                 "WindowChrome.OpenPrivacyPolicyCommand", "WindowChrome.OpenDefaultBackgroundArtworkCommand",
                 "WindowChrome.OpenDecemberEighthBackgroundArtworkCommand"
             ]
@@ -382,35 +382,36 @@ public sealed partial class UiStyleContractTests
         var root = document.Root?.Elements().Single(e => e.Name.LocalName == "StackPanel");
         Assert.True(HasClass(root!, "settings-group"));
 
-        var links = document.Descendants().Where(e => e.Name.LocalName == "HyperlinkButton").ToList();
-        Assert.Equal(3, links.Count);
-        Assert.All(links, link =>
+        var legalRows = document.Descendants()
+            .Where(e => e.Name.LocalName == "Button" && HasClass(e, "about-legal-row"))
+            .ToList();
+        Assert.Equal(4, legalRows.Count);
+        Assert.All(legalRows, row =>
         {
-            Assert.True(HasClass(link, "inline-legal-link"));
-            Assert.False(HasClass(link, "text-link"));
-            Assert.Equal("Grid", link.Parent?.Name.LocalName);
-            Assert.Contains(link.Parent!.Elements(), e =>
+            Assert.True(HasClass(row, "about-link-item"));
+            Assert.Contains(row.Descendants(), e =>
                 e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value.Contains("Shell.I18n[", StringComparison.Ordinal) == true);
         });
         Assert.Equal(
             [
+                "{Binding WindowChrome.OpenTermsOfServiceCommand}",
                 "{Binding WindowChrome.OpenPrivacyPolicyCommand}",
                 "{Binding WindowChrome.OpenDefaultBackgroundArtworkCommand}",
                 "{Binding WindowChrome.OpenDecemberEighthBackgroundArtworkCommand}"
             ],
-            links.Select(link => link.Attribute("Command")?.Value));
-        Assert.Equal("{Binding Shell.IsDecemberEighthEasterEggActive}", Assert.IsType<XElement>(links[^1].Parent).Attribute("IsVisible")?.Value);
-        Assert.Null(links[0].Parent!.Attribute("IsVisible"));
-        Assert.Null(links[1].Parent!.Attribute("IsVisible"));
+            legalRows.Select(row => row.Attribute("Command")?.Value));
+        Assert.Equal("{Binding Shell.IsDecemberEighthEasterEggActive}", Assert.IsType<XElement>(legalRows[^1].Parent).Attribute("IsVisible")?.Value);
+        Assert.Null(legalRows[0].Parent!.Attribute("IsVisible"));
         Assert.Equal(
-            ["{Binding Shell.I18n[privacyPolicy]}", "{Binding Shell.I18n[defaultBackgroundArtwork]}", "{Binding Shell.I18n[decemberEighthBackgroundArtwork]}"],
-            links.Select(link => link.Attribute("AutomationProperties.Name")?.Value));
+            ["{Binding Shell.I18n[userAgreement]}", "{Binding Shell.I18n[privacyPolicy]}", "{Binding Shell.I18n[defaultBackgroundArtwork]}", "{Binding Shell.I18n[decemberEighthBackgroundArtwork]}"],
+            legalRows.Select(row => row.Attribute("AutomationProperties.Name")?.Value));
 
         AssertStyleSetters(LoadPresentationXaml("Views/MainWindow.Styles.axaml"), "Button.about-product-name:pressed", ("RenderTransform", "none"));
 
         Assert.Single(document.Descendants(), e => e.Name.LocalName == "Border" && HasClass(e, "about-identity-card"));
-        Assert.DoesNotContain(document.Descendants(), e => e.Name.LocalName == "Image" || HasClass(e, "about-app-icon"));
+        Assert.Single(document.Descendants(), e => e.Name.LocalName == "Image" && HasClass(e, "about-app-icon"));
         Assert.Single(document.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "about-product-name"));
+        Assert.Equal(5, document.Descendants().Count(e => e.Name.LocalName == "Border" && HasClass(e, "about-section-card")));
 
         var kvRows = document.Descendants().Where(e => e.Name.LocalName == "Grid" && HasClass(e, "about-kv-row")).ToList();
         Assert.Equal(5, kvRows.Count);
@@ -636,10 +637,11 @@ public sealed partial class UiStyleContractTests
             "WindowChrome.OpenIssueTrackerCommand",
             "Shell.I18n[aboutContributors]", "Shell.I18n[aboutSpecialThanks]",
             "Shell.I18n[aboutCommunityThanks]", "Shell.I18n[aboutBuildInformation]",
-            "Shell.I18n[aboutCopyrightText]", "WindowChrome.OpenPrivacyPolicyCommand",
-            "Shell.I18n[defaultBackgroundCopyrightText]", "WindowChrome.OpenDefaultBackgroundArtworkCommand",
-            "Shell.I18n[decemberEighthBackgroundCopyrightText]", "WindowChrome.OpenDecemberEighthBackgroundArtworkCommand",
-            "Shell.I18n[aboutDisclaimerText]");
+            "WindowChrome.OpenTermsOfServiceCommand", "Shell.I18n[userAgreement]",
+            "WindowChrome.OpenPrivacyPolicyCommand", "Shell.I18n[privacyPolicy]",
+            "WindowChrome.OpenDefaultBackgroundArtworkCommand", "Shell.I18n[defaultBackgroundCopyrightText]",
+            "WindowChrome.OpenDecemberEighthBackgroundArtworkCommand", "Shell.I18n[decemberEighthBackgroundCopyrightText]",
+            "Shell.I18n[aboutCopyrightText]", "Shell.I18n[aboutDisclaimerText]");
         AssertOrdered(advancedText, "LogViewer.OpenCommand", "LogExport.OpenCommand", "WindowChrome.OpenDataDirectoryCommand");
 
         var aboutDoc = LoadPresentationXaml("Views/SettingsAboutSection.axaml");

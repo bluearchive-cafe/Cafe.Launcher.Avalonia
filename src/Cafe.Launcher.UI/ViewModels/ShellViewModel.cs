@@ -410,11 +410,11 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         SpecialThanks =
         [
             new("Avalonia", localizer.T(LocalizationKeys.AboutCreditAvalonia),
-                "https://github.com/AvaloniaUI/Avalonia", MaterialIconKind.CodeTags),
+                "https://github.com/AvaloniaUI/Avalonia", MaterialIconKind.LayersOutline),
             new("CommunityToolkit.Mvvm", localizer.T(LocalizationKeys.AboutCreditCommunityToolkit),
-                "https://github.com/CommunityToolkit/dotnet", MaterialIconKind.CodeTags),
+                "https://github.com/CommunityToolkit/dotnet", MaterialIconKind.CodeBraces),
             new("Material.Icons.Avalonia", localizer.T(LocalizationKeys.AboutCreditMaterialIcons),
-                "https://github.com/AvaloniaUtils/Material.Icons.Avalonia/", MaterialIconKind.CodeTags),
+                "https://github.com/AvaloniaUtils/Material.Icons.Avalonia/", MaterialIconKind.ShapeOutline),
             new(localizer.T(LocalizationKeys.AboutCreditBlueArchiveCafe), localizer.T(LocalizationKeys.AboutCreditBlueArchiveCafeDescription),
                 cafeWebsiteUrl, MaterialIconKind.CoffeeOutline),
             new(localizer.T(LocalizationKeys.AboutCreditAppIcon), localizer.T(LocalizationKeys.AboutCreditAppIconDescription),

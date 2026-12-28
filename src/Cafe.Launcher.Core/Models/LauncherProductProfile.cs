@@ -40,6 +40,9 @@ public sealed record LauncherProductProfile
     /// <summary>产品帮助文档。</summary>
     public required string HelpDocsUrl { get; init; }
 
+    /// <summary>用户协议。</summary>
+    public required string TermsOfServiceUrl { get; init; }
+
     /// <summary>隐私政策。</summary>
     public required string PrivacyPolicyUrl { get; init; }
 

@@ -308,7 +308,7 @@ public sealed partial class MainWindowHeadlessTests
 
         Assert.Equal(context.ThemeResource("Launcher.Color.Primary"), update.Background);
         Assert.Equal(context.ThemeResource("Launcher.Color.OnPrimary"), update.Foreground);
-        Assert.Equal(context.ThemeResource("Launcher.Color.Button.Secondary.Background"), buttons[1].Background);
+        Assert.Equal(context.ThemeResource("Launcher.Color.About.IdentityAction.Background"), buttons[1].Background);
         var bounds = buttons.Select(b => b.Bounds).ToArray();
         var surface = Assert.Single(update.GetVisualChildren().OfType<Border>());
         var point = update.TranslatePoint(new Point(10, 10), context.Window)!.Value;
@@ -452,20 +452,24 @@ public sealed partial class MainWindowHeadlessTests
         using var context = OpenSettingsAboutOnDate(() => now);
 
         var credit = context.ViewModel.Shell.I18n[LocalizationKeys.DecemberEighthBackgroundCopyrightText];
-        var creditLabel = Assert.Single(context.All<TextBlock>(), b => b.Text == credit);
-        Assert.False(creditLabel.IsEffectivelyVisible);
+        var creditRowName = context.ViewModel.Shell.I18n[LocalizationKeys.DecemberEighthBackgroundArtwork];
+        var creditRow = Assert.Single(context.All<Button>(),
+            b => b.Classes.Contains("about-legal-row") && AutomationProperties.GetName(b) == creditRowName);
+        Assert.False(creditRow.IsEffectivelyVisible);
+        Assert.Equal(credit, AutomationProperties.GetHelpText(creditRow));
         Assert.IsType<TextBlock>(Assert.Single(context.All<Control>(), c => c.Classes.Contains("about-product-name") && c.IsEffectivelyVisible));
 
         now = new DateTime(2026, 12, 8, 0, 0, 1);
         context.ViewModel.RefreshDecemberEighthEasterEggDate();
         context.Flush();
-        Assert.True(creditLabel.IsEffectivelyVisible);
+        Assert.True(creditRow.IsEffectivelyVisible);
+        Assert.True(Assert.Single(context.All<TextBlock>(), b => b.Text == credit).IsEffectivelyVisible);
         Assert.IsType<Button>(Assert.Single(context.All<Control>(), c => c.Classes.Contains("about-product-name") && c.IsEffectivelyVisible));
 
         now = new DateTime(2026, 12, 9, 0, 0, 1);
         context.ViewModel.RefreshDecemberEighthEasterEggDate();
         context.Flush();
-        Assert.False(creditLabel.IsEffectivelyVisible);
+        Assert.False(creditRow.IsEffectivelyVisible);
         Assert.IsType<TextBlock>(Assert.Single(context.All<Control>(), c => c.Classes.Contains("about-product-name") && c.IsEffectivelyVisible));
     }
 
@@ -494,16 +498,21 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = OpenSettingsAboutOnDate(new DateTime(year, 12, day));
         var credit = context.ViewModel.Shell.I18n[LocalizationKeys.DecemberEighthBackgroundCopyrightText];
-        Assert.Equal(expectedVisible, Assert.Single(context.All<TextBlock>(), b => b.Text == credit).IsEffectivelyVisible);
+        var creditRowName = context.ViewModel.Shell.I18n[LocalizationKeys.DecemberEighthBackgroundArtwork];
+        var creditRow = Assert.Single(context.All<Button>(),
+            b => b.Classes.Contains("about-legal-row") && AutomationProperties.GetName(b) == creditRowName);
+        Assert.Equal(expectedVisible, creditRow.IsEffectivelyVisible);
+        Assert.Equal(credit, AutomationProperties.GetHelpText(creditRow));
 
         if (expectedVisible)
         {
-            var visibleLinks = context.All<HyperlinkButton>()
-                .Where(c => c.Classes.Contains("inline-legal-link") && c.IsEffectivelyVisible).ToArray();
-            Assert.Equal(3, visibleLinks.Length);
-            var accessibleNames = visibleLinks.Select(AutomationProperties.GetName).ToArray();
+            Assert.True(Assert.Single(context.All<TextBlock>(), b => b.Text == credit).IsEffectivelyVisible);
+            var visibleRows = context.All<Button>()
+                .Where(c => c.Classes.Contains("about-legal-row") && c.IsEffectivelyVisible).ToArray();
+            Assert.Equal(4, visibleRows.Length);
+            var accessibleNames = visibleRows.Select(AutomationProperties.GetName).ToArray();
             Assert.Equal(accessibleNames.Length, accessibleNames.Distinct(StringComparer.Ordinal).Count());
-            Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.DecemberEighthBackgroundArtwork], accessibleNames[^1]);
+            Assert.Equal(creditRowName, accessibleNames[^1]);
         }
     }
 
@@ -560,8 +569,11 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
         var divider = Assert.Single(Assert.IsType<Grid>(secondRow.Parent).Children.OfType<Border>());
         var surface = Assert.Single(secondRow.GetVisualChildren().OfType<Border>());
-        Assert.Equal(surface.TranslatePoint(default, context.Window), divider.TranslatePoint(default, context.Window));
-        Assert.Equal(divider.Bounds.Width, surface.Bounds.Width);
+        var surfaceOrigin = surface.TranslatePoint(default, context.Window)!.Value;
+        var dividerOrigin = divider.TranslatePoint(default, context.Window)!.Value;
+        Assert.Equal(surfaceOrigin.Y, dividerOrigin.Y);
+        Assert.Equal(surfaceOrigin.X + divider.Margin.Left, dividerOrigin.X);
+        Assert.Equal(surface.Bounds.Width - divider.Margin.Left - divider.Margin.Right, divider.Bounds.Width);
 
         var hoverPoint = secondRow.TranslatePoint(secondRow.Bounds.Center - secondRow.Bounds.Position, context.Window)!.Value;
         context.Window.MouseMove(hoverPoint);
@@ -607,21 +619,24 @@ public sealed partial class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
-    public void SettingsAbout_LegalLinks_DoNotExpandCaptionLineHeight()
+    public void SettingsAbout_LegalRows_ExposeAccessibleTitlesAndDescriptions()
     {
         using var context = CreateContext();
         OpenSettings(context, SettingsCategoryCodes.About);
 
-        var links = context.All<HyperlinkButton>()
-            .Where(c => c.Classes.Contains("inline-legal-link") && c.IsEffectivelyVisible).ToArray();
-        Assert.Equal(2, links.Length);
-        Assert.All(links, link =>
+        var rows = context.All<Button>()
+            .Where(c => c.Classes.Contains("about-legal-row") && c.IsEffectivelyVisible).ToArray();
+        Assert.Equal(3, rows.Length);
+        Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.UserAgreement], AutomationProperties.GetName(rows[0]));
+        Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.PrivacyPolicy], AutomationProperties.GetName(rows[1]));
+        Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.DefaultBackgroundArtwork], AutomationProperties.GetName(rows[2]));
+        Assert.All(rows, row =>
         {
-            Assert.InRange(link.Bounds.Height, 1, 20);
-            Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(link)));
-            var caption = link.GetVisualAncestors().OfType<Grid>().First().Children.OfType<TextBlock>().Single();
-            Assert.Equal(caption.FontSize, link.FontSize);
+            Assert.True(row.Bounds.Height >= 48);
+            Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(row)));
         });
+        Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(rows[2])));
+        Assert.Single(rows[2].GetVisualDescendants().OfType<TextBlock>(), t => t.Classes.Contains("caption"));
     }
 
     [AvaloniaFact]
@@ -642,17 +657,23 @@ public sealed partial class MainWindowHeadlessTests
             context.ViewModel.Settings.SelectedCategory = SettingsCategoryCodes.About;
             context.Flush();
 
-            var links = context.All<HyperlinkButton>()
-                .Where(c => c.Classes.Contains("inline-legal-link") && c.IsEffectivelyVisible).ToArray();
-            Assert.Equal(2, links.Length);
-            LocalizationKeys[] expectedKeys = [LocalizationKeys.AboutCopyrightText, LocalizationKeys.DefaultBackgroundCopyrightText];
-            for (var index = 0; index < links.Length; index++)
-            {
-                var caption = links[index].GetVisualAncestors().OfType<Grid>().First().Children.OfType<TextBlock>().Single();
-                Assert.Equal(context.ViewModel.Shell.I18n[expectedKeys[index]], caption.Text);
-                Assert.True(caption.Bounds.Height > 0, $"Missing legal caption layout for {language}.");
-                Assert.True(links[index].Bounds.Width > 0, $"Missing legal link for {language}.");
-            }
+            var rows = context.All<Button>()
+                .Where(c => c.Classes.Contains("about-legal-row") && c.IsEffectivelyVisible).ToArray();
+            Assert.Equal(3, rows.Length);
+            Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.UserAgreement], AutomationProperties.GetName(rows[0]));
+            Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.PrivacyPolicy], AutomationProperties.GetName(rows[1]));
+            Assert.True(rows[0].Bounds.Width > 0, $"Missing user agreement row for {language}.");
+            Assert.True(rows[1].Bounds.Width > 0, $"Missing privacy policy row for {language}.");
+
+            var artworkCaption = rows[2].GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("caption"));
+            Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.DefaultBackgroundCopyrightText], artworkCaption.Text);
+            Assert.True(artworkCaption.Bounds.Height > 0, $"Missing artwork caption layout for {language}.");
+
+            var disclaimers = context.All<TextBlock>()
+                .Where(t => t.Classes.Contains("about-disclaimer") && t.IsEffectivelyVisible).ToArray();
+            Assert.Equal(2, disclaimers.Length);
+            Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.AboutCopyrightText], disclaimers[0].Text);
+            Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.AboutDisclaimerText], disclaimers[1].Text);
         }
     }
 

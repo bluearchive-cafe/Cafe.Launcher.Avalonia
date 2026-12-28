@@ -29,6 +29,8 @@ public static class LauncherProfiles
         ResourcePanelApiBaseUrl = "https://api.bluearchive.cafe",
         CafeWebsiteUrl = "https://bluearchive.cafe/",
         HelpDocsUrl = "https://docs.bluearchive.cafe/cafe-launcher/",
+        TermsOfServiceUrl =
+            "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/blob/main/TERMS.md",
         PrivacyPolicyUrl =
             "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/blob/main/PRIVACY.md",
         IssueTrackerUrl = "https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/issues",

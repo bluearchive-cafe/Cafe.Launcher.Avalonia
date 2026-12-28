@@ -680,6 +680,7 @@ public enum LocalizationKeys
     UpdateAvailable,
     UpdateCheckingFiles,
     UpdateGame,
+    UserAgreement,
     VerificationFailed,
     VerificationRetry,
     VerifyingDownloadedFiles,
