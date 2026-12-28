@@ -85,18 +85,34 @@ public sealed class ReusableSettingsControlsContractTests
         Assert.Equal("{Binding IsCheckBoxEnabled, ElementName=Root}", checkBox.Attribute("IsEnabled")?.Value);
         Assert.Equal("Center", checkBox.Attribute("VerticalAlignment")?.Value);
 
-        var viewsUsingSettingCheckBox = new[]
+        var logExportView = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowLogExportOverlay.axaml"));
+        Assert.Contains(logExportView.Descendants(), e => e.Name.LocalName == "SettingCheckBox");
+    }
+
+    [Fact]
+    public void SettingSwitch_ProvidesTypedTwoWayToggleAndEnabledBinding()
+    {
+        var document = XDocument.Load(TestRepository.FromPresentationRoot("Controls/SettingSwitch.axaml"));
+        var toggle = document
+            .Descendants()
+            .Single(element => element.Name.LocalName == "ToggleSwitch");
+
+        Assert.Equal("setting-toggle", toggle.Attribute("Classes")?.Value);
+        Assert.Equal("{Binding IsChecked, ElementName=Root, Mode=TwoWay}", toggle.Attribute("IsChecked")?.Value);
+        Assert.Equal("{Binding IsSwitchEnabled, ElementName=Root}", toggle.Attribute("IsEnabled")?.Value);
+        Assert.Equal("Center", toggle.Attribute("VerticalAlignment")?.Value);
+
+        var viewsUsingSettingSwitch = new[]
         {
             "Views/SettingsGeneralSection.axaml",
             "Views/SettingsGameSection.axaml",
             "Views/SettingsDownloadNetworkSection.axaml",
-            "Views/SettingsAdvancedSection.axaml",
-            "Views/MainWindowLogExportOverlay.axaml"
+            "Views/SettingsAdvancedSection.axaml"
         };
-        foreach (var path in viewsUsingSettingCheckBox)
+        foreach (var path in viewsUsingSettingSwitch)
         {
             var view = XDocument.Load(TestRepository.FromPresentationRoot(path));
-            Assert.Contains(view.Descendants(), e => e.Name.LocalName == "SettingCheckBox");
+            Assert.Contains(view.Descendants(), e => e.Name.LocalName == "SettingSwitch");
         }
     }
 }

@@ -17,18 +17,18 @@ public sealed partial class MainWindowHeadlessTests
         OpenSettings(context);
         context.ViewModel.Settings.SelectedCategory = category;
         Dispatcher.UIThread.RunJobs();
-        var box = context.Window.GetVisualDescendants().OfType<CheckBox>().Single(control =>
+        var toggle = context.Window.GetVisualDescendants().OfType<ToggleSwitch>().Single(control =>
             control.IsEffectivelyVisible && AutomationProperties.GetName(control) == context.ViewModel.Shell.I18n[key]);
         var before = context.ViewModel.Settings.Editor.GetSavedSnapshot();
-        var original = box.IsChecked;
-        box.IsChecked = !original;
+        var original = toggle.IsChecked;
+        toggle.IsChecked = !original;
         Assert.True(context.ViewModel.Settings.IsSettingsDirty);
         Assert.True(before.HasSameSettingsState(context.ViewModel.Settings.Editor.GetSavedSnapshot()));
         context.ViewModel.WindowChrome.ToggleSettingsCommand.Execute(null);
         Assert.True(context.ViewModel.Settings.IsUnsavedChangesVisible);
         context.ViewModel.WindowChrome.DiscardSettingsChangesCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(original, box.IsChecked);
+        Assert.Equal(original, toggle.IsChecked);
     }
 
     [AvaloniaFact]

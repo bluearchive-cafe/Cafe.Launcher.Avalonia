@@ -3,6 +3,7 @@
              xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
              xmlns:coreModels="using:Cafe.Launcher.Core.Models"
              xmlns:converters="using:Cafe.Launcher.UI.Converters"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:controls="using:Cafe.Launcher.UI.Controls"
              x:Class="Cafe.Launcher.UI.Views.SettingsDownloadNetworkSection"
              x:Name="SettingsRoot"
@@ -11,60 +12,73 @@
     <StackPanel>
         <StackPanel Classes="settings-group">
             <TextBlock Text="{Binding Shell.I18n[settingsGroupDownload]}" Classes="group-title"/>
+            <Border Classes="settings-section-card">
+                <StackPanel>
+                    <!-- 2–3 个短标签用分段按钮：互斥值常显，单击直达（共享契约见 Styles/Segmented.axaml）。 -->
+                    <controls:SettingRow ShowTopDivider="False" Title="{Binding Shell.I18n[downloadSource]}"
+                                         Description="{Binding Shell.I18n[downloadSourceDescription]}">
+                        <controls:SettingRow.Action>
+                            <controls:SegmentedGroup>
+                                <RadioButton Classes="segment-option"
+                                             GroupName="SettingsDownloadSource"
+                                             IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Official}, Mode=TwoWay}"
+                                             Content="{Binding Shell.I18n[downloadSourceOfficial]}"
+                                             AutomationProperties.Name="{Binding Shell.I18n[downloadSourceOfficial]}"/>
+                                <RadioButton Classes="segment-option"
+                                             GroupName="SettingsDownloadSource"
+                                             IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Cafe}, Mode=TwoWay}"
+                                             Content="{Binding Shell.I18n[downloadSourceCafe]}"
+                                             AutomationProperties.Name="{Binding Shell.I18n[downloadSourceCafe]}"/>
+                            </controls:SegmentedGroup>
+                        </controls:SettingRow.Action>
+                    </controls:SettingRow>
 
-            <!-- 2–3 个短标签用分段按钮：互斥值常显，单击直达（共享契约见 Styles/Segmented.axaml）。 -->
-            <controls:SettingRow ShowTopDivider="False" Title="{Binding Shell.I18n[downloadSource]}"
-                                 Description="{Binding Shell.I18n[downloadSourceDescription]}">
-                <controls:SettingRow.Action>
-                    <controls:SegmentedGroup>
-                        <RadioButton Classes="segment-option"
-                                     GroupName="SettingsDownloadSource"
-                                     IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Official}, Mode=TwoWay}"
-                                     Content="{Binding Shell.I18n[downloadSourceOfficial]}"
-                                     AutomationProperties.Name="{Binding Shell.I18n[downloadSourceOfficial]}"/>
-                        <RadioButton Classes="segment-option"
-                                     GroupName="SettingsDownloadSource"
-                                     IsChecked="{Binding Settings.Editor.Current.PatchUrlGroup, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:PatchUrlGroups.Cafe}, Mode=TwoWay}"
-                                     Content="{Binding Shell.I18n[downloadSourceCafe]}"
-                                     AutomationProperties.Name="{Binding Shell.I18n[downloadSourceCafe]}"/>
-                    </controls:SegmentedGroup>
-                </controls:SettingRow.Action>
-            </controls:SettingRow>
-
-            <controls:SettingSelect Title="{Binding Shell.I18n[downloadSpeedLimit]}"
-                                    Description="{Binding Shell.I18n[downloadSpeedLimitDescription]}"
-                                    AutomationName="{Binding Shell.I18n[downloadSpeedLimit]}"
-                                    ItemsSource="{Binding Settings.Options.DownloadSpeedLimit}"
-                                    SelectedValue="{Binding Settings.Editor.Current.DownloadSpeedLimit, Mode=TwoWay}"/>
+                    <controls:SettingSelect Title="{Binding Shell.I18n[downloadSpeedLimit]}"
+                                            Description="{Binding Shell.I18n[downloadSpeedLimitDescription]}"
+                                            AutomationName="{Binding Shell.I18n[downloadSpeedLimit]}"
+                                            ItemsSource="{Binding Settings.Options.DownloadSpeedLimit}"
+                                            SelectedValue="{Binding Settings.Editor.Current.DownloadSpeedLimit, Mode=TwoWay}"/>
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <StackPanel Classes="settings-group">
             <TextBlock Text="{Binding Shell.I18n[settingsGroupNetwork]}" Classes="group-title"/>
+            <Border Classes="settings-section-card">
+                <StackPanel>
+                    <controls:SettingSelect ShowTopDivider="False"
+                                            Title="{Binding Shell.I18n[proxy]}"
+                                            Description="{Binding Shell.I18n[proxyDescription]}"
+                                            AutomationName="{Binding Shell.I18n[proxy]}"
+                                            ItemsSource="{Binding Settings.Options.ProxyMode}"
+                                            SelectedValue="{Binding Settings.Editor.Current.ProxyMode, Mode=TwoWay}"/>
 
-            <controls:SettingSelect ShowTopDivider="False"
-                                    Title="{Binding Shell.I18n[proxy]}"
-                                    Description="{Binding Shell.I18n[proxyDescription]}"
-                                    AutomationName="{Binding Shell.I18n[proxy]}"
-                                    ItemsSource="{Binding Settings.Options.ProxyMode}"
-                                    SelectedValue="{Binding Settings.Editor.Current.ProxyMode, Mode=TwoWay}"/>
+                    <controls:SettingSwitch Title="{Binding Shell.I18n[enableHttp2]}"
+                                            Description="{Binding Shell.I18n[enableHttp2Description]}"
+                                            AutomationName="{Binding Shell.I18n[enableHttp2]}"
+                                            IsChecked="{Binding Settings.Editor.Current.EnableHttp2, Mode=TwoWay}"/>
 
-            <controls:SettingCheckBox Title="{Binding Shell.I18n[enableHttp2]}"
-                                      Description="{Binding Shell.I18n[enableHttp2Description]}"
-                                      AutomationName="{Binding Shell.I18n[enableHttp2]}"
-                                      IsChecked="{Binding Settings.Editor.Current.EnableHttp2, Mode=TwoWay}"/>
-            <controls:SettingRow Title="{Binding Shell.I18n[networkProbe]}"
-                                 Description="{Binding Shell.I18n[probeDescription]}">
-                <controls:SettingRow.Action>
-                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
-                        <Button Classes="flat-action" Command="{Binding Tools.DiagnoseCommand}"
-                                Content="{Binding Shell.I18n[diagnose]}" AutomationProperties.Name="{Binding Shell.I18n[diagnose]}"/>
-                    </WrapPanel>
-                </controls:SettingRow.Action>
-            </controls:SettingRow>
-            <TextBlock Text="{Binding Tools.NetworkResult}"
-                       IsVisible="{Binding Tools.NetworkResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <controls:SettingRow Title="{Binding Shell.I18n[networkProbe]}"
+                                         Description="{Binding Shell.I18n[probeDescription]}">
+                        <controls:SettingRow.Action>
+                            <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
+                                <Button Classes="flat-action" Command="{Binding Tools.DiagnoseCommand}"
+                                        Content="{Binding Shell.I18n[diagnose]}" AutomationProperties.Name="{Binding Shell.I18n[diagnose]}"/>
+                            </WrapPanel>
+                        </controls:SettingRow.Action>
+                    </controls:SettingRow>
+
+                    <Border Classes="settings-inline-banner"
+                            IsVisible="{Binding Tools.NetworkResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                            <materialIcons:MaterialIcon Kind="InformationOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
+                                                        Foreground="{DynamicResource Launcher.Text.Secondary}" VerticalAlignment="Top"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Tools.NetworkResult}"
+                                       Classes="caption" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
         </StackPanel>
-
     </StackPanel>
 </UserControl>

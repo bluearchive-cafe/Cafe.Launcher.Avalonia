@@ -189,7 +189,7 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
 
         var slider = context.ByAutomationName<Slider>(context.ViewModel.Shell.I18n[LocalizationKeys.VideoBackgroundVolume]);
-        var mute = context.ByAutomationName<CheckBox>(context.ViewModel.Shell.I18n[LocalizationKeys.VideoBackgroundMute]);
+        var mute = context.ByAutomationName<ToggleSwitch>(context.ViewModel.Shell.I18n[LocalizationKeys.VideoBackgroundMute]);
         Assert.True(slider.IsEffectivelyVisible);
         Assert.Equal(0, slider.Value);
         Assert.True(mute.IsEffectivelyVisible);
@@ -884,7 +884,9 @@ public sealed partial class MainWindowHeadlessTests
 
         var rows = context.Single<SettingsAdvancedSection>().GetVisualDescendants().OfType<SettingRow>()
             .Where(r => r.IsEffectivelyVisible).ToArray();
-        Assert.Equal(6, rows.Length);
+        Assert.Equal(5, rows.Length);
+        Assert.Single(context.Single<SettingsAdvancedSection>().GetVisualDescendants().OfType<Button>(),
+            b => b.Classes.Contains("settings-action-row") && b.Command == context.ViewModel.WindowChrome.OpenDataDirectoryCommand);
         var preferences = Assert.Single(rows, r => r.Title == context.ViewModel.Shell.I18n["preferencesTitle"]);
         var actions = preferences.GetVisualDescendants().OfType<Button>().ToArray();
         Assert.Equal(2, actions.Length);

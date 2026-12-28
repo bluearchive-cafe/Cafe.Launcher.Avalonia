@@ -18,7 +18,7 @@ public sealed class GameRuntimeSettingsUiTests
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
         var row = Assert.Single(doc.Descendants(), e => e.Attribute(xaml + "Name")?.Value == "MangoHudSetting");
-        Assert.Equal("SettingCheckBox", row.Name.LocalName);
+        Assert.Equal("SettingSwitch", row.Name.LocalName);
         Assert.Equal("{Binding Shell.IsLinuxPlatform}", row.Attribute("IsVisible")?.Value);
         Assert.Equal("{Binding Settings.Editor.Current.GameRuntime.EnableMangoHud, Mode=TwoWay}", row.Attribute("IsChecked")?.Value);
 

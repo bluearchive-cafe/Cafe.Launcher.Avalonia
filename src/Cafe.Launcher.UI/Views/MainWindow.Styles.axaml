@@ -248,6 +248,102 @@
                 <Setter Property="Kind" Value="ChevronUp"/>
             </Style>
         </ControlTheme>
+        <!-- M3 Switch 共享主题：圆角全胶囊轨道 + 2 DIP 未选中描边 + 选中态 Primary 填充与带勾号 OnPrimary 旋钮；
+             外圈覆盖式焦点环不改变布局几何。 -->
+        <ControlTheme x:Key="Launcher.Component.Switch.Theme" TargetType="ToggleSwitch">
+            <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+            <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+            <Setter Property="OnContent" Value="{x:Null}"/>
+            <Setter Property="OffContent" Value="{x:Null}"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="SwitchFocus"
+                            Padding="{StaticResource Launcher.Component.Switch.Focus.Padding}"
+                            BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                            BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                            CornerRadius="{StaticResource Launcher.Radius.Full}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center">
+                        <Border x:Name="SwitchTrack"
+                                Width="{StaticResource Launcher.Component.Switch.Track.Width}"
+                                Height="{StaticResource Launcher.Component.Switch.Track.Height}"
+                                Padding="{StaticResource Launcher.Component.Switch.Track.Padding}"
+                                CornerRadius="{StaticResource Launcher.Radius.Full}"
+                                Background="{DynamicResource Launcher.Color.Button.Secondary.Background}"
+                                BorderBrush="{DynamicResource Launcher.Color.Outline}"
+                                BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}">
+                            <Canvas x:Name="PART_SwitchKnob"
+                                    HorizontalAlignment="Left"
+                                    Width="{StaticResource Launcher.Component.Switch.Thumb.Checked.Size}"
+                                    Height="{StaticResource Launcher.Component.Switch.Track.InnerHeight}">
+                                <Grid x:Name="PART_MovingKnobs"
+                                      Width="{StaticResource Launcher.Component.Switch.Thumb.Checked.Size}"
+                                      Height="{StaticResource Launcher.Component.Switch.Track.InnerHeight}">
+                                    <Border x:Name="SwitchThumb"
+                                            Width="{StaticResource Launcher.Component.Switch.Thumb.Unchecked.Size}"
+                                            Height="{StaticResource Launcher.Component.Switch.Thumb.Unchecked.Size}"
+                                            CornerRadius="{StaticResource Launcher.Radius.Full}"
+                                            Background="{DynamicResource Launcher.Color.Outline}"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon x:Name="SwitchCheckIcon"
+                                                                    Kind="Check"
+                                                                    Width="{StaticResource Launcher.Icon.Sm}"
+                                                                    Height="{StaticResource Launcher.Icon.Sm}"
+                                                                    Foreground="{DynamicResource Launcher.Color.Primary}"
+                                                                    HorizontalAlignment="Center"
+                                                                    VerticalAlignment="Center"
+                                                                    IsVisible="False"/>
+                                    </Border>
+                                </Grid>
+                            </Canvas>
+                        </Border>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#SwitchTrack">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Hover}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Text.Primary}"/>
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#SwitchThumb">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Text.Primary}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#SwitchTrack">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
+            </Style>
+            <Style Selector="^:checked /template/ Border#SwitchTrack">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
+            </Style>
+            <Style Selector="^:checked:pointerover /template/ Border#SwitchTrack">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
+            </Style>
+            <Style Selector="^:checked:pressed /template/ Border#SwitchTrack">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+            </Style>
+            <Style Selector="^:checked /template/ Border#SwitchThumb">
+                <Setter Property="Width" Value="{StaticResource Launcher.Component.Switch.Thumb.Checked.Size}"/>
+                <Setter Property="Height" Value="{StaticResource Launcher.Component.Switch.Thumb.Checked.Size}"/>
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
+            </Style>
+            <Style Selector="^:checked:pointerover /template/ Border#SwitchThumb">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
+            </Style>
+            <Style Selector="^:checked /template/ materialIcons|MaterialIcon#SwitchCheckIcon">
+                <Setter Property="IsVisible" Value="True"/>
+            </Style>
+            <Style Selector="^:focus-visible /template/ Border#SwitchFocus">
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+            </Style>
+        </ControlTheme>
         <!-- 设置页左侧导航项共享主题：自带 ContentPresenter 与不参与测量的覆盖式焦点环，
              避免 Fluent ListBoxItem 模板重复覆写与键盘聚焦时的布局抖动。 -->
         <ControlTheme x:Key="Launcher.Component.Settings.NavItem.Theme" TargetType="ListBoxItem">
@@ -255,7 +351,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
             <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
-            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
             <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Margin}"/>
             <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
             <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Padding}"/>
@@ -1414,6 +1510,9 @@
     </Style>
     <Style Selector="Slider.setting-control:disabled /template/ Thumb, Slider.setting-control:disabled /template/ RepeatButton#PART_DecreaseButton">
         <Setter Property="Background" Value="{DynamicResource Launcher.Text.Secondary}"/>
+    </Style>
+    <Style Selector="ToggleSwitch.setting-toggle">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Switch.Theme}"/>
     </Style>
     <Style Selector="CheckBox.setting-checkbox">
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>

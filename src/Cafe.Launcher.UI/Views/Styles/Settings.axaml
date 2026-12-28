@@ -47,6 +47,8 @@
         <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Color.OnSurface}"/>
     </Style>
     <Style Selector="Border.settings-content-actions">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Footer.BorderThickness}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Footer.Padding}"/>
     </Style>
     <Style Selector="ProgressBar.settings-save-progress">
@@ -70,6 +72,59 @@
     <Style Selector="StackPanel.settings-group">
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Group.Margin}"/>
     </Style>
+    <Style Selector=".settings-section StackPanel.settings-group">
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+    </Style>
+    <!-- M3 无边框色调分组容器（与关于页 about-section-card 同源）：承载设置行、交互行与折叠区。 -->
+    <Style Selector="Border.settings-section-card">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerLow}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="Border.settings-section-card controls|SettingRow">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.CardRow.Padding}"/>
+    </Style>
+    <Style Selector="Border.settings-card-divider">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.CardDivider.Margin}"/>
+    </Style>
+    <Style Selector="Button.settings-action-row">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.InteractiveRow.Theme}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.None}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.About.LinkRow.Padding}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Settings.Row.MinHeight}"/>
+    </Style>
+    <Style Selector="Button.settings-action-row /template/ Border#ButtonSurface">
+        <Setter Property="BackgroundSizing" Value="OuterBorderEdge"/>
+    </Style>
+    <Style Selector="Button.settings-action-row:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    </Style>
+    <!-- M3 色调内联提示条（无左边线、8 DIP 圆角 + 前置图标）：诊断/导入导出结果与加载/探测警告共用结构。 -->
+    <Style Selector="Border.settings-inline-banner">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.InlineBanner.Padding}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.InlineBanner.Margin}"/>
+    </Style>
+    <Style Selector="Border.settings-inline-warning">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Warning.Background}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.InlineBanner.Padding}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.InlineBanner.Margin}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
+    </Style>
+    <!-- 外观页背景预览色调区块（位于背景 SurfaceContainerLow 卡片内，使用 SurfaceContainer 抬升层级）。 -->
+    <Style Selector="Border.settings-appearance-preview-card">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.PreviewCard.Margin}"/>
+    </Style>
+    <Style Selector="Expander.settings-appearance-advanced /template/ ToggleButton">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.About.ExpanderHeader.Padding}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.None}"/>
+    </Style>
     <Style Selector="Border.settings-content-padding">
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Content.Padding}"/>
     </Style>
@@ -77,7 +132,7 @@
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Content.Scroll.Padding}"/>
     </Style>
     <Style Selector="Grid.settings-appearance-media">
-        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Row.Content.Padding}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
     <Style Selector="Grid.settings-volume-value">
         <Setter Property="VerticalAlignment" Value="Center"/>
@@ -91,10 +146,6 @@
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
         <Setter Property="ClipToBounds" Value="True"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Field.Background}"/>
-    </Style>
-    <Style Selector="Grid.settings-appearance-warning">
-        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Row.Content.Padding}"/>
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
     </Style>
     <Style Selector="Image.settings-appearance-thumbnail-image.video">
         <Setter Property="Effect">
@@ -142,6 +193,14 @@
     </Style>
     <!-- 包裹行转发自适应换行度量，默认与 SettingRow 保持同一刻度。 -->
     <Style Selector="controls|SettingSelect">
+        <Setter Property="MinimumCopyWidth" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
+        <Setter Property="ContentSpacing" Value="{StaticResource Launcher.Spacing.Md}"/>
+    </Style>
+    <Style Selector="controls|SettingSwitch">
+        <Setter Property="MinimumCopyWidth" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
+        <Setter Property="ContentSpacing" Value="{StaticResource Launcher.Spacing.Md}"/>
+    </Style>
+    <Style Selector="controls|SettingCheckBox">
         <Setter Property="MinimumCopyWidth" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
         <Setter Property="ContentSpacing" Value="{StaticResource Launcher.Spacing.Md}"/>
     </Style>

@@ -299,7 +299,7 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
         Assert.True(context.ViewModel.Background.HasBackgroundLoadFailure);
 
-        var warning = context.ByClass<Grid>("settings-appearance-warning");
+        var warning = context.ByClass<Border>("settings-inline-warning");
         Assert.True(warning.IsEffectivelyVisible);
         Assert.True(context.ByCommand(settings.ChooseBackgroundFileCommand).IsEffectivelyVisible);
 
