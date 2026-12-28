@@ -405,7 +405,9 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
             new("gytxtx", localizer.T(LocalizationKeys.AboutCreditGytxtx),
                 "https://github.com/gytxtx", MaterialIconKind.AccountOutline),
             new("MF-Dust", localizer.T(LocalizationKeys.AboutCreditMfDust),
-                "https://github.com/MF-Dust", MaterialIconKind.AccountOutline)
+                "https://github.com/MF-Dust", MaterialIconKind.AccountOutline),
+            new("Steve16234", localizer.T(LocalizationKeys.AboutCreditSteve16234),
+                "https://github.com/Steve16234", MaterialIconKind.AccountOutline)
         ];
         SpecialThanks =
         [

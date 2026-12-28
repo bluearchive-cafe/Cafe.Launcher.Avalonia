@@ -25,6 +25,7 @@ internal static class LauncherResourceCatalog
         "aboutCreditGytxtx",
         "aboutCreditMaterialIcons",
         "aboutCreditMfDust",
+        "aboutCreditSteve16234",
         "aboutDecemberEighthEasterEgg",
         "aboutDescription",
         "aboutDisclaimerText",

@@ -17,6 +17,7 @@ public enum LocalizationKeys
     AboutCreditGytxtx,
     AboutCreditMaterialIcons,
     AboutCreditMfDust,
+    AboutCreditSteve16234,
     AboutDecemberEighthEasterEgg,
     AboutDescription,
     AboutDisclaimerText,

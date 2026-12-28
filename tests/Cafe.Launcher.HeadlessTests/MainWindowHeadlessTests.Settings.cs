@@ -537,7 +537,7 @@ public sealed partial class MainWindowHeadlessTests
         Button[] CreditRows() => section.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("about-credit-row")).ToArray();
 
         var initialRows = CreditRows();
-        Assert.Equal(7, initialRows.Length);
+        Assert.Equal(8, initialRows.Length);
         var englishDescriptions = initialRows.Select(AutomationProperties.GetHelpText).ToArray();
         Assert.All(englishDescriptions, d => Assert.False(string.IsNullOrWhiteSpace(d)));
 
@@ -545,13 +545,14 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
 
         var rows = CreditRows();
-        Assert.Equal(["gytxtx", "MF-Dust", "Avalonia", "CommunityToolkit.Mvvm", "Material.Icons.Avalonia",
+        Assert.Equal(["gytxtx", "MF-Dust", "Steve16234", "Avalonia", "CommunityToolkit.Mvvm", "Material.Icons.Avalonia",
                 context.ViewModel.Shell.I18n[LocalizationKeys.AboutCreditBlueArchiveCafe],
                 context.ViewModel.Shell.I18n[LocalizationKeys.AboutCreditAppIcon]],
             rows.Select(AutomationProperties.GetName));
         var expectedDescriptions = new[]
         {
             LocalizationKeys.AboutCreditGytxtx, LocalizationKeys.AboutCreditMfDust,
+            LocalizationKeys.AboutCreditSteve16234,
             LocalizationKeys.AboutCreditAvalonia, LocalizationKeys.AboutCreditCommunityToolkit,
             LocalizationKeys.AboutCreditMaterialIcons, LocalizationKeys.AboutCreditBlueArchiveCafeDescription,
             LocalizationKeys.AboutCreditAppIconDescription
@@ -562,7 +563,7 @@ public sealed partial class MainWindowHeadlessTests
         var avatarBrush = context.Window.FindResource(variant, "Launcher.Color.SecondaryContainer");
         Assert.All(rows, row =>
             Assert.Equal(avatarBrush, Assert.Single(row.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("about-credit-avatar")).Background));
-        Assert.Equal(5, section.GetVisualDescendants().OfType<Border>().Count(b => b.Classes.Contains("about-credit-divider") && b.IsVisible));
+        Assert.Equal(6, section.GetVisualDescendants().OfType<Border>().Count(b => b.Classes.Contains("about-credit-divider") && b.IsVisible));
 
         var secondRow = rows[1];
         secondRow.BringIntoView();
@@ -609,6 +610,7 @@ public sealed partial class MainWindowHeadlessTests
             [
                 "https://github.com/gytxtx",
                 "https://github.com/MF-Dust",
+                "https://github.com/Steve16234",
                 "https://github.com/AvaloniaUI/Avalonia",
                 "https://github.com/CommunityToolkit/dotnet",
                 "https://github.com/AvaloniaUtils/Material.Icons.Avalonia/",
