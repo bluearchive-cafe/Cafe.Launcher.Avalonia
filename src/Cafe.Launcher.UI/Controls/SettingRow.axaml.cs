@@ -61,8 +61,9 @@ internal partial class SettingRow : UserControl
     protected override Size MeasureOverride(Size availableSize)
     {
         ActionPresenter.Measure(Size.Infinity);
-        var stacked = Action is not null && double.IsFinite(availableSize.Width)
-            && availableSize.Width < MinimumCopyWidth + ContentSpacing + ActionPresenter.DesiredSize.Width;
+        var contentWidth = availableSize.Width - Padding.Left - Padding.Right;
+        var stacked = Action is not null && double.IsFinite(contentWidth)
+            && contentWidth < MinimumCopyWidth + ContentSpacing + ActionPresenter.DesiredSize.Width;
         RowLayout.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : GridLength.Auto;
         RowLayout.ColumnSpacing = stacked ? 0 : ContentSpacing;
         RowLayout.RowSpacing = stacked ? ContentSpacing : 0;

@@ -224,7 +224,7 @@
             <Thickness x:Key="Launcher.Component.Settings.Row.Content.Padding">0,8</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.CardRow.Padding">16,0</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.CardDivider.Margin">16,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Settings.ActionRow.Padding">16,10</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.ActionRow.Padding">16,8</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Expander.CardHeader.Padding">16,12</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.InlineBanner.Padding">12,10</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.InlineBanner.Margin">16,0,16,12</Thickness>

@@ -299,6 +299,56 @@ public sealed partial class MainWindowHeadlessTests
         }
     }
 
+    [AvaloniaFact]
+    public void Visual_SettingRowAndActionRow_KeepAlignmentPaddingAndTypography()
+    {
+        using var context = CreateContext();
+        context.ViewModel.Shell.ApplyLanguage(LauncherLanguages.SimplifiedChinese, hasSnapshot: false);
+        OpenSettings(context);
+        context.ViewModel.Settings.SelectedCategory = SettingsCategoryCodes.Advanced;
+        context.Flush();
+
+        var section = context.Single<SettingsAdvancedSection>();
+        var dataDirectoryRow = section.GetVisualDescendants().OfType<SettingActionRow>().Single();
+        var preferencesRow = section.GetVisualDescendants().OfType<SettingRow>()
+            .Single(r => r.Title == context.ViewModel.Shell.I18n[LocalizationKeys.PreferencesTitle]);
+        var card = dataDirectoryRow.GetVisualAncestors().OfType<Border>()
+            .First(b => b.Classes.Contains("settings-section-card"));
+
+        // SettingActionRow 与 SettingRow 在卡片内保持相同 16 DIP 左内缩，不受 2 DIP 焦点环影响。
+        var actionIcon = dataDirectoryRow.GetVisualDescendants().OfType<Material.Icons.Avalonia.MaterialIcon>()
+            .Single(icon => icon.Classes.Contains("settings-action-row-icon"));
+        var preferencesTitle = preferencesRow.FindControl<TextBlock>("RowTitle")!;
+        var iconLeft = actionIcon.TranslatePoint(default, card)!.Value.X;
+        var rowTitleLeft = preferencesTitle.TranslatePoint(default, card)!.Value.X;
+        Assert.InRange(Math.Abs(iconLeft - rowTitleLeft), 0, 0.5);
+        Assert.InRange(iconLeft, 15.5, 16.5);
+
+        // SettingActionRow 标题字号与字重与 SettingRow 保持一致。
+        var actionTitle = dataDirectoryRow.GetVisualDescendants().OfType<TextBlock>()
+            .Single(text => text.Classes.Contains("settings-action-row-title"));
+        Assert.Equal(preferencesTitle.FontSize, actionTitle.FontSize);
+        Assert.Equal(FontWeight.Normal, actionTitle.FontWeight);
+
+        // 未显式声明 VerticalAlignment 的操作容器（如导入/导出 WrapPanel）在 SettingRow 内垂直居中。
+        var preferencesPresenter = preferencesRow.FindControl<ContentPresenter>("ActionPresenter")!;
+        var presenterCenterY = preferencesPresenter.TranslatePoint(default, preferencesRow)!.Value.Y + preferencesPresenter.Bounds.Height / 2;
+        Assert.InRange(Math.Abs(presenterCenterY - preferencesRow.Bounds.Height / 2), 0, 1);
+
+        // 换行阈值扣除 SettingRow 的左右 Padding，避免卡片内文案被额外挤窄 32 DIP。
+        var probeAction = new Border { Width = 220, Height = 36 };
+        var paddedRow = new SettingRow
+        {
+            Title = "Probe",
+            Padding = new Thickness(16, 0),
+            Action = probeAction,
+            Width = 220 + 12 + 220 + 16 // outer width fits without padding, but inner width (436) < 452
+        };
+        context.Window.Content = paddedRow;
+        context.Flush();
+        Assert.Equal(1, Grid.GetRow(paddedRow.FindControl<ContentPresenter>("ActionPresenter")!));
+    }
+
     public static TheoryData<string, bool> VisualSettingsCases
     {
         get

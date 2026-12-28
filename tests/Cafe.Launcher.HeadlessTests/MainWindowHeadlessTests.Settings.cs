@@ -569,7 +569,7 @@ public sealed partial class MainWindowHeadlessTests
         secondRow.BringIntoView();
         context.Flush();
         var divider = Assert.Single(Assert.IsType<Grid>(secondRow.Parent).Children.OfType<Border>());
-        var surface = Assert.Single(secondRow.GetVisualChildren().OfType<Border>());
+        var surface = Assert.Single(secondRow.GetVisualDescendants().OfType<Border>(), b => b.Name == "ButtonSurface");
         var surfaceOrigin = surface.TranslatePoint(default, context.Window)!.Value;
         var dividerOrigin = divider.TranslatePoint(default, context.Window)!.Value;
         Assert.Equal(surfaceOrigin.Y, dividerOrigin.Y);
@@ -580,7 +580,7 @@ public sealed partial class MainWindowHeadlessTests
         context.Window.MouseMove(hoverPoint);
         context.Flush();
         Assert.Equal(context.Window.FindResource(variant, "Launcher.Color.Button.Flat.Hover"), surface.Background);
-        Assert.Equal(BackgroundSizing.OuterBorderEdge, surface.BackgroundSizing);
+        Assert.Equal(default, surface.BorderThickness);
         Assert.Equal(default, surface.CornerRadius);
         context.Window.MouseDown(hoverPoint, MouseButton.Left);
         context.Flush();

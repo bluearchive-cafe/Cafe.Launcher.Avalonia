@@ -56,6 +56,7 @@ internal sealed class SettingActionRow : Button
         leadingIcon.Classes.Add("settings-action-row-icon");
 
         titleText = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        titleText.Classes.Add("settings-action-row-title");
         descriptionText = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         descriptionText.Classes.Add("caption");
 

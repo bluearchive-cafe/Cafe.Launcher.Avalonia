@@ -47,6 +47,23 @@
                                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
             </Border>
         </ControlTemplate>
+        <ControlTemplate x:Key="Launcher.Component.InteractiveRow.Template" TargetType="Button">
+            <Panel>
+                <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </Border>
+                <!-- 独立焦点环层不参与内容测量，保持整行内容与 16 DIP 卡片内缩及缩进分隔线严格对齐。 -->
+                <Border x:Name="FocusRing" IsHitTestVisible="False"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"/>
+            </Panel>
+        </ControlTemplate>
         <ControlTemplate x:Key="Launcher.Component.About.ProductName.Template" TargetType="Button">
             <Panel>
                 <ContentPresenter Content="{TemplateBinding Content}"
@@ -159,7 +176,7 @@
         </ControlTheme>
         <!-- 交互式整行按钮共享主题：用于资讯条目行与关于页链接/致谢行，统一透明底、拉伸对齐及悬停/按下/禁用态。 -->
         <ControlTheme x:Key="Launcher.Component.InteractiveRow.Theme" TargetType="Button">
-            <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+            <Setter Property="Template" Value="{StaticResource Launcher.Component.InteractiveRow.Template}"/>
             <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
             <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
@@ -218,24 +235,29 @@
             <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border x:Name="SettingsExpanderHeaderBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}"
-                              Margin="{TemplateBinding Padding}">
-                            <ContentPresenter x:Name="PART_ContentPresenter"
-                                              Content="{TemplateBinding Content}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              HorizontalContentAlignment="Stretch"
-                                              VerticalContentAlignment="Center"/>
-                            <materialIcons:MaterialIcon x:Name="SettingsExpanderChevron" Grid.Column="1"
-                                                        Kind="ChevronDown" Foreground="{TemplateBinding Foreground}"
-                                                        Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
-                                                        VerticalAlignment="Center"/>
-                        </Grid>
-                    </Border>
+                    <Panel>
+                        <Border x:Name="SettingsExpanderHeaderBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding CornerRadius}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}"
+                                  Margin="{TemplateBinding Padding}">
+                                <ContentPresenter x:Name="PART_ContentPresenter"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  HorizontalContentAlignment="Stretch"
+                                                  VerticalContentAlignment="Center"/>
+                                <materialIcons:MaterialIcon x:Name="SettingsExpanderChevron" Grid.Column="1"
+                                                            Kind="ChevronDown" Foreground="{TemplateBinding Foreground}"
+                                                            Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
+                                                            VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <!-- 独立焦点环层不参与内容测量，保持卡片内折叠头与设置行左/右边缘对齐。 -->
+                        <Border x:Name="FocusRing" IsHitTestVisible="False"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                    </Panel>
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:disabled">

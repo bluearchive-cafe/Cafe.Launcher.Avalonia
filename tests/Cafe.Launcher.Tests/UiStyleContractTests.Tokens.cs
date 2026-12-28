@@ -354,7 +354,7 @@ public sealed partial class UiStyleContractTests
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         var row = GetControlThemeSetters(styles, "Launcher.Component.InteractiveRow.Theme");
 
-        Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", row["Template"]);
+        Assert.Equal("{StaticResource Launcher.Component.InteractiveRow.Template}", row["Template"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", row["Background"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", row["BorderBrush"]);
         Assert.Equal("{StaticResource Launcher.Spacing.Thickness.None}", row["BorderThickness"]);

@@ -118,9 +118,6 @@
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.ActionRow.Padding}"/>
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Settings.Row.MinHeight}"/>
     </Style>
-    <Style Selector="Button.settings-action-row /template/ Border#ButtonSurface">
-        <Setter Property="BackgroundSizing" Value="OuterBorderEdge"/>
-    </Style>
     <Style Selector="Button.settings-action-row:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
     </Style>
@@ -129,6 +126,11 @@
     </Style>
     <Style Selector="StackPanel.settings-action-row-copy">
         <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Xs}"/>
+    </Style>
+    <Style Selector="TextBlock.settings-action-row-title">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     </Style>
     <Style Selector="materialIcons|MaterialIcon.settings-action-row-icon">
         <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>

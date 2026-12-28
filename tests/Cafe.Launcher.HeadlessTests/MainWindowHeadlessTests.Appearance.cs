@@ -22,7 +22,8 @@ public sealed partial class MainWindowHeadlessTests
             expander.BringIntoView();
             context.Flush();
             var header = expander.GetVisualDescendants().OfType<ToggleButton>().First();
-            var surface = header.GetVisualDescendants().OfType<Border>().First();
+            var surface = header.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SettingsExpanderHeaderBorder");
+            var focusRing = header.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "FocusRing");
             var bounds = header.Bounds;
             var point = header.TranslatePoint(new Point(bounds.Width / 2, bounds.Height / 2), context.Window)!.Value;
 
@@ -30,7 +31,7 @@ public sealed partial class MainWindowHeadlessTests
             context.Flush();
             Assert.Contains(":pointerover", header.Classes);
             Assert.Equal(context.ThemeResource("Launcher.Color.Button.Secondary.Hover"), surface.Background);
-            Assert.Equal((byte)0, Assert.IsAssignableFrom<ISolidColorBrush>(surface.BorderBrush).Color.A);
+            Assert.Equal((byte)0, Assert.IsAssignableFrom<ISolidColorBrush>(focusRing.BorderBrush).Color.A);
             Assert.All(header.GetVisualDescendants().OfType<Border>().Where(b => !ReferenceEquals(b, surface)),
                 b => Assert.True(b.Background is null or ISolidColorBrush { Color.A: 0 }));
 
