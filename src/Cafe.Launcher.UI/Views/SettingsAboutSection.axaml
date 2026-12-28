@@ -2,14 +2,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
              xmlns:models="using:Cafe.Launcher.UI.Models"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cafe.Launcher.UI.Views.SettingsAboutSection"
              x:Name="SettingsRoot"
+             Classes="settings-section"
              x:DataType="vm:MainWindowViewModel">
     <UserControl.Resources>
         <DataTemplate x:Key="AboutCreditTemplate" x:DataType="models:AboutCredit">
             <Grid>
-                <Button Classes="about-link-item about-credit-row"
+                <Button Classes="settings-action-row about-credit-row"
                         Command="{Binding #SettingsRoot.((vm:MainWindowViewModel)DataContext).WindowChrome.OpenExternalUrlCommand}"
                         CommandParameter="{Binding Url}"
                         AutomationProperties.Name="{Binding Name}"
@@ -32,97 +34,93 @@
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
-    <StackPanel Classes="settings-group" Spacing="{StaticResource Launcher.Spacing.Md}">
+    <StackPanel>
         <!-- M3 无边框色调身份卡：56 DIP 圆角应用图标 + 产品名（含 12/8 彩蛋）+ 版本与简介 + 常用动作。 -->
-        <Border Classes="about-identity-card">
-            <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Lg}">
-                    <Border Classes="about-app-icon-frame">
-                        <Image Classes="about-app-icon"
-                               Source="avares://Cafe.Launcher.UI/Assets/app-icon.png"
-                               Stretch="UniformToFill"
-                               IsHitTestVisible="False"/>
-                    </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">
-                        <TextBlock Text="{Binding Shell.ProductName}" Classes="about-product-name"
-                                   IsVisible="{Binding !Shell.CanTriggerDecemberEighthEasterEgg}"/>
-                        <Button Classes="about-product-name"
-                                IsVisible="{Binding Shell.CanTriggerDecemberEighthEasterEgg}"
-                                Content="{Binding Shell.ProductName}"
-                                Command="{Binding Shell.ShowDecemberEighthEasterEggCommand}"
-                                AutomationProperties.Name="{Binding Shell.ProductName}"/>
-                        <TextBlock Text="{Binding Shell.VersionCaptionText}" Classes="caption"/>
-                        <TextBlock Text="{Binding Shell.I18n[aboutDescription]}" Classes="caption" TextWrapping="Wrap"/>
-                    </StackPanel>
-                </Grid>
-                <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
-                    <Button Classes="primary-action"
-                            Command="{Binding Settings.CheckForUpdatesCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[checkUpdates]}">
-                        <StackPanel Classes="button-content">
-                            <materialIcons:MaterialIcon Kind="Update" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[checkUpdates]}"/>
+        <StackPanel Classes="settings-group">
+            <Border Classes="about-identity-card">
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Lg}">
+                        <Border Classes="about-app-icon-frame">
+                            <Image Classes="about-app-icon"
+                                   Source="avares://Cafe.Launcher.UI/Assets/app-icon.png"
+                                   Stretch="UniformToFill"
+                                   IsHitTestVisible="False"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                            <TextBlock Text="{Binding Shell.ProductName}" Classes="about-product-name"
+                                       IsVisible="{Binding !Shell.CanTriggerDecemberEighthEasterEgg}"/>
+                            <Button Classes="about-product-name"
+                                    IsVisible="{Binding Shell.CanTriggerDecemberEighthEasterEgg}"
+                                    Content="{Binding Shell.ProductName}"
+                                    Command="{Binding Shell.ShowDecemberEighthEasterEggCommand}"
+                                    AutomationProperties.Name="{Binding Shell.ProductName}"/>
+                            <TextBlock Text="{Binding Shell.VersionCaptionText}" Classes="caption"/>
+                            <TextBlock Text="{Binding Shell.I18n[aboutDescription]}" Classes="caption" TextWrapping="Wrap"/>
                         </StackPanel>
-                    </Button>
-                    <Button Classes="flat-action"
-                            Command="{Binding WindowChrome.OpenAboutOfficialSiteCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[officialSite]}">
-                        <StackPanel Classes="button-content">
-                            <materialIcons:MaterialIcon Kind="Web" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[officialSite]}"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="flat-action"
-                            Command="{Binding WindowChrome.OpenHelpDocsCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[helpDocs]}">
-                        <StackPanel Classes="button-content">
-                            <materialIcons:MaterialIcon Kind="BookOpenPageVariantOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding Shell.I18n[helpDocs]}"/>
-                        </StackPanel>
-                    </Button>
-                </WrapPanel>
-            </StackPanel>
-        </Border>
+                    </Grid>
+                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <Button Classes="primary-action"
+                                Command="{Binding Settings.CheckForUpdatesCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[checkUpdates]}">
+                            <StackPanel Classes="button-content">
+                                <materialIcons:MaterialIcon Kind="Update" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                <TextBlock Text="{Binding Shell.I18n[checkUpdates]}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="flat-action"
+                                Command="{Binding WindowChrome.OpenAboutOfficialSiteCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[officialSite]}">
+                            <StackPanel Classes="button-content">
+                                <materialIcons:MaterialIcon Kind="Web" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                <TextBlock Text="{Binding Shell.I18n[officialSite]}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="flat-action"
+                                Command="{Binding WindowChrome.OpenHelpDocsCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[helpDocs]}">
+                            <StackPanel Classes="button-content">
+                                <materialIcons:MaterialIcon Kind="BookOpenPageVariantOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                <TextBlock Text="{Binding Shell.I18n[helpDocs]}"/>
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
         <!-- 无边框 M3 色调分组：链接 -->
-        <TextBlock Text="{Binding Shell.I18n[aboutQuickLinks]}" Classes="group-title"/>
-        <Border Classes="about-section-card">
-            <ItemsControl Classes="about-link-list">
-                <Button Classes="about-link-item"
-                        Command="{Binding WindowChrome.OpenGitHubRepositoryCommand}"
-                        AutomationProperties.Name="{Binding Shell.I18n[gitHubRepository]}">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                        <materialIcons:MaterialIcon Kind="Github" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Body}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[gitHubRepository]}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                        <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Secondary}"/>
-                    </Grid>
-                </Button>
-                <Border Classes="settings-row-divider about-link-divider"/>
-                <Button Classes="about-link-item"
-                        Command="{Binding WindowChrome.OpenIssueTrackerCommand}"
-                        AutomationProperties.Name="{Binding Shell.I18n[issueTracker]}">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                        <materialIcons:MaterialIcon Kind="MessageAlertOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Body}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[issueTracker]}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                        <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Secondary}"/>
-                    </Grid>
-                </Button>
-            </ItemsControl>
-        </Border>
+        <StackPanel Classes="settings-group">
+            <TextBlock Text="{Binding Shell.I18n[aboutQuickLinks]}" Classes="group-title"/>
+            <Border Classes="settings-section-card">
+                <StackPanel>
+                    <controls:SettingActionRow IconKind="Github"
+                                               Title="{Binding Shell.I18n[gitHubRepository]}"
+                                               Command="{Binding WindowChrome.OpenGitHubRepositoryCommand}"
+                                               AutomationProperties.Name="{Binding Shell.I18n[gitHubRepository]}"/>
+                    <Border Classes="settings-row-divider about-link-divider"/>
+                    <controls:SettingActionRow IconKind="MessageAlertOutline"
+                                               Title="{Binding Shell.I18n[issueTracker]}"
+                                               Command="{Binding WindowChrome.OpenIssueTrackerCommand}"
+                                               AutomationProperties.Name="{Binding Shell.I18n[issueTracker]}"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
         <!-- 无边框 M3 色调分组：贡献者 -->
-        <TextBlock Text="{Binding Shell.I18n[aboutContributors]}" Classes="group-title"/>
-        <Border Classes="about-section-card">
-            <ItemsControl Classes="about-link-list about-credit-list"
-                          ItemsSource="{Binding Shell.Contributors}"
-                          ItemTemplate="{StaticResource AboutCreditTemplate}"/>
-        </Border>
+        <StackPanel Classes="settings-group">
+            <TextBlock Text="{Binding Shell.I18n[aboutContributors]}" Classes="group-title"/>
+            <Border Classes="settings-section-card">
+                <ItemsControl Classes="about-credit-list"
+                              ItemsSource="{Binding Shell.Contributors}"
+                              ItemTemplate="{StaticResource AboutCreditTemplate}"/>
+            </Border>
+        </StackPanel>
 
         <!-- 无边框 M3 色调分组：特别感谢 -->
-        <TextBlock Text="{Binding Shell.I18n[aboutSpecialThanks]}" Classes="group-title"/>
-        <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
-            <Border Classes="about-section-card">
-                <ItemsControl Classes="about-link-list about-credit-list"
+        <StackPanel Classes="settings-group">
+            <TextBlock Text="{Binding Shell.I18n[aboutSpecialThanks]}" Classes="group-title"/>
+            <Border Classes="settings-section-card">
+                <ItemsControl Classes="about-credit-list"
                               ItemsSource="{Binding Shell.SpecialThanks}"
                               ItemTemplate="{StaticResource AboutCreditTemplate}"/>
             </Border>
@@ -130,96 +128,76 @@
         </StackPanel>
 
         <!-- 无边框 M3 色调折叠容器：构建信息（默认折叠） -->
-        <Border Classes="about-section-card about-build-card">
-            <Expander x:Name="AboutBuildExpander" Classes="settings-appearance-expander settings-about-build"
-                      Header="{Binding Shell.I18n[aboutBuildInformation]}"
-                      AutomationProperties.Name="{Binding Shell.I18n[aboutBuildInformation]}">
-                <Border Classes="about-kv-list">
+        <StackPanel Classes="settings-group">
+            <Border Classes="settings-section-card about-build-card">
+                <Expander x:Name="AboutBuildExpander" Classes="settings-appearance-expander settings-about-build"
+                          Header="{Binding Shell.I18n[aboutBuildInformation]}"
+                          AutomationProperties.Name="{Binding Shell.I18n[aboutBuildInformation]}">
                     <StackPanel>
-                        <Border Classes="settings-row-divider about-kv-divider"/>
+                        <Border Classes="settings-row-divider settings-card-divider"/>
                         <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
                             <TextBlock Text="{Binding Shell.I18n[aboutRowCommit]}" Classes="caption"/>
                             <TextBlock Grid.Column="1" Text="{Binding Shell.CommitShaValue}" Classes="about-kv-value" TextWrapping="Wrap"/>
                         </Grid>
-                        <Border Classes="settings-row-divider about-kv-divider"/>
+                        <Border Classes="settings-row-divider settings-card-divider"/>
                         <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
                             <TextBlock Text="{Binding Shell.I18n[aboutRowBuildConfig]}" Classes="caption"/>
                             <TextBlock Grid.Column="1" Text="{Binding Shell.BuildConfigValue}" Classes="about-kv-value" TextWrapping="Wrap"/>
                         </Grid>
-                        <Border Classes="settings-row-divider about-kv-divider"/>
+                        <Border Classes="settings-row-divider settings-card-divider"/>
                         <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
                             <TextBlock Text="{Binding Shell.I18n[aboutRowRuntime]}" Classes="caption"/>
                             <TextBlock Grid.Column="1" Text="{Binding Shell.FrameworkVersionText}" Classes="about-kv-value" TextWrapping="Wrap"/>
                         </Grid>
-                        <Border Classes="settings-row-divider about-kv-divider"/>
+                        <Border Classes="settings-row-divider settings-card-divider"/>
                         <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
                             <TextBlock Text="{Binding Shell.I18n[aboutRowAvalonia]}" Classes="caption"/>
                             <TextBlock Grid.Column="1" Text="{Binding Shell.AvaloniaVersionText}" Classes="about-kv-value" TextWrapping="Wrap"/>
                         </Grid>
-                        <Border Classes="settings-row-divider about-kv-divider"/>
+                        <Border Classes="settings-row-divider settings-card-divider"/>
                         <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
                             <TextBlock Text="{Binding Shell.I18n[aboutRowPlatform]}" Classes="caption"/>
                             <TextBlock Grid.Column="1" Text="{Binding Shell.PlatformValue}" Classes="about-kv-value" TextWrapping="Wrap"/>
                         </Grid>
                     </StackPanel>
-                </Border>
-            </Expander>
-        </Border>
+                </Expander>
+            </Border>
+        </StackPanel>
 
         <!-- 无边框 M3 色调分组：法律信息 + 底部简洁免责声明 -->
-        <TextBlock Text="{Binding Shell.I18n[aboutLinks]}" Classes="group-title"/>
-        <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
-            <Border Classes="about-section-card">
+        <StackPanel Classes="settings-group">
+            <TextBlock Text="{Binding Shell.I18n[aboutLinks]}" Classes="group-title"/>
+            <Border Classes="settings-section-card">
                 <StackPanel>
-                    <Button Classes="about-link-item about-legal-row"
-                            Command="{Binding WindowChrome.OpenTermsOfServiceCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[userAgreement]}">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                            <materialIcons:MaterialIcon Kind="FileDocumentOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Body}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[userAgreement]}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                            <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Secondary}" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Button>
+                    <controls:SettingActionRow Classes="about-legal-row"
+                                               Command="{Binding WindowChrome.OpenTermsOfServiceCommand}"
+                                               IconKind="FileDocumentOutline"
+                                               Title="{Binding Shell.I18n[userAgreement]}"
+                                               AutomationProperties.Name="{Binding Shell.I18n[userAgreement]}"/>
                     <Border Classes="settings-row-divider about-link-divider"/>
-                    <Button Classes="about-link-item about-legal-row"
-                            Command="{Binding WindowChrome.OpenPrivacyPolicyCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[privacyPolicy]}">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                            <materialIcons:MaterialIcon Kind="ShieldAccountOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Body}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[privacyPolicy]}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                            <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Secondary}" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Button>
+                    <controls:SettingActionRow Classes="about-legal-row"
+                                               Command="{Binding WindowChrome.OpenPrivacyPolicyCommand}"
+                                               IconKind="ShieldAccountOutline"
+                                               Title="{Binding Shell.I18n[privacyPolicy]}"
+                                               AutomationProperties.Name="{Binding Shell.I18n[privacyPolicy]}"/>
                     <Border Classes="settings-row-divider about-link-divider"/>
-                    <Button Classes="about-link-item about-legal-row"
-                            Command="{Binding WindowChrome.OpenDefaultBackgroundArtworkCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[defaultBackgroundArtwork]}"
-                            AutomationProperties.HelpText="{Binding Shell.I18n[defaultBackgroundCopyrightText]}">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                            <materialIcons:MaterialIcon Kind="ImageOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Body}" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">
-                                <TextBlock Text="{Binding Shell.I18n[defaultBackgroundArtwork]}" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding Shell.I18n[defaultBackgroundCopyrightText]}" Classes="caption" TextWrapping="Wrap"/>
-                            </StackPanel>
-                            <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Secondary}" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Button>
+                    <controls:SettingActionRow Classes="about-legal-row"
+                                               Command="{Binding WindowChrome.OpenDefaultBackgroundArtworkCommand}"
+                                               IconKind="ImageOutline"
+                                               Title="{Binding Shell.I18n[defaultBackgroundArtwork]}"
+                                               Description="{Binding Shell.I18n[defaultBackgroundCopyrightText]}"
+                                               AutomationProperties.Name="{Binding Shell.I18n[defaultBackgroundArtwork]}"
+                                               AutomationProperties.HelpText="{Binding Shell.I18n[defaultBackgroundCopyrightText]}"/>
                     <!-- 彩蛋背景只在 12/8 展示，署名行也只在当天出现，避免日常页面挂一条对不上的出处。 -->
                     <StackPanel IsVisible="{Binding Shell.IsDecemberEighthEasterEggActive}">
                         <Border Classes="settings-row-divider about-link-divider"/>
-                        <Button Classes="about-link-item about-legal-row"
-                                Command="{Binding WindowChrome.OpenDecemberEighthBackgroundArtworkCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[decemberEighthBackgroundArtwork]}"
-                                AutomationProperties.HelpText="{Binding Shell.I18n[decemberEighthBackgroundCopyrightText]}">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                                <materialIcons:MaterialIcon Kind="CakeVariantOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Body}" VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">
-                                    <TextBlock Text="{Binding Shell.I18n[decemberEighthBackgroundArtwork]}" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Shell.I18n[decemberEighthBackgroundCopyrightText]}" Classes="caption" TextWrapping="Wrap"/>
-                                </StackPanel>
-                                <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" Foreground="{DynamicResource Launcher.Text.Secondary}" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Button>
+                        <controls:SettingActionRow Classes="about-legal-row"
+                                                   Command="{Binding WindowChrome.OpenDecemberEighthBackgroundArtworkCommand}"
+                                                   IconKind="CakeVariantOutline"
+                                                   Title="{Binding Shell.I18n[decemberEighthBackgroundArtwork]}"
+                                                   Description="{Binding Shell.I18n[decemberEighthBackgroundCopyrightText]}"
+                                                   AutomationProperties.Name="{Binding Shell.I18n[decemberEighthBackgroundArtwork]}"
+                                                   AutomationProperties.HelpText="{Binding Shell.I18n[decemberEighthBackgroundCopyrightText]}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

@@ -29,7 +29,7 @@ public sealed partial class UiStyleContractTests
             if (firstItem.Name.LocalName is "SettingRow" or "SettingSelect" or "SettingSwitch" or "SettingCheckBox")
                 Assert.Equal("False", firstItem.Attribute("ShowTopDivider")?.Value);
             else
-                Assert.True(firstItem.Name.LocalName == "Button" && HasClass(firstItem, "settings-action-row"));
+                Assert.True(firstItem.Name.LocalName == "SettingActionRow" || (firstItem.Name.LocalName == "Button" && HasClass(firstItem, "settings-action-row")));
         }
     }
 
@@ -193,12 +193,12 @@ public sealed partial class UiStyleContractTests
         AssertAttributes(contentHeading.Parent!, ("RowDefinitions", "Auto,*"));
         Assert.Single(contentHeading.Descendants(), e => e.Name.LocalName == "Button" && HasClass(e, "content-header-action"));
 
-        var categoryHeadingCopy = content.Descendants().Single(e => HasClass(e, "settings-content-heading-copy"));
-        AssertAttributes(categoryHeadingCopy, ("DataContext", "{Binding SelectedItem, ElementName=SettingsNavigation}"));
-        Assert.Equal("models:SettingOption", categoryHeadingCopy.Attributes().Single(a => a.Name.LocalName == "DataType").Value);
-
         var categoryTitle = content.Descendants().Single(e => e.Name.LocalName == "TextBlock" && HasClass(e, "category-title"));
-        AssertAttributes(categoryTitle, ("Text", "{Binding DisplayName}"), ("AutomationProperties.Name", "{Binding DisplayName}"));
+        AssertAttributes(categoryTitle,
+            ("DataContext", "{Binding SelectedItem, ElementName=SettingsNavigation}"),
+            ("Text", "{Binding DisplayName}"),
+            ("AutomationProperties.Name", "{Binding DisplayName}"));
+        Assert.Equal("models:SettingOption", categoryTitle.Attributes().Single(a => a.Name.LocalName == "DataType").Value);
 
         var scrollViewer = content.Descendants().Single(e => e.Name.LocalName == "ScrollViewer");
         Assert.True(HasClass(scrollViewer, "settings-content-scroll"));
@@ -232,15 +232,13 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Border.settings-navigation-header",
             ("Background", "{DynamicResource Launcher.Color.Surface}"),
             ("Padding", "{StaticResource Launcher.Component.Settings.Navigation.Header.Padding}"));
-        AssertStyleSetters(styles, "Border.settings-content-padding",
-            ("Padding", "{StaticResource Launcher.Component.Settings.Content.Padding}"));
+        AssertStyleSetters(styles, "Grid.settings-content-body",
+            ("Margin", "{StaticResource Launcher.Component.Settings.Content.Padding}"));
         AssertStyleSetters(styles, "Border.settings-content-actions",
             ("Padding", "{StaticResource Launcher.Component.Settings.Footer.Padding}"));
         AssertStyleSetters(dialogSurfaceStyles, "controls|DialogSurface.settings-surface:panel /template/ Border#PART_FooterBand",
             ("IsVisible", "False"));
         AssertStyleSetters(styles, "Button.dialog-close.content-header-action",
-            ("Margin", "{StaticResource Launcher.Spacing.Thickness.None}"));
-        AssertStyleSetters(styles, "Border.settings-navigation-header > StackPanel.dialog-title-row",
             ("Margin", "{StaticResource Launcher.Spacing.Thickness.None}"));
         AssertStyleSetters(styles, "ListBox.settings-navigation > ListBoxItem",
             ("Theme", "{StaticResource Launcher.Component.Settings.NavItem.Theme}"));
@@ -267,7 +265,6 @@ public sealed partial class UiStyleContractTests
             ("RowSpacing", null),
             ("Background", "{DynamicResource Launcher.Color.Dialog.Background}"));
         AssertStyleSetters(styles, "Border.control-panel", ("Background", "{StaticResource Launcher.Color.ControlPanel.Gradient}"));
-        AssertStyleSetters(styles, "StackPanel.settings-content-heading-copy", ("Spacing", "{StaticResource Launcher.Spacing.Xs}"));
         AssertStyleSetters(styles, "StackPanel.settings-sections", ("Spacing", "{StaticResource Launcher.Spacing.None}"));
         AssertStyleSetters(styles, "StackPanel.settings-group", ("MaxWidth", null), ("HorizontalAlignment", null));
         AssertStyleSetters(styles, "TextBlock.group-title", ("FontSize", "{StaticResource Launcher.Typography.FontSize.Body.Md}"));
@@ -283,7 +280,7 @@ public sealed partial class UiStyleContractTests
         Assert.Equal("16,16,16,4", GetResourceValue(app, "Launcher.Component.Settings.Navigation.Header.Padding"));
         Assert.Equal("16,16,0,16", GetResourceValue(app, "Launcher.Component.Settings.Content.Padding"));
         Assert.Equal("0,0,16,0", GetResourceValue(app, "Launcher.Component.Settings.Content.Scroll.Padding"));
-        Assert.Equal("24,8,16,20", GetResourceValue(app, "Launcher.Component.Settings.Footer.Padding"));
+        Assert.Equal("16,12,16,16", GetResourceValue(app, "Launcher.Component.Settings.Footer.Padding"));
 
         foreach (var (state, bg, fg) in new (string, string, string)[]
         {
@@ -387,19 +384,16 @@ public sealed partial class UiStyleContractTests
     public void AboutSection_LayoutLegalLinksAndIdentityCard_MatchContract()
     {
         var document = LoadPresentationXaml("Views/SettingsAboutSection.axaml");
-        var root = document.Root?.Elements().Single(e => e.Name.LocalName == "StackPanel");
-        Assert.True(HasClass(root!, "settings-group"));
+        Assert.True(HasClass(document.Root!, "settings-section"));
+        var groups = document.Descendants().Where(e => e.Name.LocalName == "StackPanel" && HasClass(e, "settings-group")).ToArray();
+        Assert.Equal(6, groups.Length);
 
         var legalRows = document.Descendants()
-            .Where(e => e.Name.LocalName == "Button" && HasClass(e, "about-legal-row"))
+            .Where(e => e.Name.LocalName == "SettingActionRow" && HasClass(e, "about-legal-row"))
             .ToList();
         Assert.Equal(4, legalRows.Count);
         Assert.All(legalRows, row =>
-        {
-            Assert.True(HasClass(row, "about-link-item"));
-            Assert.Contains(row.Descendants(), e =>
-                e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value.Contains("Shell.I18n[", StringComparison.Ordinal) == true);
-        });
+            Assert.Contains("Shell.I18n[", row.Attribute("Title")?.Value ?? string.Empty, StringComparison.Ordinal));
         Assert.Equal(
             [
                 "{Binding WindowChrome.OpenTermsOfServiceCommand}",
@@ -419,7 +413,7 @@ public sealed partial class UiStyleContractTests
         Assert.Single(document.Descendants(), e => e.Name.LocalName == "Border" && HasClass(e, "about-identity-card"));
         Assert.Single(document.Descendants(), e => e.Name.LocalName == "Image" && HasClass(e, "about-app-icon"));
         Assert.Single(document.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "about-product-name"));
-        Assert.Equal(5, document.Descendants().Count(e => e.Name.LocalName == "Border" && HasClass(e, "about-section-card")));
+        Assert.Equal(5, document.Descendants().Count(e => e.Name.LocalName == "Border" && HasClass(e, "settings-section-card")));
 
         var kvRows = document.Descendants().Where(e => e.Name.LocalName == "Grid" && HasClass(e, "about-kv-row")).ToList();
         Assert.Equal(5, kvRows.Count);
@@ -491,14 +485,11 @@ public sealed partial class UiStyleContractTests
         AssertAttributes(action, ("Grid.Column", "1"));
         Assert.DoesNotContain(layout.Descendants(), e => e.Name.LocalName == "MaterialIcon");
 
-        var selectRow = LoadPresentationXaml("Controls/SettingSelect.axaml").Descendants().Single(e => e.Name.LocalName == "SettingRow");
-        AssertAttributes(selectRow,
-            ("MinimumCopyWidth", "{Binding MinimumCopyWidth, ElementName=Root}"),
-            ("ContentSpacing", "{Binding ContentSpacing, ElementName=Root}"));
-
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        Assert.Equal(GetStyleSetters(styles, "controls|SettingRow")["MinimumCopyWidth"], GetStyleSetters(styles, "controls|SettingSelect")["MinimumCopyWidth"]);
-        Assert.Equal(GetStyleSetters(styles, "controls|SettingRow")["ContentSpacing"], GetStyleSetters(styles, "controls|SettingSelect")["ContentSpacing"]);
+        AssertStyleSetters(styles, "controls|SettingRow",
+            ("MinimumCopyWidth", "{StaticResource Launcher.Component.Settings.Control.MinWidth}"),
+            ("ContentSpacing", "{StaticResource Launcher.Spacing.Md}"));
+        Assert.True(typeof(Cafe.Launcher.UI.Controls.SettingSelect).IsSubclassOf(typeof(Cafe.Launcher.UI.Controls.SettingRow)));
     }
 
     [Fact]
@@ -525,7 +516,7 @@ public sealed partial class UiStyleContractTests
 
         var settingsContentActions = settingsDocument.Descendants().Single(e => e.Name.LocalName == "Border" && HasClass(e, "settings-content-actions"));
         AssertAttributes(settingsContentActions, ("Grid.Row", "1"));
-        Assert.DoesNotContain(settingsContentActions.Ancestors(), e => HasClass(e, "settings-content-padding"));
+        Assert.DoesNotContain(settingsContentActions.Ancestors(), e => HasClass(e, "settings-content-body"));
         Assert.Equal(2, settingsContentActions.Descendants().Count(e => e.Name.LocalName == "Button" && HasClass(e, "dialog-action")));
 
         var modalCatalog = File.ReadAllText(TestRepository.FromPresentationRoot("Features/Shell/ShellModalCatalog.cs"));
@@ -562,13 +553,15 @@ public sealed partial class UiStyleContractTests
         var section = LoadPresentationXaml("Views/SettingsGameSection.axaml");
         var warning = section.Descendants().Single(e =>
             e.Name.LocalName == "Border" && e.Attribute("IsVisible")?.Value == "{Binding Settings.GameRuntime.BuildDiscoveryFailed}");
-        Assert.True(HasClass(warning, "settings-inline-warning"));
+        Assert.True(HasClass(warning, "settings-inline-banner"));
+        Assert.True(HasClass(warning, "warning"));
         var styles = LoadPresentationXaml("Views/Styles/Settings.axaml");
-        AssertStyleSetters(styles, "Border.settings-inline-warning",
-            ("Background", "{DynamicResource Launcher.Color.Warning.Background}"),
+        AssertStyleSetters(styles, "Border.settings-inline-banner",
             ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
             ("Padding", "{StaticResource Launcher.Component.Settings.InlineBanner.Padding}"),
-            ("Margin", "{StaticResource Launcher.Component.Settings.InlineBanner.Margin}"),
+            ("Margin", "{StaticResource Launcher.Component.Settings.InlineBanner.Margin}"));
+        AssertStyleSetters(styles, "Border.settings-inline-banner.warning",
+            ("Background", "{DynamicResource Launcher.Color.Warning.Background}"),
             ("TextElement.Foreground", "{DynamicResource Launcher.Color.Warning}"));
     }
 
@@ -576,7 +569,7 @@ public sealed partial class UiStyleContractTests
     public void SettingsSections_InteractiveControlsHaveLocalizedAutomationNames()
     {
         HashSet<string> interactiveControlNames = new(StringComparer.Ordinal)
-            { "Button", "ColorPicker", "ComboBox", "RadioButton", "SettingSelect", "TextBox", "ToggleSwitch" };
+            { "Button", "ColorPicker", "ComboBox", "RadioButton", "SettingActionRow", "SettingSelect", "SettingSwitch", "TextBox", "ToggleSwitch" };
 
         foreach (var sectionPath in new[]
         {
@@ -592,7 +585,7 @@ public sealed partial class UiStyleContractTests
             Assert.All(controls, control =>
             {
                 var automationName = control.Attributes()
-                    .SingleOrDefault(a => a.Name.LocalName == (control.Name.LocalName == "SettingSelect" ? "AutomationName" : "AutomationProperties.Name"))
+                    .SingleOrDefault(a => a.Name.LocalName == (control.Name.LocalName is "SettingSelect" or "SettingSwitch" ? "AutomationName" : "AutomationProperties.Name"))
                     ?.Value;
                 Assert.False(string.IsNullOrWhiteSpace(automationName), $"{sectionPath}: {control.Name.LocalName} is missing AutomationProperties.Name.");
                 Assert.True(
@@ -657,7 +650,7 @@ public sealed partial class UiStyleContractTests
 
         var aboutDoc = LoadPresentationXaml("Views/SettingsAboutSection.axaml");
         var githubButton = Assert.Single(aboutDoc.Descendants(), e =>
-            e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding WindowChrome.OpenGitHubRepositoryCommand}");
+            e.Name.LocalName == "SettingActionRow" && e.Attribute("Command")?.Value == "{Binding WindowChrome.OpenGitHubRepositoryCommand}");
         Assert.Equal("{Binding Shell.I18n[gitHubRepository]}", GetLocalAttribute(githubButton, "AutomationProperties.Name"));
 
         Assert.DoesNotContain("LogViewer.OpenCommand", aboutText, StringComparison.Ordinal);

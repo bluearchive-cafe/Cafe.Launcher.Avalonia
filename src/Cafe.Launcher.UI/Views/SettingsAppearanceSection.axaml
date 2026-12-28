@@ -76,7 +76,7 @@
                     </controls:SettingRow>
 
                     <Border Classes="settings-appearance-preview-card">
-                        <Grid Classes="settings-appearance-media" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                             <Border Classes="settings-appearance-thumbnail">
                                 <Grid>
                                     <Image Classes="settings-appearance-thumbnail-image"
@@ -105,7 +105,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Classes="settings-inline-warning" IsVisible="{Binding Background.HasBackgroundLoadFailure}">
+                    <Border Classes="settings-inline-banner warning" IsVisible="{Binding Background.HasBackgroundLoadFailure}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
                             <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[backgroundLoadFallback]}" Classes="caption" TextWrapping="Wrap"

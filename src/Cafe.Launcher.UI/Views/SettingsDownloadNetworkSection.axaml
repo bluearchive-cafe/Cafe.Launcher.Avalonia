@@ -61,10 +61,8 @@
                     <controls:SettingRow Title="{Binding Shell.I18n[networkProbe]}"
                                          Description="{Binding Shell.I18n[probeDescription]}">
                         <controls:SettingRow.Action>
-                            <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
-                                <Button Classes="flat-action" Command="{Binding Tools.DiagnoseCommand}"
-                                        Content="{Binding Shell.I18n[diagnose]}" AutomationProperties.Name="{Binding Shell.I18n[diagnose]}"/>
-                            </WrapPanel>
+                            <Button Classes="flat-action" Command="{Binding Tools.DiagnoseCommand}"
+                                    Content="{Binding Shell.I18n[diagnose]}" AutomationProperties.Name="{Binding Shell.I18n[diagnose]}"/>
                         </controls:SettingRow.Action>
                     </controls:SettingRow>
 

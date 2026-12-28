@@ -186,9 +186,9 @@
 
 - **M3 色调分组重设计（2026-12-28 修订，取代 [ADR-013](adr/ADR-013-设置页重设计方向.md) 的无卡片纯列表形态）**：
   - **外壳与导航**：保留双列与固定顶/底栏骨架（「设置」在导航列顶部 header，关闭 ✕ 在内容区标题行右端）；导航项主题 `Launcher.Component.Settings.NavItem.Theme` 升级为 M3 标准全圆胶囊（`Radius.Full`）+ `SecondaryContainer` 激活填充 + 内嵌 2 DIP 键盘焦点环（选中态取 `OnSecondaryContainer`）+ leading icon + 标签（无指示条）；底栏 `Border.settings-content-actions` 增加 1 DIP 顶部分隔线（`Dialog.Section.Divider`），在滚动长色调卡片时明确表面分层。
-  - **色调分组容器**：常规、游戏、下载与网络、外观、高级 5 个分页与新版关于页统一采用无边框 M3 色调分组容器（`Border.settings-section-card`：`SurfaceContainerLow` 底色 + `Radius.Md` 12 DIP 圆角 + `ClipToBounds`），组标题 `group-title` 置于卡片外上方并与卡片保持 8 DIP 间距；卡片内 `SettingRow` 左右内缩 16 DIP（`Settings.CardRow.Padding`），行间 1 DIP 分隔线自动左右缩进 16 DIP。
-  - **前置图标与动作行语义**：普通设置行保持无图标纯文本左对齐；纯跳转/打开类单动作行（游戏页「查看记录」、高级页「打开数据目录」）采用 M3 整行可点击列表项 `Button.settings-action-row`（复用 `InteractiveRow.Theme`，前置图标 + 文案 + 右侧 `ChevronRight`）；执行类、多动作及危险操作行（网络诊断、日志查看/导出、配置导入导出、当前安装维护、重置设置）保留右侧显式操作按钮（`flat-action` / `danger-action`）。
-  - **内联反馈条**：网络诊断结果、配置导入导出结果使用无左边线的 M3 色调提示条 `Border.settings-inline-banner`（`SurfaceContainer` + `Radius.Sm` + 前置图标）；背景加载回退、Linux Proton 探测失败与游戏路径待保存提示使用 `Border.settings-inline-warning`（`Warning.Background` + `Warning` 前景 + `Radius.Sm` + 前置图标）。
+  - **色调分组容器**：常规、游戏、下载与网络、外观、高级与关于 6 个分页统一采用 `settings-section` + `settings-group`（组间 16 DIP、组标题与卡片间 8 DIP）+ 无边框 M3 色调分组容器（`Border.settings-section-card`：`SurfaceContainerLow` 底色 + `Radius.Md` 12 DIP 圆角 + `ClipToBounds`）；卡片内 `SettingRow`（及其直接子类 `SettingSelect`、`SettingSwitch`、`SettingCheckBox`，通过 `StyleKeyOverride` 共享样式与自适应换行度量）左右内缩 16 DIP（`Settings.CardRow.Padding`），行间 1 DIP 分隔线自动左右缩进 16 DIP；底栏同步为 16 DIP 左右对齐边距。
+  - **前置图标与动作行语义**：普通设置行保持无图标纯文本左对齐；纯跳转/打开类单动作行（游戏页「查看记录」、高级页「打开数据目录」、关于页链接与法律条款）统一复用 `Controls/SettingActionRow`（直接继承 `Button` 并使用 `settings-action-row` 与 `InteractiveRow.Theme`，前置图标 + 标题/可选说明 + 右侧 `ChevronRight`）；执行类、多动作及危险操作行（网络诊断、日志查看/导出、配置导入导出、当前安装维护、重置设置）保留右侧显式操作按钮（`flat-action` / `danger-action`）。
+  - **内联反馈条**：网络诊断结果、配置导入导出结果使用无左边线的 M3 色调提示条 `Border.settings-inline-banner`（`SurfaceContainer` + `Radius.Sm` + 前置图标）；背景加载回退、Linux Proton 探测失败与游戏路径待保存提示复用 `Border.settings-inline-banner.warning`（`Warning.Background` + `Warning` 前景）。
   - **覆盖层表面与字段**：覆盖层由 `DialogSurface` 统一承载 16 DIP 圆角 + 双层 `Elevation.Shadow.Dialog` + `Dialog.Background`（品牌蓝调中性，种子跟随由 scheme neutral 覆盖）；控件统一 `Field` 形态。
 - **信息密度与几何（2026-10-24）**：
   - 设置页保留分类标题和有实际分类价值的组标题；移除复述分类内容的副标题，以及语言、关闭行为、启动后行为、记住窗口位置/大小、主题和壁纸适配方式的重复行说明。下载源、启动校验、网络、风险和恢复说明保留；卸载范围细节使用可换行 caption，避免分类副标题样式移除后丢失换行。

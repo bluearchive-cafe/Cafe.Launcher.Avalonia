@@ -371,7 +371,7 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Button.content-link",
             ("Theme", "{StaticResource Launcher.Component.InteractiveRow.Theme}"));
         var settings = LoadPresentationXaml("Views/Styles/Settings.axaml");
-        AssertStyleSetters(settings, "Button.about-link-item",
+        AssertStyleSetters(settings, "Button.settings-action-row",
             ("Theme", "{StaticResource Launcher.Component.InteractiveRow.Theme}"));
     }
 
@@ -493,7 +493,6 @@ public sealed partial class UiStyleContractTests
             "{StaticResource Launcher.Component.Banner.Indicator.CornerRadius}",
             "{StaticResource Launcher.Component.RemoteContent.JoinedUpper.CornerRadius}",
             "{StaticResource Launcher.Component.RemoteContent.JoinedLower.CornerRadius}",
-            "{StaticResource Launcher.Component.About.CreditRow.CornerRadius}",
             "{TemplateBinding CornerRadius}",
             "{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}",
             "{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"

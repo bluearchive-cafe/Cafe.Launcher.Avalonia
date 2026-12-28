@@ -102,7 +102,7 @@ public sealed partial class MainWindowHeadlessTests
         context.ViewModel.Settings.SelectedCategory = SettingsCategoryCodes.About;
         AssertAtEachScale(s => { AssertBorders(s, "about-link-divider", topEdge); AssertBorders(s, "about-credit-divider", topEdge); });
         context.ByName<Expander>("AboutBuildExpander").IsExpanded = true;
-        AssertAtEachScale(s => { AssertBorders(s, "about-kv-divider", topEdge); AssertBorders(s, "settings-row-divider", topEdge); });
+        AssertAtEachScale(s => { AssertBorders(s, "settings-card-divider", topEdge); AssertBorders(s, "settings-row-divider", topEdge); });
         context.ViewModel.WindowChrome.ToggleSettingsCommand.Execute(null);
 
         context.ViewModel.ResourcePanel.IsResourcePanelVisible = true;

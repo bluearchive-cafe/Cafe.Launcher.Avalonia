@@ -16,16 +16,14 @@
                                          Title="{Binding Shell.I18n[gamePath]}"
                                          Description="{Binding Settings.GamePathDisplay}">
                         <controls:SettingRow.Action>
-                            <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}" VerticalAlignment="Center">
-                                <Button Classes="flat-action" Command="{Binding Settings.ChooseGamePathCommand}"
-                                        AutomationProperties.Name="{Binding Shell.I18n[choose]}"
-                                        IsEnabled="{Binding Shell.IsBusy, Converter={x:Static BoolConverters.Not}}">
-                                    <StackPanel Classes="button-content">
-                                        <materialIcons:MaterialIcon Kind="FolderOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                        <TextBlock Text="{Binding Shell.I18n[choose]}"/>
-                                    </StackPanel>
-                                </Button>
-                            </WrapPanel>
+                            <Button Classes="flat-action" Command="{Binding Settings.ChooseGamePathCommand}"
+                                    AutomationProperties.Name="{Binding Shell.I18n[choose]}"
+                                    IsEnabled="{Binding Shell.IsBusy, Converter={x:Static BoolConverters.Not}}">
+                                <StackPanel Classes="button-content">
+                                    <materialIcons:MaterialIcon Kind="FolderOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                    <TextBlock Text="{Binding Shell.I18n[choose]}"/>
+                                </StackPanel>
+                            </Button>
                         </controls:SettingRow.Action>
                     </controls:SettingRow>
 
@@ -81,17 +79,10 @@
                                             AutomationName="{Binding Shell.I18n[recordActivity]}"
                                             IsChecked="{Binding Settings.Editor.Current.RecordActivity, Mode=TwoWay}"/>
                     <Border Classes="settings-row-divider settings-card-divider"/>
-                    <Button Classes="settings-action-row"
-                            Command="{Binding Tools.OpenReportPanelCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[showActivity]}">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                            <materialIcons:MaterialIcon Kind="ChartBoxOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
-                                                        Foreground="{DynamicResource Launcher.Text.Body}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[showActivity]}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                            <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
-                                                        Foreground="{DynamicResource Launcher.Text.Secondary}" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Button>
+                    <controls:SettingActionRow IconKind="ChartBoxOutline"
+                                               Title="{Binding Shell.I18n[showActivity]}"
+                                               Command="{Binding Tools.OpenReportPanelCommand}"
+                                               AutomationProperties.Name="{Binding Shell.I18n[showActivity]}"/>
                 </StackPanel>
             </Border>
         </StackPanel>
@@ -131,7 +122,7 @@
                             </WrapPanel>
                         </controls:SettingRow.Action>
                     </controls:SettingRow>
-                    <Border Classes="settings-inline-warning" IsVisible="{Binding Settings.HasGamePathChanges}">
+                    <Border Classes="settings-inline-banner warning" IsVisible="{Binding Settings.HasGamePathChanges}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
                             <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[settingsGamePathPending]}" Classes="caption" TextWrapping="Wrap"
@@ -213,7 +204,7 @@
                                             ItemsSource="{Binding Settings.GameRuntime.Builds}"
                                             SelectedValue="{Binding Settings.GameRuntime.SelectedBuild, Mode=TwoWay}"/>
 
-                    <Border Classes="settings-inline-warning" IsVisible="{Binding Settings.GameRuntime.BuildDiscoveryFailed}">
+                    <Border Classes="settings-inline-banner warning" IsVisible="{Binding Settings.GameRuntime.BuildDiscoveryFailed}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
                             <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[gameRuntimeProtonDiscoveryFailed]}" Classes="caption" TextWrapping="Wrap"

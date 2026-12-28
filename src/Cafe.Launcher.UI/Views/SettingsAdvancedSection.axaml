@@ -71,27 +71,12 @@
             <TextBlock Text="{Binding Shell.I18n[settingsGroupDataRecovery]}" Classes="group-title"/>
             <Border Classes="settings-section-card">
                 <StackPanel>
-                    <Button Classes="settings-action-row"
-                            Command="{Binding WindowChrome.OpenDataDirectoryCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[openDataDirectory]}"
-                            AutomationProperties.HelpText="{Binding Shell.I18n[settingsDataDirectoryDescription]}">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                            <materialIcons:MaterialIcon Kind="FolderOpenOutline"
-                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                        Height="{StaticResource Launcher.Icon.Sm}"
-                                                        Foreground="{DynamicResource Launcher.Text.Body}"
-                                                        VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">
-                                <TextBlock Text="{Binding Shell.I18n[settingsDataDirectory]}" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding Shell.I18n[settingsDataDirectoryDescription]}" Classes="caption" TextWrapping="Wrap"/>
-                            </StackPanel>
-                            <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight"
-                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                        Height="{StaticResource Launcher.Icon.Sm}"
-                                                        Foreground="{DynamicResource Launcher.Text.Secondary}"
-                                                        VerticalAlignment="Center"/>
-                        </Grid>
-                    </Button>
+                    <controls:SettingActionRow IconKind="FolderOpenOutline"
+                                               Title="{Binding Shell.I18n[settingsDataDirectory]}"
+                                               Description="{Binding Shell.I18n[settingsDataDirectoryDescription]}"
+                                               Command="{Binding WindowChrome.OpenDataDirectoryCommand}"
+                                               AutomationProperties.Name="{Binding Shell.I18n[openDataDirectory]}"
+                                               AutomationProperties.HelpText="{Binding Shell.I18n[settingsDataDirectoryDescription]}"/>
 
                     <controls:SettingRow Title="{Binding Shell.I18n[preferencesTitle]}"
                                          Description="{Binding Shell.I18n[preferencesDescription]}">

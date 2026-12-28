@@ -37,21 +37,15 @@
             <Thickness x:Key="Launcher.Component.Toast.Content.Padding">12</Thickness>
             <Thickness x:Key="Launcher.Component.Toast.Action.Padding">12,0</Thickness>
             <Thickness x:Key="Launcher.Component.FilterTab.Padding">10,4</Thickness>
-            <!-- 关于分区解剖（M3 无边框色调分组）：应用图标、列表行、键值行与缩进分隔线密度。 -->
+            <!-- 关于分区解剖（M3 无边框色调分组）：应用图标、致谢/法律行与缩进分隔线密度。 -->
             <x:Double x:Key="Launcher.Component.About.AppIcon.Size">56</x:Double>
             <x:Double x:Key="Launcher.Component.About.KvRow.MinHeight">40</x:Double>
-            <Thickness x:Key="Launcher.Component.About.KvRow.Margin">16,0,16,0</Thickness>
-            <x:Double x:Key="Launcher.Component.About.LinkRow.MinHeight">48</x:Double>
-            <Thickness x:Key="Launcher.Component.About.LinkRow.Padding">16,10</Thickness>
             <x:Double x:Key="Launcher.Component.About.LegalRow.MinHeight">56</x:Double>
             <x:Double x:Key="Launcher.Component.About.CreditRow.MinHeight">64</x:Double>
             <Thickness x:Key="Launcher.Component.About.CreditRow.Padding">16,8</Thickness>
-            <CornerRadius x:Key="Launcher.Component.About.CreditRow.CornerRadius">0</CornerRadius>
             <x:Double x:Key="Launcher.Component.About.CreditAvatar.Size">40</x:Double>
             <Thickness x:Key="Launcher.Component.About.Divider.Link.Margin">44,0,16,0</Thickness>
             <Thickness x:Key="Launcher.Component.About.Divider.Credit.Margin">68,0,16,0</Thickness>
-            <Thickness x:Key="Launcher.Component.About.Divider.Kv.Margin">16,0,16,0</Thickness>
-            <Thickness x:Key="Launcher.Component.About.ExpanderHeader.Padding">16,12</Thickness>
             <Thickness x:Key="Launcher.Component.Input.Padding">12,8</Thickness>
             <Thickness x:Key="Launcher.Component.WrapAction.Margin">0,0,8,8</Thickness>
             <!-- 过滤栏下边距承担与日志列表的间距：位于固定工具行，不随内容滚动。 -->
@@ -74,7 +68,7 @@
             <Thickness x:Key="Launcher.Component.Settings.Group.Margin">0,16,0,0</Thickness>
             <!-- 右缩进与 Content.Scroll.Padding 的滚动条槽位同宽，标题行在滚动区之外。 -->
             <Thickness x:Key="Launcher.Component.Settings.ContentHeading.Margin">0,0,16,4</Thickness>
-            <Thickness x:Key="Launcher.Component.Settings.Footer.Padding">24,8,16,20</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Footer.Padding">16,12,16,16</Thickness>
             <Thickness x:Key="Launcher.Component.RemoteSurface.Margin">40,64,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.BottomPanel.Padding">40,20,40,24</Thickness>
             <Thickness x:Key="Launcher.Component.BottomPanel.HiddenStatus.Padding">40,20,40,40</Thickness>
@@ -229,7 +223,9 @@
             <x:Double x:Key="Launcher.Component.Settings.Row.MinHeight">52</x:Double>
             <Thickness x:Key="Launcher.Component.Settings.Row.Content.Padding">0,8</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.CardRow.Padding">16,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Settings.CardDivider.Margin">16,0,16,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.CardDivider.Margin">16,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.ActionRow.Padding">16,10</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Expander.CardHeader.Padding">16,12</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.InlineBanner.Padding">12,10</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.InlineBanner.Margin">16,0,16,12</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.PreviewCard.Margin">16,4,16,12</Thickness>

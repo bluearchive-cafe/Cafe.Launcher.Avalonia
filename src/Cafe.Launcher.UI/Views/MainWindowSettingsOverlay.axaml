@@ -31,9 +31,7 @@
                           Width="{StaticResource Launcher.Component.Settings.Navigation.Width}"
                           RowDefinitions="Auto,*">
                         <Border Classes="settings-navigation-header">
-                            <StackPanel Classes="dialog-title-row">
-                                <TextBlock Text="{Binding Shell.I18n[settings]}" Classes="dialog-title" VerticalAlignment="Center"/>
-                            </StackPanel>
+                            <TextBlock Text="{Binding Shell.I18n[settings]}" Classes="dialog-title" VerticalAlignment="Center"/>
                         </Border>
                         <ListBox Grid.Row="1" Classes="settings-navigation"
                              x:Name="SettingsNavigation"
@@ -72,75 +70,66 @@
                     </Grid>
 
                     <Grid Grid.Column="1" Classes="settings-content" RowDefinitions="*,Auto">
-                        <Border Grid.Row="0" Classes="settings-content-padding">
-                                <Grid RowDefinitions="Auto,*">
-                                    <!-- 标题行与关闭按钮固定在内容区顶部，不随下方内容滚动。 -->
-                                    <Grid Classes="settings-content-heading" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                                        <StackPanel DataContext="{Binding SelectedItem, ElementName=SettingsNavigation}"
-                                                    x:DataType="models:SettingOption"
-                                                    Classes="settings-content-heading-copy">
-                                            <TextBlock Classes="category-title"
-                                                       Text="{Binding DisplayName}"
-                                                       AutomationProperties.Name="{Binding DisplayName}"/>
-                                        </StackPanel>
-                                        <Button Grid.Column="1"
-                                                Classes="dialog-close content-header-action"
-                                                Command="{Binding WindowChrome.ToggleSettingsCommand}"
-                                                IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}"
-                                                ToolTip.Tip="{Binding Shell.I18n[close]}"
-                                                AutomationProperties.Name="{Binding Shell.I18n[close]}"
-                                                VerticalAlignment="Center">
-                                            <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
-                                        </Button>
-                                    </Grid>
-                                    <ScrollViewer x:Name="SettingsContentScroll" Grid.Row="1"
-                                                  Classes="dialog-scroll settings-content-scroll"
-                                                  VerticalScrollBarVisibility="Auto"
-                                                  HorizontalScrollBarVisibility="Disabled"
-                                                  IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}">
-                                    <StackPanel Classes="settings-sections">
-                                        <TextBlock x:Name="SettingsCategoryDescription"
-                                                   DataContext="{Binding SelectedItem, ElementName=SettingsNavigation}"
-                                                   x:DataType="models:SettingOption"
-                                                   Text="{Binding Description}"
-                                                   Classes="caption" TextWrapping="Wrap"/>
+                        <Grid Grid.Row="0" RowDefinitions="Auto,*" Classes="settings-content-body">
+                            <!-- 标题行与关闭按钮固定在内容区顶部，不随下方内容滚动。 -->
+                            <Grid Classes="settings-content-heading" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                <TextBlock DataContext="{Binding SelectedItem, ElementName=SettingsNavigation}"
+                                           x:DataType="models:SettingOption"
+                                           Classes="category-title"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding DisplayName}"
+                                           AutomationProperties.Name="{Binding DisplayName}"/>
+                                <Button Grid.Column="1"
+                                        Classes="dialog-close content-header-action"
+                                        Command="{Binding WindowChrome.ToggleSettingsCommand}"
+                                        IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}"
+                                        ToolTip.Tip="{Binding Shell.I18n[close]}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[close]}"
+                                        VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                                </Button>
+                            </Grid>
+                            <ScrollViewer x:Name="SettingsContentScroll" Grid.Row="1"
+                                          Classes="dialog-scroll settings-content-scroll"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}">
+                                <StackPanel Classes="settings-sections">
+                                    <TextBlock x:Name="SettingsCategoryDescription"
+                                               DataContext="{Binding SelectedItem, ElementName=SettingsNavigation}"
+                                               x:DataType="models:SettingOption"
+                                               Text="{Binding Description}"
+                                               Classes="caption" TextWrapping="Wrap"/>
 
                                     <!-- 入场锚点由 MotionEntrance 单次触发并在快速档后摘除：
                                          若把 motion-enter 绑成常驻类，重开动效会让当前分类整体重播淡化（§2.7）。 -->
                                     <views:SettingsGeneralSection IsVisible="{Binding Settings.IsGeneralCategorySelected}"
-                                                              Classes="motion-content"
-                                                              Classes.motion-enabled="{Binding IsMotionEnabled}"
-                                                              controls:MotionEntrance.IsTriggered="{Binding Settings.IsGeneralCategorySelected}">
-                                </views:SettingsGeneralSection>
-                                <views:SettingsGameSection IsVisible="{Binding Settings.IsGameCategorySelected}"
-                                                           Classes="motion-content"
-                                                           Classes.motion-enabled="{Binding IsMotionEnabled}"
-                                                           controls:MotionEntrance.IsTriggered="{Binding Settings.IsGameCategorySelected}">
-                                </views:SettingsGameSection>
-                                <views:SettingsDownloadNetworkSection IsVisible="{Binding Settings.IsDownloadNetworkCategorySelected}"
-                                                                      Classes="motion-content"
-                                                                      Classes.motion-enabled="{Binding IsMotionEnabled}"
-                                                                      controls:MotionEntrance.IsTriggered="{Binding Settings.IsDownloadNetworkCategorySelected}">
-                                </views:SettingsDownloadNetworkSection>
-                                <views:SettingsAppearanceSection IsVisible="{Binding Settings.IsAppearanceCategorySelected}"
-                                                                 Classes="motion-content"
-                                                                 Classes.motion-enabled="{Binding IsMotionEnabled}"
-                                                                 controls:MotionEntrance.IsTriggered="{Binding Settings.IsAppearanceCategorySelected}">
-                                </views:SettingsAppearanceSection>
-                                <views:SettingsAdvancedSection IsVisible="{Binding Settings.IsAdvancedCategorySelected}"
+                                                                  Classes="motion-content"
+                                                                  Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                  controls:MotionEntrance.IsTriggered="{Binding Settings.IsGeneralCategorySelected}"/>
+                                    <views:SettingsGameSection IsVisible="{Binding Settings.IsGameCategorySelected}"
                                                                Classes="motion-content"
                                                                Classes.motion-enabled="{Binding IsMotionEnabled}"
-                                                               controls:MotionEntrance.IsTriggered="{Binding Settings.IsAdvancedCategorySelected}">
-                                </views:SettingsAdvancedSection>
-                                <views:SettingsAboutSection IsVisible="{Binding Settings.IsAboutCategorySelected}"
-                                                            Classes="motion-content"
-                                                            Classes.motion-enabled="{Binding IsMotionEnabled}"
-                                                            controls:MotionEntrance.IsTriggered="{Binding Settings.IsAboutCategorySelected}">
-                                </views:SettingsAboutSection>
-                                    </StackPanel>
-                                    </ScrollViewer>
-                                </Grid>
-                        </Border>
+                                                               controls:MotionEntrance.IsTriggered="{Binding Settings.IsGameCategorySelected}"/>
+                                    <views:SettingsDownloadNetworkSection IsVisible="{Binding Settings.IsDownloadNetworkCategorySelected}"
+                                                                          Classes="motion-content"
+                                                                          Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                          controls:MotionEntrance.IsTriggered="{Binding Settings.IsDownloadNetworkCategorySelected}"/>
+                                    <views:SettingsAppearanceSection IsVisible="{Binding Settings.IsAppearanceCategorySelected}"
+                                                                     Classes="motion-content"
+                                                                     Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                     controls:MotionEntrance.IsTriggered="{Binding Settings.IsAppearanceCategorySelected}"/>
+                                    <views:SettingsAdvancedSection IsVisible="{Binding Settings.IsAdvancedCategorySelected}"
+                                                                   Classes="motion-content"
+                                                                   Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                   controls:MotionEntrance.IsTriggered="{Binding Settings.IsAdvancedCategorySelected}"/>
+                                    <views:SettingsAboutSection IsVisible="{Binding Settings.IsAboutCategorySelected}"
+                                                                Classes="motion-content"
+                                                                Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                controls:MotionEntrance.IsTriggered="{Binding Settings.IsAboutCategorySelected}"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
                         <Border Grid.Row="1" Classes="settings-content-actions">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                 <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">

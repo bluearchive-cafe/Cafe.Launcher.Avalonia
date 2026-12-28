@@ -159,7 +159,7 @@ public sealed partial class MainWindowHeadlessTests
         var cycle = section.GetVisualDescendants().OfType<Button>()
             .Single(b => b.Command == context.ViewModel.NextWallpaperCommand);
         Assert.True(cycle.IsEffectivelyVisible);
-        var location = context.ByClass<Grid>("settings-appearance-media").GetVisualDescendants().OfType<TextBlock>()
+        var location = context.ByClass<Border>("settings-appearance-preview-card").GetVisualDescendants().OfType<TextBlock>()
             .Single(c => c.Classes.Contains("caption") && c.IsEffectivelyVisible);
         Assert.Equal(path, location.Text);
         Assert.Equal(path, ToolTip.GetTip(location));
@@ -209,7 +209,7 @@ public sealed partial class MainWindowHeadlessTests
         await bg.UpdateBackgroundImageAsync(settings.Editor.Current, snapshot, CancellationToken.None);
         context.Flush();
 
-        var media = context.ByClass<Grid>("settings-appearance-media");
+        var media = context.ByClass<Border>("settings-appearance-preview-card");
         var expected = context.ViewModel.Shell.I18n[source == BackgroundSources.Remote ? LocalizationKeys.BackgroundSourceRemote : LocalizationKeys.BackgroundSourceBundled];
         Assert.False(bg.HasBackgroundLoadFailure);
         Assert.Contains(media.GetVisualDescendants().OfType<TextBlock>(), c => c.IsEffectivelyVisible && c.Text == expected);
@@ -299,7 +299,7 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
         Assert.True(context.ViewModel.Background.HasBackgroundLoadFailure);
 
-        var warning = context.ByClass<Border>("settings-inline-warning");
+        var warning = context.ByClass<Border>("settings-inline-banner");
         Assert.True(warning.IsEffectivelyVisible);
         Assert.True(context.ByCommand(settings.ChooseBackgroundFileCommand).IsEffectivelyVisible);
 

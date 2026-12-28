@@ -1,5 +1,9 @@
 ﻿using System.Xml.Linq;
+using Avalonia.Automation;
+using Avalonia.Controls;
 using Cafe.Launcher.Testing;
+using Cafe.Launcher.UI.Controls;
+using Material.Icons;
 
 namespace Cafe.Launcher.Tests;
 
@@ -50,58 +54,28 @@ public sealed class ReusableSettingsControlsContractTests
     }
 
     [Fact]
-    public void SettingSelect_ProvidesTypedOptionTemplateAndTwoWaySelection()
+    public void SettingRowSubclasses_InheritSettingRowDirectlyWithoutWrapperMarkup()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Controls/SettingSelect.axaml"));
-        var comboBox = document
-            .Descendants()
-            .Single(element => element.Name.LocalName == "ComboBox");
+        Assert.True(typeof(SettingSelect).IsSubclassOf(typeof(SettingRow)));
+        Assert.True(typeof(SettingSwitch).IsSubclassOf(typeof(SettingRow)));
+        Assert.True(typeof(SettingCheckBox).IsSubclassOf(typeof(SettingRow)));
+        Assert.True(typeof(SettingActionRow).IsSubclassOf(typeof(Button)));
 
-        Assert.Equal(
-            "{Binding SelectedValue, ElementName=Root, Mode=TwoWay}",
-            comboBox.Attribute("SelectedValue")?.Value);
-        Assert.Equal(
-            "{Binding Code, DataType={x:Type models:SelectableOption}}",
-            comboBox.Attribute("SelectedValueBinding")?.Value);
-        Assert.Equal(
-            "models:SelectableOption",
-            comboBox
-                .Descendants()
-                .Single(element => element.Name.LocalName == "DataTemplate")
-                .Attribute(XName.Get("DataType", "http://schemas.microsoft.com/winfx/2006/xaml"))
-                ?.Value);
+        Assert.False(File.Exists(TestRepository.FromPresentationRoot("Controls/SettingSelect.axaml")));
+        Assert.False(File.Exists(TestRepository.FromPresentationRoot("Controls/SettingSwitch.axaml")));
+        Assert.False(File.Exists(TestRepository.FromPresentationRoot("Controls/SettingCheckBox.axaml")));
     }
 
     [Fact]
-    public void SettingCheckBox_ProvidesTypedTwoWayCheckAndEnabledBinding()
+    public void SettingCheckBox_UsedByLogExportForm()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Controls/SettingCheckBox.axaml"));
-        var checkBox = document
-            .Descendants()
-            .Single(element => element.Name.LocalName == "CheckBox");
-
-        Assert.Equal("setting-checkbox", checkBox.Attribute("Classes")?.Value);
-        Assert.Equal("{Binding IsChecked, ElementName=Root, Mode=TwoWay}", checkBox.Attribute("IsChecked")?.Value);
-        Assert.Equal("{Binding IsCheckBoxEnabled, ElementName=Root}", checkBox.Attribute("IsEnabled")?.Value);
-        Assert.Equal("Center", checkBox.Attribute("VerticalAlignment")?.Value);
-
         var logExportView = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowLogExportOverlay.axaml"));
         Assert.Contains(logExportView.Descendants(), e => e.Name.LocalName == "SettingCheckBox");
     }
 
     [Fact]
-    public void SettingSwitch_ProvidesTypedTwoWayToggleAndEnabledBinding()
+    public void SettingSwitch_UsedAcrossSettingsSections()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Controls/SettingSwitch.axaml"));
-        var toggle = document
-            .Descendants()
-            .Single(element => element.Name.LocalName == "ToggleSwitch");
-
-        Assert.Equal("setting-toggle", toggle.Attribute("Classes")?.Value);
-        Assert.Equal("{Binding IsChecked, ElementName=Root, Mode=TwoWay}", toggle.Attribute("IsChecked")?.Value);
-        Assert.Equal("{Binding IsSwitchEnabled, ElementName=Root}", toggle.Attribute("IsEnabled")?.Value);
-        Assert.Equal("Center", toggle.Attribute("VerticalAlignment")?.Value);
-
         var viewsUsingSettingSwitch = new[]
         {
             "Views/SettingsGeneralSection.axaml",
@@ -113,6 +87,30 @@ public sealed class ReusableSettingsControlsContractTests
         {
             var view = XDocument.Load(TestRepository.FromPresentationRoot(path));
             Assert.Contains(view.Descendants(), e => e.Name.LocalName == "SettingSwitch");
+        }
+    }
+
+    [Fact]
+    public void SettingActionRow_UsedAcrossSettingsAndAboutNavigationRows()
+    {
+        var viewsUsingActionRow = new[]
+        {
+            "Views/SettingsGameSection.axaml",
+            "Views/SettingsAdvancedSection.axaml",
+            "Views/SettingsAboutSection.axaml"
+        };
+        foreach (var path in viewsUsingActionRow)
+        {
+            var view = XDocument.Load(TestRepository.FromPresentationRoot(path));
+            var rows = view.Descendants().Where(e => e.Name.LocalName == "SettingActionRow").ToArray();
+            Assert.NotEmpty(rows);
+            Assert.All(rows, row =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(row.Attribute("IconKind")?.Value));
+                Assert.False(string.IsNullOrWhiteSpace(row.Attribute("Title")?.Value));
+                Assert.False(string.IsNullOrWhiteSpace(row.Attribute("Command")?.Value));
+                Assert.False(string.IsNullOrWhiteSpace(row.Attribute("AutomationProperties.Name")?.Value));
+            });
         }
     }
 }

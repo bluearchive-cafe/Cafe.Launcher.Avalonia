@@ -28,7 +28,8 @@ public sealed class UiAccessibilityContractTests
         "SplitButton",
         "HyperlinkButton",
         "ToggleButton",
-        "RepeatButton"
+        "RepeatButton",
+        "SettingActionRow"
     };
 
     [Fact]
