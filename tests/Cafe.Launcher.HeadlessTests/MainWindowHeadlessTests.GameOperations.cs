@@ -25,7 +25,7 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Equal(context.ViewModel.Shell.I18n[LocalizationKeys.GameManagement], AutomationProperties.GetName(secondary));
         Assert.False(primary.IsTabStop);
         Assert.False(secondary.IsTabStop);
-        Assert.Equal(primary.Bounds.Right, secondary.Bounds.Left);
+        Assert.Equal(primary.Bounds.Right + 2, secondary.Bounds.Left);
         ClickLaunchPart(context, primary);
         Assert.Equal(1, launches);
         Assert.False(split.Flyout!.IsOpen);

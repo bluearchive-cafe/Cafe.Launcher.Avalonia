@@ -32,7 +32,7 @@ public sealed class ActionButtonThemeHeadlessTests
                 Assert.Equal(
                     button.Classes.Contains("wizard-action") ? 100 : 80,
                     button.Bounds.Width);
-                Assert.Equal(new CornerRadius(8), button.CornerRadius);
+                Assert.Equal(new CornerRadius(999), button.CornerRadius);
                 Assert.Equal(14, button.FontSize);
                 Assert.Equal(new Thickness(2), button.BorderThickness);
                 Assert.Equal(0, BrushColor(button.BorderBrush).A);
@@ -110,11 +110,11 @@ public sealed class ActionButtonThemeHeadlessTests
             Assert.Equal(40, control.Bounds.Height);
         }
 
-        Assert.Equal(new CornerRadius(8), text.CornerRadius);
-        Assert.Equal(new CornerRadius(8), select.CornerRadius);
-        Assert.Equal(new CornerRadius(8), picker.CornerRadius);
+        Assert.Equal(new CornerRadius(4, 4, 0, 0), text.CornerRadius);
+        Assert.Equal(new CornerRadius(4, 4, 0, 0), select.CornerRadius);
+        Assert.Equal(new CornerRadius(4, 4, 0, 0), picker.CornerRadius);
         var trigger = Assert.Single(picker.GetVisualDescendants().OfType<DropDownButton>());
-        Assert.Equal(new CornerRadius(8), trigger.CornerRadius);
+        Assert.Equal(new CornerRadius(4, 4, 0, 0), trigger.CornerRadius);
         Assert.Equal(14, trigger.FontSize);
         Assert.Equal(40, trigger.Bounds.Height);
     }
@@ -130,26 +130,26 @@ public sealed class ActionButtonThemeHeadlessTests
 
         var border = Assert.Single(text.GetVisualDescendants().OfType<Border>(), b => b.Name == "PART_BorderElement");
 
-        // Rest state
+        // Rest state (MD3 Filled: 1 DIP bottom active indicator)
         Assert.Equal(BrushColor(text.Background), BrushColor(border.Background));
         Assert.Equal(BrushColor(text.BorderBrush), BrushColor(border.BorderBrush));
-        Assert.Equal(new Thickness(1), border.BorderThickness);
+        Assert.Equal(new Thickness(0, 0, 0, 1), border.BorderThickness);
 
-        // PointerOver state must forward Launcher.Color.Primary.Hover instead of Fluent's TextControlBorderBrushPointerOver
+        // PointerOver state must forward neutral OnSurface indicator instead of Fluent's TextControlBorderBrushPointerOver
         ((IPseudoClasses)text.Classes).Set(":pointerover", true);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(BrushColor(text.BorderBrush), BrushColor(border.BorderBrush));
         Assert.Equal(BrushColor(text.Background), BrushColor(border.Background));
         ((IPseudoClasses)text.Classes).Set(":pointerover", false);
 
-        // Focus state must forward Launcher.Color.FocusRing and 2 DIP thickness,
-        // and keep FocusRing even while pointer remains over the focused field.
+        // Focus state must forward Launcher.Color.Primary and 2 DIP bottom indicator thickness,
+        // and keep Primary even while pointer remains over the focused field.
         Assert.True(text.Focus(NavigationMethod.Tab));
         Dispatcher.UIThread.RunJobs();
         var focusedBorderColor = BrushColor(text.BorderBrush);
         Assert.Equal(focusedBorderColor, BrushColor(border.BorderBrush));
         Assert.Equal(BrushColor(text.Background), BrushColor(border.Background));
-        Assert.Equal(new Thickness(2), border.BorderThickness);
+        Assert.Equal(new Thickness(0, 0, 0, 2), border.BorderThickness);
 
         ((IPseudoClasses)text.Classes).Set(":pointerover", true);
         Dispatcher.UIThread.RunJobs();

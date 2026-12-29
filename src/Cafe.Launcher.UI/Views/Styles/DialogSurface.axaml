@@ -4,17 +4,16 @@
         xmlns:helpers="using:Cafe.Launcher.UI.Helpers"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
 
-  <!-- 对话框家族 v2 的视觉契约（ADR-015）。表面档案：组件圆角 16 + 双层阴影，
-       模态表面比页面常驻面板高一档。两种形态共享同一模板骨架，解剖差异
-       全部由 :panel 伪类驱动；使用方不得自带几何、色彩或阴影值。 -->
+  <!-- 对话框家族 v2 的视觉契约（ADR-015）：Basic 对话框采用 MD3 28 DIP（Radius.Xl）圆角 + SurfaceContainerHigh 底色；
+       Panel 大型桌面面板采用 16 DIP（Radius.Lg）圆角 + Dialog.Background 底色；共享双层阴影与模板骨架。 -->
 
   <!-- 表面对外语义 = 标题文本（§8）；无标题外壳（设置/向导/调试）由使用方显式给名。 -->
   <Style Selector="controls|DialogSurface" x:DataType="controls:DialogSurface">
-    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Background}"/>
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerHigh}"/>
     <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     <Setter Property="AutomationProperties.Name" Value="{Binding Title, RelativeSource={RelativeSource Self}}"/>
     <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Xxl}"/>
-    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Lg}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Xl}"/>
     <Setter Property="ClipToBounds" Value="True"/>
     <Setter Property="Focusable" Value="False"/>
     <!-- BoxShadows 缺少 TypeConverter，经 BoxShadowsExtension 消费单一 token。 -->
@@ -97,6 +96,11 @@
         </Border>
       </ControlTemplate>
     </Setter>
+  </Style>
+
+  <Style Selector="controls|DialogSurface:panel">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Background}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Lg}"/>
   </Style>
 
   <Style Selector="controls|DialogSurface.confirmation-surface">

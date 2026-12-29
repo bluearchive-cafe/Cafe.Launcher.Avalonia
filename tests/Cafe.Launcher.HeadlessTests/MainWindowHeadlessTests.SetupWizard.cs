@@ -70,12 +70,12 @@ public sealed partial class MainWindowHeadlessTests
         var skip = context.ByName<Button>("SkipButton");
         Assert.True(skip.IsEffectivelyVisible);
         Assert.Equal(context.ThemeColor("Launcher.Color.Transparent"), Assert.IsAssignableFrom<ISolidColorBrush>(skip.Background).Color);
-        Assert.Equal(context.ThemeColor("Launcher.Text.Secondary"), Assert.IsAssignableFrom<ISolidColorBrush>(skip.Foreground).Color);
+        Assert.Equal(context.ThemeColor("Launcher.Color.Primary"), Assert.IsAssignableFrom<ISolidColorBrush>(skip.Foreground).Color);
 
         ((IPseudoClasses)skip.Classes).Set(":pointerover", true);
         context.Flush();
-        Assert.Equal(context.ThemeColor("Launcher.Color.Content.Row.Hover"), Assert.IsAssignableFrom<ISolidColorBrush>(skip.Background).Color);
-        Assert.Equal(context.ThemeColor("Launcher.Text.Primary"), Assert.IsAssignableFrom<ISolidColorBrush>(skip.Foreground).Color);
+        Assert.Equal(context.ThemeColor("Launcher.Color.Primary.Soft"), Assert.IsAssignableFrom<ISolidColorBrush>(skip.Background).Color);
+        Assert.Equal(context.ThemeColor("Launcher.Color.Primary"), Assert.IsAssignableFrom<ISolidColorBrush>(skip.Foreground).Color);
     }
 
     [AvaloniaFact]

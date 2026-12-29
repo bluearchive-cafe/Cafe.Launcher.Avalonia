@@ -30,7 +30,7 @@ public sealed partial class UiStyleContractTests
                  {
                      ["Launcher.Layout.Banner.Height"] = "220",
                      ["Launcher.Layout.Banner.EdgeGradient.Width"] = "180",
-                     ["Launcher.Component.Banner.Indicator.CornerRadius"] = "1",
+                     ["Launcher.Component.Banner.Indicator.CornerRadius"] = "999",
                      ["Launcher.Layout.Window.Width"] = "1300",
                      ["Launcher.Layout.Window.Height"] = "754",
                      ["Launcher.Layout.Settings.MaxWidth"] = "960",

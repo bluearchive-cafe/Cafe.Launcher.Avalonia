@@ -57,7 +57,12 @@ public sealed class DesignTokenContrastTests
         new("card success status text", "Launcher.Color.Success", "Launcher.Color.Card.Background"),
         new("card danger status text", "Launcher.Color.Danger.OnSoft", "Launcher.Color.Card.Background"),
         new("dialog danger status text", "Launcher.Color.Danger.OnSoft", "Launcher.Color.Dialog.Background"),
-        new("dialog warning text", "Launcher.Color.Warning", "Launcher.Color.Dialog.Background")
+        new("dialog warning text", "Launcher.Color.Warning", "Launcher.Color.Dialog.Background"),
+        new("surface container high primary text", "Launcher.Text.Primary", "Launcher.Color.SurfaceContainerHigh"),
+        new("surface container high secondary text", "Launcher.Text.Secondary", "Launcher.Color.SurfaceContainerHigh"),
+        new("surface container highest primary text", "Launcher.Text.Primary", "Launcher.Color.SurfaceContainerHighest"),
+        new("surface container highest secondary text", "Launcher.Text.Secondary", "Launcher.Color.SurfaceContainerHighest"),
+        new("snackbar inverse text", "Launcher.Color.InverseOnSurface", "Launcher.Color.InverseSurface")
     ];
 
     private static readonly TokenPair[] UiPairs =
@@ -70,6 +75,10 @@ public sealed class DesignTokenContrastTests
         new("toast warning severity", "Launcher.Color.Warning", "Launcher.Color.Toast.Background"),
         new("toast error severity", "Launcher.Color.Danger", "Launcher.Color.Toast.Background"),
         new("toast info severity", "Launcher.Color.Info", "Launcher.Color.Toast.Background"),
+        new("snackbar info severity", "Launcher.Color.Snackbar.Info", "Launcher.Color.InverseSurface"),
+        new("snackbar success severity", "Launcher.Color.Snackbar.Success", "Launcher.Color.InverseSurface"),
+        new("snackbar warning severity", "Launcher.Color.Snackbar.Warning", "Launcher.Color.InverseSurface"),
+        new("snackbar danger severity", "Launcher.Color.Snackbar.Danger", "Launcher.Color.InverseSurface"),
         new("field border on light/dark field", "Launcher.Color.Field.Border", "Launcher.Color.Field.Background")
     ];
 

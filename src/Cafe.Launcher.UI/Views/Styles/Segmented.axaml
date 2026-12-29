@@ -37,20 +37,24 @@
     </ControlTemplate>
   </Styles.Resources>
 
-  <!-- 两端整圆、段间发丝竖线、选中段 accent 家族、段内勾选图标仅 :checked 显形
+  <!-- 两端整圆、Outline 发丝竖线、选中段 SecondaryContainer 家族、段内勾选图标仅 :checked 显形
        （非颜色线索）；禁用整组时降低不透明度。 -->
   <Style Selector="Border.segmented">
     <Setter Property="HorizontalAlignment" Value="Left"/>
     <!-- 分段是行内控件而非行容器：不要让 Grid 操作列把它拉满整行高度。 -->
     <Setter Property="VerticalAlignment" Value="Center"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Button.Border}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Outline}"/>
     <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+    <Setter Property="ClipToBounds" Value="True"/>
+  </Style>
+  <Style Selector="Border.segmented-clip">
     <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
     <Setter Property="ClipToBounds" Value="True"/>
   </Style>
   <Style Selector="Border.segmented-divider">
     <Setter Property="Width" Value="{StaticResource Launcher.Component.Segmented.Divider.Width}"/>
-    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Border}"/>
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Outline}"/>
   </Style>
   <Style Selector="RadioButton.segment-option">
     <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
@@ -80,24 +84,27 @@
   <Style Selector="RadioButton.segment-option:pressed">
     <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
   </Style>
-  <!-- 选中段 = accent wash + 可读前景，低对比度方案由生成器回退。 -->
+  <!-- 选中段 = MD3 SecondaryContainer + OnSecondaryContainer 及悬停/按压状态层。 -->
   <Style Selector="RadioButton.segment-option:checked">
-    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Segmented.Selected.Foreground}"/>
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
   </Style>
   <Style Selector="RadioButton.segment-option:checked:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Segmented.Selected.Foreground}"/>
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
   </Style>
   <Style Selector="RadioButton.segment-option:checked:pressed">
-    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Segmented.Selected.Foreground}"/>
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
   </Style>
   <Style Selector="RadioButton.segment-option:disabled">
     <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
   </Style>
   <Style Selector="RadioButton.segment-option:focus-visible /template/ Border#SegmentFocus">
     <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:checked:focus-visible /template/ Border#SegmentFocus">
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
   </Style>
   <Style Selector="RadioButton.segment-option:checked /template/ materialIcons|MaterialIcon.segment-check">
     <Setter Property="IsVisible" Value="True"/>

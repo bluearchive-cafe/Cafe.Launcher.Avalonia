@@ -374,10 +374,10 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "RadioButton.wizard-option:pointerover", ("Background", "{DynamicResource Launcher.Color.Content.Row.Hover}"));
         AssertStyleSetters(styles, "RadioButton.wizard-option:pressed", ("Background", "{DynamicResource Launcher.Color.Button.Secondary.Pressed}"));
         AssertStyleSetters(styles, "RadioButton.wizard-option:checked",
-            ("Background", "{DynamicResource Launcher.Color.Primary.Soft}"),
+            ("Background", "{DynamicResource Launcher.Color.SecondaryContainer}"),
             ("BorderBrush", "{DynamicResource Launcher.Color.Primary.Border}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"));
-        AssertStyleSetters(styles, "RadioButton.wizard-option:checked:pressed", ("Background", "{DynamicResource Launcher.Color.Primary.Soft}"));
+        AssertStyleSetters(styles, "RadioButton.wizard-option:checked:pressed", ("Background", "{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"));
         AssertStyleSetters(styles, "RadioButton.wizard-option:focus-visible",
             ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));

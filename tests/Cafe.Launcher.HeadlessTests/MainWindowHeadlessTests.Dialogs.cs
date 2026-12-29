@@ -437,9 +437,9 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
 
         var checkedBox = context.Single<CheckBox>(b => b.IsChecked == true && b.IsEnabled);
-        var glyph = checkedBox.GetVisualDescendants().OfType<global::Avalonia.Controls.Shapes.Path>().Single(p => p.Name == "CheckGlyph");
+        var glyph = checkedBox.GetVisualDescendants().OfType<Material.Icons.Avalonia.MaterialIcon>().Single(icon => icon.Name == "CheckMarkIcon");
         var rect = checkedBox.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "NormalRectangle");
-        var glyphColor = ((ISolidColorBrush)glyph.Fill!).Color;
+        var glyphColor = ((ISolidColorBrush)glyph.Foreground!).Color;
         var fillColor = ((ISolidColorBrush)rect.Background!).Color;
         var ratio = ColorUtils.GetContrastRatio(glyphColor, fillColor);
         Assert.True(ratio >= 3.0, $"[{(isDark ? "Dark" : "Light")}] the checked glyph ({glyphColor}) contrasts {ratio:F2}:1 with its fill ({fillColor}); expected at least 3:1.");

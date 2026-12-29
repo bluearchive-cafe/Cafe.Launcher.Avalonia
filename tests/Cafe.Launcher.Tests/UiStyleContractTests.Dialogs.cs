@@ -294,7 +294,7 @@ public sealed partial class UiStyleContractTests
             ("AutomationProperties.Name", "{Binding OptionText, ElementName=Root}"));
 
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        Assert.Equal("{DynamicResource Launcher.Text.Primary}", GetActionThemeSetters(styles)["Foreground"]);
+        Assert.Equal("{DynamicResource Launcher.Color.OnSecondaryContainer}", GetActionThemeSetters(styles)["Foreground"]);
 
         AssertStyleSetters(styles, "Button.primary-action",
             ("Background", "{DynamicResource Launcher.Color.Primary}"),
@@ -396,8 +396,8 @@ public sealed partial class UiStyleContractTests
             ("Grid.Column", "1"),
             ("IsEnabled", "{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}"));
         AssertStyleSetters(doc, "RadioButton.segment-option:checked",
-            ("Background", "{DynamicResource Launcher.Color.Primary.Soft}"),
-            ("Foreground", "{DynamicResource Launcher.Color.Segmented.Selected.Foreground}"));
+            ("Background", "{DynamicResource Launcher.Color.SecondaryContainer}"),
+            ("Foreground", "{DynamicResource Launcher.Color.OnSecondaryContainer}"));
     }
 
     [Fact]
@@ -543,19 +543,15 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void DialogActionButtons_UseNeutralFillAndNoVisibleBorder()
+    public void DialogActionButtons_UseTonalFillAndNoVisibleBorder()
     {
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         var common = GetActionThemeSetters(styles);
-        Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Background}", common["Background"]);
-        Assert.Equal("{DynamicResource Launcher.Text.Primary}", common["Foreground"]);
+        Assert.Equal("{DynamicResource Launcher.Color.SecondaryContainer}", common["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Color.OnSecondaryContainer}", common["Foreground"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", common["BorderBrush"]);
         Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", common["BorderThickness"]);
         Assert.Empty(GetStyleSetters(styles, "Button.confirm-dialog-action"));
-
-        var app = LoadHostXaml("App.axaml");
-        Assert.Equal("#FFEDF0F5", ReadThemeBrushColor(app, "Light", "Launcher.Color.Button.Secondary.Background"));
-        Assert.Equal("#FF303744", ReadThemeBrushColor(app, "Dark", "Launcher.Color.Button.Secondary.Background"));
     }
 
     [Fact]
@@ -570,7 +566,7 @@ public sealed partial class UiStyleContractTests
         var actionTheme = GetActionThemeSetters(doc);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", actionTheme["BorderBrush"]);
         Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", actionTheme["BorderThickness"]);
-        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}",
+        Assert.Equal("{DynamicResource Launcher.Color.OnSecondaryContainer}",
             GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:focus-visible")["BorderBrush"]);
         AssertStyleSetters(doc, "Button.primary-action:focus-visible",
             ("BorderBrush", "{DynamicResource Launcher.Color.OnPrimary}"));

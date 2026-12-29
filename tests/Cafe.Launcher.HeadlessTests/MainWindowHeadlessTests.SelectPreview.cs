@@ -83,7 +83,7 @@ public sealed partial class MainWindowHeadlessTests
                 Assert.True(ColorUtils.GetContrastRatio(PreviewColor(combo.BorderBrush), PreviewColor(restingFill)) >= 3);
                 window.MouseMove(combo.TranslatePoint(new Point(10, 10), window)!.Value);
                 Dispatcher.UIThread.RunJobs();
-                Assert.Equal(restingFill, background.Background);
+                Assert.Equal(window.FindResource(window.ActualThemeVariant, "Launcher.Color.Button.Secondary.Hover"), background.Background);
                 Assert.Equal(textBounds, selection.Bounds);
                 combo.Focus(NavigationMethod.Tab);
                 Dispatcher.UIThread.RunJobs();
@@ -93,7 +93,7 @@ public sealed partial class MainWindowHeadlessTests
                 popup.ShouldUseOverlayLayer = true;
                 combo.IsDropDownOpen = true;
                 Dispatcher.UIThread.RunJobs();
-                Assert.Equal(restingFill, background.Background);
+                Assert.Equal(window.FindResource(window.ActualThemeVariant, "Launcher.Color.Button.Secondary.Pressed"), background.Background);
                 Assert.Equal(bounds, combo.Bounds);
                 Assert.Equal(textBounds, selection.Bounds);
                 Assert.True(PreviewPart<Border>(combo, "HighlightBackground").IsVisible);

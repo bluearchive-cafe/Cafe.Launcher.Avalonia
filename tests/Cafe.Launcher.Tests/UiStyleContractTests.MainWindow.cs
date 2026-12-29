@@ -289,7 +289,7 @@ public sealed partial class UiStyleContractTests
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         AssertStyleSetters(styles, "Border.remote-content-card",
             ("Background", "{DynamicResource Launcher.Color.Panel.Background}"),
-            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Md}"),
             ("Padding", "{StaticResource Launcher.Spacing.Thickness.Md}"));
         AssertStyleSetters(styles, "ScrollViewer.remote-content-layout-host",
             ("Padding", "{StaticResource Launcher.Spacing.Thickness.Md}"),
@@ -303,7 +303,7 @@ public sealed partial class UiStyleContractTests
         var errorCard = FindSingle(LoadPresentationXaml("Views/MainWindow.axaml"), "Border", "remote-content-load-error");
         AssertStyleSetters(LoadPresentationXaml("Views/MainWindow.Styles.axaml"), "Border.remote-content-load-error",
             ("Background", "{DynamicResource Launcher.Color.Panel.Background}"),
-            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"));
+            ("CornerRadius", "{StaticResource Launcher.Radius.Md}"));
 
         var retryButton = errorCard.Descendants().Single(e => e.Name.LocalName == "Button" && e.Attribute("Command")?.Value == "{Binding RefreshCommand}");
         AssertAttributes(retryButton, ("AutomationProperties.Name", "{Binding Shell.I18n[retry]}"));
@@ -336,7 +336,7 @@ public sealed partial class UiStyleContractTests
         AssertAttributes(FindSingle(tabControlTheme, "StackPanel"), ("Orientation", "Horizontal"), ("Spacing", "{StaticResource Launcher.Spacing.Xs}"));
 
         var tabItemTheme = remoteStyles.Descendants().Single(e => e.Name.LocalName == "ControlTheme" && GetLocalAttribute(e, "Key") == "Launcher.RemoteContent.NewsTabItemTheme");
-        AssertAttributes(tabItemTheme, ("TargetType", "TabItem"), ("BasedOn", "{StaticResource {x:Type TabItem}}"));
+        AssertAttributes(tabItemTheme, ("TargetType", "TabItem"));
         Assert.Equal("{StaticResource Launcher.Color.Transparent}",
             tabItemTheme.Elements().Single(e => e.Name.LocalName == "Setter" && e.Attribute("Property")?.Value == "Background").Attribute("Value")?.Value);
 
@@ -346,8 +346,8 @@ public sealed partial class UiStyleContractTests
             .Attribute("Value")!.Value;
 
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", TabItemStyleSetter("^:selected", "Background"));
-        Assert.Equal("{DynamicResource Launcher.Color.Primary}", TabItemStyleSetter("^:selected /template/ Border#PART_SelectedPipe"));
-        Assert.Equal("{StaticResource Launcher.Component.Tabs.Indicator.Margin}", TabItemStyleSetter("^[TabStripPlacement=Top] /template/ Border#PART_SelectedPipe"));
+        Assert.Equal("{DynamicResource Launcher.Color.Primary}", TabItemStyleSetter("^:selected", "Foreground"));
+        Assert.Equal("True", TabItemStyleSetter("^:selected /template/ Border#PART_SelectedPipe", "IsVisible"));
 
         AssertResourceValues(LoadHostXaml("App.axaml"),
             ("Launcher.Component.Tabs.Indicator.Margin", "0,4,0,0"),
@@ -433,7 +433,7 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Button.banner-link", ("Background", "{StaticResource Launcher.Color.Transparent}"));
         Assert.DoesNotContain(styles.Descendants(), e =>
             e.Name.LocalName == "Style" && e.Attribute("Selector")?.Value is "Button.banner-link:pointerover" or "Button.banner-link:pressed");
-        AssertStyleSetters(styles, "Border.banner-frame", ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"), ("ClipToBounds", "True"));
+        AssertStyleSetters(styles, "Border.banner-frame", ("CornerRadius", "{StaticResource Launcher.Radius.Md}"), ("ClipToBounds", "True"));
         AssertStyleSetters(styles, "Button.banner-control",
             ("Background", "{StaticResource Launcher.Color.Transparent}"),
             ("Foreground", "{StaticResource Launcher.Text.OnChrome}"),
@@ -442,7 +442,7 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(styles, "Button.banner-control.carousel-navigation", ("Margin", "{StaticResource Launcher.Spacing.Thickness.Sm}"));
         AssertStyleSetters(styles, "Border.banner-edge-gradient",
             ("Width", "{StaticResource Launcher.Layout.Banner.EdgeGradient.Width}"),
-            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Md}"),
             ("Opacity", "0"));
         AssertStyleSetters(styles, "Grid.banner-stage.active > Border.banner-edge-gradient", ("Opacity", "1"));
         AssertStyleSetters(remoteStyles, "Border.banner-dot",

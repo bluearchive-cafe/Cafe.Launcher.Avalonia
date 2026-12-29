@@ -302,13 +302,13 @@ public sealed partial class MainWindowHeadlessTests
         foreach (var button in buttons)
         {
             Assert.Equal(40, button.Bounds.Height);
-            Assert.Equal(new CornerRadius(8), button.CornerRadius);
+            Assert.Equal(new CornerRadius(999), button.CornerRadius);
             Assert.Equal(buttons[1].Padding, button.Padding);
         }
 
         Assert.Equal(context.ThemeResource("Launcher.Color.Primary"), update.Background);
         Assert.Equal(context.ThemeResource("Launcher.Color.OnPrimary"), update.Foreground);
-        Assert.Equal(context.ThemeResource("Launcher.Color.About.IdentityAction.Background"), buttons[1].Background);
+        Assert.Equal(context.ThemeResource("Launcher.Color.SecondaryContainer"), buttons[1].Background);
         var bounds = buttons.Select(b => b.Bounds).ToArray();
         var surface = Assert.Single(update.GetVisualChildren().OfType<Border>());
         var point = update.TranslatePoint(new Point(10, 10), context.Window)!.Value;
@@ -358,12 +358,13 @@ public sealed partial class MainWindowHeadlessTests
                 Assert.Equal(Math.Round(physicalEdge), physicalEdge, precision: 6);
             }
 
+            // Full-pill buttons have curved left/right caps; verify straight top edge pixel alignment.
             var strip = new byte[8 * 4];
             var handle = GCHandle.Alloc(strip, GCHandleType.Pinned);
             try
             {
-                bitmap.CopyPixels(new PixelRect((int)origin.X - 1, (int)(origin.Y + border.Bounds.Height / 2), 8, 1),
-                    handle.AddrOfPinnedObject(), strip.Length, strip.Length);
+                bitmap.CopyPixels(new PixelRect((int)(origin.X + border.Bounds.Width / 2), (int)origin.Y - 1, 1, 8),
+                    handle.AddrOfPinnedObject(), strip.Length, 4);
             }
             finally { handle.Free(); }
 

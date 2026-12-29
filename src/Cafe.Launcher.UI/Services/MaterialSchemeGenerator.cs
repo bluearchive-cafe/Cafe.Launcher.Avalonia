@@ -80,8 +80,6 @@ internal static class MaterialSchemeGenerator
         // The active banner indicator is a fixed over-image chrome color, not a
         // dynamic accent role. Keep it white across theme and seed changes.
         result["Launcher.Color.Carousel.Dot.Active"] = new SolidColorBrush(Colors.White);
-        result["Launcher.Color.Button.Flat.Hover"] = new SolidColorBrush(Color.FromArgb(0x14, primary.R, primary.G, primary.B));
-        result["Launcher.Color.Button.Flat.Pressed"] = new SolidColorBrush(Color.FromArgb(0x30, primary.R, primary.G, primary.B));
         // Social chips float directly on the wallpaper, so translucent state
         // washes would show the backdrop through them. Pre-composite their state
         // layers onto the opaque Content.Row base (defaults in App.axaml) instead.
@@ -123,10 +121,21 @@ internal static class MaterialSchemeGenerator
                 Color.Parse(LauncherConstants.DefaultThemeColor),
                 ThemeColorVariants.TonalSpot,
                 isDark);
+        var inverseSurface = MaterialColorMapper.ToAvaloniaColor(neutralScheme.InverseSurface);
+        var inverseOnSurface = MaterialColorMapper.ToAvaloniaColor(neutralScheme.InverseOnSurface);
+        var inversePrimary = ReadableContainerForeground(
+            MaterialColorMapper.ToAvaloniaColor(scheme.InversePrimary),
+            inverseSurface,
+            inverseOnSurface);
         result["Launcher.Color.Surface"] = MaterialColorMapper.ToBrush(neutralScheme.Surface);
         result["Launcher.Color.OnSurface"] = MaterialColorMapper.ToBrush(neutralScheme.OnSurface);
-        result["Launcher.Color.InverseSurface"] = MaterialColorMapper.ToBrush(neutralScheme.InverseSurface);
-        result["Launcher.Color.InverseOnSurface"] = MaterialColorMapper.ToBrush(neutralScheme.InverseOnSurface);
+        result["Launcher.Color.InverseSurface"] = new SolidColorBrush(inverseSurface);
+        result["Launcher.Color.InverseOnSurface"] = new SolidColorBrush(inverseOnSurface);
+        result["Launcher.Color.InversePrimary"] = new SolidColorBrush(inversePrimary);
+        result["Launcher.Color.InversePrimary.Hover"] = new SolidColorBrush(Blend(inverseSurface, inversePrimary, 0.08));
+        result["Launcher.Color.InversePrimary.Pressed"] = new SolidColorBrush(Blend(inverseSurface, inversePrimary, 0.12));
+        result["Launcher.Color.InverseSurface.Hover"] = new SolidColorBrush(Blend(inverseSurface, inverseOnSurface, 0.08));
+        result["Launcher.Color.InverseSurface.Pressed"] = new SolidColorBrush(Blend(inverseSurface, inverseOnSurface, 0.12));
         result["Launcher.Color.Outline"] = MaterialColorMapper.ToBrush(neutralScheme.Outline);
 
         // M3 dialogs share SurfaceContainerHigh across body, header and footer.
@@ -138,6 +147,8 @@ internal static class MaterialSchemeGenerator
             var onSurface = MaterialColorMapper.ToAvaloniaColor(neutralScheme.OnSurface);
             result["Launcher.Color.SurfaceContainerLow"] = MaterialColorMapper.ToBrush(neutralScheme.SurfaceContainerLow);
             result["Launcher.Color.SurfaceContainer"] = MaterialColorMapper.ToBrush(neutralScheme.SurfaceContainer);
+            result["Launcher.Color.SurfaceContainerHigh"] = new SolidColorBrush(container);
+            result["Launcher.Color.SurfaceContainerHighest"] = MaterialColorMapper.ToBrush(neutralScheme.SurfaceContainerHighest);
             result["Launcher.Color.About.IdentityAction.Background"] = MaterialColorMapper.ToBrush(
                 isDark ? neutralScheme.SurfaceContainerHighest : neutralScheme.SurfaceContainerLowest);
             result["Launcher.Color.Dialog.Background"] = new SolidColorBrush(container);
@@ -164,6 +175,12 @@ internal static class MaterialSchemeGenerator
                 result[key] = new SolidColorBrush(Color.Parse(isDark ? dark : light));
             }
         }
+
+        // Neutral OnSurface state layers (8% hover / 12% pressed) for list rows,
+        // icon buttons, and interactive surfaces under both BrandBlue and SeedFollowing.
+        var flatStateInk = result["Launcher.Text.Primary"].Color;
+        result["Launcher.Color.Button.Flat.Hover"] = new SolidColorBrush(Color.FromArgb(0x14, flatStateInk.R, flatStateInk.G, flatStateInk.B));
+        result["Launcher.Color.Button.Flat.Pressed"] = new SolidColorBrush(Color.FromArgb(0x1F, flatStateInk.R, flatStateInk.G, flatStateInk.B));
 
         // 标准次要操作在设置、向导和对话框中共用同一不透明表面。状态层使用
         // 中性前景预混，避免旧的透明 accent wash 在不同宿主上显出不同底色。
@@ -242,6 +259,8 @@ internal static class MaterialSchemeGenerator
     [
         ("Launcher.Color.SurfaceContainerLow", "#FFF4F7FB", "#FF1D2430"),
         ("Launcher.Color.SurfaceContainer", "#FFEBF1FA", "#FF232C3B"),
+        ("Launcher.Color.SurfaceContainerHigh", "#FFECF1FA", "#FF283242"),
+        ("Launcher.Color.SurfaceContainerHighest", "#FFE9EFF9", "#FF303B4D"),
         ("Launcher.Color.About.IdentityAction.Background", "#FFFFFFFF", "#FF303744"),
         ("Launcher.Text.Primary", "#FF232A31", "#FFE8EEF6"),
         ("Launcher.Text.Secondary", "#FF646D79", "#FFA8B3C2"),

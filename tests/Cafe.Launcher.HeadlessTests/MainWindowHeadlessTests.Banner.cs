@@ -165,20 +165,20 @@ public sealed partial class MainWindowHeadlessTests
         var newsCard = context.ByClass<Border>("news-card");
         var edgeGradients = context.All<Border>().Where(c => c.Classes.Contains("banner-edge-gradient")).ToArray();
 
-        var joinedUpper = new CornerRadius(8, 8, 0, 0);
+        var joinedUpper = new CornerRadius(12, 12, 0, 0);
         Assert.Equal(joinedUpper, bannerFrame.CornerRadius);
         Assert.Equal(joinedUpper, bannerCarousel.CornerRadius);
         Assert.Equal(joinedUpper, bannerMedia.CornerRadius);
         Assert.Equal(2, edgeGradients.Length);
         Assert.All(edgeGradients, g => Assert.Equal(joinedUpper, g.CornerRadius));
-        Assert.Equal(new CornerRadius(0, 0, 8, 8), newsCard.CornerRadius);
+        Assert.Equal(new CornerRadius(0, 0, 12, 12), newsCard.CornerRadius);
 
         var bannerBottom = bannerFrame.TranslatePoint(new Point(0, bannerFrame.Bounds.Height), context.Window)!.Value;
         var newsTop = newsCard.TranslatePoint(default, context.Window)!.Value;
         Assert.InRange(newsTop.Y - bannerBottom.Y, -0.5, 0.5);
 
         ApplyRemoteState(context, state => state.OperationsResource = SingleBanner(""));
-        Assert.Equal(new CornerRadius(8), context.ByClass<Border>("banner-frame").CornerRadius);
+        Assert.Equal(new CornerRadius(12), context.ByClass<Border>("banner-frame").CornerRadius);
     }
 
     [AvaloniaFact]

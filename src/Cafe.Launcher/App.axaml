@@ -9,6 +9,7 @@
         <ResourceDictionary>
             <!-- Design Tokens — usage rules live in PROJECT_CONVENTIONS.md §4 -->
             <x:Double x:Key="Launcher.Spacing.None">0</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Xxs">2</x:Double>
             <x:Double x:Key="Launcher.Component.GameTask.Width">320</x:Double>
             <x:Double x:Key="Launcher.Component.GameTask.TitleWidth">116</x:Double>
             <x:Double x:Key="Launcher.Spacing.Xs">4</x:Double>
@@ -80,13 +81,38 @@
             <CornerRadius x:Key="Launcher.Radius.Sm">8</CornerRadius>
             <CornerRadius x:Key="Launcher.Radius.Md">12</CornerRadius>
             <CornerRadius x:Key="Launcher.Radius.Lg">16</CornerRadius>
-            <!-- 整圆（分段按钮端头 / 状态 chip / pill 形状）；ADR-041 资源面板重设计引入。 -->
+            <!-- MD3 ExtraLarge（Basic 对话框外壳圆角）。 -->
+            <CornerRadius x:Key="Launcher.Radius.Xl">28</CornerRadius>
+            <!-- 整圆（胶囊按钮 / 圆形图标按钮 / 分段按钮端头 / 状态 chip / 指示点）。 -->
             <CornerRadius x:Key="Launcher.Radius.Full">999</CornerRadius>
-            <CornerRadius x:Key="Launcher.Component.Banner.Indicator.CornerRadius">1</CornerRadius>
+            <!-- M3 Expressive 按钮按压收敛圆角与分体按钮双段圆角。 -->
+            <CornerRadius x:Key="Launcher.Component.Button.Pressed.CornerRadius">12</CornerRadius>
+            <CornerRadius x:Key="Launcher.Component.SplitButton.Leading.CornerRadius">28,4,4,28</CornerRadius>
+            <CornerRadius x:Key="Launcher.Component.SplitButton.Trailing.CornerRadius">4,28,28,4</CornerRadius>
+            <CornerRadius x:Key="Launcher.Component.SplitButton.Trailing.Open.CornerRadius">28</CornerRadius>
+            <!-- MD3 Filled 输入框/下拉触发器：顶部 4 DIP，底部 0 DIP。 -->
+            <CornerRadius x:Key="Launcher.Component.Field.Filled.CornerRadius">4,4,0,0</CornerRadius>
+            <Thickness x:Key="Launcher.Component.Field.ActiveIndicator.Thickness">0,0,0,1</Thickness>
+            <Thickness x:Key="Launcher.Component.Field.ActiveIndicator.Focused.Thickness">0,0,0,2</Thickness>
+            <!-- MD3 Primary Tab 顶部圆角指示条。 -->
+            <CornerRadius x:Key="Launcher.Component.Tab.Indicator.CornerRadius">3,3,0,0</CornerRadius>
+            <x:Double x:Key="Launcher.Component.Tab.Indicator.Height">3</x:Double>
+            <!-- MD3 Menu 弹窗内边距（上下 8 DIP、左右 0 DIP）。 -->
+            <Thickness x:Key="Launcher.Component.Menu.Padding">0,8</Thickness>
+            <!-- MD3 CheckBox / Slider / Progress 几何刻度。 -->
+            <x:Double x:Key="Launcher.Component.CheckBox.Size">18</x:Double>
+            <CornerRadius x:Key="Launcher.Component.CheckBox.CornerRadius">2</CornerRadius>
+            <x:Double x:Key="Launcher.Component.CheckBox.StateLayer.Size">36</x:Double>
+            <x:Double x:Key="Launcher.Component.Slider.Track.Height">4</x:Double>
+            <x:Double x:Key="Launcher.Component.Slider.Thumb.Size">20</x:Double>
+            <x:Double x:Key="Launcher.Component.Slider.StateLayer.Size">36</x:Double>
+            <x:Double x:Key="Launcher.Component.Progress.StopDot.Size">4</x:Double>
+            <Thickness x:Key="Launcher.Component.Progress.Gap.Margin">4,0,0,0</Thickness>
+            <CornerRadius x:Key="Launcher.Component.Banner.Indicator.CornerRadius">999</CornerRadius>
             <Thickness x:Key="Launcher.Component.Banner.Indicator.Margin">0,0,0,16</Thickness>
-            <!-- 横幅与信息卡无缝拼接：接缝侧平角，外缘保留 Radius.Sm。 -->
-            <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedUpper.CornerRadius">8,8,0,0</CornerRadius>
-            <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedLower.CornerRadius">0,0,8,8</CornerRadius>
+            <!-- 横幅与信息卡无缝拼接：接缝侧平角，外缘保留 Radius.Md（12 DIP）。 -->
+            <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedUpper.CornerRadius">12,12,0,0</CornerRadius>
+            <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedLower.CornerRadius">0,0,12,12</CornerRadius>
             <x:Double x:Key="Launcher.Icon.Sm">16</x:Double>
             <x:Double x:Key="Launcher.Icon.Md">18</x:Double>
             <x:Double x:Key="Launcher.Icon.Lg">20</x:Double>
@@ -128,9 +154,11 @@
             <x:Double x:Key="Launcher.Component.Dialog.Update.MinWidth">480</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Update.MinHeight">320</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Update.ReleaseNotes.MaxHeight">240</x:Double>
-            <!-- 对话框家族 v2 表面档案（ADR-015）：16 DIP 圆角（Radius.Lg）+ 双层阴影，
-                 模态表面比页面常驻面板高一档；-padding 家族按形态区分并严格对齐 4dp 网格。 -->
+            <!-- 对话框家族 v2 表面档案（ADR-015）：Basic 28 DIP / Panel 16 DIP 圆角 + 双层阴影；
+                 Menu 与 Snackbar 使用各自 MD3 Elevation 阴影。 -->
             <x:String x:Key="Launcher.Elevation.Shadow.Dialog">0 16 40 0 #330F1222, 0 2 6 0 #140F1222</x:String>
+            <x:String x:Key="Launcher.Elevation.Shadow.Menu">0 6 16 0 #260F1222, 0 1 3 0 #140F1222</x:String>
+            <x:String x:Key="Launcher.Elevation.Shadow.Snackbar">0 8 20 0 #330F1222, 0 2 6 0 #1A0F1222</x:String>
             <x:Double x:Key="Launcher.Component.Dialog.Badge.Size">32</x:Double>
             <Thickness x:Key="Launcher.Component.Dialog.Panel.Head.Padding">20,0,12,0</Thickness>
             <Thickness x:Key="Launcher.Component.Dialog.Panel.Body.Padding">24,16,24,16</Thickness>
@@ -212,6 +240,7 @@
             <Thickness x:Key="Launcher.Component.Switch.Track.Padding">2,0</Thickness>
             <x:Double x:Key="Launcher.Component.Switch.Thumb.Unchecked.Size">16</x:Double>
             <x:Double x:Key="Launcher.Component.Switch.Thumb.Checked.Size">20</x:Double>
+            <x:Double x:Key="Launcher.Component.Switch.Thumb.Pressed.Size">24</x:Double>
             <!-- 折叠标题是独立可点表面：比设置行略矮，左右内缩让文字与箭头不贴边。 -->
             <x:Double x:Key="Launcher.Component.Settings.Expander.Header.MinHeight">48</x:Double>
             <x:Double x:Key="Launcher.Component.Loading.Bar.Width">120</x:Double>
@@ -327,6 +356,11 @@
             <SolidColorBrush x:Key="Launcher.Color.Surface" Color="#FFFEF7FF"/>
             <SolidColorBrush x:Key="Launcher.Color.OnSurface" Color="#FF1D1B20"/>
             <SolidColorBrush x:Key="Launcher.Color.Outline" Color="#FF79747E"/>
+            <SolidColorBrush x:Key="Launcher.Color.InversePrimary" Color="#FFD0BCFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.InversePrimary.Hover" Color="#FF3E4248"/>
+            <SolidColorBrush x:Key="Launcher.Color.InversePrimary.Pressed" Color="#FF4D5158"/>
+            <SolidColorBrush x:Key="Launcher.Color.InverseSurface.Hover" Color="#FF3D4146"/>
+            <SolidColorBrush x:Key="Launcher.Color.InverseSurface.Pressed" Color="#FF474C52"/>
 
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
@@ -340,6 +374,12 @@
                     <SolidColorBrush x:Key="Launcher.Color.Panel.Bottom.Background" Color="#F2F8FBFF"/>
                     <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerLow" Color="#FFF4F7FB"/>
                     <SolidColorBrush x:Key="Launcher.Color.SurfaceContainer" Color="#FFEBF1FA"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHigh" Color="#FFECF1FA"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHighest" Color="#FFE9EFF9"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Info" Color="#FF7EB8FF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Success" Color="#FF4ADE80"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Warning" Color="#FFFBBF24"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Danger" Color="#FFFF7B82"/>
                     <SolidColorBrush x:Key="Launcher.Color.About.IdentityAction.Background" Color="#FFFFFFFF"/>
                     <SolidColorBrush x:Key="Launcher.Color.Card.Background" Color="#FFFAFCFF"/>
                     <SolidColorBrush x:Key="Launcher.Color.Card.Border" Color="#FFD6E2EE"/>
@@ -363,8 +403,8 @@
                     <SolidColorBrush x:Key="Launcher.Color.Content.Row" Color="#FFF1F5F9"/>
                     <SolidColorBrush x:Key="Launcher.Color.Content.Row.Hover" Color="#0A000000"/>
                     <SolidColorBrush x:Key="Launcher.Color.Button.Border" Color="#FFC8D2DE"/>
-                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Hover" Color="#FFEEF6FF"/>
-                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#FFDCEFFF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Hover" Color="#14232A31"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#1F232A31"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Hover" Color="#FFE2ECF9"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Pressed" Color="#FFD2E2F9"/>
                     <SolidColorBrush x:Key="Launcher.Color.Toast.Background" Color="#FFFFFFFF"/>
@@ -388,6 +428,12 @@
                     <SolidColorBrush x:Key="Launcher.Color.Panel.Bottom.Background" Color="#F219202A"/>
                     <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerLow" Color="#FF1D2430"/>
                     <SolidColorBrush x:Key="Launcher.Color.SurfaceContainer" Color="#FF232C3B"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHigh" Color="#FF283242"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHighest" Color="#FF303B4D"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Info" Color="#FF1A65D6"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Success" Color="#FF15803D"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Warning" Color="#FFB45309"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Danger" Color="#FFC42B33"/>
                     <SolidColorBrush x:Key="Launcher.Color.About.IdentityAction.Background" Color="#FF303744"/>
                     <SolidColorBrush x:Key="Launcher.Color.Card.Background" Color="#FF202733"/>
                     <SolidColorBrush x:Key="Launcher.Color.Card.Border" Color="#FF344150"/>
@@ -410,8 +456,8 @@
                     <SolidColorBrush x:Key="Launcher.Color.Content.Row" Color="#FF202833"/>
                     <SolidColorBrush x:Key="Launcher.Color.Content.Row.Hover" Color="#18FFFFFF"/>
                     <SolidColorBrush x:Key="Launcher.Color.Button.Border" Color="#FF4A5B73"/>
-                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Hover" Color="#FF243653"/>
-                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#FF1D426C"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Hover" Color="#14E8EEF6"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#1FE8EEF6"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Hover" Color="#FF243653"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Pressed" Color="#FF1D426C"/>
                     <SolidColorBrush x:Key="Launcher.Color.Toast.Background" Color="#FF1C2533"/>
@@ -432,7 +478,7 @@
         <StyleInclude Source="avares://MarkView.Avalonia/Themes/MarkdownTheme.axaml"/>
         <StyleInclude Source="avares://Cafe.Launcher.UI/Views/MainWindow.Styles.axaml"/>
         <Style Selector="ProgressBar">
-            <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+            <Setter Property="Theme" Value="{StaticResource Launcher.Component.ProgressBar.Theme}"/>
         </Style>
     </Application.Styles>
 </Application>

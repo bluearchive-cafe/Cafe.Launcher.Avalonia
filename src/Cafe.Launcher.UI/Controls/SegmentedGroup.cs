@@ -23,7 +23,12 @@ internal sealed class SegmentedGroup : Border
     {
         Classes.Add("segmented");
         segmentPanel = new StackPanel { Orientation = Orientation.Horizontal };
-        Child = segmentPanel;
+        // 同心内圆角裁切层：把选中段的不透明填充严格限制在 1 DIP 外描边内侧，避免覆盖外层圆弧描边。
+        Child = new Border
+        {
+            Classes = { "segmented-clip" },
+            Child = segmentPanel
+        };
         ((INotifyCollectionChanged)Options).CollectionChanged += (_, _) => RebuildPanel();
         RebuildPanel();
     }

@@ -166,9 +166,9 @@ public sealed partial class MainWindowHeadlessTests
 
         var app = Application.Current!;
         var lightSuccess = Assert.IsType<SolidColorBrush>(
-            app.FindResource(ThemeVariant.Light, "Launcher.Color.Success"));
+            app.FindResource(ThemeVariant.Light, "Launcher.Color.Snackbar.Success"));
         var darkSuccess = Assert.IsType<SolidColorBrush>(
-            app.FindResource(ThemeVariant.Dark, "Launcher.Color.Success"));
+            app.FindResource(ThemeVariant.Dark, "Launcher.Color.Snackbar.Success"));
         Assert.NotEqual(lightSuccess.Color, darkSuccess.Color);
 
         Assert.Same(lightSuccess, icon.Foreground);

@@ -30,13 +30,13 @@
 | `Launcher.Color.*` | M3 scheme 角色（primary/secondary/tertiary + containers + surface/outline/error 族）+ 业务语义色（Success/Warning/Info）+ 主题无关特殊色（Chrome/Overlay/scrim/媒体占位） | `Color.Primary`、`Color.OnPrimary`、`Color.PrimaryContainer`、`Color.Surface`、`Color.Outline`、`Color.Danger`、`Color.Success`、`Color.Overlay.Scrim` |
 | `Launcher.Text.*` | 应用文本专用角色（Primary/Secondary/Body/Link/OnChrome/OnDark/Placeholder 等） | `Text.Primary`、`Text.OnChrome` |
 | `Launcher.Spacing.*` | 间距 0/4/8/12/16/20/24/32/40 全档（Double，含 `Spacing.None`=0、`Spacing.Xxl`=24）+ 通用 `Spacing.Thickness.*`（含 `Horizontal.Md/Lg`、`Right.Sm`、`Compact`、`Row`、`Pill` 共享内缩/边距） | `Spacing.Md`、`Spacing.Thickness.Lg` |
-| `Launcher.Radius.*` | 目标字阶 0/4/8/12/16/999（`None/Xs/Sm/Md/Lg/Full`）；对话框直接复用 `Radius.Lg`（16），页面内分组与内容卡片统一 `Radius.Md`（12） | `Radius.None`、`Radius.Md`、`Radius.Lg` |
+| `Launcher.Radius.*` | 目标字阶 0/4/8/12/16/28/999（`None/Xs/Sm/Md/Lg/Xl/Full`）；Basic 对话框采用 `Radius.Xl`（28），Panel 对话框采用 `Radius.Lg`（16），页面内分组与内容卡片统一 `Radius.Md`（12），通用按钮与图标按钮采用 `Radius.Full` | `Radius.None`、`Radius.Md`、`Radius.Xl`、`Radius.Full` |
 | `Launcher.Typography.*` | M3 桌面 6 档字阶（Label.Md 12 / Body.Sm 13 / Body.Md 14 / Title.Md 16 / Headline.Md 18 / Display 22）+ 字重 + 字体族 + `LetterSpacing.Lg` | `Typography.FontSize.Body.Md`、`Typography.FontWeight.Strong`、`Typography.FontFamily.Monospace` |
 | `Launcher.Icon.*` | 图标尺寸 16/18/20/24（`Sm/Md/Lg/Xxl`） | `Icon.Md` |
 | `Launcher.Control.*` | 控件高度/宽度（Setting36/Dialog40/Launch56/Field40/Chip32/Swatch28 等，全量对齐 4dp 网格） | `Control.Height.Setting` |
 | `Launcher.Layout.*` | 视口级布局常量（banner 高 220、news 视口 184、日志窗 720×592 等） | `Layout.Banner.Height` |
 | `Launcher.Motion.*` | 时长/缓动/偏移（见 §2.7） | `Motion.Duration.Normal` |
-| `Launcher.Elevation.*` | 模态表面双层阴影（`Elevation.Shadow.Dialog`，经 `BoxShadowsExtension` 解析） | `Elevation.Shadow.Dialog` |
+| `Launcher.Elevation.*` | 模态/浮层阴影（`Elevation.Shadow.Dialog`、`Elevation.Shadow.Menu`、`Elevation.Shadow.Snackbar`，经 `BoxShadowsExtension` 解析） | `Elevation.Shadow.Dialog` |
 | `Launcher.StateLayer.*` | `Selected` 24% + `Disabled.Content` 38%（悬停/按压由 `MaterialSchemeGenerator` 预混画刷表达）；**消费纪律（统一-0921）**：样式/视图/控件的 `Opacity` 只允许结构性 `0`/`1` 或引用本族 | `StateLayer.Selected`、`StateLayer.Disabled.Content` |
 | `Launcher.Border.*` | 边框厚度刻度（Default 1 / Focus 2，2026-08-26 补录） | `Border.Thickness.Default` |
 | `Launcher.Component.*` | 组件专属覆盖（Toast 宽度、对话框标题高度等） | `Component.Toast.Width` |
@@ -112,6 +112,13 @@
 - 进度条厚度：主界面 `Component.Progress.Bar.Height` = 8px、Loading = 4px、Toast = 3px（M3 LinearProgressIndicator 4dp；主进度条 8px 为产品加粗值，记录性偏差）。
 
 ## 3. 组件规范
+
+- **2026-12-29 MD3 / M3 Expressive 形态升级**：
+  - **表面与反色角色补齐**：补齐 `SurfaceContainerHigh`、`SurfaceContainerHighest`（供 Basic 对话框与 MD3 Filled 输入框/下拉框使用，BrandBlue 与 SeedFollowing 双策略同步覆盖）、`InversePrimary`（及其 `.Hover`/`.Pressed` 与 `InverseSurface.Hover/Pressed`）及 `Snackbar.Info/Success/Warning/Danger`（在 `InverseSurface` 上满足 AA ≥3:1 的语义图标色）；`Button.Flat.Hover/Pressed` 在 BrandBlue 与 SeedFollowing 下统一改用中性 `OnSurface` 状态层（8% / 12%）。
+  - **通用按钮与动作**：`Launcher.Component.Button.Theme` 升级为 MD3 全圆胶囊（`Radius.Full`）+ **Filled Tonal**（`SecondaryContainer`/`OnSecondaryContainer`，键盘焦点用 `OnSecondaryContainer`）+ M3 Expressive 按压微收圆角（`12 DIP`，动效开启时经 `CornerRadiusTransition` 过渡）+ MD3 禁用透明度（`0.38`）；`QuietAction.Theme` 升级为 MD3 Text Button（`Primary` 前景 + `Primary.Soft` 悬停）；`IconButton.Theme` 全部升级为正圆（`Radius.Full`），`GameTaskCard` 紧凑图标按钮扩至 `32×32 DIP`；`FilterChip.Theme` 升级为未选中透明底 + 1 DIP `Outline` 描边、选中 `SecondaryContainer`/`OnSecondaryContainer` + 前置 `Check` 图标；`Segmented` 外框改用 `Outline`，选中态升级为 `SecondaryContainer`/`OnSecondaryContainer` 并补齐选中悬停/按压态。
+  - **M3 Expressive 启动分体按钮**：`GameOperationsSplitButtonTheme` 改为双段 2 DIP 间隙（`Launcher.Spacing.Xxs`）分离结构，外侧全圆、内侧 4 DIP 小圆角（菜单展开时尾部段收圆为 28 DIP），右侧图标改为 `ChevronDown` 并随展开旋转 180°。
+  - **表单与选择控件**：`TextBox.field-input`、`ComboBox`、`ColorPicker` 统一采用 **MD3 Filled** 风格（`SurfaceContainerHighest` 底 + 顶 4 / 底 0 圆角 + 底部 1 DIP `Outline` / 悬停 `Text.Primary` / 聚焦 2 DIP `Primary` / 错误 2 DIP `Error` 活跃指示线）；`ComboBox` 弹窗、`MenuFlyout`、`ContextMenu` 统一为 **标准 MD3 Menu**（`SurfaceContainer` 底 + 4 DIP 圆角 + 无外描边 + `Elevation.Shadow.Menu` + 上下 8 / 左右 0 内边距 + 满宽矩形项 + `SecondaryContainer` 选中态）；`CheckBox` 自绘 MD3 模板（18×18 / 2 DIP 圆角 / 2 DIP 描边 / 36 DIP 圆形状态层 / 2 DIP 焦点环 / indeterminate 态）；`Switch` 补齐按压旋钮放大（24 DIP）与圆形状态层光晕；`Slider` 自绘经典 MD3 模板（4 DIP 圆角轨 `Primary`/`SecondaryContainer` + 20 DIP 实心圆钮 + 36 DIP 状态层光晕）。
+  - **进度条、对话框、Snackbar 与主壳卡片**：`ProgressBar` 自绘 **2024 MD3 线性进度条**（全圆胶囊端点 + `SecondaryContainer` 轨道 + 确定态 4 DIP 间隙与 4 DIP 终点小圆点）；`DialogSurface` Basic 形态升级为 `Radius.Xl`（28 DIP）+ `SurfaceContainerHigh`，Panel 形态维持 `Radius.Lg`（16 DIP）+ `Dialog.Background`；`Border.toast-card` 升级为 **MD3 Snackbar**（`InverseSurface`/`InverseOnSurface` + 4 DIP 圆角 + 无描边 + `Elevation.Shadow.Snackbar` + `InversePrimary` 文本动作按钮）；`NewsTabs` 升级为 **MD3 Primary Tab**（未选中 `Text.Secondary`、选中 `Primary` + 3 DIP 顶部圆角指示条 + 1 DIP 底部分隔线）；`Banner` 指示点改为全圆胶囊（`999`），主壳资讯卡/公告卡/轮播外框圆角统一为 `Radius.Md`（12 DIP）。
 
 ### 3.1 对话框家族 v2（ADR-015）
 

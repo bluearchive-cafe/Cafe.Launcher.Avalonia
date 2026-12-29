@@ -166,12 +166,15 @@
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
     </Style>
     <Style Selector="RadioButton.wizard-option:checked">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Border}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
     </Style>
-    <Style Selector="RadioButton.wizard-option:checked:pointerover, RadioButton.wizard-option:checked:pressed">
-        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+    <Style Selector="RadioButton.wizard-option:checked:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:checked:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
     </Style>
     <Style Selector="RadioButton.wizard-option:checked /template/ Border#WizardRadioRing">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>

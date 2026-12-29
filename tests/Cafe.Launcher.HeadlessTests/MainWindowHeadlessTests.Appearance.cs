@@ -30,14 +30,14 @@ public sealed partial class MainWindowHeadlessTests
             context.Window.MouseMove(point);
             context.Flush();
             Assert.Contains(":pointerover", header.Classes);
-            Assert.Equal(context.ThemeResource("Launcher.Color.Button.Secondary.Hover"), surface.Background);
+            Assert.Equal(context.ThemeResource("Launcher.Color.Button.Flat.Hover"), surface.Background);
             Assert.Equal((byte)0, Assert.IsAssignableFrom<ISolidColorBrush>(focusRing.BorderBrush).Color.A);
             Assert.All(header.GetVisualDescendants().OfType<Border>().Where(b => !ReferenceEquals(b, surface)),
                 b => Assert.True(b.Background is null or ISolidColorBrush { Color.A: 0 }));
 
             context.Window.MouseDown(point, MouseButton.Left);
             context.Flush();
-            Assert.Equal(context.ThemeResource("Launcher.Color.Button.Secondary.Pressed"), surface.Background);
+            Assert.Equal(context.ThemeResource("Launcher.Color.Button.Flat.Pressed"), surface.Background);
             Assert.Equal(bounds, header.Bounds);
 
             context.Window.MouseUp(point, MouseButton.Left);

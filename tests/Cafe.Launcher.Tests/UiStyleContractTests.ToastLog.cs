@@ -90,7 +90,7 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void ToastPrimaryAction_ReusesPrimaryActionAndCompactMetrics()
+    public void ToastPrimaryAction_UsesSnackbarInversePrimaryTextAction()
     {
         var toastView = LoadPresentationXaml("Views/MainWindowToastOverlay.axaml");
         var primaryButton = FindSingle(toastView, "Button", "toast-primary-action");
@@ -102,34 +102,25 @@ public sealed partial class UiStyleContractTests
             ("MinHeight", "{StaticResource Launcher.Component.Toast.Action.MinHeight}"),
             ("Padding", "{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"),
             ("Margin", "{StaticResource Launcher.Spacing.Thickness.Right.Sm}"),
-            ("Background", null),
-            ("Foreground", null));
-
-        Assert.DoesNotContain(toastStyles.Descendants(), element =>
-            element.Name.LocalName == "Style"
-            && (element.Attribute("Selector")?.Value?.StartsWith("Button.toast-primary-action:", StringComparison.Ordinal) ?? false));
+            ("Background", "{StaticResource Launcher.Color.Transparent}"),
+            ("Foreground", "{DynamicResource Launcher.Color.InversePrimary}"));
     }
 
     [Fact]
-    public void ToastSecondaryAction_ReusesSharedButtonThemeWithoutMaskingFocusRing()
+    public void ToastSecondaryAction_UsesSnackbarInverseOnSurfaceTextAction()
     {
         var toastStyles = LoadPresentationXaml("Views/Styles/Toast.axaml");
         AssertStyleSetters(toastStyles, "Button.toast-secondary-action",
             ("Theme", "{StaticResource Launcher.Component.Button.Theme}"),
+            ("Background", "{StaticResource Launcher.Color.Transparent}"),
+            ("Foreground", "{DynamicResource Launcher.Color.InverseOnSurface}"),
             ("MinWidth", "{StaticResource Launcher.Control.Size.None}"),
             ("MinHeight", "{StaticResource Launcher.Component.Toast.Action.MinHeight}"),
             ("Padding", "{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"),
             ("BorderBrush", null));
 
-        Assert.DoesNotContain(toastStyles.Descendants(), element =>
-            element.Name.LocalName == "Style"
-            && (element.Attribute("Selector")?.Value?.StartsWith("Button.toast-secondary-action:", StringComparison.Ordinal) ?? false));
-
-        var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
-        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}",
-            GetControlThemeStyleSetters(mainStyles, "Launcher.Component.Button.Theme", "^:focus-visible")["BorderBrush"]);
-        foreach (var state in new[] { "^:pointerover", "^:pressed", "^:disabled" })
-            Assert.False(GetControlThemeStyleSetters(mainStyles, "Launcher.Component.Button.Theme", state).ContainsKey("BorderBrush"));
+        AssertStyleSetters(toastStyles, "Button.toast-secondary-action:focus-visible",
+            ("BorderBrush", "{DynamicResource Launcher.Color.InverseOnSurface}"));
     }
 
     [Fact]
@@ -195,8 +186,11 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void ToastCards_DoNotUseOverlappingBoxShadows() =>
-        AssertStyleSetters(LoadPresentationXaml("Views/Styles/Toast.axaml"), "Border.toast-card", ("BoxShadow", null));
+    public void ToastCards_UseM3SnackbarInverseSurfaceAndElevationShadow() =>
+        AssertStyleSetters(LoadPresentationXaml("Views/Styles/Toast.axaml"), "Border.toast-card",
+            ("Background", "{DynamicResource Launcher.Color.InverseSurface}"),
+            ("CornerRadius", "{StaticResource Launcher.Radius.Xs}"),
+            ("BoxShadow", "{helpers:BoxShadows {StaticResource Launcher.Elevation.Shadow.Snackbar}}"));
 
     [Fact]
     public void ToastActions_UseTitleAlignedGridAndPrimaryFirstLeftAlignedLayout()

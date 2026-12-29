@@ -91,6 +91,8 @@ public sealed partial class UiStyleContractTests
             "^:selected",
             "Button.primary-action",
             "Button.danger-action",
+            "TextBlock.toast-title",
+            "Button.toast-primary-action",
             "views|UninstallDialog TextBlock.uninstall-number",
             "views|UninstallDialog TextBlock.uninstall-step.active",
             "SplitButton.launcher-control.start",
@@ -140,7 +142,7 @@ public sealed partial class UiStyleContractTests
         var common = GetActionThemeSetters(doc);
         Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", common["Template"]);
         Assert.Equal("{StaticResource Launcher.Control.Height.Dialog}", common["MinHeight"]);
-        Assert.Equal("{StaticResource Launcher.Radius.Sm}", common["CornerRadius"]);
+        Assert.Equal("{StaticResource Launcher.Radius.Full}", common["CornerRadius"]);
         Assert.Equal("Center", common["HorizontalContentAlignment"]);
         Assert.Equal("Center", common["VerticalContentAlignment"]);
 
@@ -153,15 +155,18 @@ public sealed partial class UiStyleContractTests
             ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
 
-        Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Hover}",
+        Assert.Equal("{DynamicResource Launcher.Color.SecondaryContainer.Hover}",
             GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:pointerover")["Background"]);
-        Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Pressed}",
+        Assert.Equal("{DynamicResource Launcher.Color.SecondaryContainer.Pressed}",
             GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:pressed")["Background"]);
-        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}",
+        Assert.Equal("{StaticResource Launcher.Component.Button.Pressed.CornerRadius}",
+            GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:pressed")["CornerRadius"]);
+        Assert.Equal("{DynamicResource Launcher.Color.OnSecondaryContainer}",
             GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:focus-visible")["BorderBrush"]);
         var buttonDisabled = GetControlThemeStyleSetters(doc, "Launcher.Component.Button.Theme", "^:disabled");
         Assert.Equal("{DynamicResource Launcher.Color.Content.Row}", buttonDisabled["Background"]);
         Assert.Equal("{DynamicResource Launcher.Text.Secondary}", buttonDisabled["Foreground"]);
+        Assert.Equal("{StaticResource Launcher.StateLayer.Disabled.Content}", buttonDisabled["Opacity"]);
     }
 
     [Fact]
@@ -199,23 +204,25 @@ public sealed partial class UiStyleContractTests
         Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", quiet["Template"]);
         Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", quiet["MinHeight"]);
         Assert.Equal("{StaticResource Launcher.Control.Size.None}", quiet["MinWidth"]);
-        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Sm}", quiet["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}", quiet["Padding"]);
         Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", quiet["BorderThickness"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", quiet["BorderBrush"]);
-        Assert.Equal("{StaticResource Launcher.Radius.Sm}", quiet["CornerRadius"]);
+        Assert.Equal("{StaticResource Launcher.Radius.Full}", quiet["CornerRadius"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", quiet["Background"]);
-        Assert.Equal("{DynamicResource Launcher.Text.Secondary}", quiet["Foreground"]);
+        Assert.Equal("{DynamicResource Launcher.Color.Primary}", quiet["Foreground"]);
 
         var wizard = LoadPresentationXaml("Views/Styles/SetupWizard.axaml");
         AssertStyleSetters(wizard, "Button.wizard-skip, Button.wizard-summary-edit",
             ("Theme", "{StaticResource Launcher.Component.QuietAction.Theme}"));
 
-        foreach (var selector in new[] { "^:pointerover", "^:pressed" })
-        {
-            var interactive = GetControlThemeStyleSetters(styles, "Launcher.Component.QuietAction.Theme", selector);
-            Assert.Equal("{DynamicResource Launcher.Color.Content.Row.Hover}", interactive["Background"]);
-            Assert.Equal("{DynamicResource Launcher.Text.Primary}", interactive["Foreground"]);
-        }
+        var quietHover = GetControlThemeStyleSetters(styles, "Launcher.Component.QuietAction.Theme", "^:pointerover");
+        Assert.Equal("{DynamicResource Launcher.Color.Primary.Soft}", quietHover["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Color.Primary}", quietHover["Foreground"]);
+
+        var quietPressed = GetControlThemeStyleSetters(styles, "Launcher.Component.QuietAction.Theme", "^:pressed");
+        Assert.Equal("{DynamicResource Launcher.Color.Primary.Soft}", quietPressed["Background"]);
+        Assert.Equal("{DynamicResource Launcher.Color.Primary.Pressed}", quietPressed["Foreground"]);
+        Assert.Equal("{StaticResource Launcher.Component.Button.Pressed.CornerRadius}", quietPressed["CornerRadius"]);
 
         var focus = GetControlThemeStyleSetters(styles, "Launcher.Component.QuietAction.Theme", "^:focus-visible");
         Assert.Equal("{DynamicResource Launcher.Color.FocusRing}", focus["BorderBrush"]);
@@ -236,7 +243,7 @@ public sealed partial class UiStyleContractTests
         Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", icon["Width"]);
         Assert.Equal("{StaticResource Launcher.Control.Height.Setting}", icon["Height"]);
         Assert.Equal("{StaticResource Launcher.Spacing.Thickness.None}", icon["Padding"]);
-        Assert.Equal("{StaticResource Launcher.Radius.Sm}", icon["CornerRadius"]);
+        Assert.Equal("{StaticResource Launcher.Radius.Full}", icon["CornerRadius"]);
         Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", icon["BorderThickness"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", icon["BorderBrush"]);
         Assert.Equal("{StaticResource Launcher.Color.Transparent}", icon["Background"]);
@@ -299,42 +306,42 @@ public sealed partial class UiStyleContractTests
 
         var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         var filterChip = GetControlThemeSetters(mainStyles, "Launcher.Component.FilterChip.Theme");
-        Assert.Equal("{StaticResource LauncherBorderButtonTemplate}", filterChip["Template"]);
         Assert.Equal("{StaticResource Launcher.Radius.Sm}", filterChip["CornerRadius"]);
-        Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Hover}",
+        Assert.Equal("{DynamicResource Launcher.Color.Outline}", filterChip["BorderBrush"]);
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Flat.Hover}",
             GetControlThemeStyleSetters(mainStyles, "Launcher.Component.FilterChip.Theme", "^:pointerover")["Background"]);
-        Assert.Equal("{DynamicResource Launcher.Color.Button.Secondary.Pressed}",
+        Assert.Equal("{DynamicResource Launcher.Color.Button.Flat.Pressed}",
             GetControlThemeStyleSetters(mainStyles, "Launcher.Component.FilterChip.Theme", "^:pressed")["Background"]);
         Assert.Equal("{StaticResource Launcher.StateLayer.Disabled.Content}",
             GetControlThemeStyleSetters(mainStyles, "Launcher.Component.FilterChip.Theme", "^:disabled")["Opacity"]);
 
         var diag = LoadPresentationXaml("Views/Styles/Diagnostics.axaml");
         AssertStyleSetters(diag, "Button.filter-tab", ("Theme", "{StaticResource Launcher.Component.FilterChip.Theme}"));
-        AssertStyleSetters(diag, "Button.filter-tab.active:pressed", ("Background", "{DynamicResource Launcher.Color.Primary.Pressed}"));
-        AssertStyleSetters(diag, "Button.filter-tab.active:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.OnPrimary}"));
+        AssertStyleSetters(diag, "Button.filter-tab.active:pressed", ("Background", "{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"));
+        AssertStyleSetters(diag, "Button.filter-tab.active:focus-visible /template/ Border#FilterChipFocus", ("BorderBrush", "{DynamicResource Launcher.Color.OnSecondaryContainer}"));
         AssertStyleSetters(mainStyles, "Grid.settings-row", ("VerticalAlignment", "Center"));
         AssertStyleSetters(mainStyles, "TextBox.field-input:error", ("BorderBrush", "{DynamicResource Launcher.Color.Error}"));
         AssertStyleSetters(mainStyles, "TextBox.field-input:disabled",
             ("Background", "{DynamicResource Launcher.Color.Content.Row}"),
-            ("BorderBrush", "{DynamicResource Launcher.Color.Card.Border}"),
+            ("BorderBrush", "{DynamicResource Launcher.Color.Dialog.Section.Divider}"),
             ("Foreground", "{DynamicResource Launcher.Text.Secondary}"));
     }
 
     [Fact]
-    public void SelectControls_UseOutlinedFieldTokensAcrossStates()
+    public void SelectControls_UseFilledFieldTokensAcrossStates()
     {
         var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         AssertStyleSetters(styles, "ComboBox",
-            ("Background", "{DynamicResource Launcher.Color.Field.Background}"),
-            ("BorderBrush", "{DynamicResource Launcher.Color.Field.Border}"),
-            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"),
-            ("CornerRadius", "{StaticResource Launcher.Radius.Sm}"),
+            ("Background", "{DynamicResource Launcher.Color.SurfaceContainerHighest}"),
+            ("BorderBrush", "{DynamicResource Launcher.Color.Outline}"),
+            ("BorderThickness", "{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}"),
+            ("CornerRadius", "{StaticResource Launcher.Component.Field.Filled.CornerRadius}"),
             ("Padding", "{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"));
-        AssertStyleSetters(styles, "ComboBox:pointerover", ("BorderBrush", "{DynamicResource Launcher.Text.Secondary}"));
-        AssertStyleSetters(styles, "ComboBox:pressed", ("BorderBrush", "{DynamicResource Launcher.Text.Secondary}"));
+        AssertStyleSetters(styles, "ComboBox:pointerover", ("BorderBrush", "{DynamicResource Launcher.Text.Primary}"));
+        AssertStyleSetters(styles, "ComboBox:pressed", ("BorderBrush", "{DynamicResource Launcher.Color.Primary}"));
         AssertStyleSetters(styles, "ComboBox:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
         AssertStyleSetters(styles, "ComboBox:disabled", ("Opacity", "{StaticResource Launcher.StateLayer.Disabled.Content}"));
-        AssertStyleSetters(styles, "ComboBox.setting-control:disabled", ("BorderBrush", "{DynamicResource Launcher.Color.Card.Border}"));
+        AssertStyleSetters(styles, "ComboBox.setting-control:disabled", ("BorderBrush", "{DynamicResource Launcher.Color.Dialog.Section.Divider}"));
     }
 
     [Fact]
@@ -475,7 +482,15 @@ public sealed partial class UiStyleContractTests
             "{StaticResource Launcher.Radius.Sm}",
             "{StaticResource Launcher.Radius.Md}",
             "{StaticResource Launcher.Radius.Lg}",
+            "{StaticResource Launcher.Radius.Xl}",
             "{StaticResource Launcher.Radius.Full}",
+            "{StaticResource Launcher.Component.Button.Pressed.CornerRadius}",
+            "{StaticResource Launcher.Component.SplitButton.Leading.CornerRadius}",
+            "{StaticResource Launcher.Component.SplitButton.Trailing.CornerRadius}",
+            "{StaticResource Launcher.Component.SplitButton.Trailing.Open.CornerRadius}",
+            "{StaticResource Launcher.Component.Field.Filled.CornerRadius}",
+            "{StaticResource Launcher.Component.Tab.Indicator.CornerRadius}",
+            "{StaticResource Launcher.Component.CheckBox.CornerRadius}",
             "{StaticResource Launcher.Component.Dialog.CornerRadius}",
             "{StaticResource Launcher.Component.Dialog.Alert.CornerRadius}",
             "{StaticResource Launcher.Component.Dialog.Badge.CornerRadius}",
@@ -484,7 +499,8 @@ public sealed partial class UiStyleContractTests
             "{StaticResource Launcher.Component.RemoteContent.JoinedLower.CornerRadius}",
             "{TemplateBinding CornerRadius}",
             "{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}",
-            "{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"
+            "{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}",
+            "{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type TextBox}}"
         };
 
         foreach (var path in ProjectMarkupFiles().Except(ExemptViewFiles, StringComparer.Ordinal))
@@ -511,20 +527,22 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
-    public void LogFilterTabs_UseNoThemeBorderForAccentStates()
+    public void LogFilterTabs_UseM3OutlineUnselectedAndTonalSelectedStates()
     {
         var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         var filterChip = GetControlThemeSetters(mainStyles, "Launcher.Component.FilterChip.Theme");
-        Assert.Equal("{StaticResource Launcher.Color.Transparent}", filterChip["BorderBrush"]);
-        Assert.Equal("{StaticResource Launcher.Border.Thickness.Focus}", filterChip["BorderThickness"]);
-        var focus = GetControlThemeStyleSetters(mainStyles, "Launcher.Component.FilterChip.Theme", "^:focus-visible");
+        Assert.Equal("{DynamicResource Launcher.Color.Outline}", filterChip["BorderBrush"]);
+        Assert.Equal("{StaticResource Launcher.Border.Thickness.Default}", filterChip["BorderThickness"]);
+        var focus = GetControlThemeStyleSetters(mainStyles, "Launcher.Component.FilterChip.Theme", "^:focus-visible /template/ Border#FilterChipFocus");
         Assert.Equal("{DynamicResource Launcher.Color.FocusRing}", focus["BorderBrush"]);
-        Assert.False(focus.ContainsKey("BorderThickness"));
 
         var styles = LoadPresentationXaml("Views/Styles/Diagnostics.axaml");
         AssertStyleSetters(styles, "Button.filter-tab", ("Theme", "{StaticResource Launcher.Component.FilterChip.Theme}"));
-        AssertStyleSetters(styles, "Button.filter-tab.active", ("Background", "{DynamicResource Launcher.Color.Primary}"));
-        AssertStyleSetters(styles, "Button.filter-tab.active:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.OnPrimary}"));
+        AssertStyleSetters(styles, "Button.filter-tab.active",
+            ("Background", "{DynamicResource Launcher.Color.SecondaryContainer}"),
+            ("Foreground", "{DynamicResource Launcher.Color.OnSecondaryContainer}"));
+        AssertStyleSetters(styles, "Button.filter-tab.active:focus-visible /template/ Border#FilterChipFocus",
+            ("BorderBrush", "{DynamicResource Launcher.Color.OnSecondaryContainer}"));
     }
 
     [Fact]

@@ -68,7 +68,7 @@ public sealed class SelectionMenuThemeHeadlessTests
         foreach (var item in items)
         {
             Assert.Equal(40, item.Bounds.Height);
-            Assert.Equal(new CornerRadius(8), item.CornerRadius);
+            Assert.Equal(new CornerRadius(0), item.CornerRadius);
             var painted = Part<ContentPresenter>(item, "PART_ContentPresenter");
             Assert.Equal(item.Background, painted.Background);
             Assert.Equal(item.Foreground, painted.Foreground);
@@ -81,7 +81,7 @@ public sealed class SelectionMenuThemeHeadlessTests
 
         host.Window.MouseMove(items[2].TranslatePoint(new Point(10, 10), host.Window)!.Value);
         Dispatcher.UIThread.RunJobs();
-        AssertPaint(host.Window, "Launcher.Color.Button.Secondary.Hover", Part<ContentPresenter>(items[2], "PART_ContentPresenter").Background);
+        AssertPaint(host.Window, "Launcher.Color.Button.Flat.Hover", Part<ContentPresenter>(items[2], "PART_ContentPresenter").Background);
         host.Window.MouseMove(items[0].TranslatePoint(new Point(10, 10), host.Window)!.Value);
         Dispatcher.UIThread.RunJobs();
         AssertPaint(host.Window, "Launcher.Color.SecondaryContainer.Hover", Part<ContentPresenter>(items[0], "PART_ContentPresenter").Background);
@@ -150,7 +150,7 @@ public sealed class SelectionMenuThemeHeadlessTests
             foreach (var item in new[] { command, disabled, parent, danger })
             {
                 Assert.Equal(40, item.Bounds.Height);
-                Assert.Equal(new CornerRadius(8), item.CornerRadius);
+                Assert.Equal(new CornerRadius(0), item.CornerRadius);
                 Assert.Equal(item.Background, Part<Border>(item, "PART_LayoutRoot").Background);
                 Assert.Equal(item.Foreground, Part<ContentPresenter>(item, "PART_HeaderPresenter").Foreground);
             }
@@ -163,7 +163,7 @@ public sealed class SelectionMenuThemeHeadlessTests
             Assert.True(command.Focus(NavigationMethod.Tab));
             command.IsSelected = true;
             Dispatcher.UIThread.RunJobs();
-            AssertPaint(host.Window, "Launcher.Color.Button.Secondary.Hover", Part<Border>(command, "PART_LayoutRoot").Background);
+            AssertPaint(host.Window, "Launcher.Color.Button.Flat.Hover", Part<Border>(command, "PART_LayoutRoot").Background);
             AssertPaint(host.Window, "Launcher.Color.FocusRing", Part<Border>(command, "PART_LayoutRoot").BorderBrush);
 
             var submenu = Part<Popup>(parent, "PART_Popup");
@@ -201,7 +201,7 @@ public sealed class SelectionMenuThemeHeadlessTests
         {
             AssertPopupSurface(host.Window, Assert.Single(menu.GetVisualChildren().OfType<Border>()));
             Assert.Equal(40, item.Bounds.Height);
-            Assert.Equal(new CornerRadius(8), item.CornerRadius);
+            Assert.Equal(new CornerRadius(0), item.CornerRadius);
         }
         finally
         {
@@ -293,11 +293,11 @@ public sealed class SelectionMenuThemeHeadlessTests
 
     private static void AssertPopupSurface(Window window, Border surface)
     {
-        AssertPaint(window, "Launcher.Color.Dialog.Background", surface.Background);
-        AssertPaint(window, "Launcher.Color.Card.Border", surface.BorderBrush);
-        Assert.Equal(new CornerRadius(8), surface.CornerRadius);
-        Assert.Equal(new Thickness(1), surface.BorderThickness);
-        Assert.Equal(new Thickness(4), surface.Padding);
+        AssertPaint(window, "Launcher.Color.SurfaceContainer", surface.Background);
+        AssertPaint(window, "Launcher.Color.Transparent", surface.BorderBrush);
+        Assert.Equal(new CornerRadius(4), surface.CornerRadius);
+        Assert.Equal(new Thickness(0), surface.BorderThickness);
+        Assert.Equal(new Thickness(0, 8), surface.Padding);
     }
 
     private static void AssertPaint(Window window, string role, IBrush? actual) =>
