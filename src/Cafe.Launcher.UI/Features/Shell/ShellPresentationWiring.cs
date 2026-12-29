@@ -46,6 +46,20 @@ internal sealed class ShellPresentationWiring : IDisposable
         this.actions = actions;
         modalRegistrar = new ModalRegistrar(family.ModalHost);
         modalRegistrations = ShellModalCatalog.Create(family);
+
+        // 语言变化时的刷新名单（D10）：呈现族里实现 ILanguageAwarePresentation 的成员，
+        // 顺序即迁移前 ApplyLanguage 的扇出顺序。向导经它的宿主 DialogsViewModel 一并刷新。
+        family.Shell.LanguageAwarePresentations =
+        [
+            family.Settings,
+            family.ResourcePanel,
+            family.RemoteContent,
+            family.Dialogs,
+            family.Operations,
+            family.LogViewer,
+            family.LogExport,
+            family.Tools
+        ];
     }
 
     /// <summary>

@@ -1,10 +1,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.UI.Features.SetupWizard;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.UI.Features.SetupWizard;
+using Cafe.Launcher.UI.Services;
+using Cafe.Launcher.UI.ViewModels;
 
 namespace Cafe.Launcher.UI.Features.Shell;
 
@@ -26,6 +26,25 @@ internal sealed class ShellStartup
     private int initialized;
 
     public ShellStartup(
+        Func<CancellationToken, Task> refreshAsync,
+        ShellSessionState sessionState,
+        ShellMotionController motionController,
+        ShellSettingsCoordinator settingsCoordinator,
+        ISavedSettingsFollowThrough followThrough,
+        DialogsViewModel dialogs)
+        : this(
+            refreshAsync,
+            motionController.Apply,
+            sessionState.ApplyLanguage,
+            settingsCoordinator.ReplaceAsync,
+            followThrough,
+            () => dialogs.IsSetupWizardVisible = false,
+            () => dialogs.IsSetupWizardVisible,
+            dialogs.SetupWizard)
+    {
+    }
+
+    internal ShellStartup(
         Func<CancellationToken, Task> refreshAsync,
         Action<LauncherSettings> applyMotionSettings,
         Action<string> applyLanguage,

@@ -25,35 +25,25 @@ internal sealed class SavedSettingsFollowThrough : ISavedSettingsFollowThrough
     private readonly DialogsViewModel dialogs;
     private readonly GameOperationsViewModel operations;
     private readonly LocalizationService localizer;
-    private readonly Action<string> applyLanguage;
-    private readonly Action<LauncherSettings> applyMotionSettings;
-    private readonly Func<LauncherStatusSnapshot?> getCurrentSnapshot;
-    private readonly Action<LauncherSettings> updateSnapshotSettings;
+    private readonly ShellSessionState sessionState;
+    private readonly ShellMotionController motionController;
     private readonly Func<CancellationToken, Task> refreshAsync;
 
     public SavedSettingsFollowThrough(
-        SettingsViewModel settings,
-        ResourcePanelViewModel resourcePanel,
-        RemoteContentViewModel remoteContent,
-        DialogsViewModel dialogs,
-        GameOperationsViewModel operations,
+        ShellPresentationFamily family,
         LocalizationService localizer,
-        Action<string> applyLanguage,
-        Action<LauncherSettings> applyMotionSettings,
-        Func<LauncherStatusSnapshot?> getCurrentSnapshot,
-        Action<LauncherSettings> updateSnapshotSettings,
+        ShellSessionState sessionState,
+        ShellMotionController motionController,
         Func<CancellationToken, Task> refreshAsync)
     {
-        this.settings = settings;
-        this.resourcePanel = resourcePanel;
-        this.remoteContent = remoteContent;
-        this.dialogs = dialogs;
-        this.operations = operations;
+        settings = family.Settings;
+        resourcePanel = family.ResourcePanel;
+        remoteContent = family.RemoteContent;
+        dialogs = family.Dialogs;
+        operations = family.Operations;
         this.localizer = localizer;
-        this.applyLanguage = applyLanguage;
-        this.applyMotionSettings = applyMotionSettings;
-        this.getCurrentSnapshot = getCurrentSnapshot;
-        this.updateSnapshotSettings = updateSnapshotSettings;
+        this.sessionState = sessionState;
+        this.motionController = motionController;
         this.refreshAsync = refreshAsync;
     }
 
@@ -62,14 +52,14 @@ internal sealed class SavedSettingsFollowThrough : ISavedSettingsFollowThrough
         ArgumentNullException.ThrowIfNull(savedSettings);
 
         // 下载源的旧值必须在刷新替换快照之前取到，否则修复提示永远不成立。
-        var previousPatchUrlGroup = getCurrentSnapshot()?.Settings.PatchUrlGroup;
+        var previousPatchUrlGroup = sessionState.CurrentSnapshot?.Settings.PatchUrlGroup;
 
         settings.ApplyLogLevel(savedSettings.LogLevel);
-        applyLanguage(savedSettings.Language);
+        sessionState.ApplyLanguage(savedSettings.Language);
         settings.Appearance.ApplyFrom(savedSettings);
         resourcePanel.ApplySettings(savedSettings);
         remoteContent.UpdateRemoteContentVisibility(savedSettings.ShowRemoteContentCard);
-        applyMotionSettings(savedSettings);
+        motionController.Apply(savedSettings);
 
         return new SavedSettingsHandoff(savedSettings, previousPatchUrlGroup);
     }
@@ -80,13 +70,13 @@ internal sealed class SavedSettingsFollowThrough : ISavedSettingsFollowThrough
         if (operations.IsTaskExecuting || operations.IsDownloadRunning || operations.IsUninstallExecuting)
         {
             // 整份刷新会打断下载；这条路径只把待用快照换成刚落盘的值。
-            updateSnapshotSettings(savedSettings.DeepClone());
+            sessionState.UpdateSnapshotSettings(savedSettings.DeepClone());
             return;
         }
 
         await refreshAsync(CancellationToken.None);
 
-        var runtimeState = getCurrentSnapshot()?.RuntimeState;
+        var runtimeState = sessionState.CurrentSnapshot?.RuntimeState;
         if (handoff.PreviousPatchUrlGroup is { } previousPatchUrlGroup
             && runtimeState is LauncherRuntimeState.Ready or LauncherRuntimeState.UpdateAvailable
             && !string.Equals(previousPatchUrlGroup, savedSettings.PatchUrlGroup, StringComparison.Ordinal))

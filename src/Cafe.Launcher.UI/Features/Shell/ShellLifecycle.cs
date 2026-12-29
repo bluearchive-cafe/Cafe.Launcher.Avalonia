@@ -1,40 +1,20 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Features.GameOperations;
-using Cafe.Launcher.UI.Features.ResourcePanel;
-using Cafe.Launcher.UI.Features.Settings;
-using Cafe.Launcher.UI.Services;
-using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.UI.ViewModels;
-using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Features.GameOperations;
+using Cafe.Launcher.UI.Features.Settings;
+using Cafe.Launcher.UI.Services;
+using Cafe.Launcher.UI.ViewModels;
 
 namespace Cafe.Launcher.UI.Features.Shell;
 
-/// <summary>Shell 消费的自更新检查、呈现与应用协作者聚合。</summary>
-internal sealed record ShellUpdateCollaborators(
-    ILauncherUpdateService UpdateService,
-    LauncherUpdatePresenter UpdatePresenter,
-    ShellSelfUpdateFlow SelfUpdateFlow);
-
-/// <summary>Shell 消费的跨功能表现层与诊断环境服务聚合。</summary>
-internal sealed record ShellEnvironmentServices(
-    LocalizationService Localizer,
-    ToastService ToastService,
-    ILauncherDiagnostics Diagnostics,
-    IErrorHandlingService ErrorHandling,
-    ISystemAnimationSettingsProvider SystemAnimationSettingsProvider);
-
 /// <summary>
-/// Owns shell startup, refresh, settings-save, first-run wizard completion,
-/// resource-panel switching, and the lifecycle verbs behind cross-feature wiring.
-/// The in-app self-update outcome mapping lives in <see cref="ShellSelfUpdateFlow"/>;
-/// cross-feature subscriptions are owned by <see cref="ShellPresentationWiring"/>.
-/// The window (MainWindowViewModel) only presents shell state.
+/// 壳层生命周期协调器：负责刷新闸门、关键/补充快照加载、关窗停机排空与跨功能接线启停。
+/// 会话状态、动效、快照应用、启动更新检查、自更新与设置写入分别由独立的 DI 协作者承担。
 /// </summary>
 internal sealed class ShellLifecycle : IDisposable
 {
@@ -44,42 +24,30 @@ internal sealed class ShellLifecycle : IDisposable
     /// <summary>Raised after a saved status-detail setting changes the shell presentation mode.</summary>
     public event Action? StatusDetailModeChanged;
 
+    private static readonly TimeSpan SelfUpdateShutdownWaitTimeout = TimeSpan.FromSeconds(5);
+
     private readonly ILauncherStatusSnapshotService launcherStatusSnapshotService;
     private readonly ILauncherSettingsService settingsService;
-    private readonly ISavedSettingsWriter savedSettingsWriter;
     private readonly LocalizationService localizer;
-    private readonly ToastService toastService;
-    private readonly ILauncherUpdateService launcherUpdateService;
-    private readonly LauncherUpdatePresenter updatePresenter;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly IErrorHandlingService errorHandling;
-    private readonly LauncherBuildIdentity? buildIdentity;
+    private readonly ShellSessionState sessionState;
+    private readonly ShellMotionController motionController;
+    private readonly ShellSnapshotApplier snapshotApplier;
+    private readonly ShellStartupUpdateChecker startupUpdateChecker;
+    private readonly ShellSelfUpdateFlow selfUpdateFlow;
+    private readonly ShellSettingsCoordinator settingsCoordinator;
     private readonly ShellViewModel shell;
     private readonly BackgroundViewModel background;
     private readonly RemoteContentViewModel remoteContent;
     private readonly GameOperationsViewModel operations;
-    private static readonly TimeSpan SelfUpdateShutdownWaitTimeout = TimeSpan.FromSeconds(5);
-
     private readonly SettingsViewModel settings;
-    private readonly ResourcePanelViewModel resourcePanel;
 
-    /// <summary>
-    /// 语言变化时的刷新名单（D10）：呈现族里实现 <see cref="ILanguageAwarePresentation"/>
-    /// 的成员，顺序即迁移前 ApplyLanguage 的扇出顺序。向导不在族里，经它的宿主
-    /// DialogsViewModel 一并刷新。
-    /// </summary>
-    private readonly IReadOnlyList<ILanguageAwarePresentation> languageAwarePresentations;
-    private readonly ShellMotionController motionController;
-    private readonly ShellSnapshotApplier snapshotApplier;
     private readonly ShellRefreshCoordinator refreshCoordinator;
-    private readonly ShellStartup startup;
     private readonly SavedSettingsFollowThrough savedSettingsFollowThrough;
+    private readonly ShellStartup startup;
     private readonly ShellPresentationWiring presentationWiring;
-    private bool disposed;
     private bool isBusy;
-    private int startupUpdateCheckTriggered;
-    private LauncherStatusSnapshot? currentSnapshot;
-    private readonly ShellSelfUpdateFlow selfUpdateFlow;
 
     /// <summary>Gets the active startup update check so tests can coordinate without timing delays.</summary>
     public Task PendingStartupUpdateCheck => refreshCoordinator.PendingAfterLoadWork;
@@ -88,90 +56,54 @@ internal sealed class ShellLifecycle : IDisposable
     public ShellLifecycle(
         ILauncherStatusSnapshotService launcherStatusSnapshotService,
         ILauncherSettingsService settingsService,
-        ISavedSettingsWriter savedSettingsWriter,
-        ShellUpdateCollaborators updateCollaborators,
-        ShellEnvironmentServices environmentServices,
-        ShellPresentationFamily family,
-        LauncherBuildIdentity? buildIdentity = null)
+        LocalizationService localizer,
+        ILauncherDiagnostics diagnostics,
+        IErrorHandlingService errorHandling,
+        ShellSessionState sessionState,
+        ShellMotionController motionController,
+        ShellSnapshotApplier snapshotApplier,
+        ShellStartupUpdateChecker startupUpdateChecker,
+        ShellSelfUpdateFlow selfUpdateFlow,
+        ShellSettingsCoordinator settingsCoordinator,
+        ShellPresentationFamily family)
     {
         this.launcherStatusSnapshotService = launcherStatusSnapshotService;
         this.settingsService = settingsService;
-        this.savedSettingsWriter = savedSettingsWriter;
-        localizer = environmentServices.Localizer;
-        toastService = environmentServices.ToastService;
-        launcherUpdateService = updateCollaborators.UpdateService;
-        updatePresenter = updateCollaborators.UpdatePresenter;
-        selfUpdateFlow = updateCollaborators.SelfUpdateFlow;
-        diagnostics = environmentServices.Diagnostics;
-        errorHandling = environmentServices.ErrorHandling;
-        var systemAnimationSettingsProvider = environmentServices.SystemAnimationSettingsProvider;
-        this.buildIdentity = buildIdentity;
+        this.localizer = localizer;
+        this.diagnostics = diagnostics;
+        this.errorHandling = errorHandling;
+        this.sessionState = sessionState;
+        this.motionController = motionController;
+        this.snapshotApplier = snapshotApplier;
+        this.startupUpdateChecker = startupUpdateChecker;
+        this.selfUpdateFlow = selfUpdateFlow;
+        this.settingsCoordinator = settingsCoordinator;
         shell = family.Shell;
         background = family.Background;
         remoteContent = family.RemoteContent;
         operations = family.Operations;
         settings = family.Settings;
-        resourcePanel = family.ResourcePanel;
-        languageAwarePresentations =
-        [
-            settings,
-            resourcePanel,
-            remoteContent,
-            family.Dialogs,
-            operations,
-            family.LogViewer,
-            family.LogExport,
-            family.Tools
-        ];
-        shell.LanguageAwarePresentations = languageAwarePresentations;
 
         localizer.LocalizationFailure += OnLocalizationFailure;
-        motionController = new ShellMotionController(
-            systemAnimationSettingsProvider,
-            settings,
-            remoteContent,
-            family.Toasts,
-            background,
-            () => PresentationChanged?.Invoke());
-        snapshotApplier = new ShellSnapshotApplier(
-            launcherStatusSnapshotService,
-            diagnostics,
-            family,
-            motionController.Apply,
-            ApplyLanguage,
-            () => currentSnapshot,
-            () => disposed);
+        motionController.MotionChanged += OnMotionStateChanged;
+
         refreshCoordinator = new ShellRefreshCoordinator(
             LoadHostStateAsync,
             AfterLoadAsync,
             LoadSupplementalAsync);
         savedSettingsFollowThrough = new SavedSettingsFollowThrough(
-            settings,
-            resourcePanel,
-            remoteContent,
-            family.Dialogs,
-            operations,
+            family,
             localizer,
-            ApplyLanguage,
-            motionController.Apply,
-            () => currentSnapshot,
-            persisted =>
-            {
-                if (currentSnapshot is not null)
-                {
-                    currentSnapshot.Settings = persisted;
-                }
-            },
+            sessionState,
+            motionController,
             cancellationToken => RefreshAsync(cancellationToken));
         startup = new ShellStartup(
             RefreshAsync,
-            motionController.Apply,
-            ApplyLanguage,
-            newSettings => savedSettingsWriter.ReplaceAsync(newSettings),
+            sessionState,
+            motionController,
+            settingsCoordinator,
             savedSettingsFollowThrough,
-            () => family.Dialogs.IsSetupWizardVisible = false,
-            () => family.Dialogs.IsSetupWizardVisible,
-            family.Dialogs.SetupWizard);
+            family.Dialogs);
         presentationWiring = new ShellPresentationWiring(
             family,
             savedSettingsFollowThrough,
@@ -253,7 +185,7 @@ internal sealed class ShellLifecycle : IDisposable
             refreshToken.ThrowIfCancellationRequested();
             var refreshedSettings = canEdit && settings.Editor.TryRefreshSnapshot(settingsForLanguage);
             motionController.Apply(settingsForLanguage);
-            ApplyLanguage(settingsForLanguage.Language);
+            sessionState.ApplyLanguage(settingsForLanguage.Language);
             if (refreshedSettings)
             {
                 settings.Appearance.Load(settingsForLanguage);
@@ -266,7 +198,7 @@ internal sealed class ShellLifecycle : IDisposable
             // 先只等关键状态（本地安装 + game/config + cdn/config），运营/公告/社媒在后台补齐。
             var snapshot = await launcherStatusSnapshotService.LoadEssentialAsync(refreshToken);
             refreshToken.ThrowIfCancellationRequested();
-            currentSnapshot = snapshot;
+            sessionState.CurrentSnapshot = snapshot;
             await snapshotApplier.ApplyEssentialSnapshotAsync(snapshot, settingsForLanguage, refreshToken);
             supplementalOwnsRemoteLoading = true;
             return true;
@@ -278,14 +210,14 @@ internal sealed class ShellLifecycle : IDisposable
         catch (Exception exception)
         {
             shell.SetRefreshError(settings.Editor.GetSavedSnapshot().PatchUrlGroup);
-            operations.SetIdlePanels(currentSnapshot);
+            operations.SetIdlePanels(sessionState.CurrentSnapshot);
             await errorHandling.HandleErrorAsync("Launcher core refresh failed.", exception,
                 new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.LauncherCoreRefreshFailed, exception.Message) });
             return false;
         }
         finally
         {
-            if (!disposed)
+            if (!sessionState.IsDisposed)
             {
                 if (!supplementalOwnsRemoteLoading)
                 {
@@ -310,13 +242,7 @@ internal sealed class ShellLifecycle : IDisposable
             await operations.ResumePersistedDownloadAsync(refreshToken);
         }
 
-        if (settings.Editor.GetSavedSnapshot().EnableStartupUpdateCheck
-            && Interlocked.Exchange(ref startupUpdateCheckTriggered, 1) == 0)
-        {
-            return CheckForStartupUpdateAsync(refreshCoordinator.LifetimeToken);
-        }
-
-        return Task.CompletedTask;
+        return startupUpdateChecker.TryCheckAsync(refreshCoordinator.LifetimeToken);
     }
 
     /// <summary>封闭操作入口并取消生命周期工作，等待刷新、自更新准备与游戏操作收尾后才允许宿主释放依赖。</summary>
@@ -345,36 +271,12 @@ internal sealed class ShellLifecycle : IDisposable
         startup.HandleSetupWizardCompletedAsync(newSettings);
 
     /// <summary>Switches the confirmed resource-panel source and opens its panel.</summary>
-    public async Task SwitchSourceThenOpenPanelAsync()
-    {
-        try
-        {
-            var savedSettings = await savedSettingsWriter.UpdateAsync(
-                settings => settings.PatchUrlGroup = PatchUrlGroups.Cafe);
-
-            await HandleSettingsSavedAsync(savedSettings);
-            await resourcePanel.OpenPanelDirectlyAsync();
-        }
-        catch (Exception exception)
-        {
-            await errorHandling.HandleErrorAsync("Resource panel source switch failed.", exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.ResourcePanelLoadFailed, exception.Message) });
-        }
-    }
+    public Task SwitchSourceThenOpenPanelAsync() =>
+        settingsCoordinator.SwitchSourceThenOpenPanelAsync(HandleSettingsSavedAsync);
 
     /// <summary>Restores default settings and keeps the accepted agreement version.</summary>
-    public async Task ResetSettingsFromSettingsPageAsync()
-    {
-        var savedSettings = await savedSettingsWriter.ReplaceAsync(settings =>
-        {
-            var defaults = LauncherSettings.CreateDefaults(buildIdentity);
-            // 恢复偏好不等于撤销同意：保留已落盘的协议版本，避免下次启动无端重新征询。
-            defaults.AcceptedAgreementVersion = settings.AcceptedAgreementVersion;
-            return defaults;
-        });
-        await HandleSettingsSavedAsync(savedSettings);
-        toastService.ShowSuccess(localizer.T(LocalizationKeys.SettingsReset));
-    }
+    public Task ResetSettingsFromSettingsPageAsync() =>
+        settingsCoordinator.ResetSettingsFromSettingsPageAsync(HandleSettingsSavedAsync);
 
     /// <summary>Refreshes shell state after a game operation and records resume behavior.</summary>
     public async Task HandleOperationsRefreshRequestedAsync(GameOperationsRefreshMode mode)
@@ -395,8 +297,8 @@ internal sealed class ShellLifecycle : IDisposable
     /// <summary>Unsubscribes lifecycle callbacks and releases lifecycle-owned resources.</summary>
     public void Dispose()
     {
-        if (disposed) return;
-        disposed = true;
+        if (sessionState.IsDisposed) return;
+        sessionState.IsDisposed = true;
 
         Task pendingRefreshes = refreshCoordinator.BeginShutdown();
         refreshCoordinator.CancelLifetime();
@@ -404,6 +306,7 @@ internal sealed class ShellLifecycle : IDisposable
         Unwire();
         operations.StopOperation(GameOperationStopIntent.ProcessExit);
         localizer.LocalizationFailure -= OnLocalizationFailure;
+        motionController.MotionChanged -= OnMotionStateChanged;
 
         Task pendingWork = refreshCoordinator.WaitForShutdownWorkAsync(pendingRefreshes);
         if (pendingWork.IsCompleted)
@@ -422,35 +325,7 @@ internal sealed class ShellLifecycle : IDisposable
 
     private void DisposeLifetimeResources() => refreshCoordinator.Dispose();
 
-    private async Task CheckForStartupUpdateAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            var savedSettings = settings.Editor.GetSavedSnapshot();
-            var result = await launcherUpdateService.CheckForUpdateAsync(
-                savedSettings.UpdateChannel,
-                cancellationToken);
-
-            await updatePresenter.PresentAsync(result, LauncherUpdateTrigger.Startup);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception exception)
-        {
-            await diagnostics.DebugAsync(
-                "StartupUpdateCheck",
-                $"Startup update check failed (non-critical): {exception.Message}",
-                CancellationToken.None);
-        }
-    }
-
-    private void ApplyLanguage(string language)
-    {
-        // 扇出名单已注入 shell（LanguageAwarePresentations）：任何入口（生命周期、
-        // 设置保存、直调 Shell.ApplyLanguage 的测试）都能得到同一份完整刷新。
-        shell.ApplyLanguage(language, currentSnapshot is not null);
-    }
+    private void OnMotionStateChanged() => PresentationChanged?.Invoke();
 
     private void OnLocalizationFailure(object? sender, LocalizationFailureEventArgs eventArgs)
     {
@@ -515,5 +390,4 @@ internal sealed class ShellLifecycle : IDisposable
         field = value;
         PresentationChanged?.Invoke();
     }
-
 }

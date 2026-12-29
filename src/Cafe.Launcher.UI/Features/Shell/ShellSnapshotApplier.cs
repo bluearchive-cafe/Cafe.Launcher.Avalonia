@@ -27,19 +27,15 @@ internal sealed class ShellSnapshotApplier
     private readonly GameOperationsViewModel operations;
     private readonly SettingsViewModel settings;
     private readonly ResourcePanelViewModel resourcePanel;
-    private readonly Action<LauncherSettings> applyMotionSettings;
-    private readonly Action<string> applyLanguage;
-    private readonly Func<LauncherStatusSnapshot?> getCurrentSnapshot;
-    private readonly Func<bool> isDisposed;
+    private readonly ShellSessionState sessionState;
+    private readonly ShellMotionController motionController;
 
     public ShellSnapshotApplier(
         ILauncherStatusSnapshotService launcherStatusSnapshotService,
         ILauncherDiagnostics diagnostics,
         ShellPresentationFamily family,
-        Action<LauncherSettings> applyMotionSettings,
-        Action<string> applyLanguage,
-        Func<LauncherStatusSnapshot?> getCurrentSnapshot,
-        Func<bool> isDisposed)
+        ShellSessionState sessionState,
+        ShellMotionController motionController)
     {
         this.launcherStatusSnapshotService = launcherStatusSnapshotService;
         this.diagnostics = diagnostics;
@@ -50,10 +46,8 @@ internal sealed class ShellSnapshotApplier
         operations = family.Operations;
         settings = family.Settings;
         resourcePanel = family.ResourcePanel;
-        this.applyMotionSettings = applyMotionSettings;
-        this.applyLanguage = applyLanguage;
-        this.getCurrentSnapshot = getCurrentSnapshot;
-        this.isDisposed = isDisposed;
+        this.sessionState = sessionState;
+        this.motionController = motionController;
     }
 
     /// <summary>Applies the essential snapshot state before supplemental remote content finishes loading.</summary>
@@ -65,7 +59,7 @@ internal sealed class ShellSnapshotApplier
         ApplySettingsSnapshot(snapshot.Settings);
         if (!string.Equals(snapshot.Settings.Language, preloadedSettings.Language, StringComparison.Ordinal))
         {
-            applyLanguage(snapshot.Settings.Language);
+            sessionState.ApplyLanguage(snapshot.Settings.Language);
         }
 
         if (!settings.IsSettingsDirty)
@@ -110,7 +104,7 @@ internal sealed class ShellSnapshotApplier
             cancellationToken,
             lifetimeToken);
         var token = linkedCts.Token;
-        var snapshotToComplete = getCurrentSnapshot();
+        var snapshotToComplete = sessionState.CurrentSnapshot;
         try
         {
             var snapshot = snapshotToComplete;
@@ -129,7 +123,7 @@ internal sealed class ShellSnapshotApplier
             }
 
             token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(getCurrentSnapshot(), snapshot) || token.IsCancellationRequested)
+            if (!ReferenceEquals(sessionState.CurrentSnapshot, snapshot) || token.IsCancellationRequested)
             {
                 return;
             }
@@ -152,7 +146,7 @@ internal sealed class ShellSnapshotApplier
         finally
         {
             // 旧一轮被取消的补充加载不能把新一轮仍在加载的远端卡片提前置为完成。
-            if (!isDisposed() && ReferenceEquals(getCurrentSnapshot(), snapshotToComplete))
+            if (!sessionState.IsDisposed && ReferenceEquals(sessionState.CurrentSnapshot, snapshotToComplete))
             {
                 remoteContent.EndLoading();
             }
@@ -169,7 +163,7 @@ internal sealed class ShellSnapshotApplier
         }
 
         resourcePanel.ApplySettings(savedSettings);
-        applyMotionSettings(savedSettings);
+        motionController.Apply(savedSettings);
     }
 
     /// <summary>Applies an in-progress appearance preview to theme and background surfaces.</summary>
@@ -192,7 +186,7 @@ internal sealed class ShellSnapshotApplier
         {
             await background.UpdateBackgroundImageAsync(
                 previewSettings,
-                getCurrentSnapshot(),
+                sessionState.CurrentSnapshot,
                 cancellationToken);
         }
     }

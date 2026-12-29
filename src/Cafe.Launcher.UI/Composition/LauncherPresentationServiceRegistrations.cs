@@ -169,9 +169,12 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<PresentationEnvironment>().OpenDirectory));
         services.AddSingleton<ModalHostViewModel>();
         services.AddSingleton<ShellPresentationFamily>();
+        services.AddSingleton<ShellSessionState>();
+        services.AddSingleton<ShellMotionController>();
+        services.AddSingleton<ShellSnapshotApplier>();
+        services.AddSingleton<ShellStartupUpdateChecker>();
         services.AddSingleton<ShellSelfUpdateFlow>();
-        services.AddSingleton<ShellUpdateCollaborators>();
-        services.AddSingleton<ShellEnvironmentServices>();
+        services.AddSingleton<ShellSettingsCoordinator>();
         services.AddSingleton<ShellLifecycle>();
         services.AddSingleton<LauncherToolsViewModel>();
         services.AddSingleton<MainWindowViewModel>();

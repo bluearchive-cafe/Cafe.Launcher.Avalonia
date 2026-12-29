@@ -19,24 +19,24 @@ internal sealed class ShellMotionController
     private readonly RemoteContentViewModel remoteContent;
     private readonly ToastHostViewModel toasts;
     private readonly BackgroundViewModel background;
-    private readonly Action onMotionStateChanged;
     private bool isMotionReduced = true;
     private bool motionSettingsApplied;
+
+    /// <summary>Raised when the effective reduced-motion state changes.</summary>
+    public event Action? MotionChanged;
 
     public ShellMotionController(
         ISystemAnimationSettingsProvider systemAnimationSettingsProvider,
         SettingsViewModel settings,
         RemoteContentViewModel remoteContent,
         ToastHostViewModel toasts,
-        BackgroundViewModel background,
-        Action onMotionStateChanged)
+        BackgroundViewModel background)
     {
         this.systemAnimationSettingsProvider = systemAnimationSettingsProvider;
         this.settings = settings;
         this.remoteContent = remoteContent;
         this.toasts = toasts;
         this.background = background;
-        this.onMotionStateChanged = onMotionStateChanged;
     }
 
     /// <summary>Gets whether reduced motion is currently effective.</summary>
@@ -60,7 +60,7 @@ internal sealed class ShellMotionController
         if (isMotionReduced != reduceMotion)
         {
             isMotionReduced = reduceMotion;
-            onMotionStateChanged();
+            MotionChanged?.Invoke();
         }
 
         remoteContent.ApplyMotionPreference(reduceMotion);
