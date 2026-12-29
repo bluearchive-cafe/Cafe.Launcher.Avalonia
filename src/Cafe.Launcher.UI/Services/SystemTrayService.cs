@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Features.Shell;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
 
@@ -20,7 +21,7 @@ internal sealed class SystemTrayService : IDisposable
     private readonly LocalizationService localizer;
     private readonly ISystemTrayPlatform platform;
     private readonly ILauncherDiagnostics? diagnostics;
-    private readonly ISystemTrayActions? actions;
+    private readonly SystemTrayActions? actions;
     private bool initialized;
     private bool disposed;
 
@@ -29,7 +30,7 @@ internal sealed class SystemTrayService : IDisposable
         Window mainWindow,
         LocalizationService localizer,
         ILauncherDiagnostics? diagnostics = null,
-        ISystemTrayActions? actions = null)
+        SystemTrayActions? actions = null)
         : this(
             productProfile,
             mainWindow,
@@ -46,7 +47,7 @@ internal sealed class SystemTrayService : IDisposable
         LocalizationService localizer,
         ISystemTrayPlatform platform,
         ILauncherDiagnostics? diagnostics = null,
-        ISystemTrayActions? actions = null)
+        SystemTrayActions? actions = null)
     {
         productName = productProfile.ProductName;
         this.mainWindow = mainWindow;

@@ -1,5 +1,6 @@
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Constants;
+using Cafe.Launcher.UI.Features.Shell;
 
 namespace Cafe.Launcher.HeadlessTests;
 
@@ -211,7 +212,7 @@ public sealed class SystemTrayIntegrationTests
             ViewModel = provider.GetRequiredService<MainWindowViewModel>();
             Localizer = provider.GetRequiredService<LocalizationService>();
             Tray = new SystemTrayService(LauncherProfiles.Cafe, Window, Localizer, Platform,
-                actions: provider.GetRequiredService<ISystemTrayActions>());
+                actions: provider.GetRequiredService<SystemTrayActions>());
             Assert.True(Tray.Initialize());
         }
 

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Features.Shell;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.UI.Services.Diagnostics;
@@ -39,7 +40,7 @@ public sealed class LauncherPresentationSession : IDisposable
     private readonly ISavedSettingsWriter settingsWriter;
     private readonly LocalizationService localization;
     private readonly IErrorHandlingService errorHandling;
-    private readonly ISystemTrayActions trayActions;
+    private readonly SystemTrayActions trayActions;
 
     private MainWindow? mainWindow;
     private SystemTrayService? trayService;
@@ -57,7 +58,7 @@ public sealed class LauncherPresentationSession : IDisposable
         ISavedSettingsWriter settingsWriter,
         LocalizationService localization,
         IErrorHandlingService errorHandling,
-        ISystemTrayActions trayActions)
+        SystemTrayActions trayActions)
     {
         this.productProfile = productProfile;
         this.viewModel = viewModel;

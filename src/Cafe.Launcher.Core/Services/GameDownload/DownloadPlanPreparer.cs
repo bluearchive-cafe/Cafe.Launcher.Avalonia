@@ -36,7 +36,7 @@ internal sealed class DownloadPlanPreparer
     private readonly YostarGameProfile gameProfile;
     private readonly ILocalInstallationStateStore localInstallationStateStore;
     private readonly IGameInstallationPath installationPath;
-    private readonly IDiskSpaceService diskSpaceService;
+    private readonly DiskSpaceService diskSpaceService;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly ManifestDiffCalculator diffCalculator;
     private readonly DownloadExecutor downloadExecutor;

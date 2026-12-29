@@ -92,10 +92,10 @@ public static class LauncherCoreServiceCollectionExtensions
         services.TryAddSingleton<RemoteManifestService>();
 
         TryAddSingletonWithInterface<ICrc64Service, Crc64Service>(services);
-        TryAddSingletonWithInterface<IDiskSpaceService, DiskSpaceService>(services);
+        services.TryAddSingleton<DiskSpaceService>();
         TryAddSingletonWithInterface<ILocalInstallationStateStore, LocalInstallationStateStore>(services);
         services.TryAddSingleton<AuthorizationHeaderFactory>();
-        services.TryAddSingleton<IBestHttpCookieLibraryReader, BestHttpCookieLibraryService>();
+        services.TryAddSingleton<BestHttpCookieLibraryService>();
         services.TryAddSingleton<PatchUrlGroupService>();
         // 「允许本机/内网地址」同样按使用时机读取已保存快照（ADR-028）；按类型注册会让
         // 容器回退到可选参数的默认值，开关将永远读不到设置。
@@ -115,13 +115,24 @@ public static class LauncherCoreServiceCollectionExtensions
         // 偏好闭包按使用时机拉取 Core 持有的已保存快照（ADR-028 / ADR-063）。
         services.TryAddSingleton<ProxySettingsService>();
         services.TryAddSingleton<IActivityStore, ActivityStore>();
-        services.TryAddSingleton<INoticeStateStore, NoticeStateService>();
-        services.TryAddSingleton<ISystemAnimationSettingsProvider, SystemAnimationSettingsProvider>();
-        services.TryAddSingleton<IGraphicsInfoProbe, GraphicsInfoProbe>();
+        services.TryAddSingleton<NoticeStateService>();
+        services.TryAddSingleton<SystemAnimationSettingsProvider>();
+        services.TryAddSingleton<GraphicsInfoProbe>();
         services.TryAddSingleton<IProtonBuildDiscovery, ProtonBuildDiscovery>();
-        services.TryAddSingleton<ILogExportService, LogExportService>();
+        services.TryAddSingleton(sp => new LogExportService(
+            sp.GetRequiredService<ILauncherDiagnostics>(),
+            sp.GetRequiredService<LauncherDataRoot>(),
+            sp.GetService<ICrashReportLocator>(),
+            sp.GetService<GraphicsInfoProbe>(),
+            sp.GetService<IProtonBuildDiscovery>(),
+            sp.GetService<LauncherBuildIdentity>()));
         services.TryAddSingleton<ILauncherStatusSnapshotService, LauncherStatusSnapshotService>();
-        TryAddSingletonWithInterface<IRemoteImageStore, RemoteImageStore>(services);
+        services.TryAddSingleton(sp => new RemoteImageStore(
+            sp.GetRequiredService<IRemoteHttpTransport>(),
+            sp.GetRequiredService<ICrc64Service>(),
+            sp.GetRequiredService<LauncherDataRoot>(),
+            sp.GetService<ILauncherDiagnostics>(),
+            sp.GetService<LauncherBuildIdentity>()));
 
         // 自更新：检查、宿主信息、下载器、应用器与自更新服务。应用器先于自更新服务注册：
         // 可用性判定（本机是否带 helper）由应用器回答。
@@ -158,9 +169,6 @@ public static class LauncherCoreServiceCollectionExtensions
         // 下载写入、续传读取与卸载清理必须使用同一份检查点。
         services.TryAddSingleton<DownloadCheckpointStore>();
         services.TryAddSingleton<IGameShortcutService, GameShortcutService>();
-        services.TryAddSingleton<DownloadRemoteDependencies>();
-        services.TryAddSingleton<DownloadStorageDependencies>();
-        services.TryAddSingleton<DownloadRuntimeDependencies>();
         services.TryAddSingleton<DownloadSessionContext>();
         services.TryAddSingleton<IGameDownloadService, GameDownloadService>();
         services.TryAddSingleton<IGameUninstallService, GameUninstallService>();

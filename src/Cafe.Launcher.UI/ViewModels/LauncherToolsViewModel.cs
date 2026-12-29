@@ -25,7 +25,7 @@ namespace Cafe.Launcher.UI.ViewModels;
 /// <summary>Local activity, connectivity checks and portable settings for the settings pages.</summary>
 internal sealed partial class LauncherToolsViewModel : ObservableObject, IDisposable, IModalContentViewModel, ILanguageAwarePresentation
 {
-    private readonly IGameOperationTaskEvents operations;
+    private readonly GameOperationsViewModel operations;
     private readonly IGameSessionMonitor monitor;
     private readonly IActivityStore activityStore;
     private readonly PresentationEnvironment environment;
@@ -129,7 +129,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     [ObservableProperty] private string transferResult = "";
 
     /// <summary>初始化本地活动、网络诊断与便携偏好呈现模型并订阅会话与任务事件。</summary>
-    public LauncherToolsViewModel(IGameOperationTaskEvents operations, IGameSessionMonitor monitor,
+    public LauncherToolsViewModel(GameOperationsViewModel operations, IGameSessionMonitor monitor,
         IActivityStore activityStore, PresentationEnvironment environment, LocalizationService text,
         SettingsEditor editor, SettingsViewModel settings, IFilePickerService picker, IRemoteHttpTransport transport,
         LauncherProductProfile product, YostarGameProfile game, LauncherBuildIdentity build)

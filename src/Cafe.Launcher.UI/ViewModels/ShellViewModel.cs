@@ -21,7 +21,7 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
 {
     private readonly LocalizationService localizer;
     private readonly ToastService toastService;
-    private readonly IDiskSpaceService diskSpace;
+    private readonly DiskSpaceService diskSpace;
     private readonly PresentationEnvironment environment;
     private readonly string defaultProductName;
     private readonly LauncherBuildIdentity? buildIdentity;
@@ -145,7 +145,7 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         LocalizationService localizer,
         ToastService toastService,
         PresentationEnvironment environment,
-        IDiskSpaceService diskSpace,
+        DiskSpaceService diskSpace,
         LauncherBuildIdentity? buildIdentity = null)
     {
         this.localizer = localizer;

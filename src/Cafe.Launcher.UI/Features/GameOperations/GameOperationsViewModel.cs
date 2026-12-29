@@ -39,7 +39,7 @@ internal sealed record GameOperationPresentationServices(
     IWindowMetricsService? WindowMetrics = null,
     Func<TimeSpan, Task>? DelayAsync = null);
 
-internal partial class GameOperationsViewModel : ObservableObject, IGameOperationJourneyHost, IGameOperationActivity, IGameOperationTaskEvents, IDisposable, ILanguageAwarePresentation
+internal partial class GameOperationsViewModel : ObservableObject, IGameOperationJourneyHost, IGameOperationActivity, IDisposable, ILanguageAwarePresentation
 {
     /// <summary>
     /// 暂停/恢复按钮的两个图标名。按「按钮此刻提供什么」命名而不是按状态命名：暂停态下按钮

@@ -21,7 +21,7 @@ namespace Cafe.Launcher.UI.ViewModels;
 internal partial class DialogsViewModel : ObservableObject, IModalContentViewModel, ILanguageAwarePresentation, IDisposable
 {
     private readonly LocalizationService localizer;
-    private readonly INoticeStateStore noticeStateService;
+    private readonly NoticeStateService noticeStateService;
     private readonly Func<Action, Task> invokeOnUiAsync;
     private readonly ILauncherDiagnostics diagnostics;
     private bool closeOnNoticeDismiss;
@@ -102,7 +102,7 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
     public DialogsViewModel(
         LauncherProductProfile productProfile,
         LocalizationService localizer,
-        INoticeStateStore noticeStateService,
+        NoticeStateService noticeStateService,
         SetupWizardViewModel setupWizard,
         ILauncherDiagnostics diagnostics)
         : this(
@@ -119,7 +119,7 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
     internal DialogsViewModel(
         LauncherProductProfile productProfile,
         LocalizationService localizer,
-        INoticeStateStore noticeStateService,
+        NoticeStateService noticeStateService,
         SetupWizardViewModel setupWizard,
         ILauncherDiagnostics diagnostics,
         Func<Action, Task> invokeOnUiAsync)

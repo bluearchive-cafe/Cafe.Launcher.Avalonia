@@ -128,7 +128,7 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton(sp => new DialogsViewModel(
             sp.GetRequiredService<LauncherProductProfile>(),
             sp.GetRequiredService<LocalizationService>(),
-            sp.GetRequiredService<INoticeStateStore>(),
+            sp.GetRequiredService<NoticeStateService>(),
             sp.GetRequiredService<SetupWizardViewModel>(),
             sp.GetRequiredService<ILauncherDiagnostics>(),
             sp.GetRequiredService<PresentationEnvironment>().InvokeOnUiAsync));
@@ -149,8 +149,6 @@ public static class LauncherPresentationServiceRegistrations
                 sp.GetRequiredService<IWindowMetricsService>(),
                 sp.GetRequiredService<PresentationEnvironment>().DelayBeforeWindowActionAsync)));
         services.AddSingleton<IGameOperationActivity>(sp =>
-            sp.GetRequiredService<GameOperationsViewModel>());
-        services.AddSingleton<IGameOperationTaskEvents>(sp =>
             sp.GetRequiredService<GameOperationsViewModel>());
         services.AddSingleton(sp => new ToastHostViewModel(
             sp.GetRequiredService<ToastService>(),
@@ -178,7 +176,7 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton<ShellLifecycle>();
         services.AddSingleton<LauncherToolsViewModel>();
         services.AddSingleton<MainWindowViewModel>();
-        services.AddSingleton<ISystemTrayActions, SystemTrayActions>();
+        services.AddSingleton<SystemTrayActions>();
 
         // 生命周期门面：宿主只通过它与表现层交互（窗口/VM/托盘由它自己构造）。
         // 构造函数保持 internal，因此由本程序集的登记入口完成装配。
@@ -192,7 +190,7 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<ISavedSettingsWriter>(),
             sp.GetRequiredService<LocalizationService>(),
             sp.GetRequiredService<IErrorHandlingService>(),
-            sp.GetRequiredService<ISystemTrayActions>()));
+            sp.GetRequiredService<SystemTrayActions>()));
 
         return services;
     }

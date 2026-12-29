@@ -21,14 +21,14 @@ internal sealed class LogExportArchiveBuilder
 
     private readonly LauncherDataRoot dataRoot;
     private readonly ICrashReportLocator? crashReportLocator;
-    private readonly IGraphicsInfoProbe? graphicsInfoProbe;
+    private readonly GraphicsInfoProbe? graphicsInfoProbe;
     private readonly IProtonBuildDiscovery? protonBuildDiscovery;
     private readonly LauncherBuildIdentity? buildIdentity;
 
     internal LogExportArchiveBuilder(
         LauncherDataRoot dataRoot,
         ICrashReportLocator? crashReportLocator,
-        IGraphicsInfoProbe? graphicsInfoProbe,
+        GraphicsInfoProbe? graphicsInfoProbe,
         IProtonBuildDiscovery? protonBuildDiscovery,
         LauncherBuildIdentity? buildIdentity)
     {

@@ -9,7 +9,7 @@ using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Core.Services;
 
-internal sealed class NoticeStateService : INoticeStateStore, IDisposable
+public sealed class NoticeStateService : IDisposable
 {
     private readonly LauncherDataRoot dataRoot;
     private readonly SemaphoreSlim writeLock = new(1, 1);

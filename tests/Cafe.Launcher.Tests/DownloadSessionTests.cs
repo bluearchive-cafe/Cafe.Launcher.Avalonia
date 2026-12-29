@@ -289,22 +289,19 @@ public sealed class DownloadSessionTests
         });
         var installStore = new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan);
         var context = new DownloadSessionContext(
-            new DownloadRemoteDependencies(
-                LauncherProfiles.BlueArchiveJapan,
-                apiClient,
-                new RemoteManifestService(apiClient),
-                fileDownloadService,
-                new StubDownloadTransportSource()),
-            new DownloadStorageDependencies(
-                crc,
-                installStore,
-                settingsService,
-                new DiskSpaceService(),
-                new DownloadCheckpointStore(dataRoot)),
-            new DownloadRuntimeDependencies(
-                new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-                TestGameProcessTracker.None(),
-                diagnostics));
+            LauncherProfiles.BlueArchiveJapan,
+            apiClient,
+            new RemoteManifestService(apiClient),
+            fileDownloadService,
+            new StubDownloadTransportSource(),
+            crc,
+            installStore,
+            settingsService,
+            new DiskSpaceService(),
+            new DownloadCheckpointStore(dataRoot),
+            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
+            TestGameProcessTracker.None(),
+            diagnostics);
 
         // 模拟启动时远端拉取失败：snapshot.Remote.GameConfig 为 null。
         var coldSnapshot = new LauncherStatusSnapshot
@@ -337,22 +334,19 @@ public sealed class DownloadSessionTests
             new AuthorizationHeaderFactory(LauncherProfiles.BlueArchiveJapan),
             new PatchUrlGroupService(LauncherProfiles.BlueArchiveJapan, LauncherProfiles.Cafe));
         var context = new DownloadSessionContext(
-            new DownloadRemoteDependencies(
-                LauncherProfiles.BlueArchiveJapan,
-                apiClient,
-                new RemoteManifestService(apiClient),
-                new FileDownloadService(new Crc64Service(), diagnostics),
-                new StubDownloadTransportSource()),
-            new DownloadStorageDependencies(
-                new Crc64Service(),
-                new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-                new LauncherSettingsService(dataRoot),
-                new DiskSpaceService(),
-                new DownloadCheckpointStore(dataRoot)),
-            new DownloadRuntimeDependencies(
-                new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-                TestGameProcessTracker.None(),
-                diagnostics));
+            LauncherProfiles.BlueArchiveJapan,
+            apiClient,
+            new RemoteManifestService(apiClient),
+            new FileDownloadService(new Crc64Service(), diagnostics),
+            new StubDownloadTransportSource(),
+            new Crc64Service(),
+            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
+            new LauncherSettingsService(dataRoot),
+            new DiskSpaceService(),
+            new DownloadCheckpointStore(dataRoot),
+            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
+            TestGameProcessTracker.None(),
+            diagnostics);
         return new DownloadSession(
             context,
             new LauncherStatusSnapshot { Remote = new LauncherRemoteState() },

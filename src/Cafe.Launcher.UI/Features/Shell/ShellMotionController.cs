@@ -14,7 +14,7 @@ namespace Cafe.Launcher.UI.Features.Shell;
 /// </summary>
 internal sealed class ShellMotionController
 {
-    private readonly ISystemAnimationSettingsProvider systemAnimationSettingsProvider;
+    private readonly SystemAnimationSettingsProvider systemAnimationSettingsProvider;
     private readonly SettingsViewModel settings;
     private readonly RemoteContentViewModel remoteContent;
     private readonly ToastHostViewModel toasts;
@@ -26,7 +26,7 @@ internal sealed class ShellMotionController
     public event Action? MotionChanged;
 
     public ShellMotionController(
-        ISystemAnimationSettingsProvider systemAnimationSettingsProvider,
+        SystemAnimationSettingsProvider systemAnimationSettingsProvider,
         SettingsViewModel settings,
         RemoteContentViewModel remoteContent,
         ToastHostViewModel toasts,

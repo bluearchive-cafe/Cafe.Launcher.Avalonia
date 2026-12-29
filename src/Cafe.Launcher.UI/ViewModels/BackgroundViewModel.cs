@@ -24,7 +24,7 @@ namespace Cafe.Launcher.UI.ViewModels;
 
 internal partial class BackgroundViewModel : ObservableObject, IDisposable
 {
-    private readonly IRemoteImageStore remoteImageStore;
+    private readonly RemoteImageStore remoteImageStore;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly Action<LauncherSettings> wallpaperChanged;
     private readonly Func<string, PixelSize, IImage?> imageLoader;
@@ -113,7 +113,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     private bool hasBackgroundLoadFailure;
 
     public BackgroundViewModel(
-        IRemoteImageStore remoteImageStore,
+        RemoteImageStore remoteImageStore,
         ILauncherDiagnostics diagnostics,
         SettingsViewModel settings,
         VideoThumbnailService videoThumbnailService,
@@ -135,7 +135,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     }
 
     internal BackgroundViewModel(
-        IRemoteImageStore remoteImageStore,
+        RemoteImageStore remoteImageStore,
         ILauncherDiagnostics diagnostics,
         SettingsViewModel settings,
         IWindowMetricsService? windowMetrics = null,
@@ -166,7 +166,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     }
 
     internal BackgroundViewModel(
-        IRemoteImageStore remoteImageStore,
+        RemoteImageStore remoteImageStore,
         ILauncherDiagnostics diagnostics,
         Action<LauncherSettings> wallpaperChanged,
         IWindowMetricsService? windowMetrics = null,
@@ -189,7 +189,7 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     }
 
     private BackgroundViewModel(
-        IRemoteImageStore remoteImageStore,
+        RemoteImageStore remoteImageStore,
         ILauncherDiagnostics diagnostics,
         Action<LauncherSettings> wallpaperChanged,
         Func<string, PixelSize, IImage?> imageLoader,

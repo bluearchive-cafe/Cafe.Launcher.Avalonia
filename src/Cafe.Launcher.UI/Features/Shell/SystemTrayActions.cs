@@ -7,7 +7,7 @@ using Cafe.Launcher.UI.ViewModels;
 namespace Cafe.Launcher.UI.Features.Shell;
 
 /// <summary>Aggregates shell presentation for the tray; native adapters do not depend on feature types.</summary>
-internal sealed class SystemTrayActions : ISystemTrayActions, IDisposable
+internal sealed class SystemTrayActions : IDisposable
 {
     private readonly MainWindowViewModel viewModel;
     private readonly IGameSessionMonitor sessionMonitor;

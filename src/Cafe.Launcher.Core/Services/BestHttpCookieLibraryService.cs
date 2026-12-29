@@ -6,7 +6,7 @@ using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Core.Services;
 
-internal sealed class BestHttpCookieLibraryService : IBestHttpCookieLibraryReader
+public sealed class BestHttpCookieLibraryService
 {
     public BestHttpCookieLibrary Read(string libraryPath)
     {

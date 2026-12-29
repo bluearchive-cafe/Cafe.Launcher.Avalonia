@@ -15,10 +15,13 @@ namespace Cafe.Launcher.Core.Services.Diagnostics;
 /// Coordinates diagnostic log export: resolves active and rotated log files, checks whether a
 /// time window contains entries, and writes atomic ZIP archives via <see cref="LogExportArchiveBuilder"/>.
 /// </summary>
-internal sealed class LogExportService : ILogExportService
+public sealed class LogExportService
 {
-    /// <inheritdoc cref="ILogExportService.LogTitle"/>
-    internal const string LogTitle = ILogExportService.LogTitle;
+    /// <summary>
+    /// Log title of every diagnostic the log export feature writes, shared with the export
+    /// dialog so both halves of the feature tag their entries identically.
+    /// </summary>
+    public const string LogTitle = "LogExport";
 
     private readonly ILauncherDiagnostics diagnostics;
     private readonly LauncherDataRoot dataRoot;
@@ -27,11 +30,11 @@ internal sealed class LogExportService : ILogExportService
     /// <summary>Default directory offered to the user when exporting logs.</summary>
     public string DefaultExportDirectory => dataRoot.LogExportDirectory;
 
-    public LogExportService(
+    internal LogExportService(
         ILauncherDiagnostics diagnostics,
         LauncherDataRoot dataRoot,
         ICrashReportLocator? crashReportLocator = null,
-        IGraphicsInfoProbe? graphicsInfoProbe = null,
+        GraphicsInfoProbe? graphicsInfoProbe = null,
         IProtonBuildDiscovery? protonBuildDiscovery = null,
         LauncherBuildIdentity? buildIdentity = null)
     {

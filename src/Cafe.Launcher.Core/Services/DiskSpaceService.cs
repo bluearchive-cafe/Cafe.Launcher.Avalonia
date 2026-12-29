@@ -5,7 +5,14 @@ using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Core.Services;
 
-internal sealed class DiskSpaceService : IDiskSpaceService
+public readonly record struct DiskSpaceCheckResult(long RequiredBytes, long? AvailableBytes)
+{
+    public bool IsAvailableKnown => AvailableBytes.HasValue;
+
+    public bool HasEnoughSpace => AvailableBytes.HasValue && AvailableBytes.Value >= RequiredBytes;
+}
+
+public sealed class DiskSpaceService
 {
     private readonly record struct CacheEntry(long AvailableBytes, long Timestamp);
 

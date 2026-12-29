@@ -72,8 +72,12 @@ public sealed class AssemblySplitContractTests
         Type[] coreServices =
         [
             typeof(Crc64Service), typeof(LocalInstallationStateStore), typeof(AuthorizationHeaderFactory),
-            typeof(RemoteHttpUrlValidator), typeof(IBestHttpCookieLibraryReader),
-            typeof(PatchUrlGroupService), typeof(LauncherSettingsService)
+            typeof(RemoteHttpUrlValidator), typeof(BestHttpCookieLibraryService),
+            typeof(PatchUrlGroupService), typeof(LauncherSettingsService),
+            typeof(NoticeStateService), typeof(SystemAnimationSettingsProvider),
+            typeof(DiskSpaceService), typeof(RemoteImageStore),
+            typeof(Cafe.Launcher.Core.Services.Diagnostics.GraphicsInfoProbe),
+            typeof(Cafe.Launcher.Core.Services.Diagnostics.LogExportService)
         ];
         foreach (var type in coreServices) { Assert.NotNull(provider.GetRequiredService(type)); }
         Assert.Single(provider.GetServices<Crc64Service>());
@@ -81,12 +85,11 @@ public sealed class AssemblySplitContractTests
 
         Type[] backendContracts =
         [
-            typeof(IActivityStore), typeof(IBestHttpCookieLibraryReader), typeof(INoticeStateStore), typeof(ISystemAnimationSettingsProvider),
+            typeof(IActivityStore),
             typeof(IFileDownloadService), typeof(IDownloadTransportSource),
             typeof(IGameLaunchService), typeof(IGameUninstallService), typeof(IGameDownloadService), typeof(IGameShortcutService),
             typeof(Cafe.Launcher.Core.Services.GameRuntime.IProtonBuildDiscovery),
-            typeof(Cafe.Launcher.Core.Services.GameRuntime.IGameProcessTracker),
-            typeof(Cafe.Launcher.Core.Services.Diagnostics.IGraphicsInfoProbe)
+            typeof(Cafe.Launcher.Core.Services.GameRuntime.IGameProcessTracker)
         ];
         foreach (var contract in backendContracts)
         {
@@ -161,18 +164,19 @@ public sealed class AssemblySplitContractTests
             "ThemeModes", "UninstallFootprint", "UninstallProgress", "UninstallScope", "UninstallStage",
             "UpdateChannels", "YostarGameProfile",
             // Cafe.Launcher.Core.Services
-            "DiskSpaceCheckResult", "GameOperationStopIntent", "IActivityStore", "IBestHttpCookieLibraryReader",
-            "IDiskSpaceService", "IDownloadTransport", "IDownloadTransportSource", "IGameInstallationPath",
+            "BestHttpCookieLibraryService", "DiskSpaceCheckResult", "DiskSpaceService", "GameOperationStopIntent",
+            "IActivityStore", "IDownloadTransport", "IDownloadTransportSource", "IGameInstallationPath",
             "ILauncherSelfUpdateService", "ILauncherSettingsService",
             "ILauncherStatusSnapshotService", "ILauncherUpdateService", "ILocalInstallationStateStore",
-            "INoticeStateStore", "IRemoteHttpTransport", "IRemoteImageStore", "ISavedSettingsObserver",
-            "ISavedSettingsWriter", "ISystemAnimationSettingsProvider", "LauncherDataRoot",
-            "LauncherUpdateCheckResult", "RemoteBody", "RemoteHttpRequestService", "RemoteRequestOptions",
-            "RemoteRetryScope", "ShellFolderOpener",
+            "IRemoteHttpTransport", "ISavedSettingsObserver",
+            "ISavedSettingsWriter", "LauncherDataRoot",
+            "LauncherUpdateCheckResult", "NoticeStateService", "RemoteBody", "RemoteHttpRequestService",
+            "RemoteImageStore", "RemoteRequestOptions",
+            "RemoteRetryScope", "ShellFolderOpener", "SystemAnimationSettingsProvider",
             // Cafe.Launcher.Core.Services.Diagnostics
             "CrashOrigin", "CrashOriginExtensions", "ExportWindow", "GraphicsInfo", "ICrashReportLocator",
-            "IGraphicsInfoProbe", "ILauncherDiagnostics", "ILogExportService", "LauncherLog", "LinuxProcessSnapshot",
-            "LogEntryReader", "LogEntrySeverity", "LogExportOptions", "LogExportRangePreset", "LogRecord",
+            "ILauncherDiagnostics", "LauncherLog", "LinuxProcessSnapshot",
+            "LogEntryReader", "LogEntrySeverity", "LogExportOptions", "LogExportRangePreset", "LogExportService", "LogRecord",
             "UnifiedLogger",
             // Cafe.Launcher.Core.Services.GameDownload
             "IGameDownloadService", "InstallDirectoryContent",

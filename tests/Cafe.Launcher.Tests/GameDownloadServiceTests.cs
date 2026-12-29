@@ -1297,25 +1297,22 @@ public sealed class GameDownloadServiceTests : IDisposable
     {
         diagnostics ??= new LocalDiagnostics();
         return new GameDownloadService(new DownloadSessionContext(
-            new DownloadRemoteDependencies(
-                LauncherProfiles.BlueArchiveJapan,
-                apiClient,
-                new RemoteManifestService(apiClient),
-                fileDownloadService ?? new FileDownloadService(new Crc64Service(), diagnostics),
-                new LeaseBackedDownloadTransportSource(
-                    new HttpClientFactory(new ProxySettingsService()),
-                    RemoteHttpUrlValidator.CreateForTesting(),
-                    LeaseBackedDownloadTransportSource.DefaultHeaderTimeout)),
-            new DownloadStorageDependencies(
-                new Crc64Service(),
-                new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-                settingsService,
-                diskSpaceService ?? new DiskSpaceService(),
-                new DownloadCheckpointStore(TestDataRoot.ForFile(downloadStateFilePath))),
-            new DownloadRuntimeDependencies(
-                new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-                processTracker ?? TestGameProcessTracker.None(),
-                diagnostics)));
+            LauncherProfiles.BlueArchiveJapan,
+            apiClient,
+            new RemoteManifestService(apiClient),
+            fileDownloadService ?? new FileDownloadService(new Crc64Service(), diagnostics),
+            new LeaseBackedDownloadTransportSource(
+                new HttpClientFactory(new ProxySettingsService()),
+                RemoteHttpUrlValidator.CreateForTesting(),
+                LeaseBackedDownloadTransportSource.DefaultHeaderTimeout),
+            new Crc64Service(),
+            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
+            settingsService,
+            diskSpaceService ?? new DiskSpaceService(),
+            new DownloadCheckpointStore(TestDataRoot.ForFile(downloadStateFilePath)),
+            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
+            processTracker ?? TestGameProcessTracker.None(),
+            diagnostics));
     }
 
     private static StubFileDownloadService CreateWritingFileDownloadService(byte[] content, bool useRealExistingSize = false)

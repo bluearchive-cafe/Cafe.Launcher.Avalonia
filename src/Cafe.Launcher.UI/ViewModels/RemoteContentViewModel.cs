@@ -20,7 +20,7 @@ namespace Cafe.Launcher.UI.ViewModels;
 internal partial class RemoteContentViewModel : ObservableObject, IDisposable, ILanguageAwarePresentation
 {
     private readonly LocalizationService localizer;
-    private readonly IRemoteImageStore remoteImageStore;
+    private readonly RemoteImageStore remoteImageStore;
     private readonly BannerImagePreloader bannerImagePreloader;
     private readonly BannerCarouselController carouselController;
     private BannerCarouselTransition bannerTransition = new(MotionTokens.NormalDuration);
@@ -102,7 +102,7 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
 
     public RemoteContentViewModel(
         LocalizationService localizer,
-        IRemoteImageStore remoteImageStore,
+        RemoteImageStore remoteImageStore,
         ILauncherDiagnostics diagnostics,
         PresentationEnvironment environment)
         : this(
@@ -117,7 +117,7 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
 
     internal RemoteContentViewModel(
         LocalizationService localizer,
-        IRemoteImageStore remoteImageStore,
+        RemoteImageStore remoteImageStore,
         ILauncherDiagnostics diagnostics,
         Func<TimeSpan, CancellationToken, Task> delayAsync,
         ICarouselTimer carouselTimer,

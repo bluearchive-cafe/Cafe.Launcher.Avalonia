@@ -19,7 +19,7 @@ internal sealed class BannerImagePreloader : IDisposable
 {
     private const int MaxConcurrentBannerImageLoads = 4;
 
-    private readonly IRemoteImageStore remoteImageStore;
+    private readonly RemoteImageStore remoteImageStore;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly Func<Action, Task> invokeOnUiAsync;
     private CancellationTokenSource? preloadCts;
@@ -27,7 +27,7 @@ internal sealed class BannerImagePreloader : IDisposable
 
     /// <summary>Initializes the banner image preloader.</summary>
     public BannerImagePreloader(
-        IRemoteImageStore remoteImageStore,
+        RemoteImageStore remoteImageStore,
         ILauncherDiagnostics diagnostics,
         Func<Action, Task> invokeOnUiAsync)
     {

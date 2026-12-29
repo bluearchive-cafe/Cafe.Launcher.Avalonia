@@ -220,7 +220,7 @@ internal sealed record LauncherTestGraphOptions
 
     public IGameOperationExecutor? OperationExecutor { get; init; }
 
-    public ISystemAnimationSettingsProvider? AnimationSettingsProvider { get; init; }
+    public SystemAnimationSettingsProvider? AnimationSettingsProvider { get; init; }
 
     public Func<Action, Task>? DispatchToUi { get; init; }
 

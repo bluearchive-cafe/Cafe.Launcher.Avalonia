@@ -16,7 +16,7 @@ namespace Cafe.Launcher.Core.Services;
 /// 远程图片存储：按 CRC64 或 URL 键落盘缓存，并负责下载、新鲜度判定、按键串行与过期清理。
 /// 对齐原 Electron 启动器的 IndexedDB 图片缓存。
 /// </summary>
-internal sealed class RemoteImageStore : IRemoteImageStore
+public sealed class RemoteImageStore : IDisposable
 {
     private const int MaxImageBytes = 25 * 1024 * 1024;
     private static readonly TimeSpan RemoteImageCacheLifetime = TimeSpan.FromHours(24);
@@ -44,7 +44,7 @@ internal sealed class RemoteImageStore : IRemoteImageStore
     /// <summary>后台过期缓存清扫任务（供测试等待收尾）。</summary>
     internal Task CleanupTask => cleanupTask;
 
-    public RemoteImageStore(
+    internal RemoteImageStore(
         IRemoteHttpTransport transport,
         ICrc64Service crc64Service,
         LauncherDataRoot dataRoot,

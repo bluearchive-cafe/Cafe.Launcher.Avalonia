@@ -12,7 +12,7 @@ internal readonly record struct InstallationDiskSpace(string Summary, string? Bl
     /// <summary>只有新安装且已确认空间不足时才阻止操作。执行阶段由 Core 按实际下载计划重新检查。</summary>
     public static InstallationDiskSpace Evaluate(
         LauncherStatusSnapshot snapshot,
-        IDiskSpaceService diskSpace,
+        DiskSpaceService diskSpace,
         LocalizationService localizer)
     {
         var size = snapshot.Remote.GameConfig?.DecompressionSize;

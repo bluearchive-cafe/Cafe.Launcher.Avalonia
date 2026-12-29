@@ -128,7 +128,7 @@
 
 - `LocalDiagnostics` 是唯一入口；只有 `Program.cs` 和 `UnifiedLogger` 自身可直接调 `UnifiedLogger.LogAsync`。
 - 通过构造函数注入 `LocalDiagnostics`，存为 `private readonly` 字段。
-- `title` 是日志行的 `[LogTitle]` 标签，用简短 PascalCase 模块名（如 `GameDownload`、`ApiClient`）；受 `DiagnosticsLogTitleContractTests` 守护。
+- `title` 是日志行的 `[LogTitle]` 标签，用简短 PascalCase 模块名（如 `GameDownload`、`ApiClient`）。
 - `message` 放上下文：路径、耗时、计数、状态码（不重复拼进 `title`，`[LogTitle]` 属性已输出标签；`LogEntryReader` 将标签与首行消息分开解析）。不记密钥、盐、Authorization 头、cookie 或 URL 查询串/fragment（外链日志只记 scheme 与 authority）。
 - 非热路径可用 `LocalDiagnostics.LogSync`。UI 点击路径（如 `GameDownloadService.Stop()`、`DownloadSession.Pause()/Resume()`）不得 sync-over-async 阻塞 UI 线程，改用显式弃等的 `_ = diagnostics.DebugAsync(...)` 并注释意图。
 - 异步上下文用 `await diagnostics.DebugAsync(..., CancellationToken.None)`；日志不传播调用方的取消令牌。
@@ -176,11 +176,11 @@
 
 - 一个测试类对应一个被测试类，文件名为 `{Target}Tests.cs`；使用 `Fact`/`Theory`。
 - 每个新功能必须有测试；修改日志、本地化、DI 等基础设施时先跑现有全套，再补新增行为。
-- 不引入 Mocking 框架；用手写 stub/fake/`HttpMessageHandler` 子类，共享替身放 `tests/TestDoubles/`，按需 Compile-Link 到测试工程（Headless 仅链接实际使用的子集，受 `TestSharedSourceLinkContractTests` 守护）。
+- 不引入 Mocking 框架；用手写 stub/fake/`HttpMessageHandler` 子类，共享替身放 `tests/TestDoubles/`，按需 Compile-Link 到测试工程（Headless 仅链接实际使用的子集）。
 - 运行入口和 UI 验证见[开发指南「命令与验证」](docs/DEVELOPMENT.md#命令与验证)。
 - 平台门控测试用 `Assert.SkipUnless`/`Assert.SkipWhen` 显式跳过，禁止早期 `return`。
 - 通过接缝模拟其他平台时，序列化断言遵循目标格式而非宿主临时路径原文；路径转义测试保留固定的正斜杠与反斜杠用例，不因宿主平台跳过。
-- 等待异步状态用 `TestWait.UntilAsync`（Headless 用 `HeadlessTestHost.WaitUntilAsync`，额外推进 UI 调度）；能直接 `await` 就直接等待。例外是 ViewModel 暴露的 `Pending*` 任务，按 `TestSourceWaitContractTests` 使用 `WaitAsync` 限时。有界轮询只走这些设施，测试运行使用仓库入口的挂起保护，不另加临时超时。负向断言确需固定延时时，从 internal 生产常量推导。
+- 等待异步状态用 `TestWait.UntilAsync`（Headless 用 `HeadlessTestHost.WaitUntilAsync`，额外推进 UI 调度）；能直接 `await` 就直接等待。ViewModel 暴露的 `Pending*` 任务使用 `WaitAsync` 限时。有界轮询只走这些设施，测试运行使用仓库入口的挂起保护，不另加临时超时。负向断言确需固定延时时，从 internal 生产常量推导。
 - 验证设置外观预览时，等待 `SettingsViewModel.PendingAppearancePreview`，再断言接收预览的 ViewModel 状态，例如 `BackgroundViewModel` 的视频路径和实际播放音量。
 - 新服务覆盖成功路径、典型失败路径和关键边界（null、空集合等）。
 
@@ -218,7 +218,7 @@
 
 ## 11. 文件与文档
 
-- 全仓文本文件（含 C#、XAML、工程/props/targets、YAML、JSON、Markdown、PowerShell 及 `native/libmpv/COPYING*`）统一使用 UTF-8（无 BOM）/LF。`.ps1` 全部由 PowerShell 7 (`pwsh`) 执行，不兼容 Windows PowerShell 5.1，因此不需要 BOM。`.editorconfig` 与 `.gitattributes` 必须一致，`.ps1` 的无 BOM 与 LF 由 `LineEndingPolicyContractTests` 守护。
+- 全仓文本文件（含 C#、XAML、工程/props/targets、YAML、JSON、Markdown、PowerShell 及 `native/libmpv/COPYING*`）统一使用 UTF-8（无 BOM）/LF。`.ps1` 全部由 PowerShell 7 (`pwsh`) 执行，不兼容 Windows PowerShell 5.1，因此不需要 BOM。`.editorconfig` 与 `.gitattributes` 必须一致。
 - 文档按[开发指南「文档职责」](docs/DEVELOPMENT.md#文档职责)维护：现行规则更新所属来源，其他入口引用。用户可见行为变更遵循[配套用户文档站同步要求](docs/DEVELOPMENT.md#配套用户文档站)。历史计划与研究记录保留事实时间；审计发现只维护在 [CODEBASE_AUDIT.md](CODEBASE_AUDIT.md)。
 
 ## 12. 工具链与依赖
