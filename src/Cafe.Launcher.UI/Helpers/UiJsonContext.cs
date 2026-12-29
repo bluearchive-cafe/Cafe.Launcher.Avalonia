@@ -11,7 +11,3 @@ internal sealed partial class ResourcePanelJsonContext : JsonSerializerContext;
 [JsonSourceGenerationOptions(WriteIndented = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(CrashReport))]
 internal sealed partial class UiStorageJsonContext : JsonSerializerContext;
-
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(LogExportService.SystemInfoDocument))]
-internal sealed partial class LogExportJsonContext : JsonSerializerContext;

@@ -1352,9 +1352,11 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var sessionMonitor = new FakeGameSessionMonitor();
         var shortcutService = new TestGameShortcutService();
         var viewModel = new GameOperationsViewModel(
-            backend, shortcutService, sessionMonitor, localizer, toastService, diagnostics, shell, dialogs,
-            new ErrorHandlingService(localizer, diagnostics, toastService), _ => Task.CompletedTask,
-            windowMetrics: windowMetrics, settingsService: settingsService);
+            new GameOperationBackends(backend, shortcutService, sessionMonitor, settingsService),
+            new GameOperationPresentationServices(
+                localizer, toastService, diagnostics, shell, dialogs,
+                new ErrorHandlingService(localizer, diagnostics, toastService),
+                windowMetrics, _ => Task.CompletedTask));
         return new TestContext(viewModel, backend, sessionMonitor, shortcutService, shell, dialogs, toastService, localizer);
     }
 

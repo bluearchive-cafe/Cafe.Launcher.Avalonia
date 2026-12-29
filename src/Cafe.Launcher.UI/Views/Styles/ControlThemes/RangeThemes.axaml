@@ -1,0 +1,186 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 经典 MD3 Slider 共享主题：4 DIP 圆角轨（Primary / SecondaryContainer）+ 20 DIP 实心 Primary 圆钮 + 36 DIP 圆形状态层光晕。 -->
+    <ControlTheme x:Key="Launcher.Component.Slider.TrackButton.Theme" TargetType="RepeatButton">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{StaticResource Launcher.Color.Transparent}"
+                        VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                    <Border Height="{StaticResource Launcher.Component.Slider.Track.Height}"
+                            CornerRadius="{StaticResource Launcher.Radius.Full}"
+                            Background="{TemplateBinding Background}"
+                            VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="Launcher.Component.Slider.Thumb.Theme" TargetType="Thumb">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.Slider.StateLayer.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.Slider.StateLayer.Size}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="{StaticResource Launcher.Color.Transparent}">
+                    <Border x:Name="SliderThumbHalo"
+                            Width="{StaticResource Launcher.Component.Slider.StateLayer.Size}"
+                            Height="{StaticResource Launcher.Component.Slider.StateLayer.Size}"
+                            CornerRadius="{StaticResource Launcher.Radius.Full}"
+                            Background="{StaticResource Launcher.Color.Transparent}"
+                            IsHitTestVisible="False"/>
+                    <Border x:Name="SliderThumbDot"
+                            Width="{StaticResource Launcher.Component.Slider.Thumb.Size}"
+                            Height="{StaticResource Launcher.Component.Slider.Thumb.Size}"
+                            CornerRadius="{StaticResource Launcher.Radius.Full}"
+                            Background="{TemplateBinding Background}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"/>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#SliderThumbHalo">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ Border#SliderThumbHalo">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+        </Style>
+    </ControlTheme>
+    <!-- 2024 MD3 线性进度条：全圆胶囊端点 + SecondaryContainer 轨道 + 确定态 4 DIP 间隙与终点小圆点；
+         不确定态保留胶囊条循环动画（Reduced 下豁免，spec §2.7）。 -->
+    <ControlTheme x:Key="Launcher.Component.ProgressBar.Theme" TargetType="ProgressBar">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Loading.Bar.Height}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel x:Name="ProgressBarRoot" ClipToBounds="True">
+                    <!-- 确定态：活动胶囊条 + 4 DIP 透明间隙 + 非活动轨道 + 终点 4 DIP 实心圆点。
+                         0% 时隐藏活动条以消除左侧空隙，100% 时非活动轨宽归零并裁剪终点圆点，避免溢出。 -->
+                    <DockPanel x:Name="DeterminateRoot"
+                               LastChildFill="True"
+                               HorizontalSpacing="{StaticResource Launcher.Spacing.Xs}">
+                        <Border x:Name="PART_Indicator"
+                                DockPanel.Dock="Left"
+                                IsVisible="{Binding Percentage, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ProgressBar}, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={StaticResource Launcher.Spacing.None}}"
+                                Background="{TemplateBinding Foreground}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="InactiveTrack"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                ClipToBounds="True">
+                            <Border x:Name="StopIndicator"
+                                    Width="{StaticResource Launcher.Component.Progress.StopDot.Size}"
+                                    Height="{StaticResource Launcher.Component.Progress.StopDot.Size}"
+                                    CornerRadius="{StaticResource Launcher.Radius.Full}"
+                                    Background="{TemplateBinding Foreground}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"/>
+                        </Border>
+                    </DockPanel>
+                    <!-- 不确定态：完整胶囊轨道 + 循环滑行活动胶囊条。 -->
+                    <Border x:Name="IndeterminateRoot"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            ClipToBounds="True"
+                            IsVisible="False">
+                        <Border x:Name="IndeterminateIndicator"
+                                Background="{TemplateBinding Foreground}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                HorizontalAlignment="Left"
+                                Width="{Binding TemplateSettings.ContainerWidth, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ProgressBar}}">
+                            <Border.RenderTransform>
+                                <TranslateTransform/>
+                            </Border.RenderTransform>
+                        </Border>
+                    </Border>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:indeterminate /template/ DockPanel#DeterminateRoot">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:indeterminate /template/ Border#IndeterminateRoot">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="^:indeterminate /template/ Border#IndeterminateIndicator">
+            <Style.Animations>
+                <Animation Duration="0:0:1.6" IterationCount="INFINITE" Easing="{StaticResource Launcher.Motion.Easing.Standard}">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="TranslateTransform.X" Value="{Binding TemplateSettings.ContainerAnimationStartPosition, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ProgressBar}}"/>
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="TranslateTransform.X" Value="{Binding TemplateSettings.ContainerAnimationEndPosition, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ProgressBar}}"/>
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="Launcher.Component.Slider.Theme" TargetType="Slider">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Track x:Name="PART_Track"
+                           Orientation="Horizontal"
+                           Minimum="{TemplateBinding Minimum}"
+                           Maximum="{TemplateBinding Maximum}"
+                           Value="{TemplateBinding Value, Mode=TwoWay}"
+                           IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+                        <Track.DecreaseButton>
+                            <RepeatButton x:Name="PART_DecreaseButton"
+                                          IsTabStop="False"
+                                          Theme="{StaticResource Launcher.Component.Slider.TrackButton.Theme}"
+                                          Background="{TemplateBinding Foreground}"/>
+                        </Track.DecreaseButton>
+                        <Track.IncreaseButton>
+                            <RepeatButton x:Name="PART_IncreaseButton"
+                                          IsTabStop="False"
+                                          Theme="{StaticResource Launcher.Component.Slider.TrackButton.Theme}"
+                                          Background="{TemplateBinding Background}"/>
+                        </Track.IncreaseButton>
+                        <Track.Thumb>
+                            <Thumb x:Name="thumb"
+                                   Theme="{StaticResource Launcher.Component.Slider.Thumb.Theme}"
+                                   Background="{TemplateBinding Foreground}"/>
+                        </Track.Thumb>
+                    </Track>
+                    <Border x:Name="SliderFocus"
+                            IsHitTestVisible="False"
+                            CornerRadius="{StaticResource Launcher.Radius.Full}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            BorderBrush="{TemplateBinding BorderBrush}"/>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Thumb#thumb">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
+        </Style>
+        <Style Selector="^:pointerover /template/ RepeatButton#PART_DecreaseButton">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ Thumb#thumb">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ RepeatButton#PART_DecreaseButton">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+        </Style>
+        <Style Selector="^:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+        </Style>
+        <Style Selector="^:disabled /template/ Thumb#thumb, ^:disabled /template/ RepeatButton#PART_DecreaseButton">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

@@ -37,6 +37,12 @@ internal sealed class RemoteImageStore : IRemoteImageStore
     private readonly ICrc64Service crc64Service;
     private readonly ILauncherDiagnostics? diagnostics;
     private readonly KeyedAsyncLock cacheLocks = new(StringComparer.Ordinal);
+    private readonly CancellationTokenSource cleanupCts = new();
+    private readonly Task cleanupTask;
+    private int disposed;
+
+    /// <summary>后台过期缓存清扫任务（供测试等待收尾）。</summary>
+    internal Task CleanupTask => cleanupTask;
 
     public RemoteImageStore(
         IRemoteHttpTransport transport,
@@ -61,7 +67,8 @@ internal sealed class RemoteImageStore : IRemoteImageStore
             diagnostics?.LogMessage(LogEntrySeverity.Warn, "ImageCache", $"failed to create cache directory: {ex.Message}");
         }
 
-        _ = Task.Run(CleanupExpiredEntries);
+        var cleanupToken = cleanupCts.Token;
+        cleanupTask = Task.Run(() => CleanupExpiredEntries(DateTimeOffset.UtcNow, cleanupToken), CancellationToken.None);
     }
 
     /// <summary>
@@ -316,28 +323,40 @@ internal sealed class RemoteImageStore : IRemoteImageStore
         }
     }
 
-    private void CleanupExpiredEntries() => CleanupExpiredEntries(DateTimeOffset.UtcNow);
-
     /// <summary>
     /// Deletes cache entries whose last write precedes <see cref="CacheEntryLifetime"/>
     /// relative to <paramref name="utcNow"/>. Individual failures are ignored — a file
     /// concurrently in use simply survives until the next sweep.
     /// </summary>
-    internal void CleanupExpiredEntries(DateTimeOffset utcNow)
+    internal void CleanupExpiredEntries(DateTimeOffset utcNow, CancellationToken cancellationToken = default)
     {
         var expiryThreshold = utcNow - CacheEntryLifetime;
         try
         {
             foreach (var pattern in new[] { "*.cache", "*.remote", "*.tmp" })
             {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
                 foreach (var file in Directory.EnumerateFiles(cacheDir, pattern))
                 {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
                     if (File.GetLastWriteTimeUtc(file) < expiryThreshold)
                     {
                         FileCleanup.TryDelete(file);
                     }
                 }
             }
+        }
+        catch (OperationCanceledException)
+        {
+            // Dispose requested shutdown during sweep.
         }
         catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
         {
@@ -347,6 +366,22 @@ internal sealed class RemoteImageStore : IRemoteImageStore
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
+        {
+            return;
+        }
+
+        cleanupCts.Cancel();
+        try
+        {
+            cleanupTask.Wait(TimeSpan.FromSeconds(1));
+        }
+        catch
+        {
+            // Best-effort bounded wait so disposal never blocks or throws.
+        }
+
+        cleanupCts.Dispose();
         GC.SuppressFinalize(this);
     }
 }

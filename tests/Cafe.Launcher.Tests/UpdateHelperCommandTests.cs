@@ -124,7 +124,8 @@ public sealed class UpdateHelperCommandTests
     {
         var project = File.ReadAllText(
             TestRepository.FromRepositoryRoot("src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj"));
-        var script = File.ReadAllText(TestRepository.FromRepositoryRoot("scripts/Build-Distribution.ps1"));
+        var script = File.ReadAllText(
+            TestRepository.FromRepositoryRoot("scripts/Distribution/Package-LinuxDistribution.ps1"));
 
         Assert.Equal(UpdateHelperCommand.LinuxHelperExecutableName, AssemblyNameOf(project));
         Assert.Contains($"$appImageHelper = Join-Path $appBinDir \"{UpdateHelperCommand.LinuxHelperExecutableName}\"",

@@ -407,7 +407,6 @@
                     <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#1F232A31"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Hover" Color="#FFE2ECF9"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Pressed" Color="#FFD2E2F9"/>
-                    <SolidColorBrush x:Key="Launcher.Color.Toast.Background" Color="#FFFFFFFF"/>
                     <SolidColorBrush x:Key="Launcher.Text.Info" Color="#FF24415E"/>
                     <SolidColorBrush x:Key="Launcher.Color.Warning" Color="#FFB45309"/>
                     <SolidColorBrush x:Key="Launcher.Color.Success" Color="#FF15803D"/>
@@ -460,7 +459,6 @@
                     <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#1FE8EEF6"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Hover" Color="#FF243653"/>
                     <SolidColorBrush x:Key="Launcher.Color.SocialChip.Pressed" Color="#FF1D426C"/>
-                    <SolidColorBrush x:Key="Launcher.Color.Toast.Background" Color="#FF1C2533"/>
                     <SolidColorBrush x:Key="Launcher.Text.Info" Color="#FFD6E8FF"/>
                     <SolidColorBrush x:Key="Launcher.Color.Warning" Color="#FFFBBF24"/>
                     <SolidColorBrush x:Key="Launcher.Color.Success" Color="#FF4ADE80"/>

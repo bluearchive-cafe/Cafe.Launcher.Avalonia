@@ -1091,10 +1091,12 @@ public sealed partial class MainWindowHeadlessTests
         OpenSettings(context);
 
         var headerClose = context.ByClass<Button>("content-header-action");
-        var save = context.ByCommand(context.ViewModel.Settings.SaveSettingsCommand);
+        var cancel = context.All<Button>().Single(button =>
+            button.Classes.Contains("dialog-action")
+            && button.Command == context.ViewModel.WindowChrome.ToggleSettingsCommand);
         var headerRight = headerClose.TranslatePoint(default, context.Window)!.Value.X + headerClose.Bounds.Width;
-        var saveRight = save.TranslatePoint(default, context.Window)!.Value.X + save.Bounds.Width;
-        Assert.InRange(Math.Abs(headerRight - saveRight), 0, 1);
+        var cancelRight = cancel.TranslatePoint(default, context.Window)!.Value.X + cancel.Bounds.Width;
+        Assert.InRange(Math.Abs(headerRight - cancelRight), 0, 1);
     }
 
     [AvaloniaFact]

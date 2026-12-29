@@ -162,6 +162,7 @@ public sealed class CrossProcessLaunchSignalTests : IDisposable
         signal.Dispose();
 
         await acceptLoop.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(File.Exists(CrossProcessLaunchSignal.GetSocketFilePath(tempDir, name)));
     }
 
     [Theory]

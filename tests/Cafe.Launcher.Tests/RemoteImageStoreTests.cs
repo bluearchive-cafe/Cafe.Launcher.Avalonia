@@ -49,6 +49,18 @@ public sealed class RemoteImageStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Dispose_TracksAndCompletesBackgroundCleanupTask()
+    {
+        var service = CreateService(null);
+        var cleanupTask = service.CleanupTask;
+
+        service.Dispose();
+
+        await cleanupTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(cleanupTask.IsCompleted);
+    }
+
+    [Fact]
     public async Task GetCachedPathAsync_WhenCacheHashMatches_ReturnsCachedPath()
     {
         var bytes = "cached-image"u8.ToArray();

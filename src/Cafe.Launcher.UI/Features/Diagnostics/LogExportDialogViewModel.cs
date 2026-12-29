@@ -9,7 +9,6 @@ using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.UI.Services.Diagnostics;
 using Cafe.Launcher.UI.ViewModels;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.Core.Services;
@@ -24,7 +23,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
 {
     private static readonly TimeSpan RangeProbeDebounceDelay = TimeSpan.FromMilliseconds(200);
 
-    private readonly LogExportService exportService;
+    private readonly ILogExportService exportService;
     private readonly IFilePickerService filePickerService;
     private readonly ToastService toastService;
     private readonly LocalizationService localizer;
@@ -57,7 +56,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     private bool includeUserData;
 
     public LogExportDialogViewModel(
-        LogExportService exportService,
+        ILogExportService exportService,
         IFilePickerService filePickerService,
         ToastService toastService,
         LocalizationService localizer,
@@ -73,7 +72,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     }
 
     internal LogExportDialogViewModel(
-        LogExportService exportService,
+        ILogExportService exportService,
         IFilePickerService filePickerService,
         ToastService toastService,
         LocalizationService localizer,
@@ -200,7 +199,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
             // The hint is advisory: a failed probe hides it and leaves the export alone.
             IsEmptyRangeWarningVisible = false;
             await diagnostics.WarningAsync(
-                LogExportService.LogTitle,
+                ILogExportService.LogTitle,
                 $"Probing the export range failed: {exception.Message}",
                 CancellationToken.None);
         }
@@ -247,7 +246,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
                 localizer.T(LocalizationKeys.ErrorNetworkUnavailable),
                 localizer.T(LocalizationKeys.ErrorFakeIpDns)));
             await diagnostics.ErrorAsync(
-                LogExportService.LogTitle,
+                ILogExportService.LogTitle,
                 $"Exporting to {destination ?? "an unpicked folder"} failed.",
                 exception,
                 CancellationToken.None);
@@ -280,7 +279,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
         catch (Exception exception)
         {
             await diagnostics.ErrorAsync(
-                LogExportService.LogTitle,
+                ILogExportService.LogTitle,
                 $"Opening the export folder {destination} failed.",
                 exception,
                 CancellationToken.None);

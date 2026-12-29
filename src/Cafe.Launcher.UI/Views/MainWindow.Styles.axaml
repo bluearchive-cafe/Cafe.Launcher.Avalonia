@@ -37,7 +37,7 @@
            1. 本块清掉**框架默认的焦点矩形**（FocusAdorner）。它不是本仓的语言，
               且与下面的 FocusRing 叠在一起会变成双层框；
            2. 焦点环本身由各控件既有的 `:focus-visible` 规则绘制（Button / ComboBox /
-              ToggleSwitch / ListBoxItem / RadioButton 等，见文件上方），不去动它们；
+              ToggleSwitch / ListBoxItem / RadioButton 等，见 Views/Styles/*.axaml），不去动它们；
            3. 程序式聚焦改用 `NavigationMethod.Unspecified`（Views/OverlayFocusBehavior.cs、
               Controls/ConfirmDialog.axaml.cs），因此不会被判定为键盘聚焦、不触发
               `:focus-visible`；用户真按 Tab 时 Avalonia 自己会置上该伪类。

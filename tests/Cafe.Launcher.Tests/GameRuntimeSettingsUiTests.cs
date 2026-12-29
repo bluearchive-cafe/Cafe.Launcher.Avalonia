@@ -261,12 +261,18 @@ public sealed class GameRuntimeSettingsUiTests
         var editor = new SettingsEditor();
         var options = new SettingsOptionsViewModel(localizer);
         var filePicker = picker ?? new StubFilePickerService();
-        return new(null!, localizer, null!, null!, null!, null!, null!, null!,
-            options,
-            new SettingsAppearanceViewModel(editor, new ThemeApplier()),
-            new SettingsGameRuntimeViewModel(editor, options, localizer, runtime ?? new StubGameRuntime([]), filePicker, discovery ?? new ProtonBuildDiscovery([])),
-            new RecordingErrorHandlingService(),
-            filePicker);
+        return new(
+            new SettingsCoreServices(null!, null!, null!, null!, null!),
+            new SettingsFeatureChildren(
+                options,
+                new SettingsAppearanceViewModel(editor, new ThemeApplier()),
+                new SettingsGameRuntimeViewModel(editor, options, localizer, runtime ?? new StubGameRuntime([]), filePicker, discovery ?? new ProtonBuildDiscovery([]))),
+            new SettingsPresentationServices(
+                localizer,
+                null!,
+                null!,
+                new RecordingErrorHandlingService(),
+                filePicker));
     }
 
     private sealed class StubProtonBuildDiscovery : IProtonBuildDiscovery

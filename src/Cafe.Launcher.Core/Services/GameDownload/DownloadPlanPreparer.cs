@@ -49,31 +49,24 @@ internal sealed class DownloadPlanPreparer
 
     /// <summary>Initializes the preparer with session collaborators.</summary>
     public DownloadPlanPreparer(
-        LauncherApiClient apiClient,
-        YostarGameProfile gameProfile,
-        ILocalInstallationStateStore localInstallationStateStore,
-        IGameInstallationPath installationPath,
-        IDiskSpaceService diskSpaceService,
-        ILauncherDiagnostics diagnostics,
+        DownloadSessionContext context,
         ManifestDiffCalculator diffCalculator,
         DownloadExecutor downloadExecutor,
-        DownloadCheckpointStore checkpointStore,
-        IGameProcessTracker gameProcessTracker,
         InstallationStateCommitter stateCommitter,
         LauncherStatusSnapshot snapshot,
         DownloadOperationProfile profile,
         Action<GameOperationProgress> progress)
     {
-        this.apiClient = apiClient;
-        this.gameProfile = gameProfile;
-        this.localInstallationStateStore = localInstallationStateStore;
-        this.installationPath = installationPath;
-        this.diskSpaceService = diskSpaceService;
-        this.diagnostics = diagnostics;
+        apiClient = context.ApiClient;
+        gameProfile = context.GameProfile;
+        localInstallationStateStore = context.LocalInstallationStateStore;
+        installationPath = context.InstallationPath;
+        diskSpaceService = context.DiskSpaceService;
+        diagnostics = context.Diagnostics;
         this.diffCalculator = diffCalculator;
         this.downloadExecutor = downloadExecutor;
-        this.checkpointStore = checkpointStore;
-        this.gameProcessTracker = gameProcessTracker;
+        checkpointStore = context.CheckpointStore;
+        gameProcessTracker = context.GameProcessTracker;
         this.stateCommitter = stateCommitter;
         this.snapshot = snapshot;
         this.profile = profile;

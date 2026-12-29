@@ -462,16 +462,24 @@ public partial class MainWindowViewModelTests
             new GameRuntime([], new DefaultProcessLauncher(), TestGameProcessTracker.None(), new GameCompatibilityPaths(tempDir.DataRoot)),
             filePicker, new ProtonBuildDiscovery([]));
         using var settings = new SettingsViewModel(
-            saved.Writer, localizer, toastService, updateService,
-            new LauncherUpdatePresenter(localizer, toastService, dialogs,
-                new LauncherSelfUpdateService(new LauncherUpdateDownloader(new StubRemoteHttpTransport()), new LauncherUpdateHostInfoProvider(),
-                    new StubLauncherUpdateApplier(), TestDataRoot.ForDirectory(Path.Combine(tempDir, "update-root")), new LocalDiagnostics()), updateService),
-            dialogs, testLogger, new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            options,
-            new SettingsAppearanceViewModel(saved.Editor, new ThemeApplier()),
-            gameRuntime,
-            new ErrorHandlingService(localizer, new LocalDiagnostics(testLogger), toastService),
-            filePicker);
+            new SettingsCoreServices(
+                saved.Writer,
+                updateService,
+                new LauncherUpdatePresenter(localizer, toastService, dialogs,
+                    new LauncherSelfUpdateService(new LauncherUpdateDownloader(new StubRemoteHttpTransport()), new LauncherUpdateHostInfoProvider(),
+                        new StubLauncherUpdateApplier(), TestDataRoot.ForDirectory(Path.Combine(tempDir, "update-root")), new LocalDiagnostics()), updateService),
+                testLogger,
+                new GameInstallationPath(LauncherProfiles.BlueArchiveJapan)),
+            new SettingsFeatureChildren(
+                options,
+                new SettingsAppearanceViewModel(saved.Editor, new ThemeApplier()),
+                gameRuntime),
+            new SettingsPresentationServices(
+                localizer,
+                toastService,
+                dialogs,
+                new ErrorHandlingService(localizer, new LocalDiagnostics(testLogger), toastService),
+                filePicker));
         ToastNotification? errorToast = null;
         toastService.ToastRaised += n => { if (n.Severity == ToastSeverity.Error) errorToast = n; };
         saved.Editor.ApplySnapshot(new LauncherSettings());

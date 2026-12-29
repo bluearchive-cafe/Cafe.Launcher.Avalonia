@@ -20,6 +20,25 @@ using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.UI.Features.GameOperations;
 
+/// <summary>游戏操作后端与运行时协作者聚合。</summary>
+internal sealed record GameOperationBackends(
+    IGameOperationExecutor Executor,
+    IGameShortcutService ShortcutService,
+    IGameSessionMonitor SessionMonitor,
+    ILauncherSettingsService? SettingsService = null,
+    IGameWindowStateService? WindowStateService = null);
+
+/// <summary>游戏操作表现层与宿主环境协作者聚合。</summary>
+internal sealed record GameOperationPresentationServices(
+    LocalizationService Localizer,
+    ToastService ToastService,
+    ILauncherDiagnostics Diagnostics,
+    ShellViewModel Shell,
+    DialogsViewModel Dialogs,
+    IErrorHandlingService ErrorHandling,
+    IWindowMetricsService? WindowMetrics = null,
+    Func<TimeSpan, Task>? DelayAsync = null);
+
 internal partial class GameOperationsViewModel : ObservableObject, IGameOperationJourneyHost, IGameOperationActivity, IGameOperationTaskEvents, IDisposable, ILanguageAwarePresentation
 {
     /// <summary>
@@ -152,43 +171,32 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     LauncherStatusSnapshot? IGameOperationJourneyHost.CurrentSnapshot => currentSnapshot;
 
     internal GameOperationsViewModel(
-        IGameOperationExecutor executor,
-        IGameShortcutService gameShortcutService,
-        IGameSessionMonitor sessionMonitor,
-        LocalizationService localizer,
-        ToastService toastService,
-        ILauncherDiagnostics diagnostics,
-        ShellViewModel shell,
-        DialogsViewModel dialogs,
-        IErrorHandlingService errorHandling,
-        Func<TimeSpan, Task>? delayAsync = null,
-        IWindowMetricsService? windowMetrics = null,
-        ILauncherSettingsService? settingsService = null,
-        IGameWindowStateService? gameWindowStateService = null)
+        GameOperationBackends backends,
+        GameOperationPresentationServices presentation)
     {
-        this.executor = executor;
-        this.localizer = localizer;
-        this.toastService = toastService;
-        this.dialogs = dialogs;
-        this.shell = shell;
-        this.windowMetrics = windowMetrics;
-        this.settingsService = settingsService;
+        executor = backends.Executor;
+        localizer = presentation.Localizer;
+        toastService = presentation.ToastService;
+        dialogs = presentation.Dialogs;
+        shell = presentation.Shell;
+        windowMetrics = presentation.WindowMetrics;
+        settingsService = backends.SettingsService;
         shell.PropertyChanged += OnShellTaskStateChanged;
-        this.sessionMonitor = sessionMonitor;
+        sessionMonitor = backends.SessionMonitor;
         progressFormatter = new GameOperationProgressFormatter(localizer);
         activityTracker = new TaskActivityTracker(idleTime => CheckTaskActivity(idleTime));
         InstallButtonText = localizer.T(LocalizationKeys.InstallGame);
         journey = new GameOperationJourney(
-            executor,
-            gameShortcutService,
-            sessionMonitor,
-            localizer,
-            toastService,
-            diagnostics,
-            errorHandling,
-            delayAsync ?? Task.Delay,
+            backends.Executor,
+            backends.ShortcutService,
+            backends.SessionMonitor,
+            presentation.Localizer,
+            presentation.ToastService,
+            presentation.Diagnostics,
+            presentation.ErrorHandling,
+            presentation.DelayAsync ?? Task.Delay,
             this,
-            gameWindowStateService);
+            backends.WindowStateService);
         journey.IsRunningChanged += OnInstallationIsRunningChanged;
         sessionMonitor.StateChanged += OnGameSessionStateChanged;
         dialogs.RepairConfirm.Confirmed += RepairAsync;

@@ -119,6 +119,7 @@ public static class LauncherCoreServiceCollectionExtensions
         services.TryAddSingleton<ISystemAnimationSettingsProvider, SystemAnimationSettingsProvider>();
         services.TryAddSingleton<IGraphicsInfoProbe, GraphicsInfoProbe>();
         services.TryAddSingleton<IProtonBuildDiscovery, ProtonBuildDiscovery>();
+        services.TryAddSingleton<ILogExportService, LogExportService>();
         services.TryAddSingleton<ILauncherStatusSnapshotService, LauncherStatusSnapshotService>();
         TryAddSingletonWithInterface<IRemoteImageStore, RemoteImageStore>(services);
 
@@ -157,6 +158,10 @@ public static class LauncherCoreServiceCollectionExtensions
         // 下载写入、续传读取与卸载清理必须使用同一份检查点。
         services.TryAddSingleton<DownloadCheckpointStore>();
         services.TryAddSingleton<IGameShortcutService, GameShortcutService>();
+        services.TryAddSingleton<DownloadRemoteDependencies>();
+        services.TryAddSingleton<DownloadStorageDependencies>();
+        services.TryAddSingleton<DownloadRuntimeDependencies>();
+        services.TryAddSingleton<DownloadSessionContext>();
         services.TryAddSingleton<IGameDownloadService, GameDownloadService>();
         services.TryAddSingleton<IGameUninstallService, GameUninstallService>();
         return services;

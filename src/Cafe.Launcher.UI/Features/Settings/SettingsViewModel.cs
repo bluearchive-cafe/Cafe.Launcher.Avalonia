@@ -16,6 +16,28 @@ using Serilog.Events;
 
 namespace Cafe.Launcher.UI.Features.Settings;
 
+/// <summary>设置页消费的核心写入、更新与日志协作者聚合。</summary>
+internal sealed record SettingsCoreServices(
+    ISavedSettingsWriter SavedSettingsWriter,
+    ILauncherUpdateService LauncherUpdateService,
+    LauncherUpdatePresenter UpdatePresenter,
+    UnifiedLogger UnifiedLogger,
+    IGameInstallationPath GameInstallationPath);
+
+/// <summary>设置页各分类子 ViewModel 聚合。</summary>
+internal sealed record SettingsFeatureChildren(
+    SettingsOptionsViewModel Options,
+    SettingsAppearanceViewModel Appearance,
+    SettingsGameRuntimeViewModel GameRuntime);
+
+/// <summary>设置页消费的表现层通用服务聚合。</summary>
+internal sealed record SettingsPresentationServices(
+    LocalizationService Localizer,
+    ToastService ToastService,
+    DialogsViewModel Dialogs,
+    IErrorHandlingService ErrorHandling,
+    IFilePickerService FilePickerService);
+
 internal partial class SettingsViewModel : ObservableObject, IDisposable, IModalContentViewModel, ILanguageAwarePresentation
 {
     private readonly ISavedSettingsWriter savedSettingsWriter;
@@ -57,34 +79,24 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     public SettingsGameRuntimeViewModel GameRuntime { get; }
 
     public SettingsViewModel(
-        ISavedSettingsWriter savedSettingsWriter,
-        LocalizationService localizer,
-        ToastService toastService,
-        ILauncherUpdateService launcherUpdateService,
-        LauncherUpdatePresenter updatePresenter,
-        DialogsViewModel dialogs,
-        UnifiedLogger unifiedLogger,
-        IGameInstallationPath gameInstallationPath,
-        SettingsOptionsViewModel options,
-        SettingsAppearanceViewModel appearance,
-        SettingsGameRuntimeViewModel gameRuntime,
-        IErrorHandlingService errorHandling,
-        IFilePickerService filePickerService)
+        SettingsCoreServices core,
+        SettingsFeatureChildren children,
+        SettingsPresentationServices presentation)
     {
-        this.savedSettingsWriter = savedSettingsWriter;
-        this.localizer = localizer;
-        this.toastService = toastService;
-        this.launcherUpdateService = launcherUpdateService;
-        this.updatePresenter = updatePresenter;
-        this.dialogs = dialogs;
-        this.unifiedLogger = unifiedLogger;
-        this.gameInstallationPath = gameInstallationPath;
-        editor = appearance.Editor;
-        Options = options;
-        Appearance = appearance;
-        this.errorHandling = errorHandling;
-        this.filePickerService = filePickerService;
-        GameRuntime = gameRuntime;
+        savedSettingsWriter = core.SavedSettingsWriter;
+        localizer = presentation.Localizer;
+        toastService = presentation.ToastService;
+        launcherUpdateService = core.LauncherUpdateService;
+        updatePresenter = core.UpdatePresenter;
+        dialogs = presentation.Dialogs;
+        unifiedLogger = core.UnifiedLogger;
+        gameInstallationPath = core.GameInstallationPath;
+        editor = children.Appearance.Editor;
+        Options = children.Options;
+        Appearance = children.Appearance;
+        errorHandling = presentation.ErrorHandling;
+        filePickerService = presentation.FilePickerService;
+        GameRuntime = children.GameRuntime;
         editor.PropertyChanged += OnEditorPropertyChanged;
         editor.CurrentPropertyChanged += OnCurrentSettingChanged;
     }

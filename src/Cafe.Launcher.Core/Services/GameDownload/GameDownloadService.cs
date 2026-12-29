@@ -76,25 +76,9 @@ internal sealed class GameDownloadService : IGameDownloadService, IDisposable
     private readonly DownloadSessionContext sessionContext;
     private bool disposed;
 
-    public GameDownloadService(
-        YostarGameProfile gameProfile,
-        LauncherApiClient apiClient,
-        RemoteManifestService remoteManifestService,
-        IFileDownloadService fileDownloadService,
-        ILocalInstallationStateStore localInstallationStateStore,
-        ILauncherSettingsService settingsService,
-        IDownloadTransportSource transportSource,
-        ICrc64Service crc64Service,
-        IDiskSpaceService diskSpaceService,
-        ILauncherDiagnostics diagnostics,
-        IGameInstallationPath installationPath,
-        IGameProcessTracker gameProcessTracker,
-        DownloadCheckpointStore checkpointStore)
+    public GameDownloadService(DownloadSessionContext sessionContext)
     {
-        sessionContext = new DownloadSessionContext(
-            gameProfile, apiClient, remoteManifestService, fileDownloadService, transportSource,
-            crc64Service, localInstallationStateStore, settingsService, diskSpaceService, diagnostics,
-            installationPath, checkpointStore, gameProcessTracker);
+        this.sessionContext = sessionContext;
     }
 
     /// <summary>Reads the fresh-install download size without writing settings, files, or checkpoints.</summary>

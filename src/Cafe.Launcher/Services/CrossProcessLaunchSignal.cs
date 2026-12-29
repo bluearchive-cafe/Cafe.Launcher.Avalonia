@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services;
 
@@ -57,6 +58,7 @@ internal sealed class CrossProcessLaunchSignal : IDisposable
     private readonly EventWaitHandle? windowsEvent;
     private AutoResetEvent? unixPending;
     private Socket? unixListener;
+    private string? boundSocketPath;
     private readonly CancellationTokenSource shutdownCts = new();
     private Task? acceptLoop;
     private bool disposed;
@@ -227,6 +229,7 @@ internal sealed class CrossProcessLaunchSignal : IDisposable
             if (TryBind(socketPath) is { } socket)
             {
                 unixListener = socket;
+                boundSocketPath = socketPath;
                 unixPending = new AutoResetEvent(false);
                 acceptLoop = Task.Run(AcceptLoop);
                 return UnixBindOutcome.Bound;
@@ -472,8 +475,14 @@ internal sealed class CrossProcessLaunchSignal : IDisposable
 
         disposed = true;
         shutdownCts.Cancel();
-        // 先关闭监听套接字以中止阻塞的 Accept，再让接收循环自行退出。
+        // 先关闭监听套接字以中止阻塞的 Accept，并删除本实例绑定的 .sock 文件，再让接收循环自行退出。
+        var socketPathToDelete = boundSocketPath;
+        boundSocketPath = null;
         unixListener?.Dispose();
+        if (socketPathToDelete is not null)
+        {
+            FileCleanup.TryDelete(socketPathToDelete);
+        }
 
         var loop = acceptLoop;
         if (loop is null || loop.IsCompleted)

@@ -84,16 +84,9 @@ internal sealed class DownloadSession : IDisposable
             () => IsPaused);
         stateCommitter = new InstallationStateCommitter(context.LocalInstallationStateStore);
         planPreparer = new DownloadPlanPreparer(
-            context.ApiClient,
-            context.GameProfile,
-            context.LocalInstallationStateStore,
-            context.InstallationPath,
-            context.DiskSpaceService,
-            context.Diagnostics,
+            context,
             diffCalculator,
             downloadExecutor,
-            context.CheckpointStore,
-            context.GameProcessTracker,
             stateCommitter,
             snapshot,
             profile,

@@ -60,8 +60,8 @@ public sealed class DialogActionButtonContractTests
             .ToArray();
 
         Assert.Equal(2, settingsButtons.Length);
-        Assert.Equal("flat-action dialog-action", settingsButtons[0].Attribute("Classes")?.Value);
-        Assert.Equal("primary-action dialog-action", settingsButtons[1].Attribute("Classes")?.Value);
+        Assert.Equal("primary-action dialog-action", settingsButtons[0].Attribute("Classes")?.Value);
+        Assert.Equal("flat-action dialog-action", settingsButtons[1].Attribute("Classes")?.Value);
     }
 
     [Fact]

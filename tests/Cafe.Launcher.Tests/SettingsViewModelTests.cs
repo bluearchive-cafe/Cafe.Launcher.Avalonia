@@ -375,21 +375,24 @@ public sealed class SettingsViewModelTests : IDisposable
         var options = new SettingsOptionsViewModel(localizer);
         var resolvedFilePicker = filePicker ?? new StubFilePickerService();
         return new(
-            null!,
-            localizer,
-            toastService,
-            updateService,
-            new LauncherUpdatePresenter(
-                localizer, toastService, dialogsViewModel, selfUpdateService, updateService, BuildInfo.Identity),
-            dialogsViewModel,
-            null!,
-            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            options,
-            new SettingsAppearanceViewModel(settingsEditor, new ThemeApplier()),
-            new SettingsGameRuntimeViewModel(
-                settingsEditor, options, localizer, new StubGameRuntime(), resolvedFilePicker, new ProtonBuildDiscovery([])),
-            new RecordingErrorHandlingService(),
-            resolvedFilePicker);
+            new SettingsCoreServices(
+                null!,
+                updateService,
+                new LauncherUpdatePresenter(
+                    localizer, toastService, dialogsViewModel, selfUpdateService, updateService, BuildInfo.Identity),
+                null!,
+                new GameInstallationPath(LauncherProfiles.BlueArchiveJapan)),
+            new SettingsFeatureChildren(
+                options,
+                new SettingsAppearanceViewModel(settingsEditor, new ThemeApplier()),
+                new SettingsGameRuntimeViewModel(
+                    settingsEditor, options, localizer, new StubGameRuntime(), resolvedFilePicker, new ProtonBuildDiscovery([]))),
+            new SettingsPresentationServices(
+                localizer,
+                toastService,
+                dialogsViewModel,
+                new RecordingErrorHandlingService(),
+                resolvedFilePicker));
     }
 
     private string NextDataRoot() => tempDir.Sub(Guid.NewGuid().ToString("N"));

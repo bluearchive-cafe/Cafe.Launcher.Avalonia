@@ -15,6 +15,20 @@ using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.UI.Features.Shell;
 
+/// <summary>Shell 消费的自更新检查、呈现与应用协作者聚合。</summary>
+internal sealed record ShellUpdateCollaborators(
+    ILauncherUpdateService UpdateService,
+    LauncherUpdatePresenter UpdatePresenter,
+    ShellSelfUpdateFlow SelfUpdateFlow);
+
+/// <summary>Shell 消费的跨功能表现层与诊断环境服务聚合。</summary>
+internal sealed record ShellEnvironmentServices(
+    LocalizationService Localizer,
+    ToastService ToastService,
+    ILauncherDiagnostics Diagnostics,
+    IErrorHandlingService ErrorHandling,
+    ISystemAnimationSettingsProvider SystemAnimationSettingsProvider);
+
 /// <summary>
 /// Owns shell startup, refresh, settings-save, first-run wizard completion,
 /// resource-panel switching, and the lifecycle verbs behind cross-feature wiring.
@@ -75,27 +89,22 @@ internal sealed class ShellLifecycle : IDisposable
         ILauncherStatusSnapshotService launcherStatusSnapshotService,
         ILauncherSettingsService settingsService,
         ISavedSettingsWriter savedSettingsWriter,
-        LocalizationService localizer,
-        ToastService toastService,
-        ILauncherUpdateService launcherUpdateService,
-        LauncherUpdatePresenter updatePresenter,
-        ShellSelfUpdateFlow selfUpdateFlow,
-        ILauncherDiagnostics diagnostics,
-        IErrorHandlingService errorHandling,
-        ISystemAnimationSettingsProvider systemAnimationSettingsProvider,
+        ShellUpdateCollaborators updateCollaborators,
+        ShellEnvironmentServices environmentServices,
         ShellPresentationFamily family,
         LauncherBuildIdentity? buildIdentity = null)
     {
         this.launcherStatusSnapshotService = launcherStatusSnapshotService;
         this.settingsService = settingsService;
         this.savedSettingsWriter = savedSettingsWriter;
-        this.localizer = localizer;
-        this.toastService = toastService;
-        this.launcherUpdateService = launcherUpdateService;
-        this.updatePresenter = updatePresenter;
-        this.selfUpdateFlow = selfUpdateFlow;
-        this.diagnostics = diagnostics;
-        this.errorHandling = errorHandling;
+        localizer = environmentServices.Localizer;
+        toastService = environmentServices.ToastService;
+        launcherUpdateService = updateCollaborators.UpdateService;
+        updatePresenter = updateCollaborators.UpdatePresenter;
+        selfUpdateFlow = updateCollaborators.SelfUpdateFlow;
+        diagnostics = environmentServices.Diagnostics;
+        errorHandling = environmentServices.ErrorHandling;
+        var systemAnimationSettingsProvider = environmentServices.SystemAnimationSettingsProvider;
         this.buildIdentity = buildIdentity;
         shell = family.Shell;
         background = family.Background;

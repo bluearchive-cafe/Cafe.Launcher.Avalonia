@@ -65,9 +65,11 @@ public static class BoundedProcessScan
         where T : class
     {
         var scanTask = Task.Run(() => scan(cancellationToken), CancellationToken.None);
-        var timeoutTask = Task.Delay(timeout, cancellationToken);
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var timeoutTask = Task.Delay(timeout, timeoutCts.Token);
         if (ReferenceEquals(await Task.WhenAny(scanTask, timeoutTask).ConfigureAwait(false), scanTask))
         {
+            timeoutCts.Cancel();
             return await scanTask.ConfigureAwait(false);
         }
 

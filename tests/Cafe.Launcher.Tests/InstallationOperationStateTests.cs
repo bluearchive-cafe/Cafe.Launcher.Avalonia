@@ -565,16 +565,24 @@ public sealed class InstallationOperationStateTests : IDisposable
     public async Task RepairAsync_WhenRuntimeStateDoesNotAllowRepair_ReturnsInvalidState()
     {
         var apiClient = CreateApiClient();
-        using var service = new GameDownloadService(LauncherProfiles.BlueArchiveJapan,
-            apiClient, new RemoteManifestService(apiClient),
-            new FileDownloadService(new Crc64Service(), new LocalDiagnostics()),
-            new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-            new LauncherSettingsService(tempDir.DataRoot),
-            new LeaseBackedDownloadTransportSource(new HttpClientFactory(new ProxySettingsService()),
-                RemoteHttpUrlValidator.CreateForTesting(), LeaseBackedDownloadTransportSource.DefaultHeaderTimeout),
-            new Crc64Service(), new DiskSpaceService(), new LocalDiagnostics(),
-            new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), TestGameProcessTracker.None(),
-            new DownloadCheckpointStore(tempDir.DataRoot));
+        using var service = new GameDownloadService(new DownloadSessionContext(
+            new DownloadRemoteDependencies(
+                LauncherProfiles.BlueArchiveJapan,
+                apiClient,
+                new RemoteManifestService(apiClient),
+                new FileDownloadService(new Crc64Service(), new LocalDiagnostics()),
+                new LeaseBackedDownloadTransportSource(new HttpClientFactory(new ProxySettingsService()),
+                    RemoteHttpUrlValidator.CreateForTesting(), LeaseBackedDownloadTransportSource.DefaultHeaderTimeout)),
+            new DownloadStorageDependencies(
+                new Crc64Service(),
+                new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
+                new LauncherSettingsService(tempDir.DataRoot),
+                new DiskSpaceService(),
+                new DownloadCheckpointStore(tempDir.DataRoot)),
+            new DownloadRuntimeDependencies(
+                new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
+                TestGameProcessTracker.None(),
+                new LocalDiagnostics())));
 
         var result = await service.RepairAsync(new LauncherStatusSnapshot { RuntimeState = LauncherRuntimeState.NotInstalled }, _ => { });
         Assert.False(result.Success);

@@ -58,7 +58,6 @@ public static class LauncherPresentationServiceRegistrations
             services.AddSingleton(existingLogger);
         else
             services.AddSingleton(_ => new UnifiedLogger(dataRoot.LogDirectory, buildIdentity));
-        services.AddSingleton<LogExportService>();
         services.AddSingleton<LogViewerDialogViewModel>();
         services.AddSingleton<LogExportDialogViewModel>();
 
@@ -118,6 +117,9 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton<ResourcePanelApiClient>();
 
         // ── ViewModels (all singleton — single-window desktop app) ─────────
+        services.AddSingleton<SettingsCoreServices>();
+        services.AddSingleton<SettingsFeatureChildren>();
+        services.AddSingleton<SettingsPresentationServices>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<ResourcePanelViewModel>();
         services.AddSingleton<ShellViewModel>();
@@ -131,19 +133,21 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<ILauncherDiagnostics>(),
             sp.GetRequiredService<PresentationEnvironment>().InvokeOnUiAsync));
         services.AddSingleton(sp => new GameOperationsViewModel(
-            sp.GetRequiredService<IGameOperationExecutor>(),
-            sp.GetRequiredService<IGameShortcutService>(),
-            sp.GetRequiredService<IGameSessionMonitor>(),
-            sp.GetRequiredService<LocalizationService>(),
-            sp.GetRequiredService<ToastService>(),
-            sp.GetRequiredService<ILauncherDiagnostics>(),
-            sp.GetRequiredService<ShellViewModel>(),
-            sp.GetRequiredService<DialogsViewModel>(),
-            sp.GetRequiredService<IErrorHandlingService>(),
-            sp.GetRequiredService<PresentationEnvironment>().DelayBeforeWindowActionAsync,
-            sp.GetRequiredService<IWindowMetricsService>(),
-            sp.GetRequiredService<ILauncherSettingsService>(),
-            sp.GetRequiredService<IGameWindowStateService>()));
+            new GameOperationBackends(
+                sp.GetRequiredService<IGameOperationExecutor>(),
+                sp.GetRequiredService<IGameShortcutService>(),
+                sp.GetRequiredService<IGameSessionMonitor>(),
+                sp.GetRequiredService<ILauncherSettingsService>(),
+                sp.GetRequiredService<IGameWindowStateService>()),
+            new GameOperationPresentationServices(
+                sp.GetRequiredService<LocalizationService>(),
+                sp.GetRequiredService<ToastService>(),
+                sp.GetRequiredService<ILauncherDiagnostics>(),
+                sp.GetRequiredService<ShellViewModel>(),
+                sp.GetRequiredService<DialogsViewModel>(),
+                sp.GetRequiredService<IErrorHandlingService>(),
+                sp.GetRequiredService<IWindowMetricsService>(),
+                sp.GetRequiredService<PresentationEnvironment>().DelayBeforeWindowActionAsync)));
         services.AddSingleton<IGameOperationActivity>(sp =>
             sp.GetRequiredService<GameOperationsViewModel>());
         services.AddSingleton<IGameOperationTaskEvents>(sp =>
@@ -166,6 +170,8 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton<ModalHostViewModel>();
         services.AddSingleton<ShellPresentationFamily>();
         services.AddSingleton<ShellSelfUpdateFlow>();
+        services.AddSingleton<ShellUpdateCollaborators>();
+        services.AddSingleton<ShellEnvironmentServices>();
         services.AddSingleton<ShellLifecycle>();
         services.AddSingleton<LauncherToolsViewModel>();
         services.AddSingleton<MainWindowViewModel>();

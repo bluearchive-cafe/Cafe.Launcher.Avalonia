@@ -512,7 +512,7 @@ public sealed partial class UiStyleContractTests
                 && e.Attribute("Command")?.Value is "{Binding WindowChrome.ToggleSettingsCommand}" or "{Binding Settings.SaveSettingsCommand}")
             .ToList();
         Assert.Equal(
-            ["{Binding WindowChrome.ToggleSettingsCommand}", "{Binding Settings.SaveSettingsCommand}"],
+            ["{Binding Settings.SaveSettingsCommand}", "{Binding WindowChrome.ToggleSettingsCommand}"],
             settingsFooterButtons.Select(b => b.Attribute("Command")?.Value));
         Assert.DoesNotContain(settingsDocument.Descendants(), e => e.Name.LocalName == "DialogSurface.Footer");
 

@@ -363,16 +363,15 @@ public sealed class WindowChromeViewModelTests : IDisposable
         var dialogs = provider.GetRequiredService<DialogsViewModel>();
         var backend = new StubGameOperationExecutor();
         var operations = new GameOperationsViewModel(
-            backend,
-            new TestGameShortcutService(),
-            new FakeGameSessionMonitor(),
-            provider.GetRequiredService<LocalizationService>(),
-            provider.GetRequiredService<ToastService>(),
-            provider.GetRequiredService<LocalDiagnostics>(),
-            provider.GetRequiredService<ShellViewModel>(),
-            dialogs,
-            provider.GetRequiredService<IErrorHandlingService>(),
-            _ => Task.CompletedTask);
+            new GameOperationBackends(backend, new TestGameShortcutService(), new FakeGameSessionMonitor()),
+            new GameOperationPresentationServices(
+                provider.GetRequiredService<LocalizationService>(),
+                provider.GetRequiredService<ToastService>(),
+                provider.GetRequiredService<LocalDiagnostics>(),
+                provider.GetRequiredService<ShellViewModel>(),
+                dialogs,
+                provider.GetRequiredService<IErrorHandlingService>(),
+                DelayAsync: _ => Task.CompletedTask));
         var viewModel = new WindowChromeViewModel(LauncherProfiles.Cafe, LauncherProfiles.BlueArchiveJapan,  tempDir.DataRoot ,
             settings,
             dialogs,

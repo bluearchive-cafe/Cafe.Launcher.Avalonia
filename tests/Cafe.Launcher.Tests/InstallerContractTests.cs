@@ -88,26 +88,58 @@ public sealed class InstallerContractTests
         {
             "scripts/Build-Distribution.ps1",
             [
-                "Restore-UnixVideoRuntime.ps1') -Rid 'osx-arm64' -OutputDirectory $macOsDir",
-                "Restore-UnixVideoRuntime.ps1') -Rid 'linux-x64' -OutputDirectory $linuxPortableDir",
-                "-C $linuxPortableDir .", "Copy-Item -Path (Join-Path $linuxPortableDir \"*\")",
-                "depends_on formula: \"mpv\"", "depends_on :macos", "Get-FileHash -LiteralPath $osxZipPath -Algorithm SHA256",
-                "Cafe.Launcher_${Tag}_win-x64.zip", "Cafe.Launcher_${Tag}_osx-arm64.zip", "Cafe.Launcher_${Tag}_linux-x64.tar.gz",
-                "Cafe.Launcher_${Tag}_linux-x64.AppImage", "Cafe.Launcher_${Tag}_linux-x64.deb", "Cafe.Launcher_${Tag}_linux-x64.rpm",
-                "SOURCE_DATE_EPOCH", "function New-DeterministicZip", "$tarExecutable --sort=name --mtime=\"@$sourceDateEpoch\"",
-                "linux-x64/deb-root", "opt/cafe-launcher", "usr/bin", "usr/share/applications", "--root-owner-group",
-                "Invoke-Checked \"dpkg-deb\"", "Invoke-Checked \"dpkg-deb\" @(\"--info\", $debPath)",
-                "$debianVersion = \"$linuxUpstreamVersion-1\"", "usr/share/doc/cafe-launcher", "changelog.Debian", "cafe-launcher.metainfo.xml",
-                ".Replace(\"{APP_DIR}\", \"/opt/cafe-launcher\")", "New-LinuxPackageAssets -PackageFormat \"deb\"",
-                "New-LinuxDesktopEntry -ExecBlock \"Exec=cafe-launcher`nTryExec=cafe-launcher\"",
-                "linux-x64/rpmbuild", "Invoke-Checked \"rpmbuild\"", "Invoke-Checked \"rpm\"", "ConvertTo-LinuxUpstreamVersion",
-                "$rpmVersion = $linuxUpstreamVersion", "New-LinuxPackageAssets -PackageFormat \"rpm\"", "linux-x64/assets/rpm",
-                "asset_dir $([System.IO.Path]::GetFullPath($rpmLaunchAssetsDir))", "function New-LinuxPackageAssets",
-                "function New-LinuxDesktopEntry", "$wrapper.Replace(\"{PACKAGE_FORMAT}\", $PackageFormat)",
-                ".Replace(\"{EXEC_BLOCK}\", $ExecBlock)", "$appDirRoot \"AppRun\"",
-                "New-LinuxDesktopEntry -ExecBlock \"Exec=Cafe.Launcher\"", "\"--runtime-file\"", "\"--appimage-extract-and-run\",\n                \"--version\""
+                "Cafe.Launcher_${Tag}_win-x64.zip",
+                "SOURCE_DATE_EPOCH",
+                "Distribution/DistributionHelpers.ps1",
+                "Distribution/Package-MacOSDistribution.ps1",
+                "Distribution/Package-LinuxDistribution.ps1"
             ],
             ["UninstallFiles.nsh"], ["makensis"]
+        },
+        {
+            "scripts/Distribution/DistributionHelpers.ps1",
+            [
+                "function New-DeterministicZip",
+                "function New-LinuxPackageAssets",
+                "function New-LinuxDesktopEntry",
+                "function ConvertTo-LinuxUpstreamVersion",
+                ".Replace(\"{APP_DIR}\", \"/opt/cafe-launcher\")",
+                "$wrapper.Replace(\"{PACKAGE_FORMAT}\", $PackageFormat)",
+                ".Replace(\"{EXEC_BLOCK}\", $ExecBlock)",
+                "-ExecBlock \"Exec=cafe-launcher`nTryExec=cafe-launcher\""
+            ],
+            [], []
+        },
+        {
+            "scripts/Distribution/Package-MacOSDistribution.ps1",
+            [
+                "Restore-UnixVideoRuntime.ps1') -Rid 'osx-arm64' -OutputDirectory $macOsDir",
+                "depends_on formula: \"mpv\"", "depends_on :macos",
+                "Get-FileHash -LiteralPath $osxZipPath -Algorithm SHA256",
+                "Cafe.Launcher_${Tag}_osx-arm64.zip"
+            ],
+            [], []
+        },
+        {
+            "scripts/Distribution/Package-LinuxDistribution.ps1",
+            [
+                "Restore-UnixVideoRuntime.ps1') -Rid 'linux-x64' -OutputDirectory $linuxPortableDir",
+                "-C $linuxPortableDir .", "Copy-Item -Path (Join-Path $LinuxPortableDir \"*\")",
+                "Cafe.Launcher_${Tag}_linux-x64.tar.gz", "Cafe.Launcher_${Tag}_linux-x64.AppImage",
+                "Cafe.Launcher_${Tag}_linux-x64.deb", "Cafe.Launcher_${Tag}_linux-x64.rpm",
+                "$tarExecutable --sort=name --mtime=\"@$SourceDateEpoch\"",
+                "Windows bsdtar",
+                "linux-x64/deb-root", "opt/cafe-launcher", "usr/bin", "usr/share/applications", "--root-owner-group",
+                "Invoke-Checked \"dpkg-deb\"", "Invoke-Checked \"dpkg-deb\" @(\"--info\", $debPath)",
+                "$debianVersion = \"$LinuxUpstreamVersion-1\"", "usr/share/doc/cafe-launcher", "changelog.Debian", "cafe-launcher.metainfo.xml",
+                "New-LinuxPackageAssets -LinuxAssetsDir $LinuxAssetsDir -PackageFormat \"deb\"",
+                "linux-x64/rpmbuild", "Invoke-Checked \"rpmbuild\"", "Invoke-Checked \"rpm\"", "ConvertTo-LinuxUpstreamVersion",
+                "$rpmVersion = $LinuxUpstreamVersion", "New-LinuxPackageAssets -LinuxAssetsDir $LinuxAssetsDir -PackageFormat \"rpm\"", "linux-x64/assets/rpm",
+                "asset_dir $([System.IO.Path]::GetFullPath($rpmLaunchAssetsDir))",
+                "$appDirRoot \"AppRun\"", "-ExecBlock \"Exec=Cafe.Launcher\"", "\"--runtime-file\"",
+                "\"--appimage-extract-and-run\",\n        \"--version\""
+            ],
+            [], []
         },
         {
             "scripts/New-WindowsInstaller.ps1",

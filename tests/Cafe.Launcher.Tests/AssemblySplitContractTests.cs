@@ -199,9 +199,10 @@ public sealed class AssemblySplitContractTests
             "LauncherUpdateCheckResult", "RemoteBody", "RemoteHttpRequestService", "RemoteRequestOptions",
             "RemoteRetryScope", "ShellFolderOpener",
             // Cafe.Launcher.Core.Services.Diagnostics
-            "CrashOrigin", "CrashOriginExtensions", "ExportWindow", "GraphicsInfo", "IGraphicsInfoProbe",
-            "ILauncherDiagnostics", "LauncherLog", "LinuxProcessSnapshot", "LogEntryReader", "LogEntrySeverity",
-            "LogExportOptions", "LogExportRangePreset", "LogRecord", "UnifiedLogger",
+            "CrashOrigin", "CrashOriginExtensions", "ExportWindow", "GraphicsInfo", "ICrashReportLocator",
+            "IGraphicsInfoProbe", "ILauncherDiagnostics", "ILogExportService", "LauncherLog", "LinuxProcessSnapshot",
+            "LogEntryReader", "LogEntrySeverity", "LogExportOptions", "LogExportRangePreset", "LogRecord",
+            "UnifiedLogger",
             // Cafe.Launcher.Core.Services.GameDownload
             "IGameDownloadService", "InstallDirectoryContent",
             // Cafe.Launcher.Core.Services.GameRuntime

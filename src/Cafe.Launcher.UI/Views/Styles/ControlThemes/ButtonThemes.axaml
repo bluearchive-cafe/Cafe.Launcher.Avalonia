@@ -1,0 +1,378 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:viewModels="using:Cafe.Launcher.UI.ViewModels"
+                    xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+    <ControlTemplate x:Key="LauncherBorderButtonTemplate" TargetType="Button">
+        <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+        </Border>
+    </ControlTemplate>
+    <ControlTemplate x:Key="Launcher.Component.InteractiveRow.Template" TargetType="Button">
+        <Panel>
+            <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                    CornerRadius="{TemplateBinding CornerRadius}">
+                <ContentPresenter Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  Padding="{TemplateBinding Padding}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+            </Border>
+            <!-- 独立焦点环层不参与内容测量，保持整行内容与 16 DIP 卡片内缩及缩进分隔线严格对齐。 -->
+            <Border x:Name="FocusRing" IsHitTestVisible="False"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{TemplateBinding CornerRadius}"/>
+        </Panel>
+    </ControlTemplate>
+    <ControlTemplate x:Key="Launcher.Component.About.ProductName.Template" TargetType="Button">
+        <Panel>
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+            <!-- 独立焦点环层不参与测量，保持 12/8 可点击标题与常态 TextBlock 及下方副标题左对齐。 -->
+            <Border x:Name="FocusRing" IsHitTestVisible="False"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                    BorderBrush="{StaticResource Launcher.Color.Transparent}"/>
+        </Panel>
+    </ControlTemplate>
+    <ControlTemplate x:Key="Launcher.Component.ColorSwatch.Template" TargetType="RadioButton">
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+        </Border>
+    </ControlTemplate>
+    <!-- 操作语义与尺寸分开：功能类只选择主/次/危险角色；基础几何、焦点预留与 Filled Tonal 交互态由此提供。 -->
+    <ControlTheme x:Key="Launcher.Component.Button.Theme" TargetType="Button">
+        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Dialog}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Dialog.Action.MinWidth}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Button.Pressed.CornerRadius}"/>
+        </Style>
+        <Style Selector="^:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+            <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+        </Style>
+    </ControlTheme>
+    <!-- 低强调文本操作的共享主题（MD3 Text Button）：用于向导跳过和复核页修改，保持命中区、焦点预留和状态层一致。 -->
+    <ControlTheme x:Key="Launcher.Component.QuietAction.Theme" TargetType="Button">
+        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Size.None}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Button.Pressed.CornerRadius}"/>
+        </Style>
+        <Style Selector="^:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+            <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+        </Style>
+    </ControlTheme>
+    <!-- 图标与关闭按钮的共享主题（MD3 Standard Icon Button）：统一正圆命中区、2 DIP 焦点预留与中性状态层；
+         语义类（dialog-close / toast-close / icon-button / chrome）仅覆写尺寸或表面配色差异。 -->
+    <ControlTheme x:Key="Launcher.Component.IconButton.Theme" TargetType="Button">
+        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        </Style>
+        <Style Selector="^:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+            <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+        </Style>
+    </ControlTheme>
+    <!-- 交互式整行按钮共享主题：用于资讯条目行与关于页链接/致谢行，统一透明底、拉伸对齐及悬停/按下/禁用态。 -->
+    <ControlTheme x:Key="Launcher.Component.InteractiveRow.Theme" TargetType="Button">
+        <Setter Property="Template" Value="{StaticResource Launcher.Component.InteractiveRow.Template}"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+        </Style>
+    </ControlTheme>
+    <!-- M3 筛选芯片共享主题：未选中态透明底 + 1 DIP Outline 描边，选中态（.active）使用 SecondaryContainer + 前置勾号。 -->
+    <ControlTheme x:Key="Launcher.Component.FilterChip.Theme" TargetType="Button">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border x:Name="FilterChipSurface"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="{StaticResource Launcher.Spacing.Xs}"
+                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <materialIcons:MaterialIcon x:Name="FilterChipCheck"
+                                                        Kind="Check"
+                                                        Width="{StaticResource Launcher.Icon.Sm}"
+                                                        Height="{StaticResource Launcher.Icon.Sm}"
+                                                        IsVisible="False"
+                                                        IsHitTestVisible="False"
+                                                        AutomationProperties.AccessibilityView="Raw"/>
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="FilterChipFocus"
+                            IsHitTestVisible="False"
+                            BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                            BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                            CornerRadius="{TemplateBinding CornerRadius}"/>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Outline}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.FilterTab.Padding}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Chip}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#FilterChipFocus">
+            <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+            <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+        </Style>
+    </ControlTheme>
+    <!-- Expander retains native expansion/keyboard semantics. Own the header
+         template, resting geometry, and disabled state so Fluent's nested hover
+         border and chevron tile cannot leak through. Hover, pressed, and focus-visible
+         states are inherited from Launcher.Component.Button.Theme. -->
+    <ControlTheme x:Key="Launcher.Component.Settings.ExpanderHeader.Theme" TargetType="ToggleButton"
+                  BasedOn="{StaticResource Launcher.Component.Button.Theme}">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Size.None}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Settings.Expander.Header.MinHeight}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Compact}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border x:Name="SettingsExpanderHeaderBorder"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}"
+                              Margin="{TemplateBinding Padding}">
+                            <ContentPresenter x:Name="PART_ContentPresenter"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="Stretch"
+                                              VerticalContentAlignment="Center"/>
+                            <materialIcons:MaterialIcon x:Name="SettingsExpanderChevron" Grid.Column="1"
+                                                        Kind="ChevronDown" Foreground="{TemplateBinding Foreground}"
+                                                        Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
+                                                        VerticalAlignment="Center"
+                                                        RenderTransformOrigin="50%,50%"
+                                                        RenderTransform="rotate(0deg)"/>
+                        </Grid>
+                    </Border>
+                    <!-- 独立焦点环层不参与内容测量，保持卡片内折叠头与设置行左/右边缘对齐。 -->
+                    <Border x:Name="FocusRing" IsHitTestVisible="False"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"/>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        </Style>
+        <Style Selector="^:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+            <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+        </Style>
+        <Style Selector="^:checked /template/ materialIcons|MaterialIcon#SettingsExpanderChevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+        </Style>
+    </ControlTheme>
+    <!-- M3 Expressive 分体启动按钮：主区与菜单区以 2 DIP 间隙分离，外侧全圆胶囊、内侧 4 DIP 小圆角，
+         菜单展开时尾部段收为正圆并旋转 ChevronDown 180°；原生 SplitButton 负责命令、菜单与键盘语义。 -->
+    <ControlTheme x:Key="GameLaunchSegmentTheme" TargetType="Button">
+        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+        </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="GameOperationsSplitButtonTheme" TargetType="SplitButton">
+        <Setter Property="Focusable" Value="True"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <ControlTemplate x:DataType="viewModels:MainWindowViewModel">
+                <Panel>
+                    <Grid ColumnDefinitions="*,Auto"
+                          ColumnSpacing="{StaticResource Launcher.Spacing.Xxs}">
+                        <Button x:Name="PART_PrimaryButton"
+                                Theme="{StaticResource GameLaunchSegmentTheme}"
+                                CornerRadius="{StaticResource Launcher.Component.SplitButton.Leading.CornerRadius}"
+                                MinWidth="{StaticResource Launcher.Component.LauncherControl.Width}"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Foreground="{TemplateBinding Foreground}"
+                                Padding="{StaticResource Launcher.Component.Action.Launcher.Padding}"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                Focusable="False" IsTabStop="False"
+                                ToolTip.Tip="{Binding Operations.PrimaryActionText}"
+                                AutomationProperties.Name="{Binding Operations.PrimaryActionText}"/>
+                        <Button x:Name="PART_SecondaryButton" Grid.Column="1"
+                                Theme="{StaticResource GameLaunchSegmentTheme}"
+                                CornerRadius="{StaticResource Launcher.Component.SplitButton.Trailing.CornerRadius}"
+                                Width="{StaticResource Launcher.Control.Height.Launch}"
+                                Foreground="{TemplateBinding Foreground}"
+                                Padding="{StaticResource Launcher.Spacing.Thickness.None}"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                Focusable="False" IsTabStop="False"
+                                ToolTip.Tip="{Binding Shell.I18n[gameManagement]}"
+                                AutomationProperties.Name="{Binding Shell.I18n[gameManagement]}">
+                            <materialIcons:MaterialIcon x:Name="LaunchSplitChevron"
+                                                        Kind="ChevronDown"
+                                                        Width="{StaticResource Launcher.Icon.Lg}"
+                                                        Height="{StaticResource Launcher.Icon.Lg}"
+                                                        RenderTransformOrigin="50%,50%"
+                                                        RenderTransform="rotate(0deg)"/>
+                        </Button>
+                    </Grid>
+                    <!-- 单个 Tab 停靠点，焦点环覆盖整个控件且不改变内容尺寸。 -->
+                    <Border x:Name="LaunchFocus" CornerRadius="{TemplateBinding CornerRadius}"
+                            BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                            BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                            IsHitTestVisible="False"/>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pressed /template/ Button#PART_PrimaryButton">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+        </Style>
+        <Style Selector="^:flyout-open /template/ Button#PART_SecondaryButton">
+            <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.SplitButton.Trailing.Open.CornerRadius}"/>
+        </Style>
+        <Style Selector="^:flyout-open /template/ materialIcons|MaterialIcon#LaunchSplitChevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#LaunchFocus">
+            <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

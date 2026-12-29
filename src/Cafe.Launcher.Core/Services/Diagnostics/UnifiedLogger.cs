@@ -56,9 +56,7 @@ public sealed class UnifiedLogger : IDisposable
     }
 
     /// <param name="onDisposed">
-    /// 测试缝：<see cref="Dispose"/> 真正关掉 Serilog 管道之后回调一次。日志是
-    /// <c>shared: true</c> 打开的（允许日志查看器边写边读），因此**无法**用「文件句柄是否
-    /// 已释放」观测释放动作；所有权语义（谁该释放兜底日志器）需要一个确定性信号。
+    /// 测试缝：<see cref="Dispose"/> 真正关掉 Serilog 管道之后回调一次，为所有权语义提供跨平台确定性信号。
     /// </param>
     internal UnifiedLogger(
         string logDirectory,
@@ -85,9 +83,6 @@ public sealed class UnifiedLogger : IDisposable
 
         serilogLogger = new LoggerConfiguration()
             .MinimumLevel.ControlledBy(levelSwitch)
-            .Enrich.FromLogContext()
-            .Enrich.WithProperty("AppVersion", launcherVersion)
-            .Enrich.WithProperty("CommitSha", commitSha)
             .WriteTo.Async(a => a.File(
                 logFilePath,
                 formatProvider: CultureInfo.InvariantCulture,
@@ -95,7 +90,6 @@ public sealed class UnifiedLogger : IDisposable
                 rollOnFileSizeLimit: true,
                 retainedFileCountLimit: 4,                  // current + 3 rotated
                 rollingInterval: RollingInterval.Infinite,
-                shared: true,                               // allow log viewer to read while writing
                 outputTemplate: "{Timestamp:O} [{Level:u3}] [{LogTitle}] {Message}{NewLine}{Exception}"),
                 bufferSize: 10000)
             .CreateLogger();
