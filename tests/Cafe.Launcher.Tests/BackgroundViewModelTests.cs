@@ -482,8 +482,10 @@ public sealed class BackgroundViewModelTests : IDisposable
         await h.UpdateAsync(settings);
         var fading = Assert.Single(fadingOut);
 
-        await Task.Delay(TimeSpan.FromMilliseconds(700));
-        Assert.False(fading.IsDisposed, "ViewModel 在覆盖层仍持有旧图时释放了位图；渲染帧会读到已释放位图。");
+        await TestWait.HoldsForAsync(
+            MotionTokens.NormalDuration,
+            () => !fading.IsDisposed,
+            "ViewModel 在覆盖层仍持有旧图时释放了位图；渲染帧会读到已释放位图。");
 
         h.Vm.OnWallpaperOverlayReleased(fading);
         Assert.True(fading.IsDisposed);

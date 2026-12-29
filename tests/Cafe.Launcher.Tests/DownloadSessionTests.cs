@@ -63,7 +63,8 @@ public sealed class DownloadSessionTests
     [Fact]
     public void Pause_ThenResume_TogglesPausedState()
     {
-        using var session = CreateSession();
+        using var dir = TestDirectory.Create();
+        using var session = CreateSession(dir.DataRoot);
 
         Assert.False(session.IsPaused);
         session.Pause();
@@ -75,7 +76,8 @@ public sealed class DownloadSessionTests
     [Fact]
     public void Stop_CancelsSessionToken()
     {
-        using var session = CreateSession();
+        using var dir = TestDirectory.Create();
+        using var session = CreateSession(dir.DataRoot);
 
         Assert.False(session.CancellationTokenSource.IsCancellationRequested);
         session.Stop(DownloadStopReason.ApplicationExit);
@@ -85,7 +87,8 @@ public sealed class DownloadSessionTests
     [Fact]
     public void Stop_AfterDispose_DoesNotThrowObjectDisposedException()
     {
-        var session = CreateSession();
+        using var dir = TestDirectory.Create();
+        var session = CreateSession(dir.DataRoot);
         session.Dispose();
 
         session.Stop(DownloadStopReason.ApplicationExit);
@@ -94,7 +97,8 @@ public sealed class DownloadSessionTests
     [Fact]
     public void Dispose_IsIdempotentAndReleasesPauseGate()
     {
-        var session = CreateSession();
+        using var dir = TestDirectory.Create();
+        var session = CreateSession(dir.DataRoot);
 
         session.Pause();
         Assert.True(session.IsPaused);
@@ -297,7 +301,7 @@ public sealed class DownloadSessionTests
             diagnostics,
             new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
             new DownloadCheckpointStore(dataRoot),
-            new GameProcessTracker());
+            TestGameProcessTracker.None());
 
         // 模拟启动时远端拉取失败：snapshot.Remote.GameConfig 为 null。
         var coldSnapshot = new LauncherStatusSnapshot
@@ -322,7 +326,7 @@ public sealed class DownloadSessionTests
         Assert.Equal("1.72.0", committed.GameConfig?.Version);
     }
 
-    private static DownloadSession CreateSession()
+    private static DownloadSession CreateSession(LauncherDataRoot dataRoot)
     {
         var diagnostics = new LocalDiagnostics();
         var apiClient = new LauncherApiClient(LauncherProfiles.BlueArchiveJapan, 
@@ -336,12 +340,12 @@ public sealed class DownloadSessionTests
             new StubDownloadTransportSource(),
             new Crc64Service(),
             new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan),
-            new LauncherSettingsService(TestDataRoot.ForCurrentProcess()),
+            new LauncherSettingsService(dataRoot),
             new DiskSpaceService(),
             diagnostics,
             new GameInstallationPath(LauncherProfiles.BlueArchiveJapan),
-            new DownloadCheckpointStore(TestDataRoot.ForCurrentProcess()),
-            new GameProcessTracker());
+            new DownloadCheckpointStore(dataRoot),
+            TestGameProcessTracker.None());
         return new DownloadSession(
             context,
             new LauncherStatusSnapshot { Remote = new LauncherRemoteState() },

@@ -378,9 +378,10 @@ public sealed partial class UiStyleContractTests
             ("BorderBrush", "{DynamicResource Launcher.Color.Primary.Border}"),
             ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"));
         AssertStyleSetters(styles, "RadioButton.wizard-option:checked:pressed", ("Background", "{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"));
-        AssertStyleSetters(styles, "RadioButton.wizard-option:focus-visible",
-            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
-            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"));
+        AssertStyleSetters(styles, "RadioButton.wizard-option:focus-visible /template/ Border#WizardOptionFocus",
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
+        Assert.DoesNotContain(styles.Descendants().Where(e => e.Name.LocalName == "Style"),
+            s => s.Attribute("Selector")?.Value == "RadioButton.wizard-option:focus-visible");
         AssertStyleSetters(styles, "RadioButton.wizard-option:disabled", ("Opacity", "{StaticResource Launcher.StateLayer.Disabled.Content}"));
         AssertStyleSetters(styles, "RadioButton.wizard-option:checked /template/ Border#WizardRadioRing", ("BorderBrush", "{DynamicResource Launcher.Color.Primary}"));
         AssertStyleSetters(styles, "RadioButton.wizard-option:checked /template/ Border#WizardRadioDot", ("IsVisible", "True"));
@@ -398,5 +399,7 @@ public sealed partial class UiStyleContractTests
         AssertAttributes(ring.Parent!, ("Width", "{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"), ("Height", "{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"));
         var dot = Assert.Single(optionTemplate.Descendants(), e => e.Name.LocalName == "Border" && e.Attribute(xNamespace + "Name")?.Value == "WizardRadioDot");
         AssertAttributes(dot, ("Width", "{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"), ("Height", "{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"), ("IsVisible", "False"));
+        var focus = Assert.Single(optionTemplate.Descendants(), e => e.Name.LocalName == "Border" && e.Attribute(xNamespace + "Name")?.Value == "WizardOptionFocus");
+        AssertAttributes(focus, ("IsHitTestVisible", "False"), ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Focus}"), ("BorderBrush", "{StaticResource Launcher.Color.Transparent}"));
     }
 }

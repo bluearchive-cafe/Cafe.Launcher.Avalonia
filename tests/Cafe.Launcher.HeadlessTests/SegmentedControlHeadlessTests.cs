@@ -18,7 +18,9 @@ public sealed class SegmentedControlHeadlessTests
         group.Options.Add(second);
 
         Assert.Contains("segmented", group.Classes);
-        var panel = Assert.IsType<StackPanel>(group.Child);
+        var clip = Assert.IsType<Border>(group.Child);
+        Assert.Contains("segmented-clip", clip.Classes);
+        var panel = Assert.IsType<StackPanel>(clip.Child);
         Assert.Equal(Orientation.Horizontal, panel.Orientation);
         Assert.Equal(3, panel.Children.Count);
         Assert.Same(first, panel.Children[0]);

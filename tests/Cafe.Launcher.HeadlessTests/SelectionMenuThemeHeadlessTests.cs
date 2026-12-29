@@ -33,11 +33,18 @@ public sealed class SelectionMenuThemeHeadlessTests
         AssertPaint(host.Window, "Launcher.Color.Button.Secondary.Hover", surface.Background);
         Assert.Equal(combo.BorderBrush, surface.BorderBrush);
 
+        var restingThickness = combo.BorderThickness;
+        var highlight = Part<Border>(combo, "HighlightBackground");
+        Assert.Equal(new Thickness(0, 0, 0, 1), restingThickness);
+        Assert.False(highlight.IsVisible);
+
         combo.Focus(NavigationMethod.Tab);
         Dispatcher.UIThread.RunJobs();
         Assert.Contains(":focus-visible", combo.Classes);
-        AssertPaint(host.Window, "Launcher.Color.FocusRing", surface.BorderBrush);
-        Assert.False(Part<Border>(combo, "HighlightBackground").IsVisible);
+        Assert.True(highlight.IsVisible);
+        AssertPaint(host.Window, "Launcher.Color.FocusRing", highlight.BorderBrush);
+        Assert.Equal(restingThickness, combo.BorderThickness);
+        Assert.Equal(restingThickness, surface.BorderThickness);
         Assert.Equal(combo.Foreground, content.Foreground);
         Assert.Equal(combo.Foreground, glyph.Foreground);
         Assert.Equal(combo.Foreground, chevron.Foreground);
@@ -46,6 +53,8 @@ public sealed class SelectionMenuThemeHeadlessTests
 
         combo.IsEnabled = false;
         Dispatcher.UIThread.RunJobs();
+        Assert.False(highlight.IsVisible);
+        Assert.Equal(restingThickness, combo.BorderThickness);
         AssertPaint(host.Window, "Launcher.Color.Content.Row", surface.Background);
         Assert.Equal(combo.Foreground, content.Foreground);
         Assert.Equal(combo.Foreground, glyph.Foreground);

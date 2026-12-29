@@ -234,7 +234,7 @@ internal sealed class FileDownloadService : IFileDownloadService
 
         response.EnsureSuccessStatusCode();
         var (mode, maxBodyBytes) = ValidateResponse(response, request, existingLength);
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using var stream = await OpenResponseBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
         using var reader = new ResponseBodyReader(stream, idleReadTimeout);
         await using var output = new FileStream(
             request.TargetTempPath, mode, FileAccess.Write, FileShare.Read, bufferSize: 1, FileOptions.Asynchronous);
@@ -338,6 +338,26 @@ internal sealed class FileDownloadService : IFileDownloadService
         }
 
         return Crc64Service.Finalize(incrementalCrc);
+    }
+
+    /// <summary>
+    /// Opens the response body stream, tagging peer-side <see cref="IOException"/> failures
+    /// (such as <see cref="HttpIOException"/> / <see cref="HttpProtocolException"/>) as network
+    /// failures so the retry filter keeps them in the CDN retry/resume domain.
+    /// </summary>
+    private static async Task<Stream> OpenResponseBodyAsync(
+        HttpContent content,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException networkFailure)
+        {
+            networkFailure.Data[NetworkReadFailureDataKey] = true;
+            throw;
+        }
     }
 
     /// <summary>

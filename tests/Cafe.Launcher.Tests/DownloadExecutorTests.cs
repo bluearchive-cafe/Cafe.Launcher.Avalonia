@@ -22,9 +22,10 @@ public sealed class DownloadExecutorTests : IDisposable
         Func<Task>? waitWhilePaused = null,
         Func<bool>? isPaused = null,
         Func<long>? timestampProvider = null,
-        long? timestampFrequency = null) =>
+        long? timestampFrequency = null,
+        ILauncherDiagnostics? diagnostics = null) =>
         new(transfer ?? new StubFileDownloadService(), new Crc64Service(), new StubDownloadTransportSource(),
-            new LocalDiagnostics(), waitWhilePaused ?? (() => Task.CompletedTask), isPaused ?? (() => false),
+            diagnostics ?? new LocalDiagnostics(), waitWhilePaused ?? (() => Task.CompletedTask), isPaused ?? (() => false),
             timestampProvider: timestampProvider, timestampFrequency: timestampFrequency);
 
     private Task<IReadOnlyList<ManifestFile>> InstallAsync(
@@ -301,6 +302,134 @@ public sealed class DownloadExecutorTests : IDisposable
             ProxyModes.Direct, 0, GameOperationKind.Download, _ => { }, CancellationToken.None));
         Assert.False(File.Exists(gamePath + ".tmp"));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(gamePath)!));
+    }
+
+    [Theory]
+    [InlineData(unchecked((int)0x80070070))]
+    [InlineData(unchecked((int)0x80070027))]
+    public async Task DownloadFilesAsync_WhenNetworkFailsBeforeDiskFull_RethrowsDiskFullAndLogsSecondaryFailures(int diskFullHResult)
+    {
+        var gamePath = Path.Combine(tempDir, "YostarGames", "BlueArchive_JP");
+        Directory.CreateDirectory(gamePath);
+        var files = new[]
+        {
+            new ManifestFile { Path = "file0.bin", Size = "10", Hash = "h0" },
+            new ManifestFile { Path = "file1.bin", Size = "10", Hash = "h1" },
+            new ManifestFile { Path = "file2.bin", Size = "10", Hash = "h2" }
+        };
+
+        var networkFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var accessDeniedFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var diskFull = new IOException("No space left on device.", diskFullHResult);
+        var accessDenied = new UnauthorizedAccessException("Access denied.");
+        var diagnostics = new RecordingDiagnostics();
+
+        var transfer = new StubFileDownloadService(async (request, _, ct) =>
+        {
+            switch (request.FilePath)
+            {
+                case "file0.bin":
+                    networkFailed.TrySetResult();
+                    throw new HttpRequestException("transient 503");
+                case "file1.bin":
+                    await networkFailed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                    accessDeniedFailed.TrySetResult();
+                    throw accessDenied;
+                default:
+                    await accessDeniedFailed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                    throw diskFull;
+            }
+        });
+
+        var thrown = await Assert.ThrowsAsync<IOException>(() => CreateExecutor(transfer, diagnostics: diagnostics).DownloadFilesAsync(
+            gamePath, DefaultCdn(), "source", files, ProxyModes.Direct, 0, GameOperationKind.Download, _ => { }, CancellationToken.None));
+
+        Assert.Same(diskFull, thrown);
+        Assert.Equal(2, diagnostics.Errors.Count);
+        Assert.Contains(diagnostics.Errors, e => e.Title == "GameDownload" && e.Message!.Contains("transient 503", StringComparison.Ordinal));
+        Assert.Contains(diagnostics.Errors, e => e.Title == "GameDownload" && e.Message!.Contains("Access denied.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task DownloadFilesAsync_WhenMultipleFailuresOccur_PrioritizesAccessDeniedOverGenericIoAndDeduplicatesSecondaries()
+    {
+        var gamePath = Path.Combine(tempDir, "YostarGames", "BlueArchive_JP");
+        Directory.CreateDirectory(gamePath);
+        var files = new[]
+        {
+            new ManifestFile { Path = "net1.bin", Size = "10", Hash = "h0" },
+            new ManifestFile { Path = "net2.bin", Size = "10", Hash = "h1" },
+            new ManifestFile { Path = "io.bin", Size = "10", Hash = "h2" },
+            new ManifestFile { Path = "denied.bin", Size = "10", Hash = "h3" }
+        };
+
+        var net1Failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ioFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var accessDenied = new UnauthorizedAccessException("Read-only target.");
+        var diagnostics = new RecordingDiagnostics();
+
+        var transfer = new StubFileDownloadService(async (request, _, ct) =>
+        {
+            switch (request.FilePath)
+            {
+                case "net1.bin":
+                    net1Failed.TrySetResult();
+                    throw new HttpRequestException("same network error");
+                case "net2.bin":
+                    throw new HttpRequestException("same network error");
+                case "io.bin":
+                    await net1Failed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                    ioFailed.TrySetResult();
+                    throw new IOException("disk read error");
+                default:
+                    await ioFailed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                    throw accessDenied;
+            }
+        });
+
+        var thrown = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => CreateExecutor(transfer, diagnostics: diagnostics).DownloadFilesAsync(
+            gamePath, DefaultCdn(), "source", files, ProxyModes.Direct, 0, GameOperationKind.Download, _ => { }, CancellationToken.None));
+
+        Assert.Same(accessDenied, thrown);
+        Assert.Equal(2, diagnostics.Errors.Count);
+        Assert.Single(diagnostics.Errors, e => e.Message!.Contains("same network error", StringComparison.Ordinal));
+        Assert.Single(diagnostics.Errors, e => e.Message!.Contains("disk read error", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task DownloadFilesAsync_WhenNetworkFailsBeforeGenericIo_PrioritizesGenericIo()
+    {
+        var gamePath = Path.Combine(tempDir, "YostarGames", "BlueArchive_JP");
+        Directory.CreateDirectory(gamePath);
+        var files = new[]
+        {
+            new ManifestFile { Path = "net.bin", Size = "10", Hash = "h0" },
+            new ManifestFile { Path = "io.bin", Size = "10", Hash = "h1" }
+        };
+
+        var netFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ioFailure = new IOException("sharing violation");
+        var diagnostics = new RecordingDiagnostics();
+
+        var transfer = new StubFileDownloadService(async (request, _, ct) =>
+        {
+            if (request.FilePath == "net.bin")
+            {
+                netFailed.TrySetResult();
+                throw new HttpRequestException("timeout");
+            }
+
+            await netFailed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            throw ioFailure;
+        });
+
+        var thrown = await Assert.ThrowsAsync<IOException>(() => CreateExecutor(transfer, diagnostics: diagnostics).DownloadFilesAsync(
+            gamePath, DefaultCdn(), "source", files, ProxyModes.Direct, 0, GameOperationKind.Download, _ => { }, CancellationToken.None));
+
+        Assert.Same(ioFailure, thrown);
+        var secondary = Assert.Single(diagnostics.Errors);
+        Assert.Equal("GameDownload", secondary.Title);
+        Assert.Contains("timeout", secondary.Message, StringComparison.Ordinal);
     }
 
     public void Dispose() => tempDir.Dispose();

@@ -44,7 +44,10 @@ internal partial class SetupWizardOverlay : UserControl
     private SetupWizardViewModel? wizard;
     private MainWindowViewModel? mainWindow;
     private bool attachedToVisualTree;
+    private bool isAgreementLayoutSubscribed;
     private int displayedStep;
+
+    internal bool IsAgreementLayoutSubscribed => isAgreementLayoutSubscribed;
 
     public SetupWizardOverlay()
     {
@@ -54,25 +57,76 @@ internal partial class SetupWizardOverlay : UserControl
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += OnAttachedToVisualTree;
         DetachedFromVisualTree += OnDetachedFromVisualTree;
-        AgreementScrollViewer.LayoutUpdated += (_, _) => EvaluateAgreementRead();
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         attachedToVisualTree = true;
+        BindViewModels(DataContext as MainWindowViewModel);
         if (wizard is not null)
         {
             ShowStepInstantly(wizard.Step);
         }
+
+        UpdateAgreementLayoutSubscription();
     }
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         attachedToVisualTree = false;
         CancelStepMotion();
+        UnbindViewModels();
+        UpdateAgreementLayoutSubscription();
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (attachedToVisualTree)
+        {
+            BindViewModels(DataContext as MainWindowViewModel);
+        }
+        else
+        {
+            UnbindViewModels();
+        }
+
+        ShowStepInstantly(wizard?.Step ?? 0);
+        UpdateAgreementLayoutSubscription();
+    }
+
+    private void BindViewModels(MainWindowViewModel? nextMainWindow)
+    {
+        var nextWizard = nextMainWindow?.Dialogs.SetupWizard;
+        if (!ReferenceEquals(mainWindow, nextMainWindow))
+        {
+            if (mainWindow is not null)
+            {
+                mainWindow.PropertyChanged -= OnRootPropertyChanged;
+            }
+
+            mainWindow = nextMainWindow;
+            if (mainWindow is not null)
+            {
+                mainWindow.PropertyChanged += OnRootPropertyChanged;
+            }
+        }
+
+        if (!ReferenceEquals(wizard, nextWizard))
+        {
+            if (wizard is not null)
+            {
+                wizard.PropertyChanged -= OnWizardPropertyChanged;
+            }
+
+            wizard = nextWizard;
+            if (wizard is not null)
+            {
+                wizard.PropertyChanged += OnWizardPropertyChanged;
+            }
+        }
+    }
+
+    private void UnbindViewModels()
     {
         if (wizard is not null)
         {
@@ -85,21 +139,6 @@ internal partial class SetupWizardOverlay : UserControl
             mainWindow.PropertyChanged -= OnRootPropertyChanged;
             mainWindow = null;
         }
-
-        mainWindow = DataContext as MainWindowViewModel;
-        wizard = mainWindow?.Dialogs.SetupWizard;
-
-        if (wizard is not null)
-        {
-            wizard.PropertyChanged += OnWizardPropertyChanged;
-        }
-
-        if (mainWindow is not null)
-        {
-            mainWindow.PropertyChanged += OnRootPropertyChanged;
-        }
-
-        ShowStepInstantly(wizard?.Step ?? 0);
     }
 
     private void OnRootPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -135,6 +174,20 @@ internal partial class SetupWizardOverlay : UserControl
             return;
         }
 
+        if (e.PropertyName == nameof(SetupWizardViewModel.HasReadAgreement))
+        {
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                UpdateAgreementLayoutSubscription();
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(UpdateAgreementLayoutSubscription);
+            }
+
+            return;
+        }
+
         if (e.PropertyName != nameof(SetupWizardViewModel.Step))
         {
             return;
@@ -143,10 +196,15 @@ internal partial class SetupWizardOverlay : UserControl
         if (!Dispatcher.UIThread.CheckAccess())
         {
             var target = wizard.Step;
-            Dispatcher.UIThread.Post(() => RunStepTransition(target));
+            Dispatcher.UIThread.Post(() =>
+            {
+                UpdateAgreementLayoutSubscription();
+                RunStepTransition(target);
+            });
             return;
         }
 
+        UpdateAgreementLayoutSubscription();
         RunStepTransition(wizard.Step);
     }
 
@@ -287,6 +345,30 @@ internal partial class SetupWizardOverlay : UserControl
     private void OnAgreementScrollChanged(object? sender, ScrollChangedEventArgs e) =>
         EvaluateAgreementRead();
 
+    private void OnAgreementLayoutUpdated(object? sender, EventArgs e) =>
+        EvaluateAgreementRead();
+
+    private void UpdateAgreementLayoutSubscription()
+    {
+        var shouldSubscribe = attachedToVisualTree
+            && wizard is { IsAgreementStep: true, IsAgreementAvailable: true, HasReadAgreement: false };
+        if (shouldSubscribe == isAgreementLayoutSubscribed)
+        {
+            return;
+        }
+
+        if (shouldSubscribe)
+        {
+            AgreementScrollViewer.LayoutUpdated += OnAgreementLayoutUpdated;
+        }
+        else
+        {
+            AgreementScrollViewer.LayoutUpdated -= OnAgreementLayoutUpdated;
+        }
+
+        isAgreementLayoutSubscribed = shouldSubscribe;
+    }
+
     /// <summary>
     /// 协议复选框只在文档读完（滚到底或内容不足一屏）后启用；Markdown 异步渲染时
     /// Extent 会随后续布局变化，由 LayoutUpdated 再补一次判定。正文加载失败时
@@ -294,8 +376,9 @@ internal partial class SetupWizardOverlay : UserControl
     /// </summary>
     private void EvaluateAgreementRead()
     {
-        if (wizard is null || !wizard.IsAgreementStep || !wizard.IsAgreementAvailable)
+        if (wizard is null || !wizard.IsAgreementStep || !wizard.IsAgreementAvailable || wizard.HasReadAgreement)
         {
+            UpdateAgreementLayoutSubscription();
             return;
         }
 
@@ -309,6 +392,7 @@ internal partial class SetupWizardOverlay : UserControl
         if (AgreementScrollViewer.Offset.Y + viewport >= extent - AgreementReadBottomTolerance)
         {
             wizard.MarkAgreementRead();
+            UpdateAgreementLayoutSubscription();
         }
     }
 

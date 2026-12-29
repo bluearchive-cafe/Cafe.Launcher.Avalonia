@@ -501,6 +501,76 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Equal(LauncherAgreement.CurrentVersion, applied.AcceptedAgreementVersion);
     }
 
+    [AvaloniaFact]
+    public void SetupWizardOverlay_DetachReattachAndAgreementRead_ManageSubscriptionsWithoutLeaks()
+    {
+        using var context = CreateContext();
+        context.ViewModel.IsMotionReduced = true;
+        context.ViewModel.Dialogs.ShowSetupWizard();
+        var wizard = context.ViewModel.Dialogs.SetupWizard;
+        wizard.Step = 0;
+
+        var overlay = new SetupWizardOverlay { DataContext = context.ViewModel };
+        Assert.False(overlay.IsAgreementLayoutSubscribed);
+
+        var host = new Window { Width = 960, Height = 640, Content = overlay };
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            // 非协议步骤不订阅 LayoutUpdated。
+            Assert.False(overlay.IsAgreementLayoutSubscribed);
+
+            // 进入未读协议步骤后订阅 LayoutUpdated；离开后立即退订。
+            wizard.Step = 2;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(wizard.HasReadAgreement);
+            Assert.True(overlay.IsAgreementLayoutSubscribed);
+
+            wizard.Step = 1;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(overlay.IsAgreementLayoutSubscribed);
+
+            // 再次进入未读协议步骤后重新订阅；从视觉树卸载时应解除所有订阅。
+            wizard.Step = 2;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(overlay.IsAgreementLayoutSubscribed);
+
+            var step2 = overlay.FindControl<Control>("WizardStep2")!;
+            var step4 = overlay.FindControl<Control>("WizardStep4")!;
+            Assert.True(step2.IsVisible);
+
+            host.Content = null;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(overlay.IsAgreementLayoutSubscribed);
+
+            // 卸载后 ViewModel 步骤变更不得再驱动已卸载视图。
+            wizard.Step = 4;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(step2.IsVisible);
+            Assert.False(step4.IsVisible);
+
+            // 重新挂载后同步当前步骤并恢复响应，且不重复订阅。
+            host.Content = overlay;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(step4.IsVisible);
+            Assert.False(overlay.IsAgreementLayoutSubscribed);
+
+            wizard.Step = 2;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(overlay.IsAgreementLayoutSubscribed);
+
+            // 协议标记已读后立即退订 LayoutUpdated。
+            wizard.MarkAgreementRead();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(overlay.IsAgreementLayoutSubscribed);
+        }
+        finally
+        {
+            host.Close();
+        }
+    }
+
     private static void AcceptAgreement(SetupWizardViewModel wizard) { wizard.MarkAgreementRead(); wizard.IsAgreementAccepted = true; }
 
     private static TextBlock GetWizardGamePathStatus(MainWindow window) =>

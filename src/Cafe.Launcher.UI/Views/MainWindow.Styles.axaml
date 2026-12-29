@@ -440,16 +440,20 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel x:Name="ProgressBarRoot" ClipToBounds="True">
-                        <!-- 确定态：活动胶囊条 + 4 DIP 透明间隙 + 非活动轨道 + 终点 4 DIP 实心圆点。 -->
-                        <DockPanel x:Name="DeterminateRoot" LastChildFill="True">
+                        <!-- 确定态：活动胶囊条 + 4 DIP 透明间隙 + 非活动轨道 + 终点 4 DIP 实心圆点。
+                             0% 时隐藏活动条以消除左侧空隙，100% 时非活动轨宽归零并裁剪终点圆点，避免溢出。 -->
+                        <DockPanel x:Name="DeterminateRoot"
+                                   LastChildFill="True"
+                                   HorizontalSpacing="{StaticResource Launcher.Spacing.Xs}">
                             <Border x:Name="PART_Indicator"
                                     DockPanel.Dock="Left"
+                                    IsVisible="{Binding Percentage, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ProgressBar}, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={StaticResource Launcher.Spacing.None}}"
                                     Background="{TemplateBinding Foreground}"
                                     CornerRadius="{TemplateBinding CornerRadius}"/>
                             <Border x:Name="InactiveTrack"
-                                    Margin="{StaticResource Launcher.Component.Progress.Gap.Margin}"
                                     Background="{TemplateBinding Background}"
-                                    CornerRadius="{TemplateBinding CornerRadius}">
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    ClipToBounds="True">
                                 <Border x:Name="StopIndicator"
                                         Width="{StaticResource Launcher.Component.Progress.StopDot.Size}"
                                         Height="{StaticResource Launcher.Component.Progress.StopDot.Size}"
@@ -1093,16 +1097,28 @@
     </Style>
     <Style Selector="ComboBox:pressed, ComboBox:dropdownopen">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
+    </Style>
+    <Style Selector="ComboBox:pressed /template/ Border#HighlightBackground, ComboBox:dropdownopen /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="True"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
     </Style>
     <Style Selector="ComboBox:disabled">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
         <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
     </Style>
-    <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
+    <Style Selector="ComboBox:disabled /template/ Border#HighlightBackground">
         <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="True"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
     </Style>
     <Style Selector="ComboBox:not(:disabled) /template/ ContentControl#ContentPresenter">
         <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
@@ -1288,10 +1304,6 @@
         <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
         <Setter Property="Padding" Value="{Binding Padding, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
     </Style>
-    <Style Selector="ComboBox:focus-visible">
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
-    </Style>
     <!-- Geometry, field colors, and interactive states come from base ComboBox above; only settings width/alignment and disabled border differ. -->
     <Style Selector="ComboBox.setting-control">
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
@@ -1299,7 +1311,13 @@
     </Style>
     <Style Selector="ComboBox:error">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Error}"/>
+    </Style>
+    <Style Selector="ComboBox:error /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="True"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Error}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
     </Style>
     <Style Selector="ComboBox.setting-control:disabled">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
@@ -1342,7 +1360,7 @@
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Size.None}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
         <Setter Property="TextBlock.TextDecorations" Value="Underline"/>
-        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+        <Setter Property="Template" Value="{StaticResource Launcher.Component.About.ProductName.Template}"/>
     </Style>
     <Style Selector="HyperlinkButton.inline-link:pointerover">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
@@ -1355,8 +1373,10 @@
         <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
     </Style>
     <Style Selector="HyperlinkButton.inline-link:focus-visible">
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="HyperlinkButton.inline-link:focus-visible /template/ Border#FocusRing">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
     </Style>
     <Style Selector="Button.icon-button">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>

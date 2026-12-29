@@ -153,6 +153,12 @@ internal sealed class LauncherSelfUpdateService : ILauncherSelfUpdateService
             .ConfigureAwait(false);
         if (!download.IsSuccess)
         {
+            if (download.Status == LauncherUpdateDownloadStatus.Cancelled)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                throw new OperationCanceledException(download.FailureMessage, cancellationToken);
+            }
+
             diagnostics.LogMessage(
                 LogEntrySeverity.Warn,
                 "LauncherUpdateDownload",

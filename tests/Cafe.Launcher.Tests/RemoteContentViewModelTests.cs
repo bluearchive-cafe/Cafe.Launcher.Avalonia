@@ -509,28 +509,30 @@ public sealed class RemoteContentViewModelTests
 
     private static TestContext CreateContext(string? language = null)
     {
-        var cache = new RemoteImageStore(new StubRemoteHttpTransport(), new Crc64Service(), TestDataRoot.ForCurrentProcess());
+        var dir = TestDirectory.Create();
+        var cache = new RemoteImageStore(new StubRemoteHttpTransport(), new Crc64Service(), dir.DataRoot);
         var localizer = new LocalizationService();
         if (language is not null) localizer.SetLanguage(language);
-        return new TestContext(new RemoteContentViewModel(localizer, cache, new LocalDiagnostics(), Task.Delay, new ManualCarouselTimer()), cache);
+        return new TestContext(new RemoteContentViewModel(localizer, cache, new LocalDiagnostics(), Task.Delay, new ManualCarouselTimer()), cache, dir);
     }
 
     private static SeamedContext CreateSeamedContext()
     {
-        var cache = new RemoteImageStore(new StubRemoteHttpTransport(), new Crc64Service(), TestDataRoot.ForCurrentProcess());
+        var dir = TestDirectory.Create();
+        var cache = new RemoteImageStore(new StubRemoteHttpTransport(), new Crc64Service(), dir.DataRoot);
         var timer = new ManualCarouselTimer();
         var delay = new GateDelay();
-        return new SeamedContext(new RemoteContentViewModel(new LocalizationService(), cache, new LocalDiagnostics(), delay.Wait, timer), timer, delay, cache);
+        return new SeamedContext(new RemoteContentViewModel(new LocalizationService(), cache, new LocalDiagnostics(), delay.Wait, timer), timer, delay, cache, dir);
     }
 
-    private sealed record TestContext(RemoteContentViewModel ViewModel, RemoteImageStore Cache) : IDisposable
+    private sealed record TestContext(RemoteContentViewModel ViewModel, RemoteImageStore Cache, TestDirectory Dir) : IDisposable
     {
-        public void Dispose() { ViewModel.Dispose(); Cache.Dispose(); }
+        public void Dispose() { ViewModel.Dispose(); Cache.Dispose(); Dir.Dispose(); }
     }
 
-    private sealed record SeamedContext(RemoteContentViewModel ViewModel, ManualCarouselTimer Timer, GateDelay Delay, RemoteImageStore Cache) : IDisposable
+    private sealed record SeamedContext(RemoteContentViewModel ViewModel, ManualCarouselTimer Timer, GateDelay Delay, RemoteImageStore Cache, TestDirectory Dir) : IDisposable
     {
-        public void Dispose() { ViewModel.Dispose(); Cache.Dispose(); }
+        public void Dispose() { ViewModel.Dispose(); Cache.Dispose(); Dir.Dispose(); }
     }
 
     private sealed class GateDelay

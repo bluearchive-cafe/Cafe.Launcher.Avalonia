@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Core.Services.GameRuntime;
@@ -139,7 +140,7 @@ public sealed class GameOperationJourneyTests
     [InlineData(GameWindowModes.Minimized)]
     public async Task StartGameAsync_WhenWindowStateMode_AppliesStateWithKnownGameProcesses(string mode)
     {
-        var windowStates = new RecordingGameWindowStateService();
+        using var windowStates = new RecordingGameWindowStateService();
         var ctx = CreateContext(windowStates);
         ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch("native", ["BlueArchive"]);
         var snapshot = CreateSnapshot(gamePath: "game-path");
@@ -159,7 +160,7 @@ public sealed class GameOperationJourneyTests
     [InlineData(GameWindowModes.Windowed)]
     public async Task StartGameAsync_WhenModeNeedsNoWindowStateAction_DoesNotCallWindowStateService(string mode)
     {
-        var windowStates = new RecordingGameWindowStateService();
+        using var windowStates = new RecordingGameWindowStateService();
         var ctx = CreateContext(windowStates);
         ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
         var snapshot = CreateSnapshot();
@@ -763,7 +764,7 @@ public sealed class GameOperationJourneyTests
     [Fact]
     public async Task PrepareForShutdownAsync_CancelsAndAwaitsInFlightGameWindowStateAction()
     {
-        var windowStates = new RecordingGameWindowStateService { BlockUntilCancelled = true };
+        using var windowStates = new RecordingGameWindowStateService { BlockUntilCancelled = true };
         var ctx = CreateContext(windowStates);
         ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch("native", ["BlueArchive"]);
         var snapshot = CreateSnapshot(gamePath: "game-path");
@@ -780,7 +781,7 @@ public sealed class GameOperationJourneyTests
     [Fact]
     public async Task StartGameAsync_WhenSecondLaunchSupersedesWatcher_CancelsOldAndTracksItForShutdown()
     {
-        var windowStates = new RecordingGameWindowStateService { BlockUntilCancelled = true };
+        using var windowStates = new RecordingGameWindowStateService { BlockUntilCancelled = true };
         var ctx = CreateContext(windowStates);
         ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch("native", ["BlueArchive"]);
         var snapshot = CreateSnapshot(gamePath: "game-path");
@@ -796,30 +797,28 @@ public sealed class GameOperationJourneyTests
         // The superseded run must already be cancelled (it unwinds its 30s delay).
         Assert.True(windowStates.Cancelled.Wait(TimeSpan.FromSeconds(5)));
         Assert.True(windowStates.WasCancelled);
+
+        await ctx.Journey.PrepareForShutdownAsync();
     }
 
-    private sealed class RecordingGameWindowStateService : IGameWindowStateService
+    private sealed class RecordingGameWindowStateService : IGameWindowStateService, IDisposable
     {
-        public List<(string WindowMode, RunningGameQuery Query)> Calls { get; } = [];
+        private int cancelled;
+        public ConcurrentQueue<(string WindowMode, RunningGameQuery Query)> Calls { get; } = new();
         public bool BlockUntilCancelled { get; init; }
         public ManualResetEventSlim Started { get; } = new(false);
         public ManualResetEventSlim Cancelled { get; } = new(false);
-        public bool WasCancelled { get; private set; }
+        public bool WasCancelled => Volatile.Read(ref cancelled) != 0;
 
-        public async Task WaitForCallCountAsync(int count, TimeSpan timeout)
-        {
-            var deadline = DateTime.UtcNow + timeout;
-            while (Calls.Count < count)
-            {
-                if (DateTime.UtcNow > deadline)
-                    throw new TimeoutException($"Expected {count} calls.");
-                await Task.Delay(20);
-            }
-        }
+        public Task WaitForCallCountAsync(int count, TimeSpan timeout) =>
+            TestWait.UntilAsync(
+                () => Calls.Count >= count,
+                timeout,
+                $"Expected {count} game window state calls");
 
         public async Task ApplyAsync(string windowMode, RunningGameQuery query, CancellationToken cancellationToken = default)
         {
-            Calls.Add((windowMode, query));
+            Calls.Enqueue((windowMode, query));
             if (!BlockUntilCancelled)
             {
                 return;
@@ -832,10 +831,16 @@ public sealed class GameOperationJourneyTests
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                WasCancelled = true;
+                Volatile.Write(ref cancelled, 1);
                 Cancelled.Set();
                 throw;
             }
+        }
+
+        public void Dispose()
+        {
+            Started.Dispose();
+            Cancelled.Dispose();
         }
     }
 }

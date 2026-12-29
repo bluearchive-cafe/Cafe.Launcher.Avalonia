@@ -302,7 +302,10 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(remote, "Button.social-chip:pressed",
             ("Background", "{DynamicResource Launcher.Color.SocialChip.Pressed}"),
             ("BorderBrush", "{DynamicResource Launcher.Color.Primary.Pressed}"));
-        AssertStyleSetters(remote, "Button.social-chip:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
+        AssertStyleSetters(remote, "Button.social-chip:focus-visible",
+            ("BorderThickness", "{StaticResource Launcher.Border.Thickness.Default}"));
+        AssertStyleSetters(remote, "Button.social-chip:focus-visible /template/ Border#SocialChipFocus",
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
 
         var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
         var filterChip = GetControlThemeSetters(mainStyles, "Launcher.Component.FilterChip.Theme");
@@ -338,8 +341,8 @@ public sealed partial class UiStyleContractTests
             ("CornerRadius", "{StaticResource Launcher.Component.Field.Filled.CornerRadius}"),
             ("Padding", "{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"));
         AssertStyleSetters(styles, "ComboBox:pointerover", ("BorderBrush", "{DynamicResource Launcher.Text.Primary}"));
-        AssertStyleSetters(styles, "ComboBox:pressed", ("BorderBrush", "{DynamicResource Launcher.Color.Primary}"));
-        AssertStyleSetters(styles, "ComboBox:focus-visible", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
+        AssertStyleSetters(styles, "ComboBox:pressed /template/ Border#HighlightBackground", ("BorderBrush", "{DynamicResource Launcher.Color.Primary}"));
+        AssertStyleSetters(styles, "ComboBox:focus-visible /template/ Border#HighlightBackground", ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
         AssertStyleSetters(styles, "ComboBox:disabled", ("Opacity", "{StaticResource Launcher.StateLayer.Disabled.Content}"));
         AssertStyleSetters(styles, "ComboBox.setting-control:disabled", ("BorderBrush", "{DynamicResource Launcher.Color.Dialog.Section.Divider}"));
     }
@@ -565,6 +568,56 @@ public sealed partial class UiStyleContractTests
             .ToArray();
         Assert.NotEmpty(socialIcons);
         Assert.All(socialIcons, icon => Assert.Null(icon.Attribute("Foreground")));
+    }
+
+    [Fact]
+    public void FocusAndErrorStates_UseOverlayIndicatorsWithoutMutatingBorderThickness()
+    {
+        var remote = LoadPresentationXaml("Views/Styles/RemoteContent.axaml");
+        var newsTabFocus = GetControlThemeStyleSetters(remote, "Launcher.RemoteContent.NewsTabItemTheme", "^:focus-visible /template/ Border#TabFocus");
+        Assert.Equal("{DynamicResource Launcher.Color.FocusRing}", newsTabFocus["BorderBrush"]);
+        Assert.False(newsTabFocus.ContainsKey("BorderThickness"));
+
+        var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        AssertStyleSetters(mainStyles, "HyperlinkButton.inline-link",
+            ("Template", "{StaticResource Launcher.Component.About.ProductName.Template}"),
+            ("BorderThickness", "{StaticResource Launcher.Spacing.Thickness.None}"));
+        AssertStyleSetters(mainStyles, "HyperlinkButton.inline-link:focus-visible",
+            ("BorderThickness", "{StaticResource Launcher.Spacing.Thickness.None}"));
+        AssertStyleSetters(mainStyles, "HyperlinkButton.inline-link:focus-visible /template/ Border#FocusRing",
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"));
+
+        AssertStyleSetters(mainStyles, "ComboBox:pressed, ComboBox:dropdownopen", ("BorderThickness", null));
+        AssertStyleSetters(mainStyles, "ComboBox:error", ("BorderThickness", null));
+        AssertStyleSetters(mainStyles, "ComboBox:focus-visible /template/ Border#HighlightBackground",
+            ("IsVisible", "True"),
+            ("BorderBrush", "{DynamicResource Launcher.Color.FocusRing}"),
+            ("BorderThickness", "{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"));
+        AssertStyleSetters(mainStyles, "ComboBox:error /template/ Border#HighlightBackground",
+            ("IsVisible", "True"),
+            ("BorderBrush", "{DynamicResource Launcher.Color.Error}"),
+            ("BorderThickness", "{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"));
+
+        var settings = LoadPresentationXaml("Views/Styles/Settings.axaml");
+        AssertStyleSetters(settings, "ColorPicker.setting-control /template/ DropDownButton",
+            ("Template", "{StaticResource ColorPickerTriggerTemplate}"),
+            ("BorderThickness", "{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}"));
+        AssertStyleSetters(settings, "ColorPicker.setting-control /template/ DropDownButton:pressed", ("BorderThickness", null));
+        AssertStyleSetters(settings, "ColorPicker.setting-control /template/ DropDownButton:pressed /template/ Border#ActiveIndicator",
+            ("BorderBrush", "{DynamicResource Launcher.Color.Primary}"));
+        AssertStyleSetters(settings, "ColorPicker.setting-control /template/ DropDownButton:focus-visible",
+            ("BorderThickness", "{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}"));
+        AssertStyleSetters(settings, "ColorPicker.setting-control /template/ DropDownButton:focus-visible /template/ Border#ActiveIndicator",
+            ("BorderBrush", "{DynamicResource Launcher.Color.Primary}"));
+
+        var progressTheme = mainStyles.Descendants().Single(e =>
+            e.Name.LocalName == "ControlTheme" && GetLocalAttribute(e, "Key") == "Launcher.Component.ProgressBar.Theme");
+        var determinateRoot = progressTheme.Descendants().Single(e => GetLocalAttribute(e, "Name") == "DeterminateRoot");
+        AssertAttributes(determinateRoot, ("HorizontalSpacing", "{StaticResource Launcher.Spacing.Xs}"));
+        var indicator = progressTheme.Descendants().Single(e => GetLocalAttribute(e, "Name") == "PART_Indicator");
+        Assert.Contains("ObjectConverters.NotEqual", indicator.Attribute("IsVisible")?.Value ?? string.Empty, StringComparison.Ordinal);
+        var inactiveTrack = progressTheme.Descendants().Single(e => GetLocalAttribute(e, "Name") == "InactiveTrack");
+        AssertAttributes(inactiveTrack, ("Margin", null), ("ClipToBounds", "True"));
     }
 
     [Fact]

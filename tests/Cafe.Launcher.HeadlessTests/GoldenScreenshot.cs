@@ -37,7 +37,7 @@ internal static class GoldenScreenshot
 
         Dispatcher.UIThread.RunJobs();
         using var bitmap = Render(window);
-        var baselineDirectory = Path.Combine(FindRepositoryRoot(), BaselineRelativeDir);
+        var baselineDirectory = Path.Combine(TestRepository.Root, BaselineRelativeDir);
         var baselinePath = Path.Combine(baselineDirectory, name + ".png");
         var update = Environment.GetEnvironmentVariable("CAFE_GOLDEN_UPDATE") == "1";
 
@@ -150,7 +150,7 @@ internal static class GoldenScreenshot
         PixelSize size,
         string name)
     {
-        var artifactDirectory = Path.Combine(FindRepositoryRoot(), "TestResults", "Golden");
+        var artifactDirectory = Path.Combine(TestRepository.Root, "TestResults", "Golden");
         Directory.CreateDirectory(artifactDirectory);
 
         var actualPath = Path.Combine(artifactDirectory, name + "-actual.png");
@@ -176,9 +176,9 @@ internal static class GoldenScreenshot
             }
 
             // BGRA：失配像素涂红（其余保持透明），掩膜只标出偏差区域。
-            diffPixels[targetOffset] = 255;
+            diffPixels[targetOffset] = 0;
             diffPixels[targetOffset + 1] = 0;
-            diffPixels[targetOffset + 2] = 0;
+            diffPixels[targetOffset + 2] = 255;
             diffPixels[targetOffset + 3] = 255;
         }
 
@@ -223,17 +223,6 @@ internal static class GoldenScreenshot
         }
     }
 
-    /// <summary>Repository root, found by walking up to the solution file.</summary>
-    internal static string FindRepositoryRoot()
-    {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null
-               && !File.Exists(Path.Combine(current.FullName, "Cafe.Launcher.slnx")))
-        {
-            current = current.Parent;
-        }
-
-        Assert.NotNull(current);
-        return current!.FullName;
-    }
+    /// <summary>Repository root, delegated to the shared <see cref="TestRepository"/>.</summary>
+    internal static string FindRepositoryRoot() => TestRepository.Root;
 }

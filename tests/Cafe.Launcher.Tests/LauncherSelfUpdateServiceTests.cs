@@ -187,8 +187,64 @@ public sealed class LauncherSelfUpdateServiceTests
         return files;
     }
 
+    [Fact]
+    public async Task PrepareAsync_WhenCancelledDuringPackageDownload_PropagatesCancellationWithoutWarningAndCleansPartFile()
+    {
+        using var directory = TestDirectory.Create();
+        using var cts = new CancellationTokenSource();
+        var diagnostics = new RecordingDiagnostics();
+        var service = CreateService(
+            Host(),
+            uri => IsManifest(uri)
+                ? $"{PackageSha}  {PackageName}"
+                : new RemoteBody(new CancellingAfterFirstChunkStream(PackageBytes, deliveredBytes: 8, cts), PackageBytes.LongLength),
+            directory.DataRoot,
+            diagnostics: diagnostics);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.PrepareAsync(ReleaseFiles(), Version, progress: null, cts.Token));
+
+        Assert.Empty(diagnostics.Messages);
+        if (System.IO.Directory.Exists(directory.DataRoot.UpdateDirectory))
+        {
+            Assert.Empty(System.IO.Directory.GetFiles(directory.DataRoot.UpdateDirectory, "*", SearchOption.AllDirectories));
+        }
+    }
+
     private sealed class LauncherUpdateHostInfoProviderFake(LauncherUpdateHostInfo info) : ILauncherUpdateHostInfoProvider
     {
         public LauncherUpdateHostInfo GetHostInfo() => info;
+    }
+
+    private sealed class CancellingAfterFirstChunkStream(byte[] payload, int deliveredBytes, CancellationTokenSource cts) : Stream
+    {
+        private int offset;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => payload.Length;
+        public override long Position { get => offset; set => throw new NotSupportedException(); }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (offset == 0)
+            {
+                var count = Math.Min(Math.Min(deliveredBytes, payload.Length), buffer.Length);
+                payload.AsMemory(0, count).CopyTo(buffer);
+                offset = count;
+                return ValueTask.FromResult(count);
+            }
+
+            cts.Cancel();
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new OperationCanceledException(cts.Token);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

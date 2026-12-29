@@ -588,6 +588,81 @@ public sealed class FileDownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadAsync_WhenOpeningResponseStreamThrowsHttpIOException_RetriesAndResumes()
+    {
+        var targetPath = TempFilePath;
+        await File.WriteAllBytesAsync(targetPath, DefaultBytes[..4]);
+        var expectedHash = await ComputeExpectedHashAsync(DefaultBytes);
+        var attempt = 0;
+        using var transport = new StubDownloadTransport((_, _) => ++attempt == 1
+            ? new HttpResponseMessage(HttpStatusCode.PartialContent)
+            {
+                Content = new ThrowingStreamHttpContent(
+                    () => new HttpIOException(HttpRequestError.ResponseEnded, "The response ended prematurely."),
+                    contentRange: new ContentRangeHeaderValue(4, DefaultBytes.Length - 1, DefaultBytes.Length))
+            }
+            : PartialBytes(DefaultBytes, 4));
+
+        var outcome = await CreateService().DownloadAsync(
+            CreateRequest(targetPath, DefaultBytes.Length, expectedHash),
+            CreateControl(transport),
+            CancellationToken.None);
+
+        Assert.Equal(DownloadOutcomeKind.Transferred, outcome.Kind);
+        Assert.Equal(expectedHash, outcome.Crc64);
+        Assert.Equal(2, transport.RequestedUris.Count);
+        Assert.Equal(new long?[] { 4, 4 }, transport.RangeStarts);
+        Assert.Equal(DefaultBytes, await File.ReadAllBytesAsync(targetPath));
+    }
+
+    [Fact]
+    public async Task DownloadAsync_WhenOpeningResponseStreamAlwaysThrowsHttpIOException_ExhaustsCdnRetryOrderAndKeepsPartialFile()
+    {
+        var targetPath = TempFilePath;
+        await File.WriteAllBytesAsync(targetPath, DefaultBytes[..4]);
+        using var transport = new StubDownloadTransport((_, _) => new HttpResponseMessage(HttpStatusCode.PartialContent)
+        {
+            Content = new ThrowingStreamHttpContent(
+                () => new HttpIOException(HttpRequestError.ResponseEnded, "HTTP/2 stream reset."),
+                contentRange: new ContentRangeHeaderValue(4, DefaultBytes.Length - 1, DefaultBytes.Length))
+        });
+
+        await Assert.ThrowsAsync<HttpIOException>(() => CreateService().DownloadAsync(
+            CreateRequest(targetPath, DefaultBytes.Length, "0"),
+            CreateControl(transport),
+            CancellationToken.None));
+
+        Assert.Equal(ExpectedHostSequence(), transport.RequestedUris.Select(u => u.Host).ToArray());
+        Assert.Equal(DefaultBytes[..4], await File.ReadAllBytesAsync(targetPath));
+    }
+
+    private sealed class ThrowingStreamHttpContent : HttpContent
+    {
+        private readonly Func<Exception> exceptionFactory;
+
+        public ThrowingStreamHttpContent(Func<Exception> exceptionFactory, ContentRangeHeaderValue? contentRange = null)
+        {
+            this.exceptionFactory = exceptionFactory;
+            if (contentRange is not null)
+            {
+                Headers.ContentRange = contentRange;
+            }
+        }
+
+        protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken) =>
+            Task.FromException<Stream>(exceptionFactory());
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            throw new NotSupportedException();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    [Fact]
     public async Task DownloadAsync_WhenEmptyFileGetsEmptyBody_ReplacesOversizedTempAndVerifiesHash()
     {
         await File.WriteAllBytesAsync(TempFilePath, DefaultBytes);

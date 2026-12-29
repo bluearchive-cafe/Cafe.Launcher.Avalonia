@@ -29,7 +29,7 @@ public sealed class RemoteMarkdownViewHeadlessTests
         {
             window.Show();
             await HeadlessTestHost.WaitUntilAsync(
-                () => viewer.GetVisualDescendants().OfType<Image>().Any(image => image.Source is not null),
+                () => viewer.GetVisualDescendants().OfType<Image>().Any(image => image.Source is not null && image.Bounds.Width > 0),
                 TimeSpan.FromSeconds(5));
             var image = Assert.Single(viewer.GetVisualDescendants().OfType<Image>());
             Assert.IsType<Bitmap>(image.Source);

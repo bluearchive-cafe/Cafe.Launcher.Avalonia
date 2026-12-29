@@ -5,35 +5,43 @@
         <!-- 样张单选圈：20 圆 + 2 描边，选中换主色并显示 10 圆点。
              自绘模板让指示圆只服务向导选项行，不继承共享 RadioButton 主题。 -->
         <ControlTemplate x:Key="WizardOptionTemplate" TargetType="RadioButton">
-            <Border Background="{TemplateBinding Background}"
-                    BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}"
-                    CornerRadius="{TemplateBinding CornerRadius}"
-                    Padding="{TemplateBinding Padding}">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                    <Panel Width="{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"
-                           Height="{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"
-                           VerticalAlignment="Top">
-                        <Border x:Name="WizardRadioRing"
-                                CornerRadius="{StaticResource Launcher.Radius.Full}"
-                                BorderBrush="{DynamicResource Launcher.Color.Field.Border}"
-                                BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"/>
-                        <Border x:Name="WizardRadioDot"
-                                Width="{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"
-                                Height="{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"
-                                CornerRadius="{StaticResource Launcher.Radius.Full}"
-                                Background="{DynamicResource Launcher.Color.Primary}"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                IsVisible="False"/>
-                    </Panel>
-                    <ContentPresenter Grid.Column="1"
-                                      Content="{TemplateBinding Content}"
-                                      ContentTemplate="{TemplateBinding ContentTemplate}"
-                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                </Grid>
-            </Border>
+            <Panel>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                        <Panel Width="{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"
+                               Height="{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"
+                               VerticalAlignment="Top">
+                            <Border x:Name="WizardRadioRing"
+                                    CornerRadius="{StaticResource Launcher.Radius.Full}"
+                                    BorderBrush="{DynamicResource Launcher.Color.Field.Border}"
+                                    BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"/>
+                            <Border x:Name="WizardRadioDot"
+                                    Width="{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"
+                                    Height="{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"
+                                    CornerRadius="{StaticResource Launcher.Radius.Full}"
+                                    Background="{DynamicResource Launcher.Color.Primary}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    IsVisible="False"/>
+                        </Panel>
+                        <ContentPresenter Grid.Column="1"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Grid>
+                </Border>
+                <!-- 独立焦点环层不参与内容测量，避免 1→2 DIP 边框变化引起选项行布局抖动。 -->
+                <Border x:Name="WizardOptionFocus"
+                        IsHitTestVisible="False"
+                        BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                        BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                        CornerRadius="{TemplateBinding CornerRadius}"/>
+            </Panel>
         </ControlTemplate>
     </Styles.Resources>
     <!-- 向导统一舞台（ADR-059）：全幅头部（标题 + 步骤计数 + 跳过 + 七段进度轨）、
@@ -182,10 +190,9 @@
     <Style Selector="RadioButton.wizard-option:checked /template/ Border#WizardRadioDot">
         <Setter Property="IsVisible" Value="True"/>
     </Style>
-    <!-- §8: 选项行经键盘聚焦时铺 token 焦点环（根 Border 承载描边，与导航列表行同配方）。 -->
-    <Style Selector="RadioButton.wizard-option:focus-visible">
+    <!-- §8: 选项行经键盘聚焦时由独立覆盖层绘制 token 焦点环，不改变静息 1 DIP 几何。 -->
+    <Style Selector="RadioButton.wizard-option:focus-visible /template/ Border#WizardOptionFocus">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
     </Style>
     <!-- 对话框压顶时向导整体失活（根节点绑定 IsSetupWizardInteractive），
          自绘模板没有 Fluent 的禁用外观，按状态层统一降透明。 -->

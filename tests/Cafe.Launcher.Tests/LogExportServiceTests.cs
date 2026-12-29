@@ -221,7 +221,7 @@ public sealed class LogExportServiceTests : IDisposable
     [Fact]
     public void GetCrashReportDirectories_WithCustomRoot_ReturnsPrimaryUnderRootAndTempFallback()
     {
-        var dirs = new CrashReportStore(TestDataRoot.ForCurrentProcess()).GetCrashReportDirectories(Path.Combine(tempDir, "root")).ToList();
+        var dirs = new CrashReportStore(tempDir.DataRoot).GetCrashReportDirectories(Path.Combine(tempDir, "root")).ToList();
         Assert.Equal([Path.Combine(tempDir, "root", LauncherDataRoot.CrashReportsFolderName), CrashReportStore.DefaultFallbackDirectory], dirs);
     }
 
@@ -379,14 +379,17 @@ public sealed class LogExportServiceTests : IDisposable
         Assert.False(await CreateService(missing).HasLogEntriesAsync(lastHour));
     }
 
-    private static LogExportService CreateService(
+    private LogExportService CreateService(
         UnifiedLogger logger,
         LauncherDataRoot? dataRoot = null,
         ICrashReportLocator? locator = null,
         GraphicsInfoProbe? graphics = null,
-        ProtonBuildDiscovery? proton = null) =>
-        new(new LocalDiagnostics(logger), dataRoot ?? TestDataRoot.ForCurrentProcess(),
-            locator ?? new CrashReportStore(TestDataRoot.ForCurrentProcess()), graphics, proton);
+        ProtonBuildDiscovery? proton = null)
+    {
+        var resolvedDataRoot = dataRoot ?? tempDir.DataRoot;
+        return new(new LocalDiagnostics(logger), resolvedDataRoot,
+            locator ?? new CrashReportStore(resolvedDataRoot), graphics, proton);
+    }
 
     private UnifiedLogger WriteDeterministicLog(string directoryName, string content)
     {

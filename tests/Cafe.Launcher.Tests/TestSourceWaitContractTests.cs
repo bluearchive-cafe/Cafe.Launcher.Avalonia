@@ -17,8 +17,10 @@ public sealed partial class TestSourceWaitContractTests
     /// <summary>被测 VM 对外暴露的门控任务名（内部属性即测试缝）。</summary>
     private static readonly string[] PendingTaskMembers =
     [
+        "PendingAfterLoadWork",
         "PendingAppearancePreview",
         "PendingCountdownTask",
+        "PendingExit",
         "PendingFilterTask",
         "PendingGamePathStatus",
         "PendingStatusRefresh",
@@ -28,6 +30,19 @@ public sealed partial class TestSourceWaitContractTests
         "PendingVideoThumbnail"
     ];
 
+    private static readonly HashSet<string> AllowedParameterlessProcessTrackerFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "GameProcessTrackerTests.cs",
+        "TestGameProcessTracker.cs",
+        "TestSourceWaitContractTests.cs",
+    };
+
+    private static readonly HashSet<string> AllowedWallClockPollingFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "TestSourceWaitContractTests.cs",
+        "TestWait.cs",
+    };
+
     [Fact]
     public void PendingTaskMembers_AreAlwaysAwaitedWithATimeout()
     {
@@ -36,14 +51,72 @@ public sealed partial class TestSourceWaitContractTests
         // 反空转基线：扫描面与「确有站点被这条规则管到」都要有实测值，否则
         // 「一个文件都没扫到」或「族名改了」与「树是干净的」不可区分。
         Assert.True(files.Count >= 200, $"Scan surface shrank unexpectedly: {files.Count} files.");
-        // 基线为 2026-09-17 实测值（14 处原台账点名 + 扫描另发现的 3 处）；删站点时同步下调。
+        // 基线包含原 17 处与 PendingExit 2 处；删站点时同步下调。
         Assert.True(
-            boundedSites >= 17,
+            boundedSites >= 19,
             $"Only {boundedSites} bounded Pending* awaits found — the member list or the scan is stale.");
         Assert.Equal([], violations);
     }
 
-    private static (List<string> Files, List<string> Violations, int BoundedSites) ScanTestSources()
+    [Fact]
+    public void Tests_DoNotInstantiateParameterlessGameProcessTracker()
+    {
+        var (root, files) = EnumerateTestSources();
+        Assert.True(files.Count >= 200, $"Scan surface shrank unexpectedly: {files.Count} files.");
+
+        var violations = new List<string>();
+        foreach (var path in files)
+        {
+            if (AllowedParameterlessProcessTrackerFiles.Contains(Path.GetFileName(path)))
+            {
+                continue;
+            }
+
+            var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+            var lines = File.ReadAllLines(path);
+            for (var index = 0; index < lines.Length; index++)
+            {
+                var code = StripLineComment(lines[index]);
+                if (Regex.IsMatch(code, @"\bnew\s+GameProcessTracker\s*\(\s*\)"))
+                {
+                    violations.Add($"{relative}:{index + 1} instantiates parameterless GameProcessTracker (use TestGameProcessTracker.None()): {lines[index].Trim()}");
+                }
+            }
+        }
+
+        Assert.Equal([], violations);
+    }
+
+    [Fact]
+    public void Tests_DoNotPollWithWallClockDateTimeUtcNow()
+    {
+        var (root, files) = EnumerateTestSources();
+        Assert.True(files.Count >= 200, $"Scan surface shrank unexpectedly: {files.Count} files.");
+
+        var violations = new List<string>();
+        foreach (var path in files)
+        {
+            if (AllowedWallClockPollingFiles.Contains(Path.GetFileName(path)))
+            {
+                continue;
+            }
+
+            var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+            var lines = File.ReadAllLines(path);
+            for (var index = 0; index < lines.Length; index++)
+            {
+                var code = StripLineComment(lines[index]);
+                if (Regex.IsMatch(code, @"\bDateTime\.UtcNow\s*(?:\+|-|[<>]=?)"))
+                {
+                    violations.Add($"{relative}:{index + 1} uses wall-clock DateTime.UtcNow for deadline/polling (use TestWait.UntilAsync / Stopwatch): {lines[index].Trim()}");
+                }
+            }
+        }
+
+        Assert.Equal([], violations);
+    }
+
+    private static (string Root, List<string> Files) EnumerateTestSources()
     {
         var root = TestRepository.FromRepositoryRoot("tests");
         var files = Directory
@@ -52,6 +125,18 @@ public sealed partial class TestSourceWaitContractTests
                 && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Order(StringComparer.Ordinal)
             .ToList();
+        return (root, files);
+    }
+
+    private static string StripLineComment(string line)
+    {
+        var commentIndex = line.IndexOf("//", StringComparison.Ordinal);
+        return commentIndex >= 0 ? line[..commentIndex] : line;
+    }
+
+    private static (List<string> Files, List<string> Violations, int BoundedSites) ScanTestSources()
+    {
+        var (root, files) = EnumerateTestSources();
 
         var violations = new List<string>();
         var boundedSites = 0;

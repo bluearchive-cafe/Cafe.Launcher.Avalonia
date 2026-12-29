@@ -4,6 +4,29 @@
         xmlns:viewModels="using:Cafe.Launcher.UI.ViewModels"
         xmlns:controls="using:Cafe.Launcher.UI.Controls"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+    <Styles.Resources>
+        <ControlTemplate x:Key="ColorPickerTriggerTemplate" TargetType="Button">
+            <Panel>
+                <Border x:Name="ButtonSurface"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </Border>
+                <!-- 独立底部活跃指示线层不参与测量，按压与键盘聚焦时无 1→2 DIP 布局抖动。 -->
+                <Border x:Name="ActiveIndicator"
+                        IsHitTestVisible="False"
+                        BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                        BorderThickness="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"/>
+            </Panel>
+        </ControlTemplate>
+    </Styles.Resources>
     <!-- 工作区外壳、导航栏与底部操作区 -->
     <Style Selector="Grid.settings-workspace">
         <Setter Property="ColumnSpacing" Value="{StaticResource Launcher.Spacing.None}"/>
@@ -206,6 +229,7 @@
     </Style>
     <Style Selector="ColorPicker.setting-control /template/ DropDownButton">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.Button.Theme}"/>
+        <Setter Property="Template" Value="{StaticResource ColorPickerTriggerTemplate}"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerHighest}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
@@ -222,12 +246,16 @@
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:pressed /template/ Border#ActiveIndicator">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
     </Style>
     <Style Selector="ColorPicker.setting-control /template/ DropDownButton:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Outline}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:focus-visible /template/ Border#ActiveIndicator">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
     </Style>
     <Style Selector="ColorPicker.setting-control /template/ DropDownButton:disabled">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>

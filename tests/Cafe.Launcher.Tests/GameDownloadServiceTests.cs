@@ -1283,8 +1283,8 @@ public sealed class GameDownloadServiceTests : IDisposable
             ? "{\"code\":200,\"data\":{\"url\":\"https://manifest.example.invalid/manifest.json\"}}"
             : "{\"source\":\"\",\"file\":[]}");
 
-    private static GameDownloadService CreateService(LauncherApiClient apiClient) =>
-        CreateService(apiClient, new LauncherSettingsService(TestDataRoot.ForCurrentProcess()), TestDataRoot.ForCurrentProcess().DownloadStatePath);
+    private GameDownloadService CreateService(LauncherApiClient apiClient) =>
+        CreateService(apiClient, new LauncherSettingsService(tempDir.DataRoot), tempDir.DataRoot.DownloadStatePath);
 
     private static GameDownloadService CreateService(
         LauncherApiClient apiClient,

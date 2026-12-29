@@ -78,6 +78,12 @@
                                     VerticalAlignment="Bottom"
                                     Margin="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"
                                     IsVisible="False"/>
+                            <!-- 独立焦点环层不参与测量，避免键盘取焦时 0→2 DIP 边框引起标签页抖动。 -->
+                            <Border x:Name="TabFocus"
+                                    IsHitTestVisible="False"
+                                    BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                                    BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                                    CornerRadius="{StaticResource Launcher.Radius.None}"/>
                         </Panel>
                     </Border>
                 </ControlTemplate>
@@ -98,14 +104,34 @@
             <Style Selector="^:selected:pointerover /template/ Border#PART_LayoutRoot">
                 <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
             </Style>
-            <Style Selector="^:focus-visible /template/ Border#PART_LayoutRoot">
+            <Style Selector="^:focus-visible /template/ Border#TabFocus">
                 <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
-                <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
             </Style>
             <Style Selector="^:disabled">
                 <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
             </Style>
         </ControlTheme>
+        <ControlTemplate x:Key="SocialChipTemplate" TargetType="Button">
+            <Panel>
+                <Border x:Name="ButtonSurface"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </Border>
+                <!-- 独立焦点环层不参与内容测量，保持 1 DIP 静息描边并在键盘取焦时无布局抖动。 -->
+                <Border x:Name="SocialChipFocus"
+                        IsHitTestVisible="False"
+                        BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                        BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                        CornerRadius="{TemplateBinding CornerRadius}"/>
+            </Panel>
+        </ControlTemplate>
     </Styles.Resources>
     <Style Selector="Carousel.banner-carousel ContentControl">
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -123,6 +149,7 @@
     </Style>
     <Style Selector="Button.social-chip">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
+        <Setter Property="Template" Value="{StaticResource SocialChipTemplate}"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Button.Border}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
@@ -149,8 +176,10 @@
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
     </Style>
     <Style Selector="Button.social-chip:focus-visible">
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+    </Style>
+    <Style Selector="Button.social-chip:focus-visible /template/ Border#SocialChipFocus">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
-        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
     </Style>
     <Style Selector="Button.social-chip:disabled">
         <Setter Property="Opacity" Value="1"/>

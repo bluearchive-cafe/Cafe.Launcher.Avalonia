@@ -459,7 +459,7 @@ public partial class MainWindowViewModelTests
         var filePicker = new StubFilePickerService();
         using var gameRuntime = new SettingsGameRuntimeViewModel(
             saved.Editor, options, localizer,
-            new GameRuntime([], new DefaultProcessLauncher(), new GameProcessTracker(), new GameCompatibilityPaths(TestDataRoot.ForCurrentProcess())),
+            new GameRuntime([], new DefaultProcessLauncher(), TestGameProcessTracker.None(), new GameCompatibilityPaths(tempDir.DataRoot)),
             filePicker, new ProtonBuildDiscovery([]));
         using var settings = new SettingsViewModel(
             saved.Writer, localizer, toastService, updateService,

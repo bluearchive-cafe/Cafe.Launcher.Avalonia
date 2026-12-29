@@ -181,6 +181,78 @@ public sealed class ActionButtonThemeHeadlessTests
         Assert.True(button.Bounds.Height >= text.DesiredSize.Height + button.Padding.Top + button.Padding.Bottom + button.BorderThickness.Top + button.BorderThickness.Bottom);
     }
 
+    [AvaloniaFact]
+    public void FocusVisibleAndPressedStates_KeepRestingGeometry_AcrossInteractiveControls()
+    {
+        var app = Application.Current!;
+        var tabItem = new TabItem { Header = "News" };
+        var tabs = new TabControl { Classes = { "news-tabs" }, Items = { tabItem } };
+        if (app.TryFindResource("Launcher.RemoteContent.NewsTabControlTheme", out var tabControlTheme) && tabControlTheme is ControlTheme tcTheme)
+            tabs.Theme = tcTheme;
+        if (app.TryFindResource("Launcher.RemoteContent.NewsTabItemTheme", out var tabItemTheme) && tabItemTheme is ControlTheme tiTheme)
+            tabItem.Theme = tiTheme;
+
+        var socialChip = new Button { Content = "X", Classes = { "social-chip" } };
+        var inlineLink = new HyperlinkButton { Content = "Release notes", Classes = { "inline-link" } };
+        var wizardOption = new RadioButton { Content = "Cafe mirror", Classes = { "wizard-option" } };
+        var colorPicker = new ColorPicker { Color = Colors.CornflowerBlue, Classes = { "setting-control" } };
+
+        using var host = CreateHost([tabs, socialChip, inlineLink, wizardOption, colorPicker], ThemeVariant.Light);
+        var colorTrigger = Assert.Single(colorPicker.GetVisualDescendants().OfType<DropDownButton>());
+
+        foreach (var control in new Avalonia.Controls.Primitives.TemplatedControl[] { tabItem, socialChip, inlineLink, wizardOption, colorTrigger })
+        {
+            var restingThickness = control.BorderThickness;
+            var restingBounds = control.Bounds;
+
+            ((IPseudoClasses)control.Classes).Set(":focus-visible", true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(restingThickness, control.BorderThickness);
+            Assert.Equal(restingBounds, control.Bounds);
+
+            ((IPseudoClasses)control.Classes).Set(":focus-visible", false);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        var triggerThickness = colorTrigger.BorderThickness;
+        var triggerBounds = colorTrigger.Bounds;
+        ((IPseudoClasses)colorTrigger.Classes).Set(":pressed", true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(triggerThickness, colorTrigger.BorderThickness);
+        Assert.Equal(triggerBounds, colorTrigger.Bounds);
+    }
+
+    [AvaloniaFact]
+    public void Md3ProgressBar_HandlesZeroIntermediateAndFullBoundsWithoutGapOrStopOverflow()
+    {
+        var progress = new ProgressBar { Width = 200, Height = 8, Minimum = 0, Maximum = 100, Value = 0 };
+        using var host = CreateHost([progress], ThemeVariant.Light);
+
+        var indicator = Assert.Single(progress.GetVisualDescendants().OfType<Border>(), b => b.Name == "PART_Indicator");
+        var inactive = Assert.Single(progress.GetVisualDescendants().OfType<Border>(), b => b.Name == "InactiveTrack");
+
+        // 0%：无左侧 4 DIP 空白间隙，非活动轨铺满全宽。
+        Assert.False(indicator.IsVisible);
+        Assert.Equal(0d, inactive.Bounds.X);
+        Assert.Equal(200d, inactive.Bounds.Width);
+
+        // 50%：活动轨与非活动轨之间保留 4 DIP 间隙。
+        progress.Value = 50;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(indicator.IsVisible);
+        Assert.Equal(100d, indicator.Bounds.Width);
+        Assert.Equal(104d, inactive.Bounds.X);
+        Assert.Equal(96d, inactive.Bounds.Width);
+
+        // 100%：活动轨铺满全宽，非活动轨宽归零并裁剪终点圆点，不溢出。
+        progress.Value = 100;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(indicator.IsVisible);
+        Assert.Equal(200d, indicator.Bounds.Width);
+        Assert.Equal(0d, inactive.Bounds.Width);
+        Assert.True(inactive.ClipToBounds);
+    }
+
     private static Button[] CreateActions() => StandardActionClasses.Select(classes =>
     {
         var button = new Button { Content = "Save", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };

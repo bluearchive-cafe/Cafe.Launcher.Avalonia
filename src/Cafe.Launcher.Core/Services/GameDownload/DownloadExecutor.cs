@@ -297,13 +297,79 @@ internal sealed class DownloadExecutor
             throw;
         }
 
-        if (failures.TryPeek(out var failure))
+        if (!failures.IsEmpty)
         {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+            var primary = SelectPrimaryFailure(failures, out var secondaryFailures);
+            foreach (var secondary in secondaryFailures)
+            {
+                await diagnostics.ErrorAsync(
+                    "GameDownload",
+                    $"Secondary download failure ({secondary.GetType().Name}): {secondary.Message}",
+                    secondary,
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(primary).Throw();
         }
 
         return verifiedHashes;
     }
+
+    private const int ErrorDiskFullHResult = unchecked((int)0x80070070);
+    private const int ErrorHandleDiskFullHResult = unchecked((int)0x80070027);
+
+    /// <summary>
+    /// 并发下载出现多个失败时，优先上抛更致命的本地 I/O 故障（磁盘满 &gt; 权限拒绝 &gt; 其他 I/O &gt; 网络/数据错误），
+    /// 避免瞬态网络异常排在队列前面而掩盖磁盘满或权限问题；其余去重后的次要异常交由调用方记录日志。
+    /// </summary>
+    private static Exception SelectPrimaryFailure(
+        ConcurrentQueue<Exception> failures,
+        out List<Exception> secondaryFailures)
+    {
+        var all = failures.ToArray();
+        var primary = all[0];
+        var primaryPriority = GetFailurePriority(primary);
+        for (var i = 1; i < all.Length; i++)
+        {
+            var candidatePriority = GetFailurePriority(all[i]);
+            if (candidatePriority > primaryPriority)
+            {
+                primary = all[i];
+                primaryPriority = candidatePriority;
+            }
+        }
+
+        secondaryFailures = [];
+        if (all.Length > 1)
+        {
+            var seen = new HashSet<(Type Type, int HResult, string Message)>
+            {
+                (primary.GetType(), primary.HResult, primary.Message)
+            };
+            foreach (var candidate in all)
+            {
+                if (ReferenceEquals(candidate, primary))
+                {
+                    continue;
+                }
+
+                if (seen.Add((candidate.GetType(), candidate.HResult, candidate.Message)))
+                {
+                    secondaryFailures.Add(candidate);
+                }
+            }
+        }
+
+        return primary;
+    }
+
+    private static int GetFailurePriority(Exception exception) => exception switch
+    {
+        IOException io when io.HResult is ErrorDiskFullHResult or ErrorHandleDiskFullHResult => 4,
+        UnauthorizedAccessException => 3,
+        IOException => 2,
+        _ => 1
+    };
 
     /// <summary>
     /// Verifies downloaded files against the manifest (CRC64), deletes invalid
