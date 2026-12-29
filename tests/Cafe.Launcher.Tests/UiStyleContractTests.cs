@@ -165,25 +165,8 @@ public sealed partial class UiStyleContractTests
         }
     }
 
-    private static string GetResourceValue(XDocument document, string key) =>
-        document
-            .Descendants()
-            .Single(element => element.Attributes().Any(attribute =>
-                attribute.Name.LocalName == "Key" && attribute.Value == key))
-            .Value
-            .Trim();
-
-    private static void AssertResourceValues(XDocument document, params (string Key, string Expected)[] checks)
-    {
-        foreach (var (key, expected) in checks)
-            Assert.Equal(expected, GetResourceValue(document, key));
-    }
-
     private static XElement FindSingle(XContainer container, string localName, string? className = null) =>
         container.Descendants().Single(e => e.Name.LocalName == localName && (className is null || HasClass(e, className)));
-
-    private static XElement FindByName(XContainer container, string xamlName) =>
-        container.Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == xamlName));
 
     private static string? GetLocalAttribute(XElement element, string localName) =>
         element.Attributes().SingleOrDefault(a => a.Name.LocalName == localName)?.Value;
@@ -408,17 +391,6 @@ public sealed partial class UiStyleContractTests
                 .Elements()
                 .Single(element => element.Attribute("Property")?.Value == property)
                 .Attribute("Value")?.Value);
-    }
-
-    private static void AssertOrdered(string text, params string[] values)
-    {
-        var previousIndex = -1;
-        foreach (var value in values)
-        {
-            var index = text.IndexOf(value, StringComparison.Ordinal);
-            Assert.True(index > previousIndex, $"{value} must appear after the previous item.");
-            previousIndex = index;
-        }
     }
 
     [GeneratedRegex("#[0-9A-Fa-f]{6,8}", RegexOptions.CultureInvariant)]

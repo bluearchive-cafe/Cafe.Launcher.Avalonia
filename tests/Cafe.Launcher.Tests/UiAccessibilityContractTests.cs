@@ -29,7 +29,9 @@ public sealed class UiAccessibilityContractTests
         "HyperlinkButton",
         "ToggleButton",
         "RepeatButton",
-        "SettingActionRow"
+        "SettingActionRow",
+        "SettingSelect",
+        "SettingSwitch"
     };
 
     [Fact]
@@ -51,7 +53,10 @@ public sealed class UiAccessibilityContractTests
                 }
 
                 inspected++;
-                if (!string.IsNullOrWhiteSpace(element.Attribute("AutomationProperties.Name")?.Value))
+                var nameAttribute = element.Name.LocalName is "SettingSelect" or "SettingSwitch"
+                    ? "AutomationName"
+                    : "AutomationProperties.Name";
+                if (!string.IsNullOrWhiteSpace(element.Attribute(nameAttribute)?.Value))
                 {
                     continue;
                 }
