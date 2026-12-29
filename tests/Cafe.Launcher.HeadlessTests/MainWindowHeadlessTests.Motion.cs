@@ -280,6 +280,67 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Equal(!expectedReduced, context.ViewModel.IsMotionEnabled);
     }
 
+    [AvaloniaFact]
+    public void MainWindow_ComponentM3Transitions_FollowMotionEnabledPreference()
+    {
+        using var context = CreateContext();
+        context.ViewModel.IsMotionReduced = false;
+        OpenSettings(context, SettingsCategoryCodes.Appearance);
+
+        var button = context.All<Button>().First(b => b.Classes.Contains("primary-action") && b.IsVisible);
+        var navItem = context.ByClass<ListBox>("settings-navigation").GetVisualDescendants().OfType<ListBoxItem>().First();
+        var segment = context.All<RadioButton>().First(r => r.Classes.Contains("segment-option") && r.IsVisible);
+        var expander = context.ByName<Expander>("AdvancedColorsExpander");
+        var expanderChevron = expander.GetVisualDescendants().OfType<Material.Icons.Avalonia.MaterialIcon>()
+            .Single(icon => icon.Name == "SettingsExpanderChevron");
+        var combo = context.All<ComboBox>().First(c => c.IsVisible);
+        var comboGlyph = combo.GetVisualDescendants().OfType<PathIcon>()
+            .Single(icon => icon.Name == "DropDownGlyph");
+
+        Assert.NotNull(button.Transitions);
+        Assert.NotEmpty(button.Transitions);
+        Assert.NotNull(navItem.Transitions);
+        Assert.NotEmpty(navItem.Transitions);
+        Assert.NotNull(segment.Transitions);
+        Assert.NotEmpty(segment.Transitions);
+        Assert.NotNull(expander.ContentTransition);
+        Assert.NotNull(expanderChevron.Transitions);
+        Assert.NotEmpty(expanderChevron.Transitions);
+        Assert.NotNull(combo.Transitions);
+        Assert.NotEmpty(combo.Transitions);
+        Assert.NotNull(comboGlyph.Transitions);
+        Assert.NotEmpty(comboGlyph.Transitions);
+
+        OpenSettings(context, SettingsCategoryCodes.General);
+        var toggle = context.All<ToggleSwitch>().First(t => t.Classes.Contains("setting-toggle") && t.IsVisible);
+        var switchTrack = toggle.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SwitchTrack");
+        var switchThumb = toggle.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SwitchThumb");
+        var checkIcon = toggle.GetVisualDescendants().OfType<Material.Icons.Avalonia.MaterialIcon>()
+            .Single(icon => icon.Name == "SwitchCheckIcon");
+
+        Assert.NotNull(toggle.KnobTransitions);
+        Assert.NotEmpty(toggle.KnobTransitions);
+        Assert.NotNull(switchTrack.Transitions);
+        Assert.NotEmpty(switchTrack.Transitions);
+        Assert.NotNull(switchThumb.Transitions);
+        Assert.NotEmpty(switchThumb.Transitions);
+        Assert.NotNull(checkIcon.Transitions);
+        Assert.NotEmpty(checkIcon.Transitions);
+
+        context.ViewModel.IsMotionReduced = true;
+        context.Flush();
+
+        Assert.True(button.Transitions is null or { Count: 0 });
+        Assert.True(navItem.Transitions is null or { Count: 0 });
+        Assert.True(segment.Transitions is null or { Count: 0 });
+        Assert.Null(expander.ContentTransition);
+        Assert.True(expanderChevron.Transitions is null or { Count: 0 });
+        Assert.True(toggle.KnobTransitions is null or { Count: 0 });
+        Assert.True(switchTrack.Transitions is null or { Count: 0 });
+        Assert.True(switchThumb.Transitions is null or { Count: 0 });
+        Assert.True(checkIcon.Transitions is null or { Count: 0 });
+    }
+
     private static async Task<double> WaitUntilOperationSurfaceSettledAsync(Border surface)
     {
         await HeadlessTestHost.WaitUntilAsync(() => double.IsNaN(surface.Height) && surface.Opacity >= 1d,

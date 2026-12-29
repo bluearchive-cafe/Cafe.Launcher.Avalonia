@@ -1,4 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="using:Cafe.Launcher.UI.Helpers"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
   <!-- 资源面板 MD3 结构级重设计的视觉契约（ADR-041）。
        骨架仍由 DialogSurface（ADR-015）承担；本文件只描述面板正文内的解剖：
@@ -62,5 +64,14 @@
   </Style>
   <Style Selector="Border.status-chip.failed TextBlock.status-chip-text">
     <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
+  </Style>
+  <Style Selector="Grid.motion-shell.motion-enabled Border.status-chip">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background"
+                         Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                         Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+      </Transitions>
+    </Setter>
   </Style>
 </Styles>

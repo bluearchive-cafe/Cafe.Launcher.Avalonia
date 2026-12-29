@@ -6,10 +6,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
-using Avalonia.Data.Core;
-using Avalonia.Data.Core.Plugins;
-using Avalonia.Markup.Xaml.MarkupExtensions;
-using Avalonia.Markup.Xaml.MarkupExtensions.CompiledBindings;
 using Avalonia.Media;
 using Cafe.Launcher.UI.Models;
 
@@ -22,24 +18,6 @@ namespace Cafe.Launcher.UI.Controls;
 /// </summary>
 internal sealed class SettingSelect : SettingRow
 {
-    private static readonly ClrPropertyInfo SelectableOptionCodeProperty = new(
-        nameof(SelectableOption.Code),
-        target => ((SelectableOption)target).Code,
-        setter: null,
-        typeof(string));
-
-    private static readonly ClrPropertyInfo SelectableOptionDisplayNameProperty = new(
-        nameof(SelectableOption.DisplayName),
-        target => ((SelectableOption)target).DisplayName,
-        setter: null,
-        typeof(string));
-
-    private static readonly ClrPropertyInfo SelectableOptionDescriptionProperty = new(
-        nameof(SelectableOption.Description),
-        target => ((SelectableOption)target).Description,
-        setter: null,
-        typeof(string));
-
     private static readonly IDataTemplate SelectableOptionTemplate = new FuncDataTemplate<SelectableOption>(
         (_, _) =>
         {
@@ -48,28 +26,18 @@ internal sealed class SettingSelect : SettingRow
             var title = new TextBlock { TextWrapping = TextWrapping.Wrap };
             title.Bind(
                 TextBlock.TextProperty,
-                new CompiledBindingExtension(
-                    new CompiledBindingPathBuilder()
-                        .Property(SelectableOptionDisplayNameProperty, PropertyInfoAccessorFactory.CreateInpcPropertyAccessor)
-                        .Build()));
+                CompiledBinding.Create((SelectableOption option) => option.DisplayName));
 
             var description = new TextBlock { TextWrapping = TextWrapping.Wrap };
             description.Classes.Add("caption");
             description.Bind(
                 TextBlock.TextProperty,
-                new CompiledBindingExtension(
-                    new CompiledBindingPathBuilder()
-                        .Property(SelectableOptionDescriptionProperty, PropertyInfoAccessorFactory.CreateInpcPropertyAccessor)
-                        .Build()));
+                CompiledBinding.Create((SelectableOption option) => option.Description));
             description.Bind(
                 Visual.IsVisibleProperty,
-                new CompiledBindingExtension(
-                    new CompiledBindingPathBuilder()
-                        .Property(SelectableOptionDescriptionProperty, PropertyInfoAccessorFactory.CreateInpcPropertyAccessor)
-                        .Build())
-                {
-                    Converter = StringConverters.IsNotNullOrEmpty
-                });
+                CompiledBinding.Create(
+                    (SelectableOption option) => option.Description,
+                    converter: StringConverters.IsNotNullOrEmpty));
 
             panel.Children.Add(title);
             panel.Children.Add(description);
@@ -115,10 +83,7 @@ internal sealed class SettingSelect : SettingRow
     {
         comboBox = new ComboBox
         {
-            SelectedValueBinding = new CompiledBindingExtension(
-                new CompiledBindingPathBuilder()
-                    .Property(SelectableOptionCodeProperty, PropertyInfoAccessorFactory.CreateInpcPropertyAccessor)
-                    .Build()),
+            SelectedValueBinding = CompiledBinding.Create((SelectableOption option) => option.Code),
             ItemTemplate = SelectableOptionTemplate
         };
         comboBox.Classes.Add("setting-control");

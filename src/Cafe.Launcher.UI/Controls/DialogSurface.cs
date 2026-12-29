@@ -18,6 +18,15 @@ namespace Cafe.Launcher.UI.Controls;
 /// 使用方不得自带几何或色彩值。
 /// </summary>
 [TemplatePart("PART_CloseButton", typeof(Button))]
+[TemplatePart("PART_PanelHead", typeof(Border))]
+[TemplatePart("PART_BasicHead", typeof(Border))]
+[TemplatePart("PART_FooterBand", typeof(Border))]
+[TemplatePart("PART_ScrollContentPresenter", typeof(ContentPresenter))]
+[TemplatePart("PART_FooterPresenter", typeof(ContentPresenter))]
+[TemplatePart("PART_FooterLeadingPresenter", typeof(ContentPresenter))]
+[TemplatePart("PART_ToolbarPresenter", typeof(ContentPresenter))]
+[TemplatePart("PART_ScrollViewer", typeof(ScrollViewer))]
+[TemplatePart("PART_DirectContentPresenter", typeof(ContentPresenter))]
 [PseudoClasses(":panel")]
 internal class DialogSurface : TemplatedControl
 {

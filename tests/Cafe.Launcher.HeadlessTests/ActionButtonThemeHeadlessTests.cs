@@ -119,6 +119,49 @@ public sealed class ActionButtonThemeHeadlessTests
         Assert.Equal(40, trigger.Bounds.Height);
     }
 
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void FieldInput_BorderElement_UsesLauncherTokensAcrossInteractiveStates(string themeName)
+    {
+        var variant = themeName == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var text = new TextBox { Text = "12345678", Classes = { "field-input" } };
+        using var host = CreateHost([text], variant);
+
+        var border = Assert.Single(text.GetVisualDescendants().OfType<Border>(), b => b.Name == "PART_BorderElement");
+
+        // Rest state
+        Assert.Equal(BrushColor(text.Background), BrushColor(border.Background));
+        Assert.Equal(BrushColor(text.BorderBrush), BrushColor(border.BorderBrush));
+        Assert.Equal(new Thickness(1), border.BorderThickness);
+
+        // PointerOver state must forward Launcher.Color.Primary.Hover instead of Fluent's TextControlBorderBrushPointerOver
+        ((IPseudoClasses)text.Classes).Set(":pointerover", true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(BrushColor(text.BorderBrush), BrushColor(border.BorderBrush));
+        Assert.Equal(BrushColor(text.Background), BrushColor(border.Background));
+        ((IPseudoClasses)text.Classes).Set(":pointerover", false);
+
+        // Focus state must forward Launcher.Color.FocusRing and 2 DIP thickness
+        Assert.True(text.Focus(NavigationMethod.Tab));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(BrushColor(text.BorderBrush), BrushColor(border.BorderBrush));
+        Assert.Equal(BrushColor(text.Background), BrushColor(border.Background));
+        Assert.Equal(new Thickness(2), border.BorderThickness);
+
+        // Error state must forward Launcher.Color.Error
+        DataValidationErrors.SetError(text, new InvalidOperationException("invalid"));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(BrushColor(text.BorderBrush), BrushColor(border.BorderBrush));
+        DataValidationErrors.ClearErrors(text);
+
+        // Disabled state must forward Launcher.Color.Content.Row and Launcher.Color.Card.Border
+        text.IsEnabled = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(BrushColor(text.Background), BrushColor(border.Background));
+        Assert.Equal(BrushColor(text.BorderBrush), BrushColor(border.BorderBrush));
+    }
+
     [AvaloniaFact]
     public void StandardActions_WithLargeWrappedLabels_GrowWithoutClipping()
     {

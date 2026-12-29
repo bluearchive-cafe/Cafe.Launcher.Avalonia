@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Specialized;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -10,11 +11,13 @@ namespace Cafe.Launcher.UI.Controls;
 /// Owns the shared <c>Border.segmented</c> capsule chrome and inserts the hairline dividers between
 /// caller-supplied options; option content, TwoWay <c>SegmentOptionConverter</c> bindings, GroupName
 /// and accessible names stay declared at each call site.
-/// Visual contract: Views/Styles/Segmented.axaml (Border.segmented matches this Border subclass).
+/// Visual contract: Views/Styles/Segmented.axaml (via <see cref="StyleKeyOverride"/>).
 /// </summary>
 internal sealed class SegmentedGroup : Border
 {
     private readonly StackPanel segmentPanel;
+
+    protected override Type StyleKeyOverride => typeof(Border);
 
     public SegmentedGroup()
     {

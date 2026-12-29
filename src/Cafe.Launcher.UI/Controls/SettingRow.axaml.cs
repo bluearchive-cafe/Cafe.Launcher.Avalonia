@@ -52,6 +52,10 @@ internal partial class SettingRow : UserControl
         AffectsMeasure<SettingRow>(MinimumCopyWidthProperty, ContentSpacingProperty);
     }
 
+    private bool? lastStacked;
+    private double lastContentSpacing = double.NaN;
+    private double lastCopyBottomMargin = double.NaN;
+
     public SettingRow()
     {
         InitializeComponent();
@@ -64,13 +68,24 @@ internal partial class SettingRow : UserControl
         var contentWidth = availableSize.Width - Padding.Left - Padding.Right;
         var stacked = Action is not null && double.IsFinite(contentWidth)
             && contentWidth < MinimumCopyWidth + ContentSpacing + ActionPresenter.DesiredSize.Width;
-        RowLayout.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : GridLength.Auto;
-        RowLayout.ColumnSpacing = stacked ? 0 : ContentSpacing;
-        RowLayout.RowSpacing = stacked ? ContentSpacing : 0;
-        // 竖排操作复用文案区的底部内缩；横排复位，保持整行垂直居中。
-        ActionPresenter.Margin = new Thickness(0, 0, 0, stacked ? RowCopy.Margin.Bottom : 0);
-        Grid.SetColumn(ActionPresenter, stacked ? 0 : 1);
-        Grid.SetRow(ActionPresenter, stacked ? 1 : 0);
+        var spacing = ContentSpacing;
+        var copyBottomMargin = RowCopy.Margin.Bottom;
+        if (lastStacked != stacked
+            || !lastContentSpacing.Equals(spacing)
+            || !lastCopyBottomMargin.Equals(copyBottomMargin))
+        {
+            lastStacked = stacked;
+            lastContentSpacing = spacing;
+            lastCopyBottomMargin = copyBottomMargin;
+            RowLayout.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : GridLength.Auto;
+            RowLayout.ColumnSpacing = stacked ? 0 : spacing;
+            RowLayout.RowSpacing = stacked ? spacing : 0;
+            // 竖排操作复用文案区的底部内缩；横排复位，保持整行垂直居中。
+            ActionPresenter.Margin = new Thickness(0, 0, 0, stacked ? copyBottomMargin : 0);
+            Grid.SetColumn(ActionPresenter, stacked ? 0 : 1);
+            Grid.SetRow(ActionPresenter, stacked ? 1 : 0);
+        }
+
         return base.MeasureOverride(availableSize);
     }
 }

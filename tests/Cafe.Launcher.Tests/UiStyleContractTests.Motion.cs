@@ -93,6 +93,70 @@ public sealed partial class UiStyleContractTests
     }
 
     [Fact]
+    public void ComponentM3Transitions_UseStandardCurvesAndAreGatedByMotionEnabled()
+    {
+        var app = LoadHostXaml("App.axaml");
+        foreach (var (key, x1, y1, x2, y2) in new[]
+        {
+            ("Launcher.Motion.Easing.Standard", "0.2", "0", "0", "1"),
+            ("Launcher.Motion.Easing.StandardDecelerate", "0", "0", "0", "1"),
+            ("Launcher.Motion.Easing.StandardAccelerate", "0.3", "0", "1", "1")
+        })
+        {
+            var easing = app.Descendants().Single(e => GetLocalAttribute(e, "Key") == key);
+            Assert.Equal("SplineEasing", easing.Name.LocalName);
+            AssertAttributes(easing, ("X1", x1), ("Y1", y1), ("X2", x2), ("Y2", y2));
+        }
+
+        var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var segmented = LoadPresentationXaml("Views/Styles/Segmented.axaml");
+        var resourcePanel = LoadPresentationXaml("Views/Styles/ResourcePanel.axaml");
+
+        var expectedMainSelectors = new[]
+        {
+            "Grid.motion-shell.motion-enabled Button:not(.play-time-button)",
+            "Grid.motion-shell.motion-enabled HyperlinkButton.inline-link",
+            "Grid.motion-shell.motion-enabled SplitButton.launcher-control /template/ Button",
+            "Grid.motion-shell.motion-enabled SplitButton.launcher-control /template/ Border#LaunchFocus",
+            "Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle",
+            "Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle /template/ Border#SwitchTrack",
+            "Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle /template/ Border#SwitchThumb",
+            "Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle /template/ materialIcons|MaterialIcon#SwitchCheckIcon",
+            "Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle /template/ Border#SwitchFocus",
+            "Grid.motion-shell.motion-enabled CheckBox.setting-checkbox /template/ Border#NormalRectangle",
+            "Grid.motion-shell.motion-enabled ToggleButton /template/ materialIcons|MaterialIcon#SettingsExpanderChevron",
+            "Grid.motion-shell.motion-enabled ListBox.settings-navigation > ListBoxItem",
+            "Grid.motion-shell.motion-enabled TextBox.field-input",
+            "Grid.motion-shell.motion-enabled ComboBox",
+            "Grid.motion-shell.motion-enabled ComboBox /template/ PathIcon#DropDownGlyph",
+            "Grid.motion-shell.motion-enabled ComboBoxItem, Grid.motion-shell.motion-enabled MenuItem",
+            "Grid.motion-shell.motion-enabled RadioButton.color-swatch-button",
+            "Grid.motion-shell.motion-enabled Slider.setting-control"
+        };
+
+        var mainStyleMap = mainStyles.Descendants()
+            .Where(e => e.Name.LocalName == "Style" && e.Attribute("Selector") is not null)
+            .ToLookup(e => e.Attribute("Selector")!.Value, StringComparer.Ordinal);
+        foreach (var selector in expectedMainSelectors)
+        {
+            var style = Assert.Single(mainStyleMap[selector]);
+            Assert.Contains(style.Descendants(), e => e.Name.LocalName == "Transitions");
+        }
+
+        Assert.Contains(
+            segmented.Descendants(),
+            e => e.Name.LocalName == "Style"
+                 && e.Attribute("Selector")?.Value == "Grid.motion-shell.motion-enabled RadioButton.segment-option"
+                 && e.Descendants().Any(child => child.Name.LocalName == "Transitions"));
+
+        Assert.Contains(
+            resourcePanel.Descendants(),
+            e => e.Name.LocalName == "Style"
+                 && e.Attribute("Selector")?.Value == "Grid.motion-shell.motion-enabled Border.status-chip"
+                 && e.Descendants().Any(child => child.Name.LocalName == "Transitions"));
+    }
+
+    [Fact]
     public void CoreMotionOverlays_UseMotionVisibilityWithoutDirectVisibilityBindings()
     {
         var overlays = new List<(string File, XElement Element, XNamespace ControlsNamespace)>();

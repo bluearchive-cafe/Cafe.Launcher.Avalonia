@@ -17,6 +17,12 @@ internal static class MotionTokens
 
     /// <summary>Gets the cap for larger continuous spatial changes, such as the setup wizard step page transition.</summary>
     public static readonly TimeSpan SpatialDuration = TimeSpan.FromMilliseconds(333);
+
+    /// <summary>Gets the Material 3 short2 duration (100ms) for interactive component state-layer transitions.</summary>
+    public static readonly TimeSpan Short2Duration = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Gets the Material 3 short4 duration (200ms) for standard component state and shape/position transitions.</summary>
+    public static readonly TimeSpan Short4Duration = TimeSpan.FromMilliseconds(200);
 }
 
 internal static class AnimationTimings
