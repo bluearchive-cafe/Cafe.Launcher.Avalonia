@@ -211,10 +211,17 @@ public sealed class UpdateApplierPortableApplyTests
         using var parent = StartBlockingParentProcess();
         try
         {
-            var (args, _) = MakeArgs(dir.Path, UpdateApplyMode.Portable, pkg, Path.Combine(dir.Path, "install"), LauncherExeName, parent.Id, new string('0', 64));
-            var release = Task.Run(async () => { await Task.Delay(80); parent.StandardInput.Close(); });
-            var exitCode = await UpdateApplier.ApplyAsync(args, CancellationToken.None);
-            await release;
+            var (args, logPath) = MakeArgs(dir.Path, UpdateApplyMode.Portable, pkg, Path.Combine(dir.Path, "install"), LauncherExeName, parent.Id, new string('0', 64));
+            var applyTask = UpdateApplier.ApplyAsync(args, CancellationToken.None);
+
+            await TestWait.UntilAsync(
+                () => File.Exists(logPath) && File.ReadAllText(logPath).Contains("Apply started", StringComparison.Ordinal),
+                TimeSpan.FromSeconds(5),
+                "Updater did not enter the parent-exit wait.");
+            Assert.False(applyTask.IsCompleted);
+
+            parent.StandardInput.Close();
+            var exitCode = await applyTask;
 
             Assert.True(parent.HasExited);
             Assert.Equal(UpdaterExitCode.PackageIntegrityFailure, exitCode);
@@ -232,9 +239,17 @@ public sealed class UpdateApplierPortableApplyTests
         using var parent = StartBlockingParentProcess();
         try
         {
-            var (args, _) = MakeArgs(dir.Path, UpdateApplyMode.Portable, Path.Combine(dir.Path, "package.zip"), Path.Combine(dir.Path, "install"), LauncherExeName, parent.Id, new string('0', 64));
-            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UpdateApplier.ApplyAsync(args, cts.Token));
+            var (args, logPath) = MakeArgs(dir.Path, UpdateApplyMode.Portable, Path.Combine(dir.Path, "package.zip"), Path.Combine(dir.Path, "install"), LauncherExeName, parent.Id, new string('0', 64));
+            using var cts = new CancellationTokenSource();
+            var applyTask = UpdateApplier.ApplyAsync(args, cts.Token);
+
+            await TestWait.UntilAsync(
+                () => File.Exists(logPath) && File.ReadAllText(logPath).Contains("Apply started", StringComparison.Ordinal),
+                TimeSpan.FromSeconds(5),
+                "Updater did not enter the parent-exit wait.");
+            cts.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => applyTask);
         }
         finally { EnsureProcessExited(parent); }
     }

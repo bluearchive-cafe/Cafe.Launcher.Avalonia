@@ -134,12 +134,12 @@ public sealed class UiAccessibilityContractTests
         // §8（2026-08-28 审计修复）：DialogSurface 表面名 = 标题文本；
         // 无标题外壳（设置/向导）由使用方显式给名；Toast 宿主命名并声明 live region。
         var dialogTheme = XDocument.Load(TestRepository.FromPresentationRoot("Views/Styles/DialogSurface.axaml"));
-        var surfaceStyle = dialogTheme
-            .Descendants(Avalonia + "Style")
-            .Single(element => element.Attribute("Selector")?.Value == "controls|DialogSurface");
+        var surfaceTheme = dialogTheme
+            .Descendants(Avalonia + "ControlTheme")
+            .Single(element => element.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value == "Launcher.Component.DialogSurface.Theme");
         Assert.Equal(
             "{Binding Title, RelativeSource={RelativeSource Self}}",
-            surfaceStyle.Elements(Avalonia + "Setter")
+            surfaceTheme.Elements(Avalonia + "Setter")
                 .Single(setter => setter.Attribute("Property")?.Value == "AutomationProperties.Name")
                 .Attribute("Value")?.Value);
 

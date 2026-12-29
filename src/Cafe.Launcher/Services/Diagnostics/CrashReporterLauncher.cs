@@ -7,9 +7,26 @@ namespace Cafe.Launcher.Services.Diagnostics;
 /// <summary>Starts the current executable in its isolated crash-report mode.</summary>
 public sealed class CrashReporterLauncher : ICrashReporterLauncher
 {
+    private readonly Func<string?> processPathProvider;
+    private readonly Func<ProcessStartInfo, Process?> processStarter;
+
+    public CrashReporterLauncher()
+        : this(() => Environment.ProcessPath, Process.Start)
+    {
+    }
+
+    internal CrashReporterLauncher(
+        Func<string?> processPathProvider,
+        Func<ProcessStartInfo, Process?> processStarter)
+    {
+        this.processPathProvider = processPathProvider ?? throw new ArgumentNullException(nameof(processPathProvider));
+        this.processStarter = processStarter ?? throw new ArgumentNullException(nameof(processStarter));
+    }
+
     public bool TryLaunch(string snapshotPath)
     {
-        if (string.IsNullOrWhiteSpace(Environment.ProcessPath))
+        var processPath = processPathProvider();
+        if (string.IsNullOrWhiteSpace(processPath))
         {
             return false;
         }
@@ -18,7 +35,7 @@ public sealed class CrashReporterLauncher : ICrashReporterLauncher
         {
             var startInfo = new ProcessStartInfo
             {
-                FileName = Environment.ProcessPath,
+                FileName = processPath,
                 UseShellExecute = false
             };
             startInfo.ArgumentList.Add(Program.CrashReportArgument);
@@ -27,7 +44,7 @@ public sealed class CrashReporterLauncher : ICrashReporterLauncher
                 startInfo.ArgumentList.Add(snapshotPath);
             }
 
-            using var process = Process.Start(startInfo);
+            using var process = processStarter(startInfo);
             return process is not null;
         }
         catch (Exception exception) when (exception is InvalidOperationException

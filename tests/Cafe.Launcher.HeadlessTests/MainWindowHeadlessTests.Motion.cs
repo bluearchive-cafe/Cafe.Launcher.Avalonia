@@ -114,8 +114,7 @@ public sealed partial class MainWindowHeadlessTests
         context.ViewModel.IsMotionReduced = false;
         context.ShowAndFlush();
 
-        await Task.Delay(MotionTokens.FastDuration + MotionTokens.FasterDuration);
-        await Dispatcher.UIThread.InvokeAsync(() => { });
+        await WaitForEntranceWindowToRetireAsync(context);
         context.ViewModel.WindowChrome.ToggleSettingsCommand.Execute(null);
         context.Flush();
 
@@ -142,8 +141,7 @@ public sealed partial class MainWindowHeadlessTests
             arrangedWhenAnchorAttached = surface.Bounds.Width > 0 && surface.Bounds.Height > 0;
         };
 
-        await Task.Delay(MotionTokens.FastDuration + MotionTokens.FasterDuration);
-        await Dispatcher.UIThread.InvokeAsync(() => { });
+        await WaitForEntranceWindowToRetireAsync(context);
         context.ViewModel.WindowChrome.ToggleSettingsCommand.Execute(null);
         context.Flush();
 
@@ -152,6 +150,16 @@ public sealed partial class MainWindowHeadlessTests
         var translate = Assert.IsType<TranslateTransform>(surface.RenderTransform);
         await HeadlessTestHost.WaitUntilAsync(() => surface.Opacity >= 1d && translate.Y == 0d,
             TimeSpan.FromSeconds(3), "Settings surface entrance did not settle at full opacity.");
+    }
+
+    private static async Task WaitForEntranceWindowToRetireAsync(TestContext context)
+    {
+        var surface = context.ByClass<Border>("operation-surface");
+        var shellRoot = context.ByName<Grid>("ShellRoot");
+        await HeadlessTestHost.WaitUntilAsync(
+            () => !surface.Classes.Contains("motion-enter") && !shellRoot.Classes.Contains("motion-enter"),
+            TimeSpan.FromSeconds(3),
+            "Main window entrance anchors did not retire.");
     }
 
     [AvaloniaFact]

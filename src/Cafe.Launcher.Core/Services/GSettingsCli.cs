@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -15,19 +16,30 @@ internal static class GSettingsCli
     public const int DefaultTimeoutMilliseconds = 750;
 
     /// <summary>读取一个键的原始输出；gsettings 不存在、超时或失败时返回 null。</summary>
-    public static string? Read(string schemaId, string key, int timeoutMilliseconds = DefaultTimeoutMilliseconds)
+    public static string? Read(string schemaId, string key, int timeoutMilliseconds = DefaultTimeoutMilliseconds) =>
+        ReadFromExecutable("gsettings", ["get", schemaId, key], timeoutMilliseconds);
+
+    internal static string? ReadFromExecutable(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        int timeoutMilliseconds = DefaultTimeoutMilliseconds)
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo
+            var startInfo = new ProcessStartInfo
             {
-                FileName = "gsettings",
-                ArgumentList = { "get", schemaId, key },
+                FileName = fileName,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true
-            });
+            };
+            foreach (var argument in arguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
+
+            using var process = Process.Start(startInfo);
             if (process is null)
             {
                 return null;

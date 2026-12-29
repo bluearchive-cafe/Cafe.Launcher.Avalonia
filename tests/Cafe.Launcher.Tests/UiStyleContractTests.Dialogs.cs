@@ -475,8 +475,20 @@ public sealed partial class UiStyleContractTests
     public void DialogSurface_ControlTheme_CarriesAnatomyPartsAndProfileTokens()
     {
         var doc = LoadPresentationXaml("Views/Styles/DialogSurface.axaml");
-        var templateText = doc.ToString();
+        var theme = GetControlTheme(doc, "Launcher.Component.DialogSurface.Theme");
+        Assert.Equal("controls:DialogSurface", theme.Attribute("TargetType")?.Value);
+        AssertStyleSetters(doc, "controls|DialogSurface",
+            ("Theme", "{StaticResource Launcher.Component.DialogSurface.Theme}"));
+        Assert.DoesNotContain(
+            doc.Root!.Elements().Where(e => e.Name.LocalName == "Style"),
+            style => style.Elements().Any(s => s.Name.LocalName == "Setter" && s.Attribute("Property")?.Value == "Template"));
 
+        var themeSetters = GetControlThemeSetters(doc, "Launcher.Component.DialogSurface.Theme");
+        Assert.Equal("{DynamicResource Launcher.Color.SurfaceContainerHigh}", themeSetters["Background"]);
+        Assert.Equal("{StaticResource Launcher.Radius.Xl}", themeSetters["CornerRadius"]);
+        Assert.Equal("{helpers:BoxShadows {StaticResource Launcher.Elevation.Shadow.Dialog}}", themeSetters["BoxShadow"]);
+
+        var templateText = theme.ToString();
         foreach (var part in new[]
         {
             "PART_PanelHead", "PART_SurfaceBorder", "PART_BasicHead", "PART_CloseButton",
@@ -487,28 +499,26 @@ public sealed partial class UiStyleContractTests
             Assert.Contains(part, templateText, StringComparison.Ordinal);
         }
 
-        Assert.Contains("{helpers:BoxShadows {StaticResource Launcher.Elevation.Shadow.Dialog}}", templateText, StringComparison.Ordinal);
-
         var selectors = doc.Descendants().Where(e => e.Name.LocalName == "Style")
             .Select(e => e.Attribute("Selector")?.Value ?? string.Empty).ToArray();
         Assert.DoesNotContain(selectors, s => s.Contains("PART_PanelHead", StringComparison.Ordinal) || s.Contains("PART_BasicHead", StringComparison.Ordinal));
-        foreach (var expected in new[]
-        {
-            "controls|DialogSurface /template/ Border#PART_FooterBand",
-            "controls|DialogSurface:panel /template/ Border#PART_FooterBand",
-            "controls|DialogSurface /template/ ScrollViewer#PART_ScrollViewer",
-            "controls|DialogSurface:panel /template/ ScrollViewer#PART_ScrollViewer"
-        })
-        {
-            Assert.Contains(expected, selectors);
-        }
+
+        var panelSetters = GetControlThemeStyleSetters(doc, "Launcher.Component.DialogSurface.Theme", "^:panel");
+        Assert.Equal("{DynamicResource Launcher.Color.Dialog.Background}", panelSetters["Background"]);
+        Assert.Equal("{StaticResource Launcher.Radius.Lg}", panelSetters["CornerRadius"]);
+
+        Assert.Equal("{StaticResource Launcher.Component.Dialog.Basic.Content.Padding}",
+            GetControlThemeStyleSetters(doc, "Launcher.Component.DialogSurface.Theme", "^ /template/ ScrollViewer#PART_ScrollViewer")["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Component.Dialog.Panel.Body.Padding}",
+            GetControlThemeStyleSetters(doc, "Launcher.Component.DialogSurface.Theme", "^:panel /template/ ScrollViewer#PART_ScrollViewer")["Padding"]);
+        Assert.Equal("{StaticResource Launcher.Component.Dialog.Basic.Actions.Padding}",
+            GetControlThemeStyleSetters(doc, "Launcher.Component.DialogSurface.Theme", "^ /template/ Border#PART_FooterBand")["Padding"]);
+        var panelFooter = GetControlThemeStyleSetters(doc, "Launcher.Component.DialogSurface.Theme", "^:panel /template/ Border#PART_FooterBand");
+        Assert.Equal("{DynamicResource Launcher.Color.Dialog.Footer}", panelFooter["Background"]);
+        Assert.Equal("{StaticResource Launcher.Component.Dialog.Panel.Footer.Padding}", panelFooter["Padding"]);
 
         AssertAttributes(FindByName(doc, "PART_SurfaceBorder"), ("ClipToBounds", "{TemplateBinding ClipToBounds}"));
         AssertAttributes(FindByName(doc, "PART_FooterLeadingPresenter"), ("Margin", "{StaticResource Launcher.Component.Dialog.FooterLeading.Margin}"));
-        AssertStyleSetters(doc, "controls|DialogSurface /template/ ScrollViewer#PART_ScrollViewer",
-            ("Padding", "{StaticResource Launcher.Component.Dialog.Basic.Content.Padding}"));
-        AssertStyleSetters(doc, "controls|DialogSurface:panel /template/ ScrollViewer#PART_ScrollViewer",
-            ("Padding", "{StaticResource Launcher.Component.Dialog.Panel.Body.Padding}"));
     }
 
     [Theory]

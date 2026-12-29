@@ -194,6 +194,42 @@ public sealed class DialogSurfaceHeadlessTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void DialogSurface_ResolvesKeyedControlTheme_AndSupportsBasedOnOverride()
+    {
+        var app = Application.Current!;
+        Assert.True(app.TryFindResource("Launcher.Component.DialogSurface.Theme", out var resource));
+        var baseTheme = Assert.IsType<Avalonia.Styling.ControlTheme>(resource);
+
+        var derivedTheme = new Avalonia.Styling.ControlTheme(typeof(DialogSurface))
+        {
+            BasedOn = baseTheme,
+            Setters =
+            {
+                new Avalonia.Styling.Setter(Avalonia.Layout.Layoutable.MaxWidthProperty, 640d)
+            }
+        };
+
+        var surface = new DialogSurface
+        {
+            Theme = derivedTheme,
+            Form = DialogSurfaceForm.Panel,
+            Title = "Derived theme panel",
+            CloseCommand = new RecorderCommand(),
+            Content = new TextBlock { Text = "Body" }
+        };
+        var window = new Window { Content = surface };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(derivedTheme, surface.Theme);
+        Assert.Equal(640d, surface.MaxWidth);
+        Assert.True(FindPart<Border>(surface, "PART_PanelHead").IsVisible);
+        Assert.True(FindPart<Button>(surface, "PART_CloseButton").IsVisible);
+        Assert.Equal(new Thickness(24, 16, 24, 16), FindPart<ScrollViewer>(surface, "PART_ScrollViewer").Padding);
+        window.Close();
+    }
+
     private static T FindPart<T>(DialogSurface surface, string name)
         where T : Control =>
         surface.GetVisualDescendants()

@@ -55,4 +55,66 @@ public sealed class WindowsProcessImageProbeTests
         Assert.Null(WindowsProcessImageProbe.TryMapNtDevicePath("   ", mappings));
         Assert.Equal("C:", WindowsProcessImageProbe.TryMapNtDevicePath(@"\Device\HarddiskVolume3", mappings));
     }
+
+    [Fact]
+    public void CreateProber_OnWindows_WhenProcessHasNoIdOrHasExited_ReturnsProcessExited()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The image query uses Win32.");
+        var prober = WindowsProcessImageProbe.CreateProber();
+
+        using var unstarted = new Process();
+        Assert.Equal(ProcessImagePathProbeStatus.ProcessExited, prober(unstarted).Status);
+
+        using var exited = Process.Start(new ProcessStartInfo
+        {
+            FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+            Arguments = "/c exit 0",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        });
+        Assert.NotNull(exited);
+        exited.WaitForExit();
+
+        Assert.Equal(ProcessImagePathProbeStatus.ProcessExited, prober(exited).Status);
+    }
+
+    [Fact]
+    public void ProbeProcessImagePathFromKernel_OnWindows_ResolvesCurrentProcessAndDetectsInvalidPid()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "NtQuerySystemInformation is Windows-only.");
+
+        var found = WindowsProcessImageProbe.ProbeProcessImagePathFromKernel(
+            Environment.ProcessId,
+            WindowsProcessImageProbe.GetDriveDeviceMappings);
+        Assert.Equal(ProcessImagePathProbeStatus.Found, found.Status);
+        Assert.Equal(Environment.ProcessPath, found.ImagePath, ignoreCase: true);
+
+        var unmapped = WindowsProcessImageProbe.ProbeProcessImagePathFromKernel(
+            Environment.ProcessId,
+            static () => []);
+        Assert.Equal(ProcessImagePathProbeStatus.Unreadable, unmapped.Status);
+
+        var invalid = WindowsProcessImageProbe.ProbeProcessImagePathFromKernel(
+            int.MaxValue,
+            WindowsProcessImageProbe.GetDriveDeviceMappings);
+        Assert.Equal(ProcessImagePathProbeStatus.ProcessExited, invalid.Status);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("C")]
+    [InlineData("/usr/bin/game")]
+    [InlineData(@"relative\path\game.exe")]
+    public void TryExpandSubstPath_WhenPathHasNoDrivePrefix_ReturnsNull(string path)
+    {
+        Assert.Null(WindowsProcessImageProbe.TryExpandSubstPath(path));
+    }
+
+    [Fact]
+    public void TryExpandSubstPath_OnWindows_ForStandardPhysicalDrive_ReturnsNull()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "QueryDosDeviceW is Windows-only.");
+
+        Assert.Null(WindowsProcessImageProbe.TryExpandSubstPath(Environment.SystemDirectory));
+    }
 }

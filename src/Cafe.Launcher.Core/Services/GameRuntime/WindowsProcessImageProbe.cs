@@ -97,7 +97,7 @@ internal static class WindowsProcessImageProbe
         }
     }
 
-    private static ProcessImagePathProbe ProbeProcessImagePathFromKernel(
+    internal static ProcessImagePathProbe ProbeProcessImagePathFromKernel(
         int processId,
         Func<IReadOnlyList<(string Drive, string DevicePrefix)>> getDriveMappings)
     {
@@ -203,7 +203,7 @@ internal static class WindowsProcessImageProbe
         return null;
     }
 
-    private static IReadOnlyList<(string Drive, string DevicePrefix)> GetDriveDeviceMappings()
+    internal static IReadOnlyList<(string Drive, string DevicePrefix)> GetDriveDeviceMappings()
     {
         var mappings = new List<(string Drive, string DevicePrefix)>();
         foreach (var logicalDrive in Directory.GetLogicalDrives())
