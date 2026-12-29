@@ -169,6 +169,12 @@ jobs:
           RestoreLockedMode: 'false'
         run: dotnet publish $env:Updater_Project_Path -c Release -r win-x64 -o publish
 
+      # New-WindowsInstaller packages the entire publish directory. Keep the PR
+      # installer identical to Build-Distribution, including the root license
+      # disclosures required by the self-contained payload.
+      - name: Add license disclosures to Windows publish output
+        run: Copy-Item -LiteralPath @('LICENSE', 'THIRD-PARTY-NOTICES.md') -Destination publish -Force
+
       - name: Smoke-test Native AOT updater
         run: ./publish/Cafe.Launcher.Updater.exe --help
 

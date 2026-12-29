@@ -50,6 +50,17 @@ public sealed class ThirdPartyNoticesContractTests
     }
 
     [Fact]
+    public void WindowsPublishOutput_RequiresAndVerifiesRootLicenseDisclosures()
+    {
+        var script = File.ReadAllText(TestRepository.FromRepositoryRoot("scripts/Test-WindowsPublishOutput.ps1"));
+
+        Assert.Contains("'LICENSE'", script, StringComparison.Ordinal);
+        Assert.Contains("'THIRD-PARTY-NOTICES.md'", script, StringComparison.Ordinal);
+        Assert.Contains("Get-FileHash -LiteralPath $destination -Algorithm SHA256", script, StringComparison.Ordinal);
+        Assert.Contains("Get-FileHash -LiteralPath $source -Algorithm SHA256", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Notices_PackageVersionsMatchThePackagesTheAppShips()
     {
         // 生成器按 NuGet 解析出的依赖图重写整张表，所以「升了版本、忘了重跑

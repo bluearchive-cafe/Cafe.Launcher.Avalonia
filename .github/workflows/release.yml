@@ -104,7 +104,7 @@ jobs:
           cp -a artifacts/bundle/linux-x64/portable/libmpv/linux-x64 tests/Cafe.Launcher.Tests/bin/Debug/net10.0/libmpv/
           dotnet test --project tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj -c Debug --filter-class '*VideoBackgroundRuntimeTests' --hangdump --hangdump-timeout 5m --hangdump-type None
           # Verify fallbacks in a clean system with neither ALSA nor VA installed.
-          docker run --rm -v "$DOTNET_ROOT:/dotnet:ro" -v "$PWD/tests/Cafe.Launcher.Tests/bin/Debug/net10.0:/tests:ro" ubuntu:24.04 bash -euxo pipefail -c '
+          docker run --rm -v "$DOTNET_ROOT:/dotnet:ro" -v "$PWD/tests/Cafe.Launcher.Tests/bin/Debug/net10.0:/tests:ro" ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 bash -euxo pipefail -c '
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libicu74 libssl3t64 libstdc++6 libdrm2 libfribidi0 libharfbuzz0b libfontconfig1 libfreetype6 libegl1
             test ! -e /usr/lib/x86_64-linux-gnu/libasound.so.2
@@ -208,7 +208,7 @@ jobs:
         shell: bash
         run: |
           rpm_path=$(realpath artifacts/distribution/*_linux-x64.rpm)
-          docker run --rm -v "$rpm_path:/tmp/cafe-launcher.rpm:ro" fedora:43 bash -euxo pipefail -c '
+          docker run --rm -v "$rpm_path:/tmp/cafe-launcher.rpm:ro" fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 bash -euxo pipefail -c '
             dnf install --setopt=install_weak_deps=False -y /tmp/cafe-launcher.rpm
             # Fedora 41+ merged /usr/sbin into /usr/bin, so the first PATH hit is
             # spelled /usr/sbin/cafe-launcher even though the package installs the
@@ -222,7 +222,10 @@ jobs:
         run: |
           arch_dir="$RUNNER_TEMP/arch-package"
           cp -a installer/linux/arch "$arch_dir"
-          docker run --rm -v "$arch_dir:/pkg" archlinux:base bash -euo pipefail -c '
+          # Build from the exact workflow commit. This keeps workflow_dispatch
+          # reproducible even when no matching Git tag exists yet.
+          sed -i "s/#tag=v[^\" ]*/#commit=$GITHUB_SHA/g" "$arch_dir/PKGBUILD" "$arch_dir/.SRCINFO"
+          docker run --rm -v "$arch_dir:/pkg" archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c bash -euo pipefail -c '
             pacman -Syu --noconfirm --needed base-devel dotnet-sdk-10.0 git namcap >/dev/null
             useradd --create-home builder
             printf "builder ALL=(ALL) NOPASSWD: /usr/bin/pacman\n" > /etc/sudoers.d/builder
@@ -238,7 +241,7 @@ jobs:
             exit 1
           fi
           # Install into a fresh image so SDK dependencies cannot mask missing runtime dependencies.
-          docker run --rm -v "$arch_dir:/pkg:ro" archlinux:base bash -euo pipefail -c '
+          docker run --rm -v "$arch_dir:/pkg:ro" archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c bash -euo pipefail -c '
             pacman -Syu --noconfirm >/dev/null
             pacman -U --noconfirm /pkg/*.pkg.tar.*
             pacman -Q mpv

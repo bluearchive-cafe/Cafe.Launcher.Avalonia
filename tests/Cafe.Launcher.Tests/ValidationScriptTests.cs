@@ -44,6 +44,9 @@ public sealed class ValidationScriptTests
         var finallyIndex = verify.IndexOf("finally", StringComparison.Ordinal);
         var restoreIndex = verify.IndexOf("Restore-PackageLockSnapshot -Snapshot $lockSnapshot", StringComparison.Ordinal);
         Assert.True(finallyIndex >= 0 && restoreIndex > finallyIndex, "verify.ps1 must restore the lock snapshot inside finally.");
+        Assert.Contains("src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj", verify, StringComparison.Ordinal);
+        Assert.Contains("dotnet publish $updaterProject -c Release -r $releaseRid", verify, StringComparison.Ordinal);
+        Assert.Contains("Cafe.Launcher.Updater.exe", verify, StringComparison.Ordinal);
 
         var coverage = File.ReadAllText(TestRepository.FromRepositoryRoot("coverage.ps1"));
         var baselineGate = coverage.IndexOf("if ($IsWindows) {", StringComparison.Ordinal);

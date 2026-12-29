@@ -40,7 +40,7 @@ Windows x64 首次构建还需要 curl 与 7-Zip，见下方[视频背景运行�
 pwsh ./verify.ps1
 ```
 
-验证顺序为：本地化契约 → Debug 构建（含独立 Updater，`build.ps1 -IncludeUpdater`）→ 两套测试与覆盖率 → 当前平台本机架构 RID（`win-x64`／`win-arm64`／`osx-x64`／`osx-arm64`／`linux-x64`／`linux-arm64`）下宿主与单元测试工程的还原、Release 构建与 Release 资源契约测试。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。覆盖率口径与平台门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)；RID 还原改写的 `packages.lock.json` 会在 `finally` 中通过 `PackageLockSnapshot.ps1` 按验证前字节自动恢复，无需手动 `git restore`。
+验证顺序为：本地化契约 → Debug 构建（含独立 Updater，`build.ps1 -IncludeUpdater`）→ 两套测试与覆盖率 → 当前平台本机架构 RID（`win-x64`／`win-arm64`／`osx-x64`／`osx-arm64`／`linux-x64`／`linux-arm64`）下宿主、单元测试工程与独立 Updater 的还原和 Release 发布；最后运行 Release 资源契约及 Updater `--help` 冒烟测试。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。覆盖率口径与平台门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)；RID 还原改写的 `packages.lock.json` 会在 `finally` 中通过 `PackageLockSnapshot.ps1` 按验证前字节自动恢复，无需手动 `git restore`。
 
 ### 按改动类型选择检查
 

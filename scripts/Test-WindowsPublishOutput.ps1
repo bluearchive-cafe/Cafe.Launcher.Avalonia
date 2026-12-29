@@ -9,9 +9,23 @@ $repository = Initialize-RepoScript
 $manifestPath = Join-Path $repository 'native/libmpv/manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 
-foreach ($file in @('Cafe.Launcher.exe', 'Cafe.Launcher.Updater.exe', 'libmpv/win-x64/libmpv-2.dll')) {
+foreach ($file in @(
+        'Cafe.Launcher.exe',
+        'Cafe.Launcher.Updater.exe',
+        'LICENSE',
+        'THIRD-PARTY-NOTICES.md',
+        'libmpv/win-x64/libmpv-2.dll')) {
     if (-not (Test-Path -LiteralPath (Join-Path $PublishDir $file) -PathType Leaf)) {
         throw "Windows publish output is missing required file: $file"
+    }
+}
+
+foreach ($file in @('LICENSE', 'THIRD-PARTY-NOTICES.md')) {
+    $source = Join-Path $repository $file
+    $destination = Join-Path $PublishDir $file
+    if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne
+        (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash) {
+        throw "Windows publish output contains an unexpected disclosure: $file"
     }
 }
 

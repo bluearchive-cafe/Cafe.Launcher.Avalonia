@@ -41,6 +41,26 @@ try {
 
     dotnet test --project "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj" -c Release -r $releaseRid --no-restore --filter-class '*ResxResourceContractTests' --hangdump --hangdump-timeout 5m --hangdump-type None
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    # Release enables trimming and NativeAOT for the updater on win-x64. Publish
+    # the helper separately so local verification catches the same linker/AOT
+    # failures that the installer job would catch in CI.
+    $updaterProject = "$repoRoot/src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj"
+    $updaterPublish = "$repoRoot/artifacts/verify-updater/$releaseRid"
+    Remove-Item -LiteralPath $updaterPublish -Recurse -Force -ErrorAction SilentlyContinue
+    dotnet publish $updaterProject -c Release -r $releaseRid -p:RestoreLockedMode=false -o $updaterPublish
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    $updaterExecutable = if ($IsWindows) {
+        Join-Path $updaterPublish 'Cafe.Launcher.Updater.exe'
+    } else {
+        Join-Path $updaterPublish 'Cafe.Launcher.Updater'
+    }
+    if (-not (Test-Path -LiteralPath $updaterExecutable -PathType Leaf)) {
+        throw "Release updater publish output is missing '$updaterExecutable'."
+    }
+    & $updaterExecutable --help | Out-Host
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally {
     Restore-PackageLockSnapshot -Snapshot $lockSnapshot

@@ -141,9 +141,16 @@ public sealed class InstallerContractTests
                 "name: Append platform download links", "## 下载", "releases/download/${tag}",
                 "body_path: changelog.md", "body_path: changelog-distribution.md",
                 "linux-x64.pkg.tar.zst|Arch Linux 安装包（x86_64）", "sha256sum \"${packages[@]}\" > SHA256SUMS",
-                "Expected 8 distribution packages, found", "if [[ ${#packages[@]} -ne 8 ]]; then"
+                "Expected 8 distribution packages, found", "if [[ ${#packages[@]} -ne 8 ]]; then",
+                "ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
+                "fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5",
+                "archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c",
+                "sed -i", "#commit=$GITHUB_SHA", "$arch_dir/PKGBUILD", "$arch_dir/.SRCINFO"
             ],
-            ["AppImage/appimagetool/releases/download/continuous/", "name: release-banner", "artifacts/release-banner"],
+            [
+                "AppImage/appimagetool/releases/download/continuous/", "name: release-banner", "artifacts/release-banner",
+                "ubuntu:24.04", "fedora:43", "archlinux:base"
+            ],
             ["choco install innosetup", "makensis"]
         },
         {
@@ -162,6 +169,7 @@ public sealed class InstallerContractTests
                 "Updater_Project_Path: src/Cafe.Launcher.Updater/Cafe.Launcher.Updater.csproj",
                 "dotnet publish $env:Updater_Project_Path -c Release -r win-x64",
                 "./scripts/New-WindowsInstaller.ps1 -PublishDir publish",
+                "Copy-Item -LiteralPath @('LICENSE', 'THIRD-PARTY-NOTICES.md') -Destination publish -Force",
                 "pwsh ./scripts/Install-InnoSetup.ps1"
             ],
             [], ["choco install innosetup"]
@@ -302,11 +310,11 @@ public sealed class InstallerContractTests
         var archStep = workflow.Split("      - name: Build and validate Arch package with namcap", StringSplitOptions.None)[1]
             .Split("      - name:", StringSplitOptions.None)[0];
         AssertContainsAll(archStep,
-            "archlinux:base bash -euo pipefail",
+            "archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c bash -euo pipefail",
             "makepkg --printsrcinfo > .SRCINFO.generated && diff -u .SRCINFO .SRCINFO.generated",
             "makepkg --syncdeps --noconfirm", "pacman -U --noconfirm /pkg/*.pkg.tar.*",
             "test \"$(command -v cafe-launcher)\" -ef /usr/bin/cafe-launcher",
-            "-v \"$arch_dir:/pkg:ro\" archlinux:base", "if command -v dotnet; then",
+            "-v \"$arch_dir:/pkg:ro\" archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c", "if command -v dotnet; then",
             "'(^|[[:space:]])E:'", "tee \"$RUNNER_TEMP/arch-package.log\"");
         Assert.DoesNotContain("makepkg --nodeps", archStep, StringComparison.Ordinal);
 
