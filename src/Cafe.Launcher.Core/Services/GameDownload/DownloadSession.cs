@@ -1,17 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Core.Services.GameRuntime;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
-using Cafe.Launcher.Core.Helpers;
+using Cafe.Launcher.Core.Services.Diagnostics;
 
 namespace Cafe.Launcher.Core.Services.GameDownload;
 
@@ -25,16 +22,12 @@ internal sealed class DownloadSession : IDisposable
     private const int MaxInstallVerificationRetry = 3;
 
     private readonly LauncherApiClient apiClient;
-    private readonly YostarGameProfile gameProfile;
     private readonly ILauncherSettingsService settingsService;
-    private readonly ILocalInstallationStateStore localInstallationStateStore;
-    private readonly IGameInstallationPath installationPath;
-    private readonly IDiskSpaceService diskSpaceService;
     private readonly ILauncherDiagnostics diagnostics;
-    private readonly ManifestDiffCalculator diffCalculator;
     private readonly DownloadExecutor downloadExecutor;
     private readonly DownloadCheckpointStore checkpointStore;
-    private readonly IGameProcessTracker gameProcessTracker;
+    private readonly InstallationStateCommitter stateCommitter;
+    private readonly DownloadPlanPreparer planPreparer;
     private readonly LauncherStatusSnapshot snapshot;
     private readonly DownloadOperationProfile profile;
     private readonly Action<GameOperationProgress> progress;
@@ -71,19 +64,14 @@ internal sealed class DownloadSession : IDisposable
         CancellationToken cancellationToken)
     {
         apiClient = context.ApiClient;
-        gameProfile = context.GameProfile;
-        localInstallationStateStore = context.LocalInstallationStateStore;
-        installationPath = context.InstallationPath;
         settingsService = context.SettingsService;
-        diskSpaceService = context.DiskSpaceService;
         diagnostics = context.Diagnostics;
         checkpointStore = context.CheckpointStore;
-        gameProcessTracker = context.GameProcessTracker;
         this.snapshot = snapshot;
         this.profile = profile;
         this.progress = progress;
         CancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        diffCalculator = new ManifestDiffCalculator(
+        var diffCalculator = new ManifestDiffCalculator(
             context.RemoteManifestService,
             context.LocalInstallationStateStore,
             context.Crc64Service);
@@ -94,6 +82,22 @@ internal sealed class DownloadSession : IDisposable
             context.Diagnostics,
             GetPauseTaskSnapshot,
             () => IsPaused);
+        stateCommitter = new InstallationStateCommitter(context.LocalInstallationStateStore);
+        planPreparer = new DownloadPlanPreparer(
+            context.ApiClient,
+            context.GameProfile,
+            context.LocalInstallationStateStore,
+            context.InstallationPath,
+            context.DiskSpaceService,
+            context.Diagnostics,
+            diffCalculator,
+            downloadExecutor,
+            context.CheckpointStore,
+            context.GameProcessTracker,
+            stateCommitter,
+            snapshot,
+            profile,
+            progress);
     }
 
     /// <summary>Runs the configured install, update, or repair workflow to a terminal result.</summary>
@@ -140,7 +144,7 @@ internal sealed class DownloadSession : IDisposable
             var settings = await settingsService.ReadAsync(activeToken).ConfigureAwait(false);
             var gameConfig = snapshot.Remote.GameConfig
                 ?? await apiClient.GetGameConfigAsync(activeToken).ConfigureAwait(false);
-            var preparation = await PrepareDownloadPlanAsync(
+            var preparation = await planPreparer.PrepareDownloadPlanAsync(
                 settings,
                 gameConfig,
                 operationKind,
@@ -192,216 +196,6 @@ internal sealed class DownloadSession : IDisposable
         }
     }
 
-
-    /// <summary>下载计划准备阶段的产物。预检失败或零差异时直接返回终态。</summary>
-    private sealed record DownloadPlanPreparation(
-        string? GamePath,
-        GameConfigResponse? GameConfig,
-        DownloadPlan? Plan,
-        CdnConfigResponse? CdnConfig,
-        int SpeedLimitBytesPerSec,
-        RunningGameQuery RunningQuery,
-        GameDownloadResult? TerminalResult)
-    {
-        public static DownloadPlanPreparation Finish(GameDownloadResult result) =>
-            new(null, null, null, null, 0, new RunningGameQuery([]), result);
-    }
-
-    /// <summary>
-    /// 下载前准备：解析安装路径、读取本地安装状态、写入 checkpoint、解析 CDN、
-    /// 构建 diff 计划，并依次通过「磁盘空间」「目录可写」两道闸口。
-    /// </summary>
-    private async Task<DownloadPlanPreparation> PrepareDownloadPlanAsync(
-        LauncherSettings settings,
-        GameConfigResponse gameConfig,
-        GameOperationKind operationKind,
-        Action<string> reportGamePath,
-        CancellationToken activeToken)
-    {
-        if (string.IsNullOrWhiteSpace(gameConfig.GameLatestVersion)
-            || string.IsNullOrWhiteSpace(gameConfig.GameLatestFilePath)
-            || string.IsNullOrWhiteSpace(gameConfig.GameStartExeName))
-        {
-            return DownloadPlanPreparation.Finish(new GameDownloadResult.RemoteConfigurationIncomplete(profile.Operation));
-        }
-
-        var speedLimitBytesPerSec = DownloadSpeedLimits.ToBytesPerSecond(settings.DownloadSpeedLimit);
-        if (string.IsNullOrWhiteSpace(settings.GamePath))
-        {
-            return DownloadPlanPreparation.Finish(new GameDownloadResult.PathMissing(profile.Operation));
-        }
-
-        var gamePath = installationPath.NormalizeGamePath(settings.GamePath);
-        reportGamePath(gamePath);
-        GamePathValidator.EnsureGameDirectoryName(gamePath, gameProfile.GameFolderName);
-        Directory.CreateDirectory(gamePath);
-
-        var localGame = await localInstallationStateStore.ReadAsync(gamePath, activeToken).ConfigureAwait(false);
-        var runningQuery = RunningGameQuery.FromInstallation(localGame.GameConfig, gameConfig, gamePath);
-        var gameRunning = await FindRunningGameFailureAsync(runningQuery, activeToken).ConfigureAwait(false);
-        if (gameRunning is not null)
-        {
-            return DownloadPlanPreparation.Finish(gameRunning);
-        }
-
-        await checkpointStore.SaveAsync(new DownloadTaskState
-        {
-            Version = gameConfig.GameLatestVersion,
-            Basis = gameConfig.GameLatestFilePath,
-            GamePath = gamePath,
-            IsRepair = profile.IsRepair,
-            PatchUrlGroup = settings.PatchUrlGroup,
-            StartedAt = DateTimeOffset.Now.ToString("O")
-        }, activeToken);
-
-        progress(GameOperationProgressFactory.CreateProgress(
-            operationKind,
-            profile.CheckStage,
-            -1));
-
-        var cdnConfig = snapshot.Remote.CdnConfig
-            ?? await apiClient.GetCdnConfigAsync(
-                settings.PatchUrlGroup,
-                activeToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(cdnConfig.PrimaryCdn) || string.IsNullOrWhiteSpace(cdnConfig.BackUpCdn))
-        {
-            return DownloadPlanPreparation.Finish(new GameDownloadResult.CdnConfigurationIncomplete(profile.Operation));
-        }
-
-        var downloadPlan = await profile.BuildPlanAsync(
-            diffCalculator,
-            gamePath,
-            localGame,
-            gameConfig,
-            settings.PatchUrlGroup,
-            progress,
-            activeToken).ConfigureAwait(false);
-
-        if (downloadPlan.NeedDownload.Count == 0 && downloadPlan.NeedDelete.Count == 0)
-        {
-            await diagnostics.MessageAsync(
-                "GameDownload",
-                "Manifest diff: 0 files changed (already current)", CancellationToken.None).ConfigureAwait(false);
-            var alreadyCurrentResult = new GameDownloadResult.NoChanges(profile.Operation);
-
-            // 现有安装状态与将要提交的内容完全一致时，提交是纯粹的重写；
-            // 跳过它让 Program Files 等只读位置下的“仅检查更新”安静通过。
-            if (LocalInstallationStateMatchesCommit(
-                gameProfile.Tag,
-                localGame,
-                gameConfig,
-                downloadPlan.ManifestFiles))
-            {
-                return DownloadPlanPreparation.Finish(alreadyCurrentResult);
-            }
-
-            // 确需提交时探测目录可写性，与下载路径的闸口保持一致，
-            // 给出本地化的权限指引而非裸 I/O 异常。
-            if (!DirectoryWriteProbe.CanWrite(gamePath))
-            {
-                return await StopForWriteDeniedAsync(gamePath, affectedCount: 0).ConfigureAwait(false);
-            }
-
-            // 这条提交同样往安装目录里写两个状态文件（game-launcher-config.json 与
-            // manifest.json），所以「写入之前复查」这道闸门也适用于它（ADR-032）：计划阶段
-            // 到这里的间隔不一定短——差异计算要逐一比对哈希——期间从桌面快捷方式把游戏起来
-            // 就没人拦了（2026-09-15 复核轮）。
-            var runningBeforeCommit = await FindRunningGameFailureAsync(
-                runningQuery, activeToken).ConfigureAwait(false);
-            if (runningBeforeCommit is not null)
-            {
-                return DownloadPlanPreparation.Finish(runningBeforeCommit);
-            }
-
-            await CommitInstallationStateAsync(
-                gamePath,
-                gameConfig,
-                downloadPlan.ManifestFiles,
-                activeToken).ConfigureAwait(false);
-            return DownloadPlanPreparation.Finish(alreadyCurrentResult);
-        }
-
-        // 这两条是「安装/更新到底干了多少」的唯一书面凭据，因此走 Info 而不是 Debug
-        // （2026-09-29 反馈轮）：用户导出的日志默认是 information 级，而「秒过的安装」恰恰
-        // 只有这一行能解释——它当时被级别过滤掉了，排查只能靠猜。
-        var affectedCount = downloadPlan.NeedDownload.Count + downloadPlan.NeedDelete.Count;
-        var plannedDownloadBytes = downloadPlan.NeedDownload.Sum(item => item.SizeBytes);
-        await diagnostics.MessageAsync(
-            "GameDownload",
-            $"Manifest diff: {downloadPlan.NeedDownload.Count} to download ({plannedDownloadBytes} bytes),"
-            + $" {downloadPlan.NeedDelete.Count} to delete",
-            CancellationToken.None).ConfigureAwait(false);
-
-        var isFreshInstall = snapshot.RuntimeState == LauncherRuntimeState.NotInstalled;
-        var requiredBytes = diskSpaceService.ResolveRequiredBytes(
-            isFreshInstall,
-            plannedDownloadBytes,
-            gameConfig.DecompressionSize);
-        // 可续传的 .tmp 已占用磁盘，只为剩余字节申请空间；首次安装的额外预留仍保留。
-        // 与下载进度共用下载器的长度规则，避免把将被丢弃的超长临时文件计作可复用数据。
-        var reusableBytes = downloadExecutor.GetReusableDownloadedBytes(gamePath, downloadPlan.NeedDownload);
-        requiredBytes = Math.Max(0, requiredBytes - reusableBytes);
-        var diskCheck = diskSpaceService.Check(gamePath, requiredBytes);
-        progress(new GameOperationProgress
-        {
-            OperationKind = operationKind,
-            Stage = GameOperationStage.DiskCheck,
-            RequiredDiskBytes = diskCheck.RequiredBytes,
-            AvailableDiskBytes = diskCheck.AvailableBytes,
-            IsRunning = true,
-            CanStop = true
-        });
-        if (!diskCheck.HasEnoughSpace)
-        {
-            await diagnostics.MessageAsync(
-                "GameDownload",
-                $"path: {gamePath}{Environment.NewLine}required: {FileSizeFormatter.Format(diskCheck.RequiredBytes)}{Environment.NewLine}available: {(diskCheck.AvailableBytes.HasValue ? FileSizeFormatter.Format(diskCheck.AvailableBytes.Value) : "--")}",
-                CancellationToken.None).ConfigureAwait(false);
-            return DownloadPlanPreparation.Finish(
-                new GameDownloadResult.InsufficientDiskSpace(profile.Operation, diskCheck, affectedCount));
-        }
-
-        // 下载前探测目录可写性：权限不足时立即失败并给出明确指引，
-        // 避免大流量下载完成后才在落盘阶段报 UnauthorizedAccessException。
-        if (!DirectoryWriteProbe.CanWrite(gamePath))
-        {
-            return await StopForWriteDeniedAsync(gamePath, affectedCount).ConfigureAwait(false);
-        }
-
-        return new DownloadPlanPreparation(
-            gamePath,
-            gameConfig,
-            downloadPlan,
-            cdnConfig,
-            speedLimitBytesPerSec,
-            runningQuery,
-            TerminalResult: null);
-    }
-
-    /// <summary>计划阶段与写入边界共用同一进程复查，扫描超时也拒绝写入（ADR-032）。</summary>
-    private async Task<GameDownloadResult?> FindRunningGameFailureAsync(
-        RunningGameQuery query,
-        CancellationToken activeToken)
-    {
-        var block = await BoundedProcessScan.FindBlockAsync(gameProcessTracker, query, activeToken).ConfigureAwait(false);
-        return block is null ? null : new GameDownloadResult.ProcessBlocked(profile.Operation, block);
-    }
-
-    /// <summary>
-    /// 写探测失败时的统一收尾：记日志并以本地化 FileAccessDenied 停止。
-    /// 零差异提交路径与下载路径共用，避免两处闸口漂移。
-    /// </summary>
-    private async Task<DownloadPlanPreparation> StopForWriteDeniedAsync(
-        string gamePath,
-        int affectedCount)
-    {
-        await diagnostics.MessageAsync(
-            "GameDownload",
-            $"Write probe failed: {gamePath}",
-            CancellationToken.None).ConfigureAwait(false);
-        return DownloadPlanPreparation.Finish(new GameDownloadResult.AccessDenied(profile.Operation, gamePath, affectedCount));
-    }
-
     /// <summary>执行「下载 → 安装 → 校验」重试循环，直至全部通过或验证预算耗尽。</summary>
     private async Task<GameDownloadResult> RunDownloadVerifyLoopAsync(
         DownloadPlanPreparation preparation,
@@ -443,7 +237,7 @@ internal sealed class DownloadSession : IDisposable
             // 安装目录里的真实文件（先删、后搬移），所以在第一处写入之前复查一次同一道闸门。
             // 命中即返回失败而不是 Stop：.tmp 留在盘上，用户关掉游戏后重试会按已有字节继续
             // （检查点按既有终局语义丢弃——只有应用退出那一档才保留供跨会话续传）。
-            var gameRunning = await FindRunningGameFailureAsync(
+            var gameRunning = await planPreparer.FindRunningGameFailureAsync(
                 preparation.RunningQuery,
                 activeToken).ConfigureAwait(false);
             if (gameRunning is not null)
@@ -467,7 +261,7 @@ internal sealed class DownloadSession : IDisposable
             {
                 var gameConfig = preparation.GameConfig
                     ?? throw new InvalidOperationException("Game config was resolved during planning.");
-                await CommitInstallationStateAsync(
+                await stateCommitter.CommitAsync(
                     gamePath,
                     gameConfig,
                     downloadPlan.ManifestFiles,
@@ -555,7 +349,6 @@ internal sealed class DownloadSession : IDisposable
         }
     }
 
-    /// <summary>Cancels the session and releases any paused work.</summary>
     /// <summary>
     /// 停止会话。停止原因在取消触发前一次性写入并原子生效：用户停止在取消
     /// 处理时丢弃持久化检查点，生命周期退出保留它供下次启动续传——外层
@@ -584,31 +377,6 @@ internal sealed class DownloadSession : IDisposable
         CancellationTokenSource.Dispose();
     }
 
-    private async Task CommitInstallationStateAsync(
-        string gamePath,
-        GameConfigResponse gameConfig,
-        IReadOnlyList<ManifestFile> files,
-        CancellationToken cancellationToken)
-    {
-        var commit = new LocalInstallationStateCommit(
-            gameConfig.GameLatestVersion ?? "",
-            gameConfig.GameLatestFilePath ?? "",
-            gameConfig.GameStartExeName ?? "",
-            gameConfig.GameStartParams ?? [],
-            files.Select(file => new LocalInstallationFile(
-                file.Path,
-                file.SizeBytes,
-                file.Hash)).ToArray());
-        var state = await localInstallationStateStore.CommitAsync(
-            gamePath,
-            commit,
-            cancellationToken).ConfigureAwait(false);
-        if (state.Kind != LocalInstallationStateKind.Valid)
-        {
-            throw new IOException(state.Error ?? $"Local installation state commit failed: {state.Kind}.");
-        }
-    }
-
     /// <summary>
     /// 判断现有本地安装状态是否已与将要提交的内容完全一致（版本、manifest basis、
     /// 启动配置与全部文件清单）。一致时提交是纯粹的重写，可安全跳过。
@@ -617,60 +385,6 @@ internal sealed class DownloadSession : IDisposable
         string gameTag,
         LocalInstallationState localGame,
         GameConfigResponse gameConfig,
-        IReadOnlyList<ManifestFile> files)
-    {
-        if (localGame.Kind != LocalInstallationStateKind.Valid
-            || localGame.Manifest is null
-            || localGame.GameConfig is null)
-        {
-            return false;
-        }
-
-        var manifest = localGame.Manifest;
-        var config = localGame.GameConfig;
-        var latestVersion = gameConfig.GameLatestVersion ?? "";
-        if (!string.Equals(manifest.Name, gameTag, StringComparison.Ordinal)
-            || !string.Equals(manifest.Version, latestVersion, StringComparison.Ordinal)
-            || !string.Equals(manifest.Basis, gameConfig.GameLatestFilePath ?? "", StringComparison.Ordinal)
-            || !string.Equals(config.Tag, gameTag, StringComparison.Ordinal)
-            || !string.Equals(config.Version, latestVersion, StringComparison.Ordinal)
-            || !string.Equals(config.Name, gameConfig.GameStartExeName ?? "", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        if (!config.Params.SequenceEqual(gameConfig.GameStartParams ?? [], StringComparer.Ordinal))
-        {
-            return false;
-        }
-
-        if (manifest.Files.Count != files.Count)
-        {
-            return false;
-        }
-
-        var existingByPath = new Dictionary<string, ManifestFile>(manifest.Files.Count, StringComparer.OrdinalIgnoreCase);
-        foreach (var existing in manifest.Files)
-        {
-            if (!existingByPath.TryAdd(existing.Path, existing))
-            {
-                return false;
-            }
-        }
-
-        foreach (var file in files)
-        {
-            if (!existingByPath.TryGetValue(file.Path, out var existing)
-                || !string.Equals(existing.Hash, file.Hash, StringComparison.Ordinal)
-                || !string.Equals(
-                    existing.Size,
-                    file.SizeBytes.ToString(CultureInfo.InvariantCulture),
-                    StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+        IReadOnlyList<ManifestFile> files) =>
+        InstallationStateCommitter.MatchesCommit(gameTag, localGame, gameConfig, files);
 }

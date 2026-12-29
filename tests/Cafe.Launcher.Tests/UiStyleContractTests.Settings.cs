@@ -415,12 +415,14 @@ public sealed partial class UiStyleContractTests
         Assert.Single(document.Descendants(), e => e.Name.LocalName == "TextBlock" && HasClass(e, "about-product-name"));
         Assert.Equal(5, document.Descendants().Count(e => e.Name.LocalName == "SettingsCardGroup"));
 
-        var kvRows = document.Descendants().Where(e => e.Name.LocalName == "Grid" && HasClass(e, "about-kv-row")).ToList();
-        Assert.Equal(5, kvRows.Count);
-        Assert.All(kvRows, row => Assert.Single(row.Elements(), e => HasClass(e, "about-kv-value")));
-        Assert.Equal(
-            ["{Binding Shell.CommitShaValue}", "{Binding Shell.BuildConfigValue}", "{Binding Shell.FrameworkVersionText}", "{Binding Shell.AvaloniaVersionText}", "{Binding Shell.PlatformValue}"],
-            kvRows.SelectMany(r => r.Elements()).Where(e => HasClass(e, "about-kv-value")).Select(e => e.Attribute("Text")?.Value));
+        var buildInfoList = Assert.Single(document.Descendants(), e =>
+            e.Name.LocalName == "ItemsControl" && e.Attribute("ItemsSource")?.Value == "{Binding Shell.BuildInfoRows}");
+        var kvRow = Assert.Single(buildInfoList.Descendants(), e => e.Name.LocalName == "Grid" && HasClass(e, "about-kv-row"));
+        Assert.Single(buildInfoList.Descendants(), e =>
+            e.Name.LocalName == "Border" && HasClass(e, "settings-row-divider") && HasClass(e, "settings-card-divider"));
+        var kvValue = Assert.Single(kvRow.Elements(), e => HasClass(e, "about-kv-value"));
+        Assert.Equal("{Binding Value}", kvValue.Attribute("Text")?.Value);
+        Assert.Contains(kvRow.Elements(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding Label}");
     }
 
     [Fact]
@@ -540,7 +542,7 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void SettingsDangerActionStyle_WithDangerOverrides_RestoresFlatActionGeometry()
     {
-        var styles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var styles = LoadPresentationXaml("Views/Styles/Buttons.axaml");
         Assert.Equal(GetStyleSetters(styles, "Button.flat-action")["Theme"], GetStyleSetters(styles, "Button.danger-action")["Theme"]);
         AssertStyleSetters(styles, "Button.danger-action", ("Background", "{DynamicResource Launcher.Color.Error}"));
         Assert.Equal("{StaticResource Launcher.Control.Height.Dialog}", GetActionThemeSetters(styles)["MinHeight"]);
@@ -629,9 +631,7 @@ public sealed partial class UiStyleContractTests
             aboutText,
             "Shell.VersionCaptionText", "Settings.CheckForUpdatesCommand",
             "WindowChrome.OpenAboutOfficialSiteCommand", "WindowChrome.OpenHelpDocsCommand",
-            "Shell.I18n[aboutBuildInformation]", "Shell.CommitShaValue",
-            "Shell.BuildConfigValue", "Shell.FrameworkVersionText",
-            "Shell.AvaloniaVersionText", "Shell.PlatformValue");
+            "Shell.I18n[aboutBuildInformation]", "Shell.BuildInfoRows");
         AssertOrdered(
             aboutText,
             "Settings.CheckForUpdatesCommand", "WindowChrome.OpenAboutOfficialSiteCommand",

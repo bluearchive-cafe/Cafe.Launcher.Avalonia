@@ -28,46 +28,26 @@
             CloseToolTip="{Binding Shell.I18n[close]}">
             <controls:DialogSurface.Toolbar>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}" Classes="log-filter-bar">
-                    <WrapPanel Orientation="Horizontal"
-                               ItemSpacing="{StaticResource Launcher.Spacing.Sm}"
-                               LineSpacing="{StaticResource Launcher.Spacing.Sm}"
-                               VerticalAlignment="Center">
-                        <Button Classes="filter-tab log-filter" Classes.active="{Binding LogViewer.IsFilterAllActive}"
-                                Command="{Binding LogViewer.SetFilterAllCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[logFilterAll]}">
-                            <TextBlock Text="{Binding Shell.I18n[logFilterAll]}"/>
-                        </Button>
-                        <Button Classes="filter-tab log-filter" Classes.active="{Binding LogViewer.IsFilterVerboseActive}"
-                                Command="{Binding LogViewer.SetFilterVerboseCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[logFilterVerbose]}">
-                            <TextBlock Text="{Binding Shell.I18n[logFilterVerbose]}"/>
-                        </Button>
-                        <Button Classes="filter-tab log-filter" Classes.active="{Binding LogViewer.IsFilterDebugActive}"
-                                Command="{Binding LogViewer.SetFilterDebugCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[logFilterDebug]}">
-                            <TextBlock Text="{Binding Shell.I18n[logFilterDebug]}"/>
-                        </Button>
-                        <Button Classes="filter-tab log-filter" Classes.active="{Binding LogViewer.IsFilterInfoActive}"
-                                Command="{Binding LogViewer.SetFilterInfoCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[logFilterInfo]}">
-                            <TextBlock Text="{Binding Shell.I18n[logFilterInfo]}"/>
-                        </Button>
-                        <Button Classes="filter-tab log-filter" Classes.active="{Binding LogViewer.IsFilterWarnActive}"
-                                Command="{Binding LogViewer.SetFilterWarnCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[logFilterWarn]}">
-                            <TextBlock Text="{Binding Shell.I18n[logFilterWarn]}"/>
-                        </Button>
-                        <Button Classes="filter-tab log-filter" Classes.active="{Binding LogViewer.IsFilterErrorActive}"
-                                Command="{Binding LogViewer.SetFilterErrorCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[logFilterError]}">
-                            <TextBlock Text="{Binding Shell.I18n[logFilterError]}"/>
-                        </Button>
-                        <Button Classes="filter-tab log-filter" Classes.active="{Binding LogViewer.IsFilterFatalActive}"
-                                Command="{Binding LogViewer.SetFilterFatalCommand}"
-                                AutomationProperties.Name="{Binding Shell.I18n[logFilterFatal]}">
-                            <TextBlock Text="{Binding Shell.I18n[logFilterFatal]}"/>
-                        </Button>
-                    </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding LogViewer.SeverityFilters}"
+                                  VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"
+                                           ItemSpacing="{StaticResource Launcher.Spacing.Sm}"
+                                           LineSpacing="{StaticResource Launcher.Spacing.Sm}"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="feat:LogSeverityFilterItem">
+                                <Button Classes="filter-tab log-filter"
+                                        Classes.active="{Binding IsActive}"
+                                        Command="{Binding SelectCommand}"
+                                        AutomationProperties.Name="{Binding Label}">
+                                    <TextBlock Text="{Binding Label}"/>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBox Grid.Column="1" x:Name="LogSearchBox" Text="{Binding LogViewer.FilterText, Mode=TwoWay}" PlaceholderText="{Binding Shell.I18n[logSearchPlaceholder]}"
                              Classes="field-input log-search"
                              Width="{StaticResource Launcher.Component.LogViewer.Search.MinWidth}"

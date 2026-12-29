@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -37,9 +36,7 @@ internal sealed class RemoteImageStore : IRemoteImageStore
     private readonly IRemoteHttpTransport transport;
     private readonly ICrc64Service crc64Service;
     private readonly ILauncherDiagnostics? diagnostics;
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> cacheLocks =
-        new(StringComparer.Ordinal);
-    private bool disposed;
+    private readonly KeyedAsyncLock cacheLocks = new(StringComparer.Ordinal);
 
     public RemoteImageStore(
         IRemoteHttpTransport transport,
@@ -156,23 +153,15 @@ internal sealed class RemoteImageStore : IRemoteImageStore
         if (!TryResolveCachePath(crc64Hash, out var cachePath))
             throw new ArgumentException("CRC64 hash contains invalid characters.", nameof(crc64Hash));
 
-        var cacheLock = cacheLocks.GetOrAdd(crc64Hash, static _ => new SemaphoreSlim(1, 1));
-        await cacheLock.WaitAsync(ct).ConfigureAwait(false);
-        try
+        await using var cacheLock = await cacheLocks.AcquireAsync(crc64Hash, ct).ConfigureAwait(false);
+        if (File.Exists(cachePath))
         {
-            if (File.Exists(cachePath))
-            {
-                return cachePath;
-            }
-
-            var bytes = await GetImageBytesAsync(new Uri(url), options, ct).ConfigureAwait(false);
-            await WriteCacheFileAsync(cachePath, bytes, crc64Hash, ct).ConfigureAwait(false);
             return cachePath;
         }
-        finally
-        {
-            cacheLock.Release();
-        }
+
+        var bytes = await GetImageBytesAsync(new Uri(url), options, ct).ConfigureAwait(false);
+        await WriteCacheFileAsync(cachePath, bytes, crc64Hash, ct).ConfigureAwait(false);
+        return cachePath;
     }
 
     /// <summary>
@@ -187,42 +176,34 @@ internal sealed class RemoteImageStore : IRemoteImageStore
         var cacheKey = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(url))).ToLowerInvariant();
         var cachePath = Path.Combine(cacheDir, $"{cacheKey}.remote");
-        var cacheLock = cacheLocks.GetOrAdd(cacheKey, static _ => new SemaphoreSlim(1, 1));
-        await cacheLock.WaitAsync(ct).ConfigureAwait(false);
-        try
+        await using var cacheLock = await cacheLocks.AcquireAsync(cacheKey, ct).ConfigureAwait(false);
+        if (File.Exists(cachePath)
+            && DateTime.UtcNow - File.GetLastWriteTimeUtc(cachePath) <= RemoteImageCacheLifetime)
         {
-            if (File.Exists(cachePath)
-                && DateTime.UtcNow - File.GetLastWriteTimeUtc(cachePath) <= RemoteImageCacheLifetime)
-            {
-                try
-                {
-                    return await File.ReadAllBytesAsync(cachePath, ct).ConfigureAwait(false);
-                }
-                catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
-                {
-                    FileCleanup.TryDelete(cachePath);
-                }
-            }
-
-            var bytes = await GetImageBytesAsync(new Uri(url), ResolvedModeOptions(), ct).ConfigureAwait(false);
             try
             {
-                await WriteCacheFileAsync(cachePath, bytes, null, ct).ConfigureAwait(false);
+                return await File.ReadAllBytesAsync(cachePath, ct).ConfigureAwait(false);
             }
             catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
             {
-                // A cache write is optional: callers can still render the downloaded image.
-                // 豁免：缓存写入是可选优化，失败时调用方仍可直接渲染下载内容。
-                System.Diagnostics.Debug.WriteLine(
-                    $"RemoteImageStore: failed to cache remote image: {exception.Message}");
+                FileCleanup.TryDelete(cachePath);
             }
+        }
 
-            return bytes;
-        }
-        finally
+        var bytes = await GetImageBytesAsync(new Uri(url), ResolvedModeOptions(), ct).ConfigureAwait(false);
+        try
         {
-            cacheLock.Release();
+            await WriteCacheFileAsync(cachePath, bytes, null, ct).ConfigureAwait(false);
         }
+        catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
+        {
+            // A cache write is optional: callers can still render the downloaded image.
+            // 豁免：缓存写入是可选优化，失败时调用方仍可直接渲染下载内容。
+            System.Diagnostics.Debug.WriteLine(
+                $"RemoteImageStore: failed to cache remote image: {exception.Message}");
+        }
+
+        return bytes;
     }
 
     /// <summary>
@@ -351,16 +332,9 @@ internal sealed class RemoteImageStore : IRemoteImageStore
             {
                 foreach (var file in Directory.EnumerateFiles(cacheDir, pattern))
                 {
-                    try
+                    if (File.GetLastWriteTimeUtc(file) < expiryThreshold)
                     {
-                        if (File.GetLastWriteTimeUtc(file) < expiryThreshold)
-                        {
-                            File.Delete(file);
-                        }
-                    }
-                    catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
-                    {
-                        // 单个文件失败不阻塞其余清理（可能正被并发读取）。
+                        FileCleanup.TryDelete(file);
                     }
                 }
             }
@@ -373,16 +347,6 @@ internal sealed class RemoteImageStore : IRemoteImageStore
 
     public void Dispose()
     {
-        if (disposed)
-            return;
-        disposed = true;
-
-        foreach (var semaphore in cacheLocks.Values)
-        {
-            semaphore.Dispose();
-        }
-
-        cacheLocks.Clear();
         GC.SuppressFinalize(this);
     }
 }

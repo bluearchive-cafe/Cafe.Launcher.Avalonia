@@ -6,6 +6,8 @@ namespace Cafe.Launcher.UI.Models;
 
 internal sealed record AboutCredit(string Name, string Description, string Url, MaterialIconKind IconKind);
 
+internal sealed record AboutBuildInfoRow(string Label, string Value);
+
 internal static class SettingsCategoryCodes
 {
     public const string General = "general";

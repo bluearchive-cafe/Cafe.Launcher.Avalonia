@@ -35,24 +35,6 @@ public sealed class SavedSettingsWriterThreadingTests
         rig.AssertSnapshotAppliedOnUiThread();
     }
 
-    private sealed class BlockingSettingsObserver(SettingsEditor editor) : ISavedSettingsObserver
-    {
-        private int applications;
-        public TaskCompletionSource ApplyEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource ReleaseApply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public async Task OnSettingsPersistedAsync(LauncherSettings persisted, CancellationToken cancellationToken = default)
-        {
-            if (Interlocked.Increment(ref applications) == 1)
-            {
-                ApplyEntered.SetResult();
-                await ReleaseApply.Task;
-            }
-
-            await ((ISavedSettingsObserver)editor).OnSettingsPersistedAsync(persisted, cancellationToken);
-        }
-    }
-
     [AvaloniaFact]
     public async Task SaveDraft_FromUiThread_AppliesEditorSnapshotOnUiThread()
     {

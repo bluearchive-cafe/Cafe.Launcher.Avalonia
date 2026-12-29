@@ -5,7 +5,7 @@ public sealed class DialogActionButtonContractTests
     [Fact]
     public void DialogActionStyle_UsesUnifiedMetrics()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
+        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/Styles/Buttons.axaml"));
         var setters = GetStyleSetters(document, "Button.dialog-action");
 
         Assert.Equal(
@@ -27,7 +27,7 @@ public sealed class DialogActionButtonContractTests
     [Fact]
     public void DialogActionStyle_FollowsBaseSemanticActionStyles()
     {
-        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindow.Styles.axaml"));
+        var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/Styles/Buttons.axaml"));
         var styles = document
             .Descendants()
             .Where(element => element.Name.LocalName == "Style")

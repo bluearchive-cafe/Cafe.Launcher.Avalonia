@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
+using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
 
@@ -163,7 +164,7 @@ internal sealed class FileDownloadService : IFileDownloadService
                     ? new HttpRequestException($"Download request timed out: {filePath}.", ex)
                     : ex;
                 // 只丢弃内容不合法的临时文件。网络中断保留续传进度，本地 I/O 失败不进入重试。
-                if (failure is InvalidDataException && TryDiscardInvalidFile(targetTempPath))
+                if (failure is InvalidDataException && FileCleanup.TryDeleteIfExists(targetTempPath))
                 {
                     await control.ReportProgressResetAsync(cancellationToken).ConfigureAwait(false);
                 }
@@ -184,25 +185,6 @@ internal sealed class FileDownloadService : IFileDownloadService
         }
 
         throw new HttpRequestException($"Download failed: {filePath}", lastError);
-    }
-
-    private static bool TryDiscardInvalidFile(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return false;
-        }
-
-        try
-        {
-            File.Delete(path);
-            return true;
-        }
-        catch
-        {
-            // 清理失败时保留原始传输异常。
-            return false;
-        }
     }
 
     private async Task<string> TransferAsync(
@@ -345,20 +327,21 @@ internal sealed class FileDownloadService : IFileDownloadService
     /// (such as <see cref="HttpIOException"/> / <see cref="HttpProtocolException"/>) as network
     /// failures so the retry filter keeps them in the CDN retry/resume domain.
     /// </summary>
-    private static async Task<Stream> OpenResponseBodyAsync(
+    private static Task<Stream> OpenResponseBodyAsync(
         HttpContent content,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException networkFailure)
-        {
-            networkFailure.Data[NetworkReadFailureDataKey] = true;
-            throw;
-        }
-    }
+        CancellationToken cancellationToken) =>
+        ResponseBodyReader.OpenStreamAsync(
+            content,
+            static failure =>
+            {
+                if (failure is IOException)
+                {
+                    failure.Data[NetworkReadFailureDataKey] = true;
+                }
+
+                return null;
+            },
+            cancellationToken);
 
     /// <summary>
     /// Reads one body chunk, tagging peer-side <see cref="IOException"/> failures as

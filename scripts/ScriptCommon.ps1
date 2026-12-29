@@ -29,3 +29,65 @@ function Invoke-Checked {
         throw $FailureMessage
     }
 }
+
+function Write-Utf8NoBomFile {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Content
+    )
+
+    [System.IO.File]::WriteAllText($Path, $Content, [System.Text.UTF8Encoding]::new($false))
+}
+
+function Resolve-SevenZipCommand {
+    $command = Get-Command 7z, 7zz -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $command) {
+        throw '7z / 7zz was not found on PATH.'
+    }
+
+    return $command
+}
+
+function Assert-NonEmptyDirectory {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+        [Parameter(Mandatory)]
+        [string]$MissingMessage,
+        [Parameter(Mandatory)]
+        [string]$EmptyMessage
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
+        throw $MissingMessage
+    }
+
+    if ((Get-ChildItem -LiteralPath $Path -Force | Measure-Object).Count -eq 0) {
+        throw $EmptyMessage
+    }
+}
+
+function Split-ArgumentList {
+    param(
+        [AllowEmptyCollection()]
+        [string[]]$Values = @()
+    )
+
+    return @(
+        $Values |
+            ForEach-Object { $_ -split ',' } |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ }
+    )
+}
+
+function Get-TestHangGuardArguments {
+    param(
+        [string]$Timeout = '5m'
+    )
+
+    return @('--hangdump', '--hangdump-timeout', $Timeout, '--hangdump-type', 'None')
+}

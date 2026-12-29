@@ -4,40 +4,27 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Animation;
-using Avalonia.Animation.Easings;
 using Avalonia.Threading;
+using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Cafe.Launcher.Core.Services.Diagnostics;
-using Cafe.Launcher.Core.Models;
-using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher.UI.ViewModels;
 
 internal partial class RemoteContentViewModel : ObservableObject, IDisposable, ILanguageAwarePresentation
 {
-    private const int ManualNavResumeDelayMs = 5000;
-    private const int MaxConcurrentBannerImageLoads = 4;
     private readonly LocalizationService localizer;
     private readonly IRemoteImageStore remoteImageStore;
-    private readonly ILauncherDiagnostics diagnostics;
-    private readonly Func<TimeSpan, CancellationToken, Task> delayAsync;
-    private readonly ICarouselTimer carouselTimer;
-    private readonly Func<Action, Task> invokeOnUiAsync;
+    private readonly BannerImagePreloader bannerImagePreloader;
+    private readonly BannerCarouselController carouselController;
     private BannerCarouselTransition bannerTransition = new(MotionTokens.NormalDuration);
-    private CancellationTokenSource? carouselDelayCts;
-    private Task carouselResumeTask = Task.CompletedTask;
-    private CancellationTokenSource? bannerPreloadCts;
     private bool showRemoteContentCard = true;
-    private bool isMotionReduced;
-    private bool isBannerPointerOver;
-    private bool isBannerFocused;
-    private bool isBannerControlsSuppressed;
-    private bool isWindowVisible = true;
     private bool disposed;
 
     [ObservableProperty]
@@ -104,10 +91,10 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
 
     public Action<string?>? OpenExternalUrlRequested { get; set; }
 
-    internal bool IsCarouselTimerRunning => carouselTimer.IsRunning;
+    internal bool IsCarouselTimerRunning => carouselController.IsTimerRunning;
 
     /// <summary>Gets the active manual-navigation resume operation for deterministic synchronization in tests.</summary>
-    internal Task CarouselResumeTask => carouselResumeTask;
+    internal Task CarouselResumeTask => carouselController.ResumeTask;
 
     /// <summary>Markdown 文档中的远程图片共用启动器图片缓存、代理偏好与传输限制。</summary>
     public Func<string, CancellationToken, Task<byte[]>> MarkdownImageLoader =>
@@ -138,11 +125,20 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
     {
         this.localizer = localizer;
         this.remoteImageStore = remoteImageStore;
-        this.diagnostics = diagnostics;
-        this.delayAsync = delayAsync;
-        this.carouselTimer = carouselTimer;
-        this.invokeOnUiAsync = invokeOnUiAsync
+        var uiDispatcher = invokeOnUiAsync
             ?? (static action => Dispatcher.UIThread.InvokeAsync(action).GetTask());
+        bannerImagePreloader = new BannerImagePreloader(remoteImageStore, diagnostics, uiDispatcher);
+        carouselController = new BannerCarouselController(
+            delayAsync,
+            carouselTimer,
+            () => BannerIsLooping && BannerItems.Count > 1,
+            () => BannerIntervalMs,
+            () => TryAdvanceCarousel(),
+            (paused, interactionActive) =>
+            {
+                IsBannerInteractionActive = interactionActive;
+                IsCarouselPaused = paused;
+            });
         carouselTransition = bannerTransition;
     }
 
@@ -155,148 +151,74 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
     public void ApplyMotionPreference(bool reduceMotion)
     {
         if (disposed) return;
-        isMotionReduced = reduceMotion;
         bannerTransition = new BannerCarouselTransition(
             reduceMotion ? TimeSpan.Zero : MotionTokens.NormalDuration);
         CarouselTransition = bannerTransition;
-        UpdateCarouselPauseState();
+        carouselController.SetMotionReduced(reduceMotion);
     }
 
     public void Apply(LauncherRemoteState remote, LauncherSettings settings, CancellationToken cancellationToken)
     {
         if (disposed) return;
         cancellationToken.ThrowIfCancellationRequested();
-        StopCarouselTimer();
-        CancelCarouselDelay();
-        var preloadToken = RestartBannerPreloadCancellation().Token;
-        DisposeBannerBitmaps();
+        carouselController.ResetForContentReload();
+        bannerImagePreloader.CancelPending();
+        BannerImagePreloader.DisposeBitmaps(BannerItems);
         BannerItems.Clear();
+        BannerDots.Clear();
         SocialMediaItems.Clear();
         NewsCategories.Clear();
 
-        var operations = remote.OperationsResource;
-        if (operations?.OperationsResourceOpen == true)
+        var mapped = RemoteContentMapper.Map(remote, localizer);
+
+        if (mapped.BannerIsLooping.HasValue)
         {
-            BannerIsLooping = operations.BannerLoop;
-            BannerIntervalMs = operations.TimeInterval > 0 ? operations.TimeInterval * 1000 : 5000;
-
-            foreach (var item in operations.OperationsBannerList)
-            {
-                BannerItems.Add(new RemoteContentItem
-                {
-                    Title = localizer.T(LocalizationKeys.Banner),
-                    Subtitle = SanitizeImageUrl(item.BannerImg),
-                    Url = SanitizeLinkUrl(item.JumpUrl),
-                    ImageUrl = SanitizeImageUrl(item.BannerImg)
-                });
-            }
-
-            BannerDots.Clear();
-            for (var i = 0; i < BannerItems.Count; i++)
-            {
-                BannerDots.Add(new BannerDot
-                {
-                    Index = i,
-                    AccessibleName = localizer.F(LocalizationKeys.CarouselPage, i + 1, BannerItems.Count),
-                    IsActive = i == 0
-                });
-            }
-
-            CarouselSelectedIndex = 0;
-            HasMultipleBanners = BannerItems.Count > 1;
-            UpdateCarouselPageText();
-            _ = PreloadBannerImagesAsync(preloadToken);
-        }
-        else
-        {
-            BannerDots.Clear();
-            CarouselSelectedIndex = 0;
-            HasMultipleBanners = false;
-            UpdateCarouselPageText();
+            BannerIsLooping = mapped.BannerIsLooping.Value;
         }
 
-        if (operations?.NewsList?.Code == 0)
+        if (mapped.BannerIntervalMs.HasValue)
         {
-            foreach (var item in operations.NewsList.Data?.News ?? [])
-            {
-                var category = new NewsCategory { Label = item.TypeLabel ?? "" };
-                const int maxItemsPerCategory = 50;
-                foreach (var row in item.Rows.Take(maxItemsPerCategory))
-                {
-                    category.Items.Add(new RemoteContentItem
-                    {
-                        Title = row.Title ?? "",
-                        Subtitle = FormatUnixMilliseconds(row.PublishTime, null),
-                        Url = SanitizeLinkUrl(row.Link)
-                    });
-                }
-
-                if (category.Items.Count > 0)
-                {
-                    NewsCategories.Add(category);
-                }
-            }
+            BannerIntervalMs = mapped.BannerIntervalMs.Value;
         }
 
-        foreach (var noticeType in operations?.NoticeList ?? [])
+        foreach (var item in mapped.BannerItems)
         {
-            var category = new NewsCategory { Label = noticeType.NoticeType ?? "" };
-            const int maxNoticeItemsPerCategory = 50;
-            foreach (var notice in noticeType.NoticeDetailList.Take(maxNoticeItemsPerCategory))
-            {
-                category.Items.Add(new RemoteContentItem
-                {
-                    Title = notice.NoticeTitle ?? "",
-                    Subtitle = notice.NoticeTime ?? "",
-                    Url = SanitizeLinkUrl(notice.JumpUrl)
-                });
-            }
+            BannerItems.Add(item);
+        }
 
-            if (category.Items.Count > 0)
-            {
-                NewsCategories.Add(category);
-            }
+        foreach (var dot in mapped.BannerDots)
+        {
+            BannerDots.Add(dot);
+        }
+
+        CarouselSelectedIndex = 0;
+        HasMultipleBanners = BannerItems.Count > 1;
+        UpdateCarouselPageText();
+        if (BannerItems.Count > 0)
+        {
+            bannerImagePreloader.StartPreload(BannerItems, item => BannerItems.Contains(item));
+        }
+
+        foreach (var category in mapped.NewsCategories)
+        {
+            NewsCategories.Add(category);
         }
 
         SelectedNewsCategory = NewsCategories.FirstOrDefault();
 
-        var social = remote.SocialMediaResource;
-        if (social?.SocialMediaResourceOpen == true)
+        foreach (var item in mapped.SocialMediaItems)
         {
-            foreach (var item in social.SocialMediaResourceList)
-            {
-                SocialMediaItems.Add(new RemoteContentItem
-                {
-                    Title = item.SocialMediaChannel ?? "",
-                    Subtitle = string.IsNullOrWhiteSpace(item.QrImg)
-                        ? SanitizeLinkUrl(item.JumpUrl)
-                        : SanitizeImageUrl(item.QrImg),
-                    Url = SanitizeLinkUrl(item.JumpUrl),
-                    ImageUrl = SanitizeImageUrl(item.QrImg),
-                    SocialIconKind = ResolveSocialIconKind(item.SocialMediaChannel)
-                });
-            }
+            SocialMediaItems.Add(item);
         }
 
-        if (social?.ContactCustomerComplaint == true)
-        {
-            SocialMediaItems.Add(new RemoteContentItem
-            {
-                Title = localizer.T(LocalizationKeys.ContactCustomerSupport),
-                Subtitle = ResolveContactSubtitle(social),
-                Url = SanitizeLinkUrl(ResolveContactUrl(social)),
-                SocialIconKind = "Headset"
-            });
-        }
-
-        NoticeText = remote.BaseConfig?.NoticePopOpen == true ? remote.BaseConfig.NoticeContent ?? "" : "";
+        NoticeText = mapped.NoticeText;
         HasNotice = !string.IsNullOrWhiteSpace(NoticeText);
         HasBannerItems = BannerItems.Count > 0;
         HasNewsItems = NewsCategories.Count > 0;
         HasSocialMediaItems = SocialMediaItems.Count > 0;
         IsLoading = false;
         UpdateRemoteContentVisibility(settings.ShowRemoteContentCard);
-        UpdateCarouselPauseState();
+        carouselController.UpdatePauseState();
     }
 
     public void UpdateRemoteContentVisibility(bool showRemoteContentCard)
@@ -326,57 +248,14 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
         UpdateRemoteContentVisibility(showRemoteContentCard);
     }
 
-    public void StopCarouselTimer()
-    {
-        carouselTimer.Stop();
-    }
+    public void StopCarouselTimer() => carouselController.StopTimer();
 
-    private void CancelCarouselDelay()
-    {
-        carouselDelayCts?.Cancel();
-        carouselDelayCts?.Dispose();
-        carouselDelayCts = null;
-    }
-
-    private CancellationTokenSource RestartBannerPreloadCancellation()
-    {
-        bannerPreloadCts?.Cancel();
-        bannerPreloadCts?.Dispose();
-        bannerPreloadCts = new CancellationTokenSource();
-        return bannerPreloadCts;
-    }
-
-    public void StartCarouselTimer()
-    {
-        StopCarouselTimer();
-        if (!isWindowVisible || !BannerIsLooping || BannerItems.Count <= 1 || IsCarouselPaused)
-        {
-            return;
-        }
-
-        carouselTimer.Start(TimeSpan.FromMilliseconds(BannerIntervalMs), () => TryAdvanceCarousel());
-    }
+    public void StartCarouselTimer() => carouselController.StartTimer();
 
     /// <summary>
     /// Updates whether the window is currently visible to the user (not hidden and not minimized).
     /// </summary>
-    public void SetWindowVisible(bool isVisible)
-    {
-        if (disposed || isWindowVisible == isVisible)
-        {
-            return;
-        }
-
-        isWindowVisible = isVisible;
-        if (isWindowVisible)
-        {
-            StartCarouselTimer();
-        }
-        else
-        {
-            StopCarouselTimer();
-        }
-    }
+    public void SetWindowVisible(bool isVisible) => carouselController.SetWindowVisible(isVisible);
 
     internal bool TryAdvanceCarousel()
     {
@@ -401,29 +280,11 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
         CarouselSelectedIndex = index;
     }
 
-    internal void SetBannerPointerOver(bool isPointerOver, bool hideControls = false)
-    {
-        if (disposed)
-        {
-            return;
-        }
+    internal void SetBannerPointerOver(bool isPointerOver, bool hideControls = false) =>
+        carouselController.SetPointerOver(isPointerOver, hideControls);
 
-        isBannerPointerOver = isPointerOver;
-        isBannerControlsSuppressed = hideControls;
-        UpdateCarouselPauseState();
-    }
-
-    internal void SetBannerFocusWithin(bool isFocused)
-    {
-        if (disposed)
-        {
-            return;
-        }
-
-        isBannerFocused = isFocused;
-        isBannerControlsSuppressed = false;
-        UpdateCarouselPauseState();
-    }
+    internal void SetBannerFocusWithin(bool isFocused) =>
+        carouselController.SetFocusWithin(isFocused);
 
     [RelayCommand]
     private void SelectPreviousBanner()
@@ -473,8 +334,7 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
             backward
                 ? BannerCarouselTransition.CarouselSlideMode.Backward
                 : BannerCarouselTransition.CarouselSlideMode.Forward);
-        StopCarouselTimer();
-        carouselResumeTask = ScheduleCarouselResumeAfterDelayAsync();
+        carouselController.NotifyManualNavigation();
     }
 
     [RelayCommand]
@@ -483,31 +343,23 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
         OpenExternalUrlRequested?.Invoke(url);
     }
 
-    /// <summary>
-    /// Remote content URLs come straight from the operations API; only whitelisted
-    /// absolute schemes may reach the UI so nothing can trigger non-web handlers
-    /// downstream. ExternalLinkService keeps its own whitelist as defense in depth.
-    /// Link targets follow the ExternalLinkService policy (http/https/mailto);
-    /// image targets are download-only and restricted to http/https.
-    /// </summary>
     internal static string SanitizeLinkUrl(string? value) =>
-        SanitizeUrl(value, scheme => scheme is "http" or "https" or "mailto");
+        RemoteContentMapper.SanitizeLinkUrl(value);
 
     internal static string SanitizeImageUrl(string? value) =>
-        SanitizeUrl(value, scheme => scheme is "http" or "https");
+        RemoteContentMapper.SanitizeImageUrl(value);
 
-    private static string SanitizeUrl(string? value, Func<string, bool> isSchemeAllowed)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return "";
-        }
+    public static string FormatUnixMilliseconds(long value, string? typeLabel) =>
+        RemoteContentMapper.FormatUnixMilliseconds(value, typeLabel);
 
-        return Uri.TryCreate(value, UriKind.Absolute, out var uri)
-            && isSchemeAllowed(uri.Scheme)
-                ? value
-                : "";
-    }
+    public static string ResolveSocialIconKind(string? channelName) =>
+        RemoteContentMapper.ResolveSocialIconKind(channelName);
+
+    public static string ResolveContactSubtitle(SocialMediaResourceResponse social) =>
+        RemoteContentMapper.ResolveContactSubtitle(social);
+
+    public static string ResolveContactUrl(SocialMediaResourceResponse social) =>
+        RemoteContentMapper.ResolveContactUrl(social);
 
     partial void OnCarouselSelectedIndexChanged(int value)
     {
@@ -534,239 +386,13 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
         }
     }
 
-    private async Task PreloadBannerImagesAsync(CancellationToken cancellationToken)
-    {
-        var snapshot = BannerItems.ToArray();
-        foreach (var item in snapshot)
-        {
-            if (string.IsNullOrWhiteSpace(item.ImageUrl))
-            {
-                item.MarkImageLoadFailed();
-                continue;
-            }
-
-            item.MarkImageLoading();
-        }
-
-        using var concurrencyGate = new SemaphoreSlim(MaxConcurrentBannerImageLoads);
-        var imageLoads = snapshot
-            .Where(item => !string.IsNullOrWhiteSpace(item.ImageUrl))
-            .Select(item => PreloadBannerImageAsync(item, concurrencyGate, cancellationToken));
-        await Task.WhenAll(imageLoads);
-    }
-
-    private async Task PreloadBannerImageAsync(
-        RemoteContentItem item,
-        SemaphoreSlim concurrencyGate,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            await concurrencyGate.WaitAsync(cancellationToken);
-            try
-            {
-                var bytes = await remoteImageStore.GetCachedOrDownloadImageBytesAsync(
-                    item.ImageUrl,
-                    cancellationToken);
-                if (bytes is null)
-                {
-                    if (!disposed)
-                    {
-                        await InvokeOnUiThreadAsync(item.MarkImageLoadFailed);
-                    }
-
-                    return;
-                }
-
-                // 解码放线程池：横幅每轮刷新全部重建，UI 线程解码会造成可感知
-                // 卡顿。常规图不降采样（UniformToFill 全宽显示），仅钳制超大图的
-                // 驻留尺寸（见 BannerImageDecoder）。
-                var banner = await Task.Run(() => BannerImageDecoder.Decode(bytes));
-                if (disposed || cancellationToken.IsCancellationRequested)
-                {
-                    banner.Dispose();
-                    return;
-                }
-
-                await InvokeOnUiThreadAsync(() =>
-                {
-                    if (disposed || !BannerItems.Contains(item))
-                    {
-                        // 条目已被下一轮刷新丢弃：解码产物无人接收，就地释放。
-                        banner.Dispose();
-                        return;
-                    }
-
-                    // 先替换绑定引用再释放旧位图：绑定同步清空 Image.Source，保证任何
-                    // 渲染帧都不会读到已释放的位图实现（ObjectDisposedException 崩溃面）。
-                    var previous = item.BannerBitmap;
-                    item.BannerBitmap = banner;
-                    previous?.Dispose();
-                    item.MarkImageLoaded();
-                });
-            }
-            finally
-            {
-                concurrencyGate.Release();
-            }
-        }
-        catch (OperationCanceledException) when (disposed || cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            if (disposed)
-            {
-                return;
-            }
-
-            await diagnostics.WarningAsync(
-                "RemoteContent",
-                $"banner image load failed for '{item.ImageUrl}': {ex.Message}",
-                CancellationToken.None);
-            if (!disposed)
-            {
-                await InvokeOnUiThreadAsync(item.MarkImageLoadFailed);
-            }
-        }
-    }
-
-    private async Task InvokeOnUiThreadAsync(Action action)
-    {
-        if (disposed)
-        {
-            return;
-        }
-
-        if (Dispatcher.UIThread.CheckAccess())
-        {
-            action();
-            return;
-        }
-
-        await invokeOnUiAsync(action);
-    }
-
-    private async Task ScheduleCarouselResumeAfterDelayAsync()
-    {
-        if (disposed) return;
-        CancelCarouselDelay();
-        carouselDelayCts = new CancellationTokenSource();
-        var token = carouselDelayCts.Token;
-        try
-        {
-            await delayAsync(TimeSpan.FromMilliseconds(ManualNavResumeDelayMs), token);
-            if (isWindowVisible && !IsCarouselPaused && BannerIsLooping && BannerItems.Count > 1)
-            {
-                StartCarouselTimer();
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    public static string FormatUnixMilliseconds(long value, string? typeLabel)
-    {
-        var prefix = string.IsNullOrWhiteSpace(typeLabel) ? "" : $"{typeLabel} | ";
-        if (value <= 0)
-        {
-            return prefix.TrimEnd(' ', '|');
-        }
-
-        try
-        {
-            var date = DateTimeOffset.FromUnixTimeMilliseconds(value).LocalDateTime;
-            return $"{prefix}{date:yyyy/MM/dd}";
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            return prefix.TrimEnd(' ', '|');
-        }
-    }
-
-    public static string ResolveSocialIconKind(string? channelName)
-    {
-        if (string.IsNullOrWhiteSpace(channelName))
-        {
-            return "Link";
-        }
-
-        var name = channelName.ToLowerInvariant();
-        if (name.Contains("twitter") || string.Equals(name, "x", StringComparison.Ordinal)) return "Twitter";
-        if (name.Contains("youtube")) return "Youtube";
-        if (name.Contains("discord")) return "Discord";
-        if (name.Contains("line")) return "Chat";
-        if (name.Contains("公式") || name.Contains("official") || name.Contains("website")) return "Web";
-        if (name.Contains("niconico") || name.Contains("ニコ")) return "Television";
-        if (name.Contains("pixiv")) return "Palette";
-        if (name.Contains("forum") || name.Contains("コミュ")) return "Forum";
-        if (name.Contains("mail") || name.Contains("メール")) return "Email";
-        if (name.Contains("instagram")) return "Instagram";
-        if (name.Contains("facebook")) return "Facebook";
-        if (name.Contains("tiktok")) return "MusicNote";
-        return "Link";
-    }
-
-    public static string ResolveContactSubtitle(SocialMediaResourceResponse social)
-    {
-        return social.ContactCustomerComplaintType switch
-        {
-            0 => social.WebCustomerComplaintUrl ?? "",
-            1 => social.AiHelpCustomerComplaint?.AihelpDomain ?? "",
-            _ => social.MailCustomerComplaintUrl ?? ""
-        };
-    }
-
-    public static string ResolveContactUrl(SocialMediaResourceResponse social)
-    {
-        return social.ContactCustomerComplaintType switch
-        {
-            0 => social.WebCustomerComplaintUrl ?? "",
-            1 => "",
-            _ => string.IsNullOrWhiteSpace(social.MailCustomerComplaintUrl)
-                ? ""
-                : $"mailto:{social.MailCustomerComplaintUrl}"
-        };
-    }
-
     public void Dispose()
     {
         if (disposed) return;
         disposed = true;
 
-        StopCarouselTimer();
-        CancelCarouselDelay();
-        bannerPreloadCts?.Cancel();
-        bannerPreloadCts?.Dispose();
-        bannerPreloadCts = null;
-        DisposeBannerBitmaps();
-    }
-
-    private void DisposeBannerBitmaps()
-    {
-        foreach (var item in BannerItems)
-        {
-            var previous = item.BannerBitmap;
-            item.BannerBitmap = null;
-            previous?.Dispose();
-        }
-    }
-
-    private void UpdateCarouselPauseState()
-    {
-        IsBannerInteractionActive = !isBannerControlsSuppressed
-            && (isBannerPointerOver || isBannerFocused);
-        var paused = isMotionReduced || isBannerPointerOver || isBannerFocused;
-        IsCarouselPaused = paused;
-        if (paused)
-        {
-            CancelCarouselDelay();
-            StopCarouselTimer();
-        }
-        else
-        {
-            StartCarouselTimer();
-        }
+        carouselController.Dispose();
+        bannerImagePreloader.Dispose();
+        BannerImagePreloader.DisposeBitmaps(BannerItems);
     }
 }

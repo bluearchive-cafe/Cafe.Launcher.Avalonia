@@ -610,8 +610,7 @@ public sealed partial class UiStyleContractTests
         AssertStyleSetters(settings, "ColorPicker.setting-control /template/ DropDownButton:focus-visible /template/ Border#ActiveIndicator",
             ("BorderBrush", "{DynamicResource Launcher.Color.Primary}"));
 
-        var progressTheme = mainStyles.Descendants().Single(e =>
-            e.Name.LocalName == "ControlTheme" && GetLocalAttribute(e, "Key") == "Launcher.Component.ProgressBar.Theme");
+        var progressTheme = GetControlTheme(mainStyles, "Launcher.Component.ProgressBar.Theme");
         var determinateRoot = progressTheme.Descendants().Single(e => GetLocalAttribute(e, "Name") == "DeterminateRoot");
         AssertAttributes(determinateRoot, ("HorizontalSpacing", "{StaticResource Launcher.Spacing.Xs}"));
         var indicator = progressTheme.Descendants().Single(e => GetLocalAttribute(e, "Name") == "PART_Indicator");

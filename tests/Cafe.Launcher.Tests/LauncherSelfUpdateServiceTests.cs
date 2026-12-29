@@ -167,7 +167,7 @@ public sealed class LauncherSelfUpdateServiceTests
     private static LauncherSelfUpdateService CreateService(
         LauncherUpdateHostInfo host, StubRemoteHttpTransport transport, LauncherDataRoot dataRoot,
         bool isHelperAvailable = true, ILauncherDiagnostics? diagnostics = null) =>
-        new(new LauncherUpdateDownloader(transport), new LauncherUpdateHostInfoProviderFake(host),
+        new(new LauncherUpdateDownloader(transport), new FixedLauncherUpdateHostInfoProvider(host),
             new StubLauncherUpdateApplier(isHelperAvailable), dataRoot, diagnostics ?? new LocalDiagnostics());
 
     private static InvalidOperationException BlockedAddressRejection()
@@ -209,11 +209,6 @@ public sealed class LauncherSelfUpdateServiceTests
         {
             Assert.Empty(System.IO.Directory.GetFiles(directory.DataRoot.UpdateDirectory, "*", SearchOption.AllDirectories));
         }
-    }
-
-    private sealed class LauncherUpdateHostInfoProviderFake(LauncherUpdateHostInfo info) : ILauncherUpdateHostInfoProvider
-    {
-        public LauncherUpdateHostInfo GetHostInfo() => info;
     }
 
     private sealed class CancellingAfterFirstChunkStream(byte[] payload, int deliveredBytes, CancellationTokenSource cts) : Stream

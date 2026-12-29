@@ -65,22 +65,15 @@ internal static class LinuxPackageUpdate
             _ => LauncherUpdateTarget.ExternalDownload
         };
 
-    internal static string? PackageSuffix(LauncherUpdateTarget target) => target switch
-    {
-        LauncherUpdateTarget.LinuxDeb => "_linux-x64.deb",
-        LauncherUpdateTarget.LinuxRpm => "_linux-x64.rpm",
-        LauncherUpdateTarget.LinuxArch => "_linux-x64.pkg.tar.zst",
-        _ => null
-    };
-
     internal static bool IsAvailable(LauncherUpdateTarget target) =>
         FindTools(target, File.Exists) is not null;
 
     internal static ProcessStartInfo? CreateStartInfo(
         LauncherSelfUpdatePreparation preparation, int parentPid, Func<string, bool> exists)
     {
-        var suffix = PackageSuffix(preparation.Target);
-        if (suffix is null || preparation.PackagePath is not { } package || !Path.IsPathFullyQualified(package)
+        if (!LauncherUpdatePackages.IsLinuxPackageManagerTarget(preparation.Target)
+            || !LauncherUpdatePackages.TryGetSuffix(preparation.Target, out var suffix)
+            || preparation.PackagePath is not { } package || !Path.IsPathFullyQualified(package)
             || !package.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) || !exists(package)
             || !PackageIntegrity.IsHexSha256(preparation.ExpectedSha256)
             || FindTools(preparation.Target, exists) is not { } tools)

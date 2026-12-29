@@ -41,8 +41,7 @@ try {
     if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $manifest.archiveSha256) {
         throw 'libmpv archive SHA-256 mismatch.'
     }
-    $extractor = Get-Command 7z, 7zz -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($null -eq $extractor) { throw 'Install 7-Zip (7z or 7zz) to restore the Windows video runtime.' }
+    $extractor = Resolve-SevenZipCommand
     $extractDir = Join-Path $cache ".extract-$([Guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
     try {

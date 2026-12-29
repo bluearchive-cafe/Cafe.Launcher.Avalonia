@@ -14,14 +14,6 @@ internal static class LauncherUpdatePackageSelector
     /// <summary>The asset that carries the per-file SHA-256 digests for one release.</summary>
     internal const string ChecksumManifestFileName = "SHA256SUMS";
 
-    /// <summary>Suffix of the Inno installer asset for the installer build.</summary>
-    internal const string WindowsInstallerSuffix = "_setup.exe";
-
-    /// <summary>Suffix of the portable archive for the unpacked build.</summary>
-    internal const string WindowsPortableSuffix = "_win-x64.zip";
-
-    internal const string LinuxAppImageSuffix = "_linux-x64.AppImage";
-
     /// <summary>
     /// Resolves the update selection for <paramref name="host"/> against the release assets.
     /// </summary>
@@ -40,14 +32,7 @@ internal static class LauncherUpdatePackageSelector
         var target = host.IsWindows
             ? (host.IsInstallerInstall ? LauncherUpdateTarget.WindowsInstaller : LauncherUpdateTarget.WindowsPortable)
             : host.IsLinuxAppImage ? LauncherUpdateTarget.LinuxAppImage : host.LinuxPackageTarget;
-        var packageSuffix = target switch
-        {
-            LauncherUpdateTarget.WindowsInstaller => WindowsInstallerSuffix,
-            LauncherUpdateTarget.WindowsPortable => WindowsPortableSuffix,
-            LauncherUpdateTarget.LinuxAppImage => LinuxAppImageSuffix,
-            _ => LinuxPackageUpdate.PackageSuffix(target)
-        };
-        if (packageSuffix is null)
+        if (!LauncherUpdatePackages.TryGetSuffix(target, out var packageSuffix))
         {
             return LauncherUpdateSelection.External(LauncherUpdateInAppAvailability.PlatformUnsupported);
         }

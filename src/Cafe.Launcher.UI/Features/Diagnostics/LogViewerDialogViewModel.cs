@@ -16,7 +16,36 @@ using Cafe.Launcher.UI.Helpers;
 
 namespace Cafe.Launcher.UI.Features.Diagnostics;
 
-internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModalContentViewModel, IDisposable
+internal sealed partial class LogSeverityFilterItem : ObservableObject
+{
+    public LogSeverityFilterItem(
+        LogEntrySeverity? severity,
+        LocalizationKeys labelKey,
+        string label,
+        bool isActive,
+        IRelayCommand selectCommand)
+    {
+        Severity = severity;
+        LabelKey = labelKey;
+        this.label = label;
+        this.isActive = isActive;
+        SelectCommand = selectCommand;
+    }
+
+    public LogEntrySeverity? Severity { get; }
+
+    public LocalizationKeys LabelKey { get; }
+
+    public IRelayCommand SelectCommand { get; }
+
+    [ObservableProperty]
+    private string label;
+
+    [ObservableProperty]
+    private bool isActive;
+}
+
+internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModalContentViewModel, ILanguageAwarePresentation, IDisposable
 {
     private const int PageSize = 500;
     private static readonly TimeSpan FilterDebounceDelay = TimeSpan.FromMilliseconds(200);
@@ -64,6 +93,8 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
     public bool HasFilteredEntries => FilteredEntries.Count > 0;
     public bool IsEmpty => FilteredEntries.Count == 0;
 
+    public IReadOnlyList<LogSeverityFilterItem> SeverityFilters { get; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFilteredEntries))]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
@@ -90,7 +121,32 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
         this.localizer = localizer;
         this.diagnostics = diagnostics;
         this.entryLoader = entryLoader ?? LoadEntriesAsync;
+        SeverityFilters =
+        [
+            CreateSeverityFilterItem(null, LocalizationKeys.LogFilterAll, SetFilterAllCommand),
+            CreateSeverityFilterItem(LogEntrySeverity.Verbose, LocalizationKeys.LogFilterVerbose, SetFilterVerboseCommand),
+            CreateSeverityFilterItem(LogEntrySeverity.Debug, LocalizationKeys.LogFilterDebug, SetFilterDebugCommand),
+            CreateSeverityFilterItem(LogEntrySeverity.Info, LocalizationKeys.LogFilterInfo, SetFilterInfoCommand),
+            CreateSeverityFilterItem(LogEntrySeverity.Warn, LocalizationKeys.LogFilterWarn, SetFilterWarnCommand),
+            CreateSeverityFilterItem(LogEntrySeverity.Error, LocalizationKeys.LogFilterError, SetFilterErrorCommand),
+            CreateSeverityFilterItem(LogEntrySeverity.Fatal, LocalizationKeys.LogFilterFatal, SetFilterFatalCommand)
+        ];
     }
+
+    /// <inheritdoc cref="ILanguageAwarePresentation.RefreshLocalizedText"/>
+    public void RefreshLocalizedText()
+    {
+        foreach (var item in SeverityFilters)
+        {
+            item.Label = localizer.T(item.LabelKey);
+        }
+    }
+
+    private LogSeverityFilterItem CreateSeverityFilterItem(
+        LogEntrySeverity? severity,
+        LocalizationKeys labelKey,
+        IRelayCommand selectCommand) =>
+        new(severity, labelKey, localizer.T(labelKey), SeverityFilter == severity, selectCommand);
 
     partial void OnFilterTextChanged(string value)
     {
@@ -111,7 +167,15 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
         });
     }
 
-    partial void OnSeverityFilterChanged(LogEntrySeverity? value) => ApplyFilter();
+    partial void OnSeverityFilterChanged(LogEntrySeverity? value)
+    {
+        foreach (var item in SeverityFilters)
+        {
+            item.IsActive = item.Severity == value;
+        }
+
+        ApplyFilter();
+    }
 
     private void ApplyFilter()
     {

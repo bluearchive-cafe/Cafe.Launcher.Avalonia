@@ -36,7 +36,7 @@ $Tag = $version.Tag
 
 $allowedRids = @("win-x64", "osx-arm64", "linux-x64")
 # Normalize "a,b,c" into separate RIDs: pwsh -File passes comma lists as one literal string.
-$Rids = @($Rids | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$Rids = Split-ArgumentList -Values $Rids
 $unknownRids = @($Rids | Where-Object { $allowedRids -notcontains $_ })
 if ($unknownRids.Count -gt 0) {
     throw "Unsupported RID(s): $($unknownRids -join ', '). Allowed RIDs: $($allowedRids -join ', ')."
@@ -51,10 +51,10 @@ if (-not $SkipPublish -and $Rids -contains "win-x64" -and -not $IsWindows) {
 if ($SkipPublish) {
     foreach ($rid in $Rids) {
         $existingPublishDir = Join-Path $PublishRoot $rid
-        if (-not (Test-Path -LiteralPath $existingPublishDir -PathType Container) -or
-            -not (@(Get-ChildItem -LiteralPath $existingPublishDir -Force).Count -gt 0)) {
-            throw "SkipPublish requires an existing publish output at '$existingPublishDir'."
-        }
+        Assert-NonEmptyDirectory `
+            -Path $existingPublishDir `
+            -MissingMessage "SkipPublish requires an existing publish output at '$existingPublishDir'." `
+            -EmptyMessage "SkipPublish requires an existing publish output at '$existingPublishDir'."
     }
 }
 
@@ -122,7 +122,7 @@ function New-LinuxDesktopEntry {
     # and must omit TryExec or the entry would always be hidden.
     $templatePath = Join-Path $LinuxAssetsDir "templates/cafe-launcher.desktop"
     $desktop = (Get-Content -Raw -Encoding UTF8 -LiteralPath $templatePath).Replace("{EXEC_BLOCK}", $ExecBlock)
-    [System.IO.File]::WriteAllText($Destination, $desktop, [System.Text.UTF8Encoding]::new($false))
+    Write-Utf8NoBomFile -Path $Destination -Content $desktop
 }
 
 function New-LinuxPackageAssets {
@@ -142,10 +142,7 @@ function New-LinuxPackageAssets {
 
     $wrapper = Get-Content -Raw -LiteralPath (Join-Path $templatesDir "cafe-launcher")
     $wrapper = $wrapper.Replace("{PACKAGE_FORMAT}", $PackageFormat).Replace("{APP_DIR}", "/opt/cafe-launcher")
-    [System.IO.File]::WriteAllText(
-        (Join-Path $Destination "cafe-launcher"),
-        $wrapper,
-        [System.Text.UTF8Encoding]::new($false))
+    Write-Utf8NoBomFile -Path (Join-Path $Destination "cafe-launcher") -Content $wrapper
     New-LinuxDesktopEntry -ExecBlock "Exec=cafe-launcher`nTryExec=cafe-launcher" `
         -Destination (Join-Path $Destination "cafe-launcher.desktop")
 
@@ -237,7 +234,7 @@ if ($Rids -contains "osx-arm64") {
 
     $plistTemplate = Get-Content -Raw -LiteralPath (Join-Path $MacOSAssetsDir "Info.plist")
     $plist = $plistTemplate.Replace("{VERSION}", $version.VersionPrefix).Replace("{FILE_VERSION}", $version.FileVersion)
-    [System.IO.File]::WriteAllText((Join-Path $contentsDir "Info.plist"), $plist, [System.Text.UTF8Encoding]::new($false))
+    Write-Utf8NoBomFile -Path (Join-Path $contentsDir "Info.plist") -Content $plist
 
     $icnsSource = Join-Path $MacOSAssetsDir "app-icon.icns"
     if (Test-Path -LiteralPath $icnsSource) {
@@ -292,7 +289,7 @@ cask "cafe-launcher" do
   app "Cafe Launcher.app"
 end
 "@
-    [System.IO.File]::WriteAllText($caskPath, $cask + "`n", [System.Text.UTF8Encoding]::new($false))
+    Write-Utf8NoBomFile -Path $caskPath -Content ($cask + "`n")
     $artifacts += [pscustomobject]@{ Rid = "osx-arm64"; Kind = "homebrew-cask"; Path = $caskPath }
 }
 
@@ -383,10 +380,7 @@ if ($Rids -contains "linux-x64") {
         $debianVersion = "$linuxUpstreamVersion-1"
         $controlTemplate = Get-Content -Raw -LiteralPath (Join-Path $DebianAssetsDir "control")
         $control = $controlTemplate.Replace("{VERSION}", $debianVersion)
-        [System.IO.File]::WriteAllText(
-            (Join-Path $debControlDir "control"),
-            $control,
-            [System.Text.UTF8Encoding]::new($false))
+        Write-Utf8NoBomFile -Path (Join-Path $debControlDir "control") -Content $control
 
         $changelogDate = (& git -C $RootDir show -s --format=%aD HEAD 2>$null | Select-Object -First 1)
         if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($changelogDate)) {
@@ -394,7 +388,7 @@ if ($Rids -contains "linux-x64") {
         }
         $changelog = "cafe-launcher ($debianVersion) unstable; urgency=medium`n`n  * Upstream release $($version.VersionPrefix).`n`n -- BlueArchive Cafe contributors <bluearchive-cafe@users.noreply.github.com>  $changelogDate`n"
         $changelogPath = Join-Path $debDocDir "changelog.Debian"
-        [System.IO.File]::WriteAllText($changelogPath, $changelog, [System.Text.UTF8Encoding]::new($false))
+        Write-Utf8NoBomFile -Path $changelogPath -Content $changelog
         Invoke-Checked "gzip" @("-9n", $changelogPath) "gzip failed for the Debian changelog."
 
         Set-UnixExecutableBit -Paths @(
@@ -424,7 +418,7 @@ if ($Rids -contains "linux-x64") {
         # normalized upstream version used by the Debian package.
         $rpmVersion = $linuxUpstreamVersion
         $rpmSpec = (Get-Content -Raw -LiteralPath (Join-Path $RpmAssetsDir "cafe-launcher.spec")).Replace("{VERSION}", $rpmVersion)
-        [System.IO.File]::WriteAllText($rpmSpecPath, $rpmSpec, [System.Text.UTF8Encoding]::new($false))
+        Write-Utf8NoBomFile -Path $rpmSpecPath -Content $rpmSpec
 
         # Same generated wrapper/desktop pair as the deb package, format marker "rpm".
         $rpmLaunchAssetsDir = Join-Path $BundleRoot "linux-x64/assets/rpm"

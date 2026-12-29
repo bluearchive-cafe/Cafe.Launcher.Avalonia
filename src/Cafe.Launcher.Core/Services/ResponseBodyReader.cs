@@ -66,6 +66,31 @@ internal sealed class ResponseBodyReader(
         return readBudget;
     }
 
+    /// <summary>
+    /// 打开 HTTP 响应正文流，并把打开阶段的正文传输失败交给调用方映射：
+    /// 回调返回新异常时抛出该异常，返回 <see langword="null"/>（或原异常）时原样重抛。
+    /// </summary>
+    internal static async Task<Stream> OpenStreamAsync(
+        HttpContent content,
+        Func<Exception, Exception?>? translateTransportFailure,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            var translated = translateTransportFailure?.Invoke(exception);
+            if (translated is not null && !ReferenceEquals(translated, exception))
+            {
+                throw translated;
+            }
+
+            throw;
+        }
+    }
+
     internal static HttpRequestException CreateTotalTimeoutException(TimeSpan timeout) =>
         new($"Remote response body exceeded the total read budget of {FormatTimeout(timeout)}.");
 

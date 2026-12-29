@@ -52,7 +52,7 @@ public sealed class BackgroundViewModelTests : IDisposable
         var path = await WriteTempFileAsync("cached-thumbnail.mp4");
         var thumbnail = new TestImage();
         var (requests, paletteRefreshes) = (0, 0);
-        var metrics = new SteppedWindowMetrics();
+        var metrics = new StubWindowMetricsService(BackgroundImageDecoder.FallbackTarget);
         using var h = CreateHarness(
             onPaletteRefresh: _ => paletteRefreshes++,
             metrics: metrics,
@@ -63,7 +63,7 @@ public sealed class BackgroundViewModelTests : IDisposable
         await h.Vm.PendingVideoThumbnail.WaitAsync(TimeSpan.FromSeconds(5));
         settings.BackgroundVideoVolume = 35;
         h.Vm.ApplyBackgroundPresentation(settings);
-        metrics.ReportRealWindowSize();
+        metrics.SetSize(new PixelSize(1300, 754));
         await h.UpdateAsync(settings);
         await h.Vm.PendingVideoThumbnail.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -189,7 +189,7 @@ public sealed class BackgroundViewModelTests : IDisposable
     public void Constructor_WithWindowMetrics_SubscribesUntilDisposed()
     {
         using var cache = CreateCache(_ => PngBytes);
-        var metrics = new SubscriptionWindowMetrics();
+        var metrics = new StubWindowMetricsService(new PixelSize(1300, 754));
         using var viewModel = new BackgroundViewModel(cache, new LocalDiagnostics(), _ => { }, metrics);
         Assert.Equal(1, metrics.Subscriptions);
         viewModel.Dispose();
@@ -409,13 +409,13 @@ public sealed class BackgroundViewModelTests : IDisposable
     public async Task UpdateBackgroundImageAsync_WhenBundledSource_FirstRefreshReusesTheConstructorsBitmap()
     {
         var bundledDecodeCount = 0;
-        var metrics = new SteppedWindowMetrics();
+        var metrics = new StubWindowMetricsService(BackgroundImageDecoder.FallbackTarget);
         using var h = CreateHarness(
             bundledLoader: () => { bundledDecodeCount++; return new TestImage(); },
             metrics: metrics);
         var delivered = h.Vm.BackgroundImageSource;
 
-        metrics.ReportRealWindowSize();
+        metrics.SetSize(new PixelSize(1300, 754));
         await h.UpdateAsync(new LauncherSettings { BackgroundSource = BackgroundSources.Bundled });
 
         Assert.Equal(1, bundledDecodeCount);
@@ -861,25 +861,6 @@ public sealed class BackgroundViewModelTests : IDisposable
             Vm.Dispose();
             cache.Dispose();
         }
-    }
-
-    private sealed class SubscriptionWindowMetrics : IWindowMetricsService
-    {
-        public int Subscriptions { get; private set; }
-        public PixelSize GetPhysicalClientSize() => new(1300, 754);
-        public event Action? PhysicalSizeChanged
-        {
-            add => Subscriptions++;
-            remove => Subscriptions--;
-        }
-    }
-
-    private sealed class SteppedWindowMetrics : IWindowMetricsService
-    {
-        private PixelSize size = BackgroundImageDecoder.FallbackTarget;
-        public event Action? PhysicalSizeChanged { add { } remove { } }
-        public void ReportRealWindowSize() => size = new PixelSize(1300, 754);
-        public PixelSize GetPhysicalClientSize() => size;
     }
 
     private sealed class TestImage : IImage, IDisposable

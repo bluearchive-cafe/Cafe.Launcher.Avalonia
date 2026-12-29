@@ -101,7 +101,7 @@ internal sealed class LauncherUpdateApplier : ILauncherUpdateApplier
             return false;
         }
 
-        if (LinuxPackageUpdate.PackageSuffix(preparation.Target) is not null)
+        if (LauncherUpdatePackages.IsLinuxPackageManagerTarget(preparation.Target))
         {
             return TryStartPackageUpdate(preparation);
         }

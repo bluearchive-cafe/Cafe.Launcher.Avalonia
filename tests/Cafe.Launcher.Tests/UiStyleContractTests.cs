@@ -353,9 +353,15 @@ public sealed partial class UiStyleContractTests
     {
         var style = document
             .Descendants()
-            .Single(element =>
+            .SingleOrDefault(element =>
                 element.Name.LocalName == "Style"
-                && element.Attribute("Selector")?.Value == selector);
+                && element.Attribute("Selector")?.Value == selector)
+            ?? StyleFiles
+                .Select(LoadPresentationXaml)
+                .SelectMany(styleDocument => styleDocument.Descendants())
+                .Single(element =>
+                    element.Name.LocalName == "Style"
+                    && element.Attribute("Selector")?.Value == selector);
         return style
             .Descendants()
             .Single(element => element.Name.LocalName == "Animation");
@@ -421,10 +427,19 @@ public sealed partial class UiStyleContractTests
     private static IReadOnlyDictionary<string, string> GetActionThemeSetters(XDocument document) =>
         GetControlThemeSetters(document, "Launcher.Component.Button.Theme");
 
-    private static XElement GetControlTheme(XDocument document, string key) => document
-        .Descendants()
-        .Single(element => element.Name.LocalName == "ControlTheme"
-            && element.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value == key);
+    private static XElement GetControlTheme(XDocument document, string key)
+    {
+        var xKey = XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml");
+        return document
+            .Descendants()
+            .SingleOrDefault(element => element.Name.LocalName == "ControlTheme"
+                && element.Attribute(xKey)?.Value == key)
+            ?? StyleFiles
+                .Select(LoadPresentationXaml)
+                .SelectMany(styleDocument => styleDocument.Descendants())
+                .Single(element => element.Name.LocalName == "ControlTheme"
+                    && element.Attribute(xKey)?.Value == key);
+    }
 
     private static IReadOnlyDictionary<string, string> GetControlThemeSetters(XDocument document, string key) =>
         GetControlTheme(document, key)

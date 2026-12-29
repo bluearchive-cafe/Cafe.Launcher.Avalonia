@@ -37,7 +37,7 @@ $projects = @(
 
 # MTP 的挂起检测扩展：5 分钟无测试活动即中止测试宿主，防止死锁永久挂起；None 表示
 # 不生成额外的 dump 文件。Golden 更新也依赖先安装同一个扩展包。
-$hangGuard = @('--hangdump', '--hangdump-timeout', '5m', '--hangdump-type', 'None')
+$hangGuard = Get-TestHangGuardArguments -Timeout '5m'
 
 if ($UpdateGolden) {
     # 黄金截图只允许重头更新：任何筛选器都会把
@@ -95,7 +95,7 @@ foreach ($projectInfo in $selected) {
         '--results-directory', $resultsRoot,
         '--report-trx', '--report-trx-filename', "$($projectInfo.Name).trx"
     )
-    foreach ($classFilter in @($FilterClass | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+    foreach ($classFilter in (Split-ArgumentList -Values $FilterClass)) {
         $arguments += @('--filter-class', $classFilter)
     }
     $arguments += Get-MethodFilterArguments -Method $methodFilters

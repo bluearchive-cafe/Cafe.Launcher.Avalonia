@@ -1,0 +1,470 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="using:Cafe.Launcher.UI.Helpers"
+        xmlns:controls="using:Cafe.Launcher.UI.Controls"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+    <Style Selector="Grid.motion-overlay">
+        <Setter Property="IsVisible" Value="False"/>
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Border.motion-surface">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector=":is(UserControl).motion-content">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="StackPanel.motion-content">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Border.motion-bottom">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <!-- ADR-016 壳层入场：窗口内容整体快速淡入一次，首帧即可交互；不分段错峰。 -->
+    <Style Selector="Grid.motion-shell">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <!-- ADR-016 壁纸淡出覆盖层：Source/Opacity 由视图后置代码在收到
+         Background.PreviousWallpaperFadingOut 事件时驱动，不用属性过渡以免“先淡入旧图”。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled.motion-enter">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="0"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="1"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="Grid.motion-overlay.motion-enabled.motion-enter">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Background" Value="{StaticResource Launcher.Color.Overlay.Scrim.Md}"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="Grid.motion-overlay.motion-enabled.motion-enter > Border.motion-surface">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.NormalDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="TranslateTransform.Y" Value="{StaticResource Launcher.Motion.Offset.Surface}"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="TranslateTransform.Y" Value="0"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <!-- ADR-016：内部内容层不再二次运动；表面的单次进入/退出已由平行规则覆盖。 -->
+    <Style Selector="Grid.motion-overlay.motion-enabled.motion-exit">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Exit}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Background" Value="{StaticResource Launcher.Color.Overlay.Scrim.Md}"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="Grid.motion-overlay.motion-enabled.motion-exit > Border.motion-surface">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Exit}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="TranslateTransform.Y" Value="0"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="TranslateTransform.Y" Value="{StaticResource Launcher.Motion.Offset.Surface}"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <!-- DialogSurface 模板控件版本：整面滑移 + 整体淡入淡出（不再拆分内容层）。 -->
+    <Style Selector="Grid.motion-overlay.motion-enabled.motion-enter > controls|DialogSurface.motion-surface">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.NormalDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="TranslateTransform.Y" Value="{StaticResource Launcher.Motion.Offset.Surface}"/>
+                    <Setter Property="Opacity" Value="0"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="TranslateTransform.Y" Value="0"/>
+                    <Setter Property="Opacity" Value="1"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="Grid.motion-overlay.motion-enabled.motion-exit > controls|DialogSurface.motion-surface">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Exit}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="TranslateTransform.Y" Value="0"/>
+                    <Setter Property="Opacity" Value="1"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="TranslateTransform.Y" Value="{StaticResource Launcher.Motion.Offset.Surface}"/>
+                    <Setter Property="Opacity" Value="0"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <!-- ADR-016 内容切换：同级目的地纯交叉淡化，无方向位移。 -->
+    <Style Selector=":is(UserControl).motion-content.motion-enabled.motion-enter">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="0"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="1"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="StackPanel.motion-content.motion-enabled.motion-enter">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="0"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="1"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="Border.motion-bottom.motion-enabled.motion-enter">
+        <Style.Animations>
+            <Animation Duration="{x:Static helpers:MotionTokens.NormalDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="0"/>
+                    <Setter Property="TranslateTransform.Y" Value="{StaticResource Launcher.Motion.Offset.Bottom}"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="1"/>
+                    <Setter Property="TranslateTransform.Y" Value="0"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+
+    <!-- ==================================================================
+         Material 3 标准组件动效（Standard 曲线 0.2,0,0,1 与 short2 100ms / short4 200ms，
+         仅在 Grid.motion-shell.motion-enabled 下激活，降动效时瞬时切换）
+         ================================================================== -->
+    <Style Selector="Grid.motion-shell.motion-enabled Button:not(.play-time-button)">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="Foreground"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <CornerRadiusTransition Property="CornerRadius"
+                                        Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                        Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled HyperlinkButton.inline-link">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled SplitButton.launcher-control /template/ Button">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <CornerRadiusTransition Property="CornerRadius"
+                                        Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                        Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled SplitButton.launcher-control /template/ materialIcons|MaterialIcon#LaunchSplitChevron">
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform"
+                                               Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                               Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled SplitButton.launcher-control /template/ Border#LaunchFocus">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <!-- M3 Switch：轨道色/描边过渡 + 旋钮滑移与变径 (200ms Standard) + 勾号淡入 (100ms StandardDecelerate)；拖拽时禁用滑移过渡。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle /template/ Border#SwitchTrack">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle">
+        <Setter Property="KnobTransitions">
+            <Transitions>
+                <DoubleTransition Property="Canvas.Left"
+                                  Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle /template/ Border#SwitchThumb">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Width"
+                                  Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <DoubleTransition Property="Height"
+                                  Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle /template/ materialIcons|MaterialIcon#SwitchCheckIcon">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity"
+                                  Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.StandardDecelerate}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ToggleSwitch.setting-toggle /template/ Border#SwitchFocus">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <!-- M3 CheckBox：勾选框填充与描边过渡。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled CheckBox.setting-checkbox /template/ Border#NormalRectangle">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <!-- M3 Expander：标题状态过渡 + 箭头 180° 平滑旋转 + 展开内容淡入。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled Expander.play-time-report-expander, Grid.motion-shell.motion-enabled Expander.settings-appearance-expander">
+        <Setter Property="ContentTransition">
+            <CrossFade Duration="{x:Static helpers:MotionTokens.Short4Duration}"/>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled Expander.play-time-report-expander /template/ ToggleButton, Grid.motion-shell.motion-enabled Expander.settings-appearance-expander /template/ ToggleButton">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="Foreground"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ToggleButton /template/ materialIcons|MaterialIcon#SettingsExpanderChevron">
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform"
+                                               Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                               Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <!-- M3 设置导航胶囊项：选中容器与焦点环过渡。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled ListBox.settings-navigation > ListBoxItem">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="Foreground"
+                                 Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ListBox.settings-navigation > ListBoxItem /template/ Border#NavItemFocus">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <!-- M3 输入框、下拉选择与菜单项：描边/底色过渡 + 下拉箭头 180° 旋转。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled TextBox.field-input">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ComboBox">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ComboBox /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform"
+                                               Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                                               Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ComboBoxItem, Grid.motion-shell.motion-enabled MenuItem">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="Foreground"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ComboBoxItem /template/ Border#SettingsChoiceSurface">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ComboBoxItem /template/ Border#SettingsChoiceState">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ComboBoxItem /template/ materialIcons|MaterialIcon#SettingsChoiceCheck">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity"
+                                  Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.StandardDecelerate}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled ComboBoxItem /template/ Border#SettingsChoiceFocus">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <!-- M3 取色器触发按钮、色板按钮与音量滑块状态过渡。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled ColorPicker.setting-control /template/ DropDownButton">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="Foreground"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled RadioButton.color-swatch-button">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled Slider.setting-control">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.motion-shell.motion-enabled Slider.setting-control /template/ Thumb, Grid.motion-shell.motion-enabled Slider.setting-control /template/ RepeatButton#PART_DecreaseButton">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+</Styles>

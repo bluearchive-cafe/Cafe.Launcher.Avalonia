@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Linq;
+using Cafe.Launcher.Core.Helpers;
 
 namespace Cafe.Launcher.Core.Services;
 
@@ -72,7 +72,7 @@ internal static class LauncherDataRootMigration
             MoveEntry(entry, dataRoot.Root);
         }
 
-        TryDeleteEmptyDirectory(legacyPath);
+        FileCleanup.TryDeleteEmptyDirectory(legacyPath);
     }
 
     private static bool IsRuntimeSocket(string name) =>
@@ -150,22 +150,13 @@ internal static class LauncherDataRootMigration
 
     private static void DeletePartial(string partial)
     {
-        try
+        if (Directory.Exists(partial))
         {
-            if (Directory.Exists(partial))
-            {
-                Directory.Delete(partial, recursive: true);
-            }
-            else if (File.Exists(partial))
-            {
-                File.Delete(partial);
-            }
+            FileCleanup.TryDeleteDirectory(partial);
         }
-        catch (IOException)
+        else if (File.Exists(partial))
         {
-        }
-        catch (UnauthorizedAccessException)
-        {
+            FileCleanup.TryDelete(partial);
         }
     }
 
@@ -197,23 +188,6 @@ internal static class LauncherDataRootMigration
             }
 
             CopyDirectory(directory, destinationPath);
-        }
-    }
-
-    private static void TryDeleteEmptyDirectory(string path)
-    {
-        try
-        {
-            if (!Directory.EnumerateFileSystemEntries(path).Any())
-            {
-                Directory.Delete(path);
-            }
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
         }
     }
 }

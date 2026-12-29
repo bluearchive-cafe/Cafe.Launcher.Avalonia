@@ -56,10 +56,11 @@ function Invoke-CoverageRun {
     # Microsoft Code Coverage 通过运行时分析器收集，不重写磁盘程序集。
     # coverlet.MTP 会在控制器已加载 Cafe.Launcher.UI 后跳过该程序集，表现层
     # 因此整体从报告里消失。
+    $hangGuard = Get-TestHangGuardArguments
     dotnet test --project $project -c Debug --no-restore `
         --results-directory $projectResults `
         --report-trx --report-trx-filename "$($ProjectInfo.Name).trx" `
-        --hangdump --hangdump-timeout 5m --hangdump-type None `
+        @hangGuard `
         --coverage --coverage-output-format cobertura `
         --coverage-output "$($ProjectInfo.Name).cobertura.xml" | Out-Host
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

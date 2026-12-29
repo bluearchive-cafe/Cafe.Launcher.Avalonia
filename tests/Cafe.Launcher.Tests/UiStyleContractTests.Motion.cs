@@ -60,7 +60,7 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void CoreMotionStyles_DefineExactConditionalAnimations()
     {
-        var document = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var document = LoadPresentationXaml("Views/Styles/Motion.axaml");
 
         AssertOverlayBrushAnimation(document, "Grid.motion-overlay.motion-enabled.motion-enter", "{x:Static helpers:MotionTokens.FastDuration}");
         AssertMotionAnimation(document, "Grid.motion-shell.motion-enabled.motion-enter", "{x:Static helpers:MotionTokens.FastDuration}", expectedStartOffset: null);
@@ -108,7 +108,7 @@ public sealed partial class UiStyleContractTests
             AssertAttributes(easing, ("X1", x1), ("Y1", y1), ("X2", x2), ("Y2", y2));
         }
 
-        var mainStyles = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var mainStyles = LoadPresentationXaml("Views/Styles/Motion.axaml");
         var segmented = LoadPresentationXaml("Views/Styles/Segmented.axaml");
         var resourcePanel = LoadPresentationXaml("Views/Styles/ResourcePanel.axaml");
 
@@ -146,7 +146,7 @@ public sealed partial class UiStyleContractTests
         }
 
         // Rotating chevrons must use relative 50%,50% origin (bare 0.5,0.5 parses as Absolute pixels in Avalonia).
-        foreach (var element in mainStyles.Descendants())
+        foreach (var element in StyleFiles.Select(LoadPresentationXaml).SelectMany(d => d.Descendants()))
         {
             var attr = element.Attribute("RenderTransformOrigin")?.Value;
             if (attr is not null)

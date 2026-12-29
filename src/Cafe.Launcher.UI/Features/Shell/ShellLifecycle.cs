@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.UI.Constants;
 using Cafe.Launcher.UI.Features.GameOperations;
-using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Features.ResourcePanel;
 using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Services;
@@ -40,14 +39,11 @@ internal sealed class ShellLifecycle : IDisposable
     private readonly LauncherUpdatePresenter updatePresenter;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly IErrorHandlingService errorHandling;
-    private readonly ISystemAnimationSettingsProvider systemAnimationSettingsProvider;
     private readonly LauncherBuildIdentity? buildIdentity;
     private readonly ShellViewModel shell;
     private readonly BackgroundViewModel background;
     private readonly RemoteContentViewModel remoteContent;
-    private readonly DialogsViewModel dialogs;
     private readonly GameOperationsViewModel operations;
-    private readonly ToastHostViewModel toasts;
     private static readonly TimeSpan SelfUpdateShutdownWaitTimeout = TimeSpan.FromSeconds(5);
 
     private readonly SettingsViewModel settings;
@@ -59,14 +55,14 @@ internal sealed class ShellLifecycle : IDisposable
     /// DialogsViewModel 一并刷新。
     /// </summary>
     private readonly IReadOnlyList<ILanguageAwarePresentation> languageAwarePresentations;
+    private readonly ShellMotionController motionController;
+    private readonly ShellSnapshotApplier snapshotApplier;
     private readonly ShellRefreshCoordinator refreshCoordinator;
     private readonly ShellStartup startup;
     private readonly SavedSettingsFollowThrough savedSettingsFollowThrough;
     private readonly ShellPresentationWiring presentationWiring;
     private bool disposed;
     private bool isBusy;
-    private bool isMotionReduced = true;
-    private bool motionSettingsApplied;
     private int startupUpdateCheckTriggered;
     private LauncherStatusSnapshot? currentSnapshot;
     private readonly ShellSelfUpdateFlow selfUpdateFlow;
@@ -100,14 +96,11 @@ internal sealed class ShellLifecycle : IDisposable
         this.selfUpdateFlow = selfUpdateFlow;
         this.diagnostics = diagnostics;
         this.errorHandling = errorHandling;
-        this.systemAnimationSettingsProvider = systemAnimationSettingsProvider;
         this.buildIdentity = buildIdentity;
         shell = family.Shell;
         background = family.Background;
         remoteContent = family.RemoteContent;
-        dialogs = family.Dialogs;
         operations = family.Operations;
-        toasts = family.Toasts;
         settings = family.Settings;
         resourcePanel = family.ResourcePanel;
         languageAwarePresentations =
@@ -115,14 +108,30 @@ internal sealed class ShellLifecycle : IDisposable
             settings,
             resourcePanel,
             remoteContent,
-            dialogs,
+            family.Dialogs,
             operations,
+            family.LogViewer,
             family.LogExport,
             family.Tools
         ];
         shell.LanguageAwarePresentations = languageAwarePresentations;
 
         localizer.LocalizationFailure += OnLocalizationFailure;
+        motionController = new ShellMotionController(
+            systemAnimationSettingsProvider,
+            settings,
+            remoteContent,
+            family.Toasts,
+            background,
+            () => PresentationChanged?.Invoke());
+        snapshotApplier = new ShellSnapshotApplier(
+            launcherStatusSnapshotService,
+            diagnostics,
+            family,
+            motionController.Apply,
+            ApplyLanguage,
+            () => currentSnapshot,
+            () => disposed);
         refreshCoordinator = new ShellRefreshCoordinator(
             LoadHostStateAsync,
             AfterLoadAsync,
@@ -131,11 +140,11 @@ internal sealed class ShellLifecycle : IDisposable
             settings,
             resourcePanel,
             remoteContent,
-            dialogs,
+            family.Dialogs,
             operations,
             localizer,
             ApplyLanguage,
-            ApplyMotionSettings,
+            motionController.Apply,
             () => currentSnapshot,
             persisted =>
             {
@@ -147,20 +156,20 @@ internal sealed class ShellLifecycle : IDisposable
             cancellationToken => RefreshAsync(cancellationToken));
         startup = new ShellStartup(
             RefreshAsync,
-            ApplyMotionSettings,
+            motionController.Apply,
             ApplyLanguage,
             newSettings => savedSettingsWriter.ReplaceAsync(newSettings),
             savedSettingsFollowThrough,
-            () => dialogs.IsSetupWizardVisible = false,
-            () => dialogs.IsSetupWizardVisible,
-            dialogs.SetupWizard);
+            () => family.Dialogs.IsSetupWizardVisible = false,
+            () => family.Dialogs.IsSetupWizardVisible,
+            family.Dialogs.SetupWizard);
         presentationWiring = new ShellPresentationWiring(
             family,
             savedSettingsFollowThrough,
             startup,
             localizer,
             new ShellWiringActions(
-                PreviewAppearanceAsync,
+                snapshotApplier.PreviewAppearanceAsync,
                 HandleOperationsRefreshRequestedAsync,
                 SwitchSourceThenOpenPanelAsync,
                 ResetSettingsFromSettingsPageAsync,
@@ -178,7 +187,7 @@ internal sealed class ShellLifecycle : IDisposable
     public bool IsBusy => isBusy;
 
     /// <summary>Gets whether reduced motion is currently effective.</summary>
-    public bool IsMotionReduced => isMotionReduced;
+    public bool IsMotionReduced => motionController.IsMotionReduced;
 
     /// <summary>Initializes the shell once by loading settings and launcher state.</summary>
     public Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -195,21 +204,7 @@ internal sealed class ShellLifecycle : IDisposable
         shell.StartDecemberEighthDateWatch(refreshCoordinator.LifetimeToken, OnDecemberEighthDateWatchError);
 
     /// <summary>Reapplies the system motion preference when the user chose the system option.</summary>
-    public void RefreshSystemMotionPreference()
-    {
-        if (!motionSettingsApplied || !settings.Editor.HasSnapshot)
-        {
-            return;
-        }
-
-        var savedSettings = settings.Editor.GetSavedSnapshot();
-        if (savedSettings.MotionMode != MotionModes.System)
-        {
-            return;
-        }
-
-        ApplyMotionSettings(savedSettings);
-    }
+    public void RefreshSystemMotionPreference() => motionController.RefreshSystemPreference();
 
     /// <summary>Re-checks the local calendar date for the December 8 Easter egg.</summary>
     public void RefreshDecemberEighthEasterEggDate() =>
@@ -248,7 +243,7 @@ internal sealed class ShellLifecycle : IDisposable
             var (settingsForLanguage, canEdit) = await settingsService.ReadForEditingAsync(refreshToken);
             refreshToken.ThrowIfCancellationRequested();
             var refreshedSettings = canEdit && settings.Editor.TryRefreshSnapshot(settingsForLanguage);
-            ApplyMotionSettings(settingsForLanguage);
+            motionController.Apply(settingsForLanguage);
             ApplyLanguage(settingsForLanguage.Language);
             if (refreshedSettings)
             {
@@ -263,7 +258,7 @@ internal sealed class ShellLifecycle : IDisposable
             var snapshot = await launcherStatusSnapshotService.LoadEssentialAsync(refreshToken);
             refreshToken.ThrowIfCancellationRequested();
             currentSnapshot = snapshot;
-            await ApplyEssentialSnapshotAsync(snapshot, settingsForLanguage, refreshToken);
+            await snapshotApplier.ApplyEssentialSnapshotAsync(snapshot, settingsForLanguage, refreshToken);
             supplementalOwnsRemoteLoading = true;
             return true;
         }
@@ -295,60 +290,8 @@ internal sealed class ShellLifecycle : IDisposable
     }
 
     /// <summary>Loads non-critical remote content after the shell has already become interactive.</summary>
-    private async Task LoadSupplementalAsync(CancellationToken cancellationToken)
-    {
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken,
-            refreshCoordinator.LifetimeToken);
-        var token = linkedCts.Token;
-        var snapshotToComplete = currentSnapshot;
-        try
-        {
-            var snapshot = snapshotToComplete;
-            if (snapshot is null || token.IsCancellationRequested)
-            {
-                return;
-            }
-
-            await launcherStatusSnapshotService.LoadSupplementalRemoteAsync(snapshot, token);
-            token.ThrowIfCancellationRequested();
-
-            if (string.Equals(snapshot.Settings.BackgroundSource, BackgroundSources.Remote, StringComparison.Ordinal)
-                && !settings.IsSettingsDirty)
-            {
-                await background.UpdateBackgroundImageAsync(snapshot.Settings, snapshot, token);
-            }
-
-            token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(currentSnapshot, snapshot) || token.IsCancellationRequested)
-            {
-                return;
-            }
-
-            remoteContent.Apply(snapshot.Remote, snapshot.Settings, token);
-            remoteContent.SetLoadError(snapshot.RuntimeState == LauncherRuntimeState.RemoteUnavailable);
-            await dialogs.ShowNoticeDialogIfNeededAsync(snapshot.Remote.BaseConfig, token);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            // 新一轮刷新或停机取消了补充展示读取。
-        }
-        catch (Exception exception)
-        {
-            await diagnostics.WarningAsync(
-                "LauncherCore",
-                $"Supplemental remote state apply failed: {exception.Message}",
-                CancellationToken.None);
-        }
-        finally
-        {
-            // 旧一轮被取消的补充加载不能把新一轮仍在加载的远端卡片提前置为完成。
-            if (!disposed && ReferenceEquals(currentSnapshot, snapshotToComplete))
-            {
-                remoteContent.EndLoading();
-            }
-        }
-    }
+    private Task LoadSupplementalAsync(CancellationToken cancellationToken) =>
+        snapshotApplier.LoadSupplementalAsync(cancellationToken, refreshCoordinator.LifetimeToken);
 
     /// <summary>Runs the after-load work and returns the startup update check task.</summary>
     private async Task<Task> AfterLoadAsync(bool resumePersistedDownload, CancellationToken refreshToken)
@@ -431,30 +374,6 @@ internal sealed class ShellLifecycle : IDisposable
             resumePersistedDownload: mode != GameOperationsRefreshMode.SkipPersistedResume);
     }
 
-    private async Task PreviewAppearanceAsync(
-        LauncherSettings previewSettings,
-        AppearancePreview preview,
-        CancellationToken cancellationToken)
-    {
-        if (preview.ApplyTheme)
-        {
-            settings.Appearance.ApplyFrom(previewSettings);
-        }
-
-        if (preview.ApplyBackground)
-        {
-            background.ApplyBackgroundPresentation(previewSettings);
-        }
-
-        if (preview.ReloadBackground || !background.IsCurrentBackgroundSelection(previewSettings))
-        {
-            await background.UpdateBackgroundImageAsync(
-                previewSettings,
-                currentSnapshot,
-                cancellationToken);
-        }
-    }
-
     /// <summary>Subscribes cross-feature events once for the active shell lifecycle.</summary>
     public void Wire() => presentationWiring.Wire();
 
@@ -515,83 +434,6 @@ internal sealed class ShellLifecycle : IDisposable
                 $"Startup update check failed (non-critical): {exception.Message}",
                 CancellationToken.None);
         }
-    }
-
-    private async Task ApplyEssentialSnapshotAsync(
-        LauncherStatusSnapshot snapshot,
-        LauncherSettings preloadedSettings,
-        CancellationToken refreshToken)
-    {
-        ApplySettingsSnapshot(snapshot.Settings);
-        if (!string.Equals(snapshot.Settings.Language, preloadedSettings.Language, StringComparison.Ordinal))
-        {
-            ApplyLanguage(snapshot.Settings.Language);
-        }
-
-        if (!settings.IsSettingsDirty)
-        {
-            var draftAtBackgroundLoad = settings.Editor.Current;
-            if (!string.Equals(snapshot.Settings.ThemeMode, preloadedSettings.ThemeMode, StringComparison.Ordinal))
-            {
-                settings.Appearance.ApplyTheme(snapshot.Settings.ThemeMode);
-            }
-
-            // 远程壁纸依赖 base/config（补充阶段），关键阶段不提前落入失败回退；自带/自定义背景立即可用。
-            if (!string.Equals(snapshot.Settings.BackgroundSource, BackgroundSources.Remote, StringComparison.Ordinal))
-            {
-                await background.UpdateBackgroundImageAsync(snapshot.Settings, snapshot, refreshToken);
-            }
-            // A new edit or a completed save during the background load owns the current appearance.
-            if (!settings.IsSettingsDirty && ReferenceEquals(draftAtBackgroundLoad, settings.Editor.Current))
-            {
-                settings.Appearance.ApplyThemeColor(
-                    snapshot.Settings.ThemeColorMode,
-                    ColorUtils.ParseColorOrDefault(snapshot.Settings.CustomThemeColor));
-            }
-        }
-        else if (!background.HasAppliedSelection
-            && settings.PendingAppearancePreview.IsCompleted
-            && !string.Equals(settings.Editor.Current.BackgroundSource, BackgroundSources.Remote, StringComparison.Ordinal))
-        {
-            // 首次等待远端期间可能已经编辑了非外观字段。只补上缺失的背景，不打断已显示或在途的预览。
-            await background.UpdateBackgroundImageAsync(settings.Editor.GetSnapshot(), snapshot, refreshToken);
-        }
-
-        refreshToken.ThrowIfCancellationRequested();
-        shell.ApplySnapshot(snapshot);
-        operations.ApplySnapshot(snapshot);
-    }
-
-    private void ApplySettingsSnapshot(LauncherSettings savedSettings)
-    {
-        // 远端结果可能携带临时默认值。首次编辑基底只能由可靠的本地读取或已提交的写入提供。
-        if (settings.Editor.HasSnapshot)
-        {
-            settings.ApplyLauncherSettings(savedSettings);
-        }
-
-        resourcePanel.ApplySettings(savedSettings);
-        ApplyMotionSettings(savedSettings);
-    }
-
-    private void ApplyMotionSettings(LauncherSettings savedSettings)
-    {
-        var systemAnimationsEnabled = savedSettings.MotionMode == MotionModes.System
-            ? systemAnimationSettingsProvider.GetSystemAnimationsEnabled()
-            : null;
-        var reduceMotion = MotionSettingsResolver.ShouldReduceMotion(
-            savedSettings.MotionMode,
-            systemAnimationsEnabled);
-        if (motionSettingsApplied && reduceMotion == isMotionReduced)
-        {
-            return;
-        }
-
-        motionSettingsApplied = true;
-        SetPresentationState(ref isMotionReduced, reduceMotion);
-        remoteContent.ApplyMotionPreference(reduceMotion);
-        toasts.ApplyMotionPreference(reduceMotion);
-        background.ApplyMotionPreference(reduceMotion);
     }
 
     private void ApplyLanguage(string language)

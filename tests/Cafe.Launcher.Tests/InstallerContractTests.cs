@@ -373,13 +373,39 @@ public sealed class InstallerContractTests
         var sdkVersion = ReadJsonString("global.json", "sdk", "version");
         Assert.False(string.IsNullOrWhiteSpace(sdkVersion), "global.json must pin sdk.version.");
 
+        var setupAction = ReadProjectFile(".github/actions/setup-dotnet-env/action.yml");
+        var actionPins = Regex.Matches(setupAction, @"dotnet-version:\s*(?<version>\S+)");
+        Assert.True(actionPins.Count > 0, ".github/actions/setup-dotnet-env/action.yml must pin the .NET SDK version.");
+        Assert.Equal(CountOccurrences(setupAction, "uses: actions/setup-dotnet"), actionPins.Count);
+        Assert.All(actionPins, pin => Assert.Equal(sdkVersion, pin.Groups["version"].Value));
+
         foreach (var workflow in new[] { ".github/workflows/build.yml", ".github/workflows/linux-tests.yml", ".github/workflows/release.yml" })
         {
             var text = ReadProjectFile(workflow);
+            Assert.Contains("uses: ./.github/actions/setup-dotnet-env", text, StringComparison.Ordinal);
             var pins = Regex.Matches(text, @"dotnet-version:\s*(?<version>\S+)");
-            Assert.True(pins.Count > 0, $"{workflow} must pin the .NET SDK version.");
             Assert.Equal(CountOccurrences(text, "uses: actions/setup-dotnet"), pins.Count);
             Assert.All(pins, pin => Assert.Equal(sdkVersion, pin.Groups["version"].Value));
+        }
+
+        foreach (var yaml in new[]
+        {
+            ".github/actions/setup-dotnet-env/action.yml",
+            ".github/workflows/build.yml",
+            ".github/workflows/linux-tests.yml",
+            ".github/workflows/release.yml"
+        })
+        {
+            foreach (Match match in Regex.Matches(ReadProjectFile(yaml), @"uses:\s*(?<action>\S+)"))
+            {
+                var action = match.Groups["action"].Value;
+                if (action.StartsWith("./", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                Assert.Matches(@"^[^@\s]+@[0-9a-f]{40}$", action);
+            }
         }
 
         Assert.Equal(sdkVersion, ReadToolchainTableRow(".NET SDK")[2]);

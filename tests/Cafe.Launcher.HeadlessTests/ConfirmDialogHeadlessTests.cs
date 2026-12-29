@@ -14,7 +14,7 @@ public sealed class ConfirmDialogHeadlessTests
     {
         using var host = CreateHost(new ConfirmDialog { IsOpen = true });
 
-        var buttons = ActionButtons(host.Dialog);
+        var buttons = ActionButtons(host.Content);
         Assert.Equal(3, buttons.Count);
         Assert.Contains("primary-action", buttons[0].Classes);
         Assert.Contains("danger-action", buttons[1].Classes);
@@ -33,10 +33,10 @@ public sealed class ConfirmDialogHeadlessTests
             CancelText = "Cancel"
         });
 
-        Assert.Same(confirm, host.Dialog.DefaultActionCommand);
-        Assert.Same(FindButton(host.Dialog, "PrimaryActionButton"), FocusedElement(host.Window));
+        Assert.Same(confirm, host.Content.DefaultActionCommand);
+        Assert.Same(FindButton(host.Content, "PrimaryActionButton"), FocusedElement(host.Window));
 
-        RaiseEnter(host.Dialog);
+        RaiseEnter(host.Content);
         Assert.Equal(1, confirm.ExecuteCount);
     }
 
@@ -54,10 +54,10 @@ public sealed class ConfirmDialogHeadlessTests
         });
 
         // 破坏性确认不设默认按钮：Enter 不该带走破坏性操作，初始焦点仍在安全动作上。
-        Assert.Null(host.Dialog.DefaultActionCommand);
-        Assert.Same(FindButton(host.Dialog, "SafeActionButton"), FocusedElement(host.Window));
+        Assert.Null(host.Content.DefaultActionCommand);
+        Assert.Same(FindButton(host.Content, "SafeActionButton"), FocusedElement(host.Window));
 
-        RaiseEnter(host.Dialog);
+        RaiseEnter(host.Content);
         Assert.Equal(0, confirm.ExecuteCount);
     }
 
@@ -73,7 +73,7 @@ public sealed class ConfirmDialogHeadlessTests
             CancelText = "Cancel"
         });
 
-        RaiseEnter(host.Dialog);
+        RaiseEnter(host.Content);
         Assert.Equal(0, confirm.ExecuteCount);
     }
 
@@ -93,7 +93,7 @@ public sealed class ConfirmDialogHeadlessTests
             CancelText = "Cancel"
         });
 
-        foreach (var button in ActionButtons(host.Dialog))
+        foreach (var button in ActionButtons(host.Content))
         {
             // Launcher.Color.Transparent 是 #00000000，故断言 alpha 而不是整色相等。
             Assert.Equal(0, Assert.IsType<SolidColorBrush>(button.BorderBrush).Color.A);
@@ -117,7 +117,7 @@ public sealed class ConfirmDialogHeadlessTests
             CancelText = "Cancel"
         });
 
-        var primary = FindButton(host.Dialog, "PrimaryActionButton");
+        var primary = FindButton(host.Content, "PrimaryActionButton");
 
         // 程序式初始焦点（CreateHost 调用 FocusInitialAction）：不算键盘导航。
         Assert.True(primary.IsFocused);
@@ -182,7 +182,7 @@ public sealed class ConfirmDialogHeadlessTests
             CancelText = "Cancel"
         });
 
-        var before = ActionButtons(host.Dialog)
+        var before = ActionButtons(host.Content)
             .Select(button => (button.Name, button.Bounds))
             .ToArray();
 
@@ -192,7 +192,7 @@ public sealed class ConfirmDialogHeadlessTests
         var focused = Assert.IsType<Button>(FocusedElement(host.Window));
         Assert.Contains(":focus-visible", focused.Classes);
 
-        foreach (var button in ActionButtons(host.Dialog))
+        foreach (var button in ActionButtons(host.Content))
         {
             var original = before.Single(entry => entry.Name == button.Name).Bounds;
             Assert.Equal(original.Width, button.Bounds.Width);
@@ -217,7 +217,7 @@ public sealed class ConfirmDialogHeadlessTests
             CancelText = "Cancel"
         });
 
-        Assert.True(FindButton(host.Dialog, "PrimaryActionButton").IsFocused);
+        Assert.True(FindButton(host.Content, "PrimaryActionButton").IsFocused);
         PressEnter(host.Window);
 
         Assert.Equal(1, confirm.ExecuteCount);
@@ -258,22 +258,13 @@ public sealed class ConfirmDialogHeadlessTests
     private static object? FocusedElement(Window window) =>
         window.FocusManager?.GetFocusedElement();
 
-    private static Host CreateHost(ConfirmDialog dialog)
+    private static HeadlessWindowHost<ConfirmDialog> CreateHost(ConfirmDialog dialog)
     {
         var window = new Window { Content = dialog, Width = 640, Height = 480 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         dialog.FocusInitialAction();
         Dispatcher.UIThread.RunJobs();
-        return new Host(window, dialog);
-    }
-
-    private sealed class Host(Window window, ConfirmDialog dialog) : IDisposable
-    {
-        public Window Window { get; } = window;
-
-        public ConfirmDialog Dialog { get; } = dialog;
-
-        public void Dispose() => Window.Close();
+        return new HeadlessWindowHost<ConfirmDialog>(window, dialog);
     }
 }

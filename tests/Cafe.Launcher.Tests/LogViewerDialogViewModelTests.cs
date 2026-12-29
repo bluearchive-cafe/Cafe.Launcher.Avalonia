@@ -1,5 +1,6 @@
 using Cafe.Launcher.UI.Features.Diagnostics;
 using Cafe.Launcher.UI.Services;
+using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Testing;
 
@@ -336,6 +337,34 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
 
         Assert.False(viewModel.HasEarlierEntries);
         Assert.False(viewModel.LoadEarlierCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void SeverityFilters_ExposeAllSevenFiltersAndRefreshOnLanguageAndSelectionChange()
+    {
+        var localizer = new LocalizationService();
+        localizer.SetLanguage(LauncherLanguages.English);
+        using var viewModel = new LogViewerDialogViewModel(
+            logger, new ToastService(), localizer, new LocalDiagnostics());
+
+        Assert.Equal(7, viewModel.SeverityFilters.Count);
+        Assert.Equal(
+            [null, LogEntrySeverity.Verbose, LogEntrySeverity.Debug, LogEntrySeverity.Info,
+                LogEntrySeverity.Warn, LogEntrySeverity.Error, LogEntrySeverity.Fatal],
+            viewModel.SeverityFilters.Select(f => f.Severity).ToArray());
+        Assert.True(viewModel.SeverityFilters[0].IsActive);
+        Assert.All(viewModel.SeverityFilters.Skip(1), f => Assert.False(f.IsActive));
+
+        var englishAllLabel = viewModel.SeverityFilters[0].Label;
+        viewModel.SeverityFilters[5].SelectCommand.Execute(null);
+        Assert.Equal(LogEntrySeverity.Error, viewModel.SeverityFilter);
+        Assert.False(viewModel.SeverityFilters[0].IsActive);
+        Assert.True(viewModel.SeverityFilters[5].IsActive);
+
+        localizer.SetLanguage(LauncherLanguages.SimplifiedChinese);
+        viewModel.RefreshLocalizedText();
+        Assert.NotEqual(englishAllLabel, viewModel.SeverityFilters[0].Label);
+        Assert.Equal(localizer.T(LocalizationKeys.LogFilterAll), viewModel.SeverityFilters[0].Label);
     }
 
     private LogViewerDialogViewModel CreateViewModel() =>

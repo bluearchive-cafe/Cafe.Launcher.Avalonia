@@ -127,7 +127,14 @@ public sealed partial class UiStyleContractTests
     public void LogViewer_FilterControlsShareHeightAndSingleBottomGap()
     {
         var document = LoadPresentationXaml("Views/MainWindowLogViewerOverlay.axaml");
-        Assert.Equal(7, document.Descendants().Count(e => e.Name.LocalName == "Button" && HasClass(e, "log-filter")));
+        var filterList = Assert.Single(document.Descendants(), e =>
+            e.Name.LocalName == "ItemsControl" && e.Attribute("ItemsSource")?.Value == "{Binding LogViewer.SeverityFilters}");
+        Assert.Single(filterList.Descendants(), e => e.Name.LocalName == "WrapPanel");
+        var filterButton = Assert.Single(filterList.Descendants(), e => e.Name.LocalName == "Button" && HasClass(e, "log-filter"));
+        AssertAttributes(filterButton,
+            ("Classes.active", "{Binding IsActive}"),
+            ("Command", "{Binding SelectCommand}"),
+            ("AutomationProperties.Name", "{Binding Label}"));
         AssertAttributes(FindSingle(document, "TextBox", "log-search"),
             ("MinHeight", "{StaticResource Launcher.Control.Height.Setting}"),
             ("Height", null));

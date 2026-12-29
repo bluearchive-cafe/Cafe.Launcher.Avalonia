@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -21,8 +20,7 @@ namespace Cafe.Launcher.Core.Services;
 internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
 {
 
-    private readonly ConcurrentDictionary<string, PathLockEntry> pathLocks =
-        new(GamePathValidator.PathComparer);
+    private readonly KeyedAsyncLock pathLocks = new(GamePathValidator.PathComparer);
     private readonly YostarGameProfile gameProfile;
     private readonly Func<string, CancellationToken, Task>? beforeTempValidation;
 
@@ -45,7 +43,7 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
         CancellationToken cancellationToken = default)
     {
         var normalizedGamePath = NormalizePath(gamePath);
-        await using var pathLock = await AcquirePathLockAsync(
+        await using var pathLock = await pathLocks.AcquireAsync(
             normalizedGamePath,
             cancellationToken).ConfigureAwait(false);
         return await ReadCoreAsync(
@@ -67,7 +65,7 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
         ArgumentNullException.ThrowIfNull(commit);
         var normalizedGamePath = NormalizePath(gamePath);
         var copiedCommit = ValidateAndCopyCommit(normalizedGamePath, commit);
-        await using var pathLock = await AcquirePathLockAsync(
+        await using var pathLock = await pathLocks.AcquireAsync(
             normalizedGamePath,
             cancellationToken).ConfigureAwait(false);
 
@@ -179,7 +177,7 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
         CancellationToken cancellationToken = default)
     {
         var normalizedGamePath = NormalizePath(gamePath);
-        await using var pathLock = await AcquirePathLockAsync(
+        await using var pathLock = await pathLocks.AcquireAsync(
             normalizedGamePath,
             cancellationToken).ConfigureAwait(false);
         var configPath = Path.Combine(normalizedGamePath, LauncherPaths.GameConfigFileName);
@@ -454,61 +452,6 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
             files);
     }
 
-    private async Task<PathLockReleaser> AcquirePathLockAsync(
-        string gamePath,
-        CancellationToken cancellationToken)
-    {
-        PathLockEntry entry;
-        while (true)
-        {
-            entry = pathLocks.GetOrAdd(gamePath, static _ => new PathLockEntry());
-            lock (entry)
-            {
-                if (entry.Removed)
-                {
-                    continue;
-                }
-
-                entry.ReferenceCount++;
-                break;
-            }
-        }
-
-        try
-        {
-            await entry.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-            return new PathLockReleaser(this, gamePath, entry);
-        }
-        catch
-        {
-            ReleaseReference(gamePath, entry, releaseSemaphore: false);
-            throw;
-        }
-    }
-
-    private void ReleaseReference(
-        string gamePath,
-        PathLockEntry entry,
-        bool releaseSemaphore)
-    {
-        if (releaseSemaphore)
-        {
-            entry.Semaphore.Release();
-        }
-
-        lock (entry)
-        {
-            entry.ReferenceCount--;
-            if (entry.ReferenceCount == 0)
-            {
-                entry.Removed = true;
-                pathLocks.TryRemove(
-                    new KeyValuePair<string, PathLockEntry>(gamePath, entry));
-                entry.Semaphore.Dispose();
-            }
-        }
-    }
-
     private static LocalInstallationState CreateFailure(
         LocalInstallationStateKind kind,
         string gamePath,
@@ -529,38 +472,6 @@ internal sealed class LocalInstallationStateStore : ILocalInstallationStateStore
     private static string NormalizePath(string path)
     {
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-    }
-
-    private sealed class PathLockEntry
-    {
-        public SemaphoreSlim Semaphore { get; } = new(1, 1);
-
-        public int ReferenceCount { get; set; }
-
-        public bool Removed { get; set; }
-    }
-
-    private readonly struct PathLockReleaser : IAsyncDisposable
-    {
-        private readonly LocalInstallationStateStore owner;
-        private readonly string gamePath;
-        private readonly PathLockEntry entry;
-
-        public PathLockReleaser(
-            LocalInstallationStateStore owner,
-            string gamePath,
-            PathLockEntry entry)
-        {
-            this.owner = owner;
-            this.gamePath = gamePath;
-            this.entry = entry;
-        }
-
-        public ValueTask DisposeAsync()
-        {
-            owner.ReleaseReference(gamePath, entry, releaseSemaphore: true);
-            return ValueTask.CompletedTask;
-        }
     }
 
     private static void ClearReadOnlyIfPresent(string path)

@@ -122,26 +122,6 @@ public sealed class SavedSettingsWriterTests : IDisposable
         Assert.Equal("IJKLMNOP", (await rig.SettingsService.ReadAsync()).ResourcePanelUid);
     }
 
-    private sealed class BlockingSettingsObserver : ISavedSettingsObserver
-    {
-        private int applications;
-        public SettingsEditor Editor { get; } = new();
-        public TaskCompletionSource ApplyEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource ReleaseApply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public async Task OnSettingsPersistedAsync(LauncherSettings persisted, CancellationToken cancellationToken = default)
-        {
-            if (Interlocked.Increment(ref applications) == 1)
-            {
-                ApplyEntered.SetResult();
-                await ReleaseApply.Task;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            Editor.ApplySnapshot(persisted);
-        }
-    }
-
     [Fact]
     public async Task UpdateAsync_ThenDraftSave_KeepsTheFieldWrittenByTheOtherWriter()
     {

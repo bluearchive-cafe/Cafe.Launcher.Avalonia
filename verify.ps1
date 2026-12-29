@@ -39,7 +39,8 @@ try {
     dotnet build "$repoRoot/src/Cafe.Launcher/Cafe.Launcher.csproj" -c Release -r $releaseRid --no-restore
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    dotnet test --project "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj" -c Release -r $releaseRid --no-restore --filter-class '*ResxResourceContractTests' --hangdump --hangdump-timeout 5m --hangdump-type None
+    $hangGuard = Get-TestHangGuardArguments
+    dotnet test --project "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj" -c Release -r $releaseRid --no-restore --filter-class '*ResxResourceContractTests' @hangGuard
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     # Release enables trimming and NativeAOT for the updater on win-x64. Publish

@@ -91,19 +91,24 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     public bool CanViewTaskLog => HasTask;
     public bool CanChooseInstallPath => IsInstallPreparing && !IsInstallPathBusy && CanManageGame;
     public bool CanCommitInstall => CanChooseInstallPath && !string.IsNullOrWhiteSpace(InstallPathDraft);
-    public string TaskTitle => IsInstallPreparing ? localizer.T(LocalizationKeys.InstallGame)
-        : IsTaskStopping ? localizer.T(LocalizationKeys.TaskStopping)
-        : taskResult is { Success: true } ? localizer.T(taskKind == GameOperationKind.Repair ? LocalizationKeys.RepairCompleted
-            : taskIsInstall ? LocalizationKeys.TaskInstallCompleted : LocalizationKeys.TaskUpdateCompleted)
-        : taskResult?.ErrorCode == GameOperationErrorCode.Stopped ? localizer.T(taskKind == GameOperationKind.Repair ? LocalizationKeys.TaskRepairStopped
-            : taskIsInstall ? LocalizationKeys.TaskInstallStopped : LocalizationKeys.TaskUpdateStopped)
-        : IsTaskFailed ? localizer.T(taskKind == GameOperationKind.Repair ? LocalizationKeys.TaskRepairFailed
-            : taskIsInstall ? LocalizationKeys.TaskInstallFailed : LocalizationKeys.TaskUpdateFailed) : ProgressTitle;
-    public string TaskIcon => IsInstallPreparing ? "Download" : IsTaskStopping ? "Stop" : taskResult?.Success == true ? "Check"
-        : IsTaskFailed ? "AlertCircleOutline" : taskResult?.ErrorCode == GameOperationErrorCode.Stopped ? "Stop"
-        : IsPaused ? "Pause" : IsTaskStalled ? "ClockOutline"
-        : taskProgress?.IsCheckingDownload == true || displayedProgressStage is GameOperationStage.UpdateCheck or GameOperationStage.RepairCheck or GameOperationStage.FileCheck ? "Magnify"
-        : displayedProgressStage == GameOperationStage.VerificationRetry ? "Refresh" : ProgressIconKind;
+    public string TaskTitle => progressFormatter.FormatTaskTitle(
+        IsInstallPreparing,
+        IsTaskStopping,
+        taskResult,
+        IsTaskFailed,
+        taskKind,
+        taskIsInstall,
+        ProgressTitle);
+    public string TaskIcon => GameOperationProgressFormatter.ResolveTaskIcon(
+        IsInstallPreparing,
+        IsTaskStopping,
+        taskResult,
+        IsTaskFailed,
+        IsPaused,
+        IsTaskStalled,
+        activityTracker.DisplayedProgressStage,
+        activityTracker.CurrentProgress,
+        ProgressIconKind);
     public string TaskMessage => taskResult?.Message ?? "";
     public string TaskPath => IsInstallPreparing ? InstallPathDraft : taskPath;
     public string TaskCloseText => localizer.T(IsTaskExecuting ? LocalizationKeys.TaskHide : LocalizationKeys.Close);
@@ -112,37 +117,21 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     public string PrimaryActionIcon => ResolvePrimaryAction().Icon;
     public bool CanUsePrimaryAction => ResolvePrimaryAction().IsEnabled;
 
-    private enum PrimaryActionKind
+    private PrimaryActionResolution ResolvePrimaryAction()
     {
-        ShowTask,
-        LaunchTaskResult,
-        TerminateGame,
-        StartGame,
-        OpenInstallPreparation,
-        InstallOrUpdate
-    }
-
-    private (PrimaryActionKind Kind, string Text, string Icon, bool IsEnabled) ResolvePrimaryAction()
-    {
-        if (IsTaskExecuting)
-            return (PrimaryActionKind.ShowTask, TaskActionText, TaskIcon, true);
-
-        if (CanLaunchTaskResult)
-            return (PrimaryActionKind.LaunchTaskResult, localizer.T(LocalizationKeys.StartGame), "PlayCircle", true);
-
-        if (IsTaskResultOnPrimary)
-            return (PrimaryActionKind.ShowTask, TaskTitle, TaskIcon, true);
-
-        var canManageGame = CanManageGame;
-        if (IsGameSessionActive)
-            return (PrimaryActionKind.TerminateGame, localizer.T(LocalizationKeys.TerminateGame), "StopCircleOutline", canManageGame);
-
-        return currentSnapshot?.RuntimeState switch
-        {
-            LauncherRuntimeState.Ready => (PrimaryActionKind.StartGame, localizer.T(LocalizationKeys.StartGame), "PlayCircle", canManageGame),
-            LauncherRuntimeState.NotInstalled => (PrimaryActionKind.OpenInstallPreparation, InstallButtonText, InstallButtonIconKind, canManageGame),
-            _ => (PrimaryActionKind.InstallOrUpdate, InstallButtonText, InstallButtonIconKind, canManageGame)
-        };
+        var context = new PrimaryActionContext(
+            IsTaskExecuting,
+            CanLaunchTaskResult,
+            IsTaskResultOnPrimary,
+            CanManageGame,
+            IsGameSessionActive,
+            currentSnapshot?.RuntimeState,
+            TaskActionText,
+            TaskTitle,
+            TaskIcon,
+            InstallButtonText,
+            InstallButtonIconKind);
+        return PrimaryActionResolver.ResolvePrimaryAction(in context, localizer);
     }
 
     [RelayCommand]
@@ -335,7 +324,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
             IsTaskExecuting = false;
             IsTaskStopping = false;
             CanPauseOperation = false;
-            taskActivityTimer?.Stop();
+            activityTracker.Stop();
         }
         finally
         {

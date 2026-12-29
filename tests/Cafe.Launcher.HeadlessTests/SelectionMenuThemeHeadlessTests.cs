@@ -312,7 +312,7 @@ public sealed class SelectionMenuThemeHeadlessTests
     private static void AssertPaint(Window window, string role, IBrush? actual) =>
         Assert.Equal(window.FindResource(window.ActualThemeVariant, role), actual);
 
-    private static Host CreateHost(Control control, bool dark, string seed = "#0078D4", string schemeVariant = ThemeColorVariants.TonalSpot)
+    private static HeadlessWindowHost CreateHost(Control control, bool dark, string seed = "#0078D4", string schemeVariant = ThemeColorVariants.TonalSpot)
     {
         var panel = new StackPanel
         {
@@ -344,12 +344,6 @@ public sealed class SelectionMenuThemeHeadlessTests
         window.Bind(Window.BackgroundProperty, window.GetResourceObservable("Launcher.Color.Dialog.Background"));
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return new Host(window);
-    }
-
-    private sealed class Host(Window window) : IDisposable
-    {
-        public Window Window { get; } = window;
-        public void Dispose() => Window.Close();
+        return new HeadlessWindowHost(window);
     }
 }

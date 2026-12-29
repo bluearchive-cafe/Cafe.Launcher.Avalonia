@@ -66,6 +66,10 @@
     <Compile Include="..\TestDoubles\RecordingErrorHandlingService.cs" Link="TestDoubles\RecordingErrorHandlingService.cs" />
     <Compile Include="..\TestDoubles\StubLauncherUpdateApplier.cs" Link="TestDoubles\StubLauncherUpdateApplier.cs" />
     <Compile Include="..\TestDoubles\CountingCoreService.cs" Link="TestDoubles\CountingCoreService.cs" />
+    <Compile Include="..\TestDoubles\RecorderCommand.cs" Link="TestDoubles\RecorderCommand.cs" />
+    <Compile Include="..\TestDoubles\StubWindowMetricsService.cs" Link="TestDoubles\StubWindowMetricsService.cs" />
+    <Compile Include="..\TestDoubles\FixedLauncherUpdateHostInfoProvider.cs" Link="TestDoubles\FixedLauncherUpdateHostInfoProvider.cs" />
+    <Compile Include="..\TestDoubles\BlockingSettingsObserver.cs" Link="TestDoubles\BlockingSettingsObserver.cs" />
   </ItemGroup>
 
 </Project>

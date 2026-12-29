@@ -57,8 +57,7 @@ if ($Rid -eq 'linux-x64') {
         $payload = Join-Path $work 'data.tar.xz'
         if ($IsWindows) {
             # Windows' built-in tar does not always include an xz decoder.
-            $extractor = Get-Command 7z, 7zz -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($null -eq $extractor) { throw 'Install 7-Zip (7z or 7zz) to restore the Linux audio fallback on Windows.' }
+            $extractor = Resolve-SevenZipCommand
             & $extractor.Source x -y $payload "-o$work" | Out-Null
             if ($LASTEXITCODE -ne 0) { throw 'ALSA payload decompression failed.' }
             $payload = Join-Path $work 'data.tar'

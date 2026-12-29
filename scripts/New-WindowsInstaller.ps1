@@ -21,10 +21,10 @@ if ([string]::IsNullOrWhiteSpace($OutputDir)) {
     $OutputDir = Join-Path $RootDir "artifacts/distribution"
 }
 
-if (-not (Test-Path -LiteralPath $PublishDir -PathType Container) -or
-    -not (@(Get-ChildItem -LiteralPath $PublishDir -Force).Count -gt 0)) {
-    throw "Publish output is required at '$PublishDir'. Run scripts/Build-Distribution.ps1 first."
-}
+Assert-NonEmptyDirectory `
+    -Path $PublishDir `
+    -MissingMessage "Publish output is required at '$PublishDir'. Run scripts/Build-Distribution.ps1 first." `
+    -EmptyMessage "Publish output is required at '$PublishDir'. Run scripts/Build-Distribution.ps1 first."
 
 & (Join-Path $ScriptDir "Test-WindowsPublishOutput.ps1") -PublishDir $PublishDir
 

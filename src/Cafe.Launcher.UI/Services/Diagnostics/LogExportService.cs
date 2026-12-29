@@ -99,7 +99,9 @@ internal sealed class LogExportService
         }
         catch
         {
-            TryDeletePartialArchive(partialPath);
+            // Preserve the original export failure. The partial suffix makes any cleanup failure
+            // distinguishable from a completed diagnostic archive.
+            FileCleanup.TryDelete(partialPath);
             throw;
         }
 
@@ -114,19 +116,6 @@ internal sealed class LogExportService
         }
 
         return zipPath;
-    }
-
-    private static void TryDeletePartialArchive(string partialPath)
-    {
-        try
-        {
-            File.Delete(partialPath);
-        }
-        catch (Exception exception) when (StorageFailure.IsRecoverable(exception))
-        {
-            // Preserve the original export failure. The partial suffix makes any cleanup failure
-            // distinguishable from a completed diagnostic archive.
-        }
     }
 
     private static string CreateAvailableZipPath(string destinationDirectory)

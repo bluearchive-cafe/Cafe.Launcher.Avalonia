@@ -205,7 +205,7 @@ public sealed class ShellLifecycleTests : IDisposable
         var applier = new StubLauncherUpdateApplier();
         var selfUpdate = new LauncherSelfUpdateService(
             new LauncherUpdateDownloader(new StubRemoteHttpTransport(responder)),
-            new FixedHostInfoProvider(new LauncherUpdateHostInfo(IsWindows: true, IsX64: true, IsInstallerInstall: false)),
+            new FixedLauncherUpdateHostInfoProvider(new LauncherUpdateHostInfo(IsWindows: true, IsX64: true, IsInstallerInstall: false)),
             applier, tempDir.DataRoot, new LocalDiagnostics());
         var fixture = CreateLifecycle(new ScriptedCoreService(CreateSnapshot()), launcherSelfUpdateService: selfUpdate, launcherUpdateApplier: applier);
         ReleaseFile[] files =
@@ -544,10 +544,5 @@ public sealed class ShellLifecycleTests : IDisposable
                 _ => throw new InvalidOperationException("Unexpected script step.")
             });
         }
-    }
-
-    private sealed class FixedHostInfoProvider(LauncherUpdateHostInfo info) : ILauncherUpdateHostInfoProvider
-    {
-        public LauncherUpdateHostInfo GetHostInfo() => info;
     }
 }

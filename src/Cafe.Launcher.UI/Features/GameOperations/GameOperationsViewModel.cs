@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -32,6 +31,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     private const string ResumeIcon = "Play";
 
     private readonly GameOperationJourney journey;
+    private readonly GameOperationProgressFormatter progressFormatter;
+    private readonly TaskActivityTracker activityTracker;
     private readonly IGameOperationExecutor executor;
     private readonly IGameSessionMonitor sessionMonitor;
     private readonly LocalizationService localizer;
@@ -90,10 +91,6 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
 
     [ObservableProperty]
     private int progressValue;
-
-    // 同阶段进度单调钳制状态（AUD-PERF-006）：见 ApplyProgressCore。
-    private GameOperationStage displayedProgressStage = GameOperationStage.Idle;
-    private int displayedProgressFloor;
 
     [ObservableProperty]
     private string progressDetail = "";
@@ -178,6 +175,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         this.settingsService = settingsService;
         shell.PropertyChanged += OnShellTaskStateChanged;
         this.sessionMonitor = sessionMonitor;
+        progressFormatter = new GameOperationProgressFormatter(localizer);
+        activityTracker = new TaskActivityTracker(idleTime => CheckTaskActivity(idleTime));
         InstallButtonText = localizer.T(LocalizationKeys.InstallGame);
         journey = new GameOperationJourney(
             executor,
@@ -203,11 +202,11 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     public void RefreshLocalizedText()
     {
         ApplyPausePresentation();
-        if (taskProgress is { } current)
+        if (activityTracker.CurrentProgress is { } current)
         {
-            ProgressTitle = ResolveProgressPresentation(current.OperationKind).Title;
+            ProgressTitle = progressFormatter.ResolveProgressPresentation(current.OperationKind).Title;
             ProgressDetail = IsTaskStopping ? localizer.T(LocalizationKeys.TaskStopping)
-                : IsPaused ? localizer.T(LocalizationKeys.Paused) : FormatProgressDetail(current);
+                : IsPaused ? localizer.T(LocalizationKeys.Paused) : progressFormatter.FormatProgressDetail(current);
         }
         RefreshTaskPresentation();
         Uninstall.RefreshLocalizedText();
@@ -270,10 +269,9 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         }
         BeginTask(preparing.Kind, preparing.Automatic);
         PanelMode = GameOperationPanelMode.Progress;
-        displayedProgressStage = GameOperationStage.Idle;
-        displayedProgressFloor = 0;
+        activityTracker.ResetProgressStage();
         ProgressTitle = localizer.T(LocalizationKeys.Preparing);
-        ProgressIconKind = ResolveProgressPresentation(GameOperationKind.Idle).IconKind;
+        ProgressIconKind = progressFormatter.ResolveProgressPresentation(GameOperationKind.Idle).IconKind;
         ProgressValue = 0;
         IsProgressIndeterminate = true;
         ProgressDetail = localizer.T(LocalizationKeys.BuildingFileList);
@@ -595,30 +593,14 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         if (!IsTaskExecuting) BeginTask(progress.OperationKind, automatic: true);
         if (IsTaskStopping) return;
         PanelMode = GameOperationPanelMode.Progress;
-        // 并行校验/下载的进度回调由多个线程池线程经 Dispatcher.Post 汇入，到达次序
-        // 不保证递增：递增与回调非原子，百分比可瞬时回退（AUD-PERF-006）。同一阶段
-        // 内钳制为单调；阶段切换时重置下界——新阶段（含重试轮经 VerificationRetry
-        // 折返 FileCheck）合法地从低百分比重新开始。
-        var value = Math.Clamp(progress.Progress, 0, 100);
-        if (progress.Stage != displayedProgressStage)
-        {
-            displayedProgressStage = progress.Stage;
-            displayedProgressFloor = 0;
-        }
-        else if (value < displayedProgressFloor)
-        {
-            value = displayedProgressFloor;
-        }
-
-        displayedProgressFloor = value;
-        ProgressValue = value;
+        ProgressValue = activityTracker.ClampProgress(progress.Stage, progress.Progress);
         IsProgressIndeterminate = progress.Progress < 0 || (progress.IsCheckingDownload && !progress.IsPaused)
             || progress.Stage is GameOperationStage.Idle or GameOperationStage.DiskCheck or GameOperationStage.ApplyingFiles
                 or GameOperationStage.DownloadCompleted or GameOperationStage.RepairCompleted;
-        var progressPresentation = ResolveProgressPresentation(progress.OperationKind);
+        var progressPresentation = progressFormatter.ResolveProgressPresentation(progress.OperationKind);
         ProgressTitle = progressPresentation.Title;
         ProgressIconKind = progressPresentation.IconKind;
-        ProgressDetail = FormatProgressDetail(progress);
+        ProgressDetail = progressFormatter.FormatProgressDetail(progress);
         var clearsDownloadMetrics = progress.Stage is
             GameOperationStage.RepairConfirmation or GameOperationStage.Paused
             or GameOperationStage.DiskCheck or GameOperationStage.VerificationRetry
@@ -640,55 +622,6 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         ApplyPausePresentation();
         ApplyFileActivity(progress);
         RefreshTaskProgressPresentation();
-    }
-
-    private string FormatProgressDetail(GameOperationProgress progress) => progress.Stage switch
-        {
-            GameOperationStage.RepairConfirmation => progress.AffectedFileCount > 0
-                ? localizer.F(
-                    LocalizationKeys.RepairFilesNeeded,
-                    progress.AffectedFileCount,
-                    FileSizeFormatter.Format(progress.DownloadedSize))
-                : localizer.T(LocalizationKeys.RepairNoFilesNeeded),
-            GameOperationStage.Paused => localizer.T(LocalizationKeys.Paused),
-            GameOperationStage.RepairCheck => localizer.T(LocalizationKeys.RepairCheckingFiles),
-            GameOperationStage.UpdateCheck => localizer.T(LocalizationKeys.UpdateCheckingFiles),
-            GameOperationStage.FileCheck => localizer.T(LocalizationKeys.VerifyingDownloadedFiles),
-            GameOperationStage.ApplyingFiles => localizer.T(LocalizationKeys.TaskFinishing),
-            GameOperationStage.DiskCheck => localizer.F(
-                LocalizationKeys.DiskSpaceCheck,
-                FileSizeFormatter.Format(progress.RequiredDiskBytes),
-                InstallationDiskSpace.FormatAvailable(progress.AvailableDiskBytes)),
-            GameOperationStage.VerificationRetry => localizer.F(
-                LocalizationKeys.VerificationRetry,
-                progress.FailedFileCount,
-                progress.RetryAttempt,
-                progress.RetryLimit),
-            GameOperationStage.VerificationFailed => localizer.F(LocalizationKeys.VerificationFailed, progress.FailedFileCount),
-            GameOperationStage.RepairCompleted => localizer.T(LocalizationKeys.RepairCompleted),
-            GameOperationStage.DownloadCompleted => localizer.T(LocalizationKeys.InstallUpdateCompleted),
-            GameOperationStage.Stopped => localizer.T(LocalizationKeys.OperationStopped),
-            GameOperationStage.Downloading => localizer.T(progress.IsCheckingDownload
-                ? LocalizationKeys.VerifyingDownloadedFiles : LocalizationKeys.Downloading),
-            GameOperationStage.UninstallScanning => localizer.T(LocalizationKeys.UninstallScanning),
-            GameOperationStage.UninstallCleanup => localizer.T(LocalizationKeys.UninstallCleanupDescription),
-            GameOperationStage.Uninstalling => progress.TotalEntryCount > 0
-                ? localizer.F(LocalizationKeys.UninstallProgress, progress.ProcessedEntryCount, progress.TotalEntryCount)
-                : localizer.T(LocalizationKeys.Uninstalling),
-            GameOperationStage.Idle => localizer.T(LocalizationKeys.Working),
-            _ => throw new ArgumentOutOfRangeException(nameof(progress), progress.Stage, null)
-        };
-
-    private (string Title, string IconKind) ResolveProgressPresentation(GameOperationKind operationKind)
-    {
-        return operationKind switch
-        {
-            GameOperationKind.Repair => (localizer.T(LocalizationKeys.Repairing), "Tools"),
-            GameOperationKind.Uninstall => (localizer.T(LocalizationKeys.Uninstalling), "DeleteOutline"),
-            GameOperationKind.Download => (localizer.T(LocalizationKeys.Downloading), "Download"),
-            GameOperationKind.Idle => (localizer.T(LocalizationKeys.Working), "Sync"),
-            _ => throw new ArgumentOutOfRangeException(nameof(operationKind), operationKind, null)
-        };
     }
 
     private void OnInstallationIsRunningChanged()
@@ -762,18 +695,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     /// </summary>
     private void ApplySessionStatePresentation()
     {
-        var exit = sessionMonitor.LastSessionExit;
-        GameSessionStateText = sessionMonitor.State switch
-        {
-            GameSessionState.Starting => localizer.T(LocalizationKeys.GameSessionStarting),
-            GameSessionState.Running => localizer.T(LocalizationKeys.GameSessionRunning),
-            GameSessionState.StartFailed => localizer.F(LocalizationKeys.GameSessionStartFailed, exit?.ExitCode ?? -1),
-            // 轮询判定的退出没有可归属的退出码（宿主的退出码属于宿主），不硬凑数字。
-            GameSessionState.Exited => exit is null
-                ? localizer.T(LocalizationKeys.GameSessionExitedNoCode)
-                : localizer.F(LocalizationKeys.GameSessionExited, exit.ExitCode),
-            _ => ""
-        };
+        GameSessionStateText = progressFormatter.FormatSessionStateText(sessionMonitor.State, sessionMonitor.LastSessionExit);
         IsGameSessionVisible = sessionMonitor.State is not GameSessionState.Idle;
     }
 
@@ -785,8 +707,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         }
 
         disposed = true;
-        taskActivityTimer?.Stop();
-        if (taskActivityTimer is not null) taskActivityTimer.Tick -= OnTaskActivityTick;
+        activityTracker.Dispose();
         installSizeCancellation?.Cancel();
         shell.PropertyChanged -= OnShellTaskStateChanged;
         journey.IsRunningChanged -= OnInstallationIsRunningChanged;

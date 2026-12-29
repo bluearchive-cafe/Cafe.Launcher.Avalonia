@@ -62,17 +62,8 @@ internal sealed partial class RemoteHttpTransport
         }
     }
 
-    private static async Task<Stream> OpenBodyAsync(HttpContent content, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsBodyReadTransportFailure(ex))
-        {
-            throw WrapBodyReadFailure(ex);
-        }
-    }
+    private static Task<Stream> OpenBodyAsync(HttpContent content, CancellationToken cancellationToken) =>
+        ResponseBodyReader.OpenStreamAsync(content, WrapBodyReadFailure, cancellationToken);
 
     private static async Task<MemoryStream> BufferJsonAsync(
         ResponseBodyReader reader,

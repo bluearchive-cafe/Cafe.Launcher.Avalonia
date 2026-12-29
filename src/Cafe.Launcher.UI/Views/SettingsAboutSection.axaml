@@ -114,33 +114,19 @@
             <Expander x:Name="AboutBuildExpander" Classes="settings-appearance-expander settings-about-build"
                       Header="{Binding Shell.I18n[aboutBuildInformation]}"
                       AutomationProperties.Name="{Binding Shell.I18n[aboutBuildInformation]}">
-                <StackPanel>
-                    <Border Classes="settings-row-divider settings-card-divider"/>
-                    <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding Shell.I18n[aboutRowCommit]}" Classes="caption"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Shell.CommitShaValue}" Classes="about-kv-value" TextWrapping="Wrap"/>
-                    </Grid>
-                    <Border Classes="settings-row-divider settings-card-divider"/>
-                    <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding Shell.I18n[aboutRowBuildConfig]}" Classes="caption"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Shell.BuildConfigValue}" Classes="about-kv-value" TextWrapping="Wrap"/>
-                    </Grid>
-                    <Border Classes="settings-row-divider settings-card-divider"/>
-                    <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding Shell.I18n[aboutRowRuntime]}" Classes="caption"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Shell.FrameworkVersionText}" Classes="about-kv-value" TextWrapping="Wrap"/>
-                    </Grid>
-                    <Border Classes="settings-row-divider settings-card-divider"/>
-                    <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding Shell.I18n[aboutRowAvalonia]}" Classes="caption"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Shell.AvaloniaVersionText}" Classes="about-kv-value" TextWrapping="Wrap"/>
-                    </Grid>
-                    <Border Classes="settings-row-divider settings-card-divider"/>
-                    <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding Shell.I18n[aboutRowPlatform]}" Classes="caption"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Shell.PlatformValue}" Classes="about-kv-value" TextWrapping="Wrap"/>
-                    </Grid>
-                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Shell.BuildInfoRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:AboutBuildInfoRow">
+                            <StackPanel>
+                                <Border Classes="settings-row-divider settings-card-divider"/>
+                                <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{Binding Label}" Classes="caption"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" Classes="about-kv-value" TextWrapping="Wrap"/>
+                                </Grid>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Expander>
         </controls:SettingsCardGroup>
 

@@ -1,6 +1,7 @@
+using System;
 using System.Windows.Input;
 
-namespace Cafe.Launcher.HeadlessTests;
+namespace Cafe.Launcher.Testing;
 
 internal sealed class RecorderCommand : ICommand
 {

@@ -150,5 +150,5 @@ foreach ($relative in $outputs.Keys) {
     $existing = if (Test-Path -LiteralPath $path) { [System.IO.File]::ReadAllText($path) } else { '' }
     if (($existing -replace "`r`n", "`n") -ceq ($content -replace "`r`n", "`n")) { continue }
     if ($Check) { throw "Generated localization catalog is stale: $path. Run scripts/Generate-LocalizationCatalog.ps1." }
-    [System.IO.File]::WriteAllText($path, $content, [System.Text.UTF8Encoding]::new($false))
+    Write-Utf8NoBomFile -Path $path -Content $content
 }

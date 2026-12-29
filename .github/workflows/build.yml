@@ -43,27 +43,9 @@ jobs:
       - name: Localization contract
         run: .\scripts\Test-LocalizationContract.ps1
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          # Pinned to the SDK named by global.json. `10.0.x` resolved to whatever the runner
-          # carried that day, which decides the Microsoft.NETCore.App version published inside
-          # every self-contained artifact without leaving a trace in the repository.
-          dotnet-version: 10.0.404
-
-      # NuGet 全局包缓存（~/.nuget/packages）。不使用 setup-dotnet 的 `cache: true`：
-      # 它的键是 `dotnet-cache-<os>-<hashFiles(**/*.csproj, **/packages.lock.json, Directory.Packages.props)>`，
-      # 每次依赖文件字节变化就产生一个全新的 600~800 MB 条目（旧条目不复用也不删除），单仓库 10 GB 缓存
-      # 上限被反复顶满。这里的键只由依赖版本清单决定：版本没动就命中同一条目，只有版本真的变化才写新条目。
-      # 读写拆成两步：`actions/cache` 的保存是 post 步骤且只在 success() 时执行，本仓库测试红着的时候
-      # 缓存永远写不进去，而拆开后的保存步骤带 `if: always()`。
-      - name: Restore NuGet cache
+      - name: Setup .NET environment
         id: nuget-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-global-packages-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
-          restore-keys: nuget-global-packages-${{ runner.os }}-
+        uses: ./.github/actions/setup-dotnet-env
 
       - name: Test with coverage (Debug)
         run: .\coverage.ps1
@@ -143,19 +125,9 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          # Pinned to the SDK named by global.json, same as the build job.
-          dotnet-version: 10.0.404
-
-      - name: Restore NuGet cache
+      - name: Setup .NET environment
         id: nuget-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-global-packages-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
-          restore-keys: nuget-global-packages-${{ runner.os }}-
+        uses: ./.github/actions/setup-dotnet-env
 
       # Match Build-Distribution.ps1: publish each executable with its own restore,
       # then place both in the same publish directory used by Inno Setup.

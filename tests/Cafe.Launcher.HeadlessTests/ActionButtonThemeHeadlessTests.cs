@@ -266,7 +266,7 @@ public sealed class ActionButtonThemeHeadlessTests
 
     private static Color BrushColor(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
 
-    private static Host CreateHost(IEnumerable<Control> controls, ThemeVariant variant)
+    private static HeadlessWindowHost CreateHost(IEnumerable<Control> controls, ThemeVariant variant)
     {
         var panel = new StackPanel { Spacing = 8, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         foreach (var control in controls)
@@ -277,13 +277,6 @@ public sealed class ActionButtonThemeHeadlessTests
         var window = new Window { Content = panel, Width = 800, Height = 600, RequestedThemeVariant = variant };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return new Host(window);
-    }
-
-    private sealed class Host(Window window) : IDisposable
-    {
-        public Window Window { get; } = window;
-
-        public void Dispose() => Window.Close();
+        return new HeadlessWindowHost(window);
     }
 }

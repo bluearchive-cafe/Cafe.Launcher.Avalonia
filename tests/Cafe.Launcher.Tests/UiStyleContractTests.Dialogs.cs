@@ -269,7 +269,7 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void DialogClose_UsesSharedIconButtonFocusRing()
     {
-        var doc = LoadPresentationXaml("Views/MainWindow.Styles.axaml");
+        var doc = LoadPresentationXaml("Views/Styles/Buttons.axaml");
         AssertStyleSetters(doc, "Button.dialog-close",
             ("Theme", "{StaticResource Launcher.Component.IconButton.Theme}"));
         Assert.DoesNotContain(doc.Descendants(), element =>

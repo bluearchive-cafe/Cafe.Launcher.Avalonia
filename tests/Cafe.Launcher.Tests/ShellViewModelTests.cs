@@ -1,3 +1,4 @@
+using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
@@ -76,6 +77,50 @@ public sealed class ShellViewModelTests
         shell.SetRefreshError(source);
         Assert.Equal(expectedSource, shell.DownloadSourceText);
         Assert.Equal(localizer.T(LocalizationKeys.GameRemoteStateUnavailable), shell.NetworkText);
+    }
+
+    [Fact]
+    public void BuildInfoRows_ExposeAllFiveRowsAndRefreshOnLanguageChange()
+    {
+        var localizer = new LocalizationService();
+        localizer.SetLanguage(LauncherLanguages.English);
+        var identity = new LauncherBuildIdentity("1.2.3", "abc1234", "2026-12-29", "Release");
+        using var shell = new ShellViewModel(
+            LauncherProfiles.Cafe,
+            localizer,
+            new ToastService(),
+            new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow },
+            new DiskSpaceService(),
+            identity);
+
+        shell.ApplyLanguage(LauncherLanguages.English, hasSnapshot: true);
+
+        Assert.Equal(5, shell.BuildInfoRows.Count);
+        Assert.Equal(
+            [
+                localizer.T(LocalizationKeys.AboutRowCommit),
+                localizer.T(LocalizationKeys.AboutRowBuildConfig),
+                localizer.T(LocalizationKeys.AboutRowRuntime),
+                localizer.T(LocalizationKeys.AboutRowAvalonia),
+                localizer.T(LocalizationKeys.AboutRowPlatform)
+            ],
+            shell.BuildInfoRows.Select(r => r.Label).ToArray());
+        Assert.Equal(
+            [
+                "abc1234",
+                "Release",
+                shell.FrameworkVersionText,
+                shell.AvaloniaVersionText,
+                shell.PlatformValue
+            ],
+            shell.BuildInfoRows.Select(r => r.Value).ToArray());
+
+        var englishCommitLabel = shell.BuildInfoRows[0].Label;
+        shell.ApplyLanguage(LauncherLanguages.SimplifiedChinese, hasSnapshot: true);
+
+        Assert.Equal(5, shell.BuildInfoRows.Count);
+        Assert.NotEqual(englishCommitLabel, shell.BuildInfoRows[0].Label);
+        Assert.Equal(localizer.T(LocalizationKeys.AboutRowCommit), shell.BuildInfoRows[0].Label);
     }
 
     private static ShellViewModel CreateShell(LocalizationService localizer, Func<string, long?> available) =>

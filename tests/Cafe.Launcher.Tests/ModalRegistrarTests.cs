@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Windows.Input;
 using Cafe.Launcher.UI.Features.Shell;
 
 namespace Cafe.Launcher.Tests;
@@ -12,7 +11,7 @@ public sealed class ModalRegistrarTests
         var host = new ModalHostViewModel();
         using var registrar = new ModalRegistrar(host);
         var source = new FakeSource();
-        var escape = new FakeCommand();
+        var escape = new RecorderCommand();
         registrar.Register(new ModalRegistration(
             ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), escape));
 
@@ -29,7 +28,7 @@ public sealed class ModalRegistrarTests
         using var registrar = new ModalRegistrar(host);
         var source = new FakeSource();
         registrar.Register(new ModalRegistration(
-            ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), new FakeCommand()));
+            ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), new RecorderCommand()));
 
         source.Visible = true;
         source.Raise(nameof(FakeSource.Visible));
@@ -47,9 +46,9 @@ public sealed class ModalRegistrarTests
         var lowerSource = new FakeSource();
         var upperSource = new FakeSource();
         registrar.Register(new ModalRegistration(
-            ModalKind.Settings, lowerSource, nameof(FakeSource.Visible), () => lowerSource.Visible, new FakeContent(), new FakeCommand()));
+            ModalKind.Settings, lowerSource, nameof(FakeSource.Visible), () => lowerSource.Visible, new FakeContent(), new RecorderCommand()));
         registrar.Register(new ModalRegistration(
-            ModalKind.LogViewer, upperSource, nameof(FakeSource.Visible), () => upperSource.Visible, new FakeContent(), new FakeCommand()));
+            ModalKind.LogViewer, upperSource, nameof(FakeSource.Visible), () => upperSource.Visible, new FakeContent(), new RecorderCommand()));
 
         lowerSource.Visible = true;
         lowerSource.Raise(nameof(FakeSource.Visible));
@@ -69,7 +68,7 @@ public sealed class ModalRegistrarTests
         var host = new ModalHostViewModel();
         using var registrar = new ModalRegistrar(host);
         var source = new FakeSource();
-        var escape = new FakeCommand();
+        var escape = new RecorderCommand();
         registrar.Register(new ModalRegistration(
             ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), escape));
 
@@ -92,7 +91,7 @@ public sealed class ModalRegistrarTests
         var registrar = new ModalRegistrar(host);
         var source = new FakeSource();
         registrar.Register(new ModalRegistration(
-            ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), new FakeCommand()));
+            ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), new RecorderCommand()));
         registrar.Dispose();
 
         source.Visible = true;
@@ -117,9 +116,9 @@ public sealed class ModalRegistrarTests
         };
 
         registrar.Register(new ModalRegistration(
-            ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), new FakeCommand()));
+            ModalKind.Settings, source, nameof(FakeSource.Visible), () => source.Visible, new FakeContent(), new RecorderCommand()));
         registrar.Register(new ModalRegistration(
-            ModalKind.LogViewer, source, nameof(FakeSource.Other), () => source.Other, new FakeContent(), new FakeCommand()));
+            ModalKind.LogViewer, source, nameof(FakeSource.Other), () => source.Other, new FakeContent(), new RecorderCommand()));
 
         Assert.Equal(1, source.SubscriberCount);
 
@@ -163,20 +162,5 @@ public sealed class ModalRegistrarTests
 
         public void Raise(string propertyName) =>
             propertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-    }
-
-    private sealed class FakeCommand : ICommand
-    {
-        public event EventHandler? CanExecuteChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public int ExecuteCount { get; private set; }
-
-        public bool CanExecute(object? parameter) => true;
-
-        public void Execute(object? parameter) => ExecuteCount++;
     }
 }

@@ -166,7 +166,7 @@ public sealed class AssemblySplitContractTests
             // Cafe.Launcher.Core.Constants
             "LauncherAgreement", "LauncherConstants", "LauncherPaths", "LauncherProfiles",
             // Cafe.Launcher.Core.Helpers
-            "DirectoryDeletionResult", "DirectoryWriteProbe", "FileSizeFormatter", "GamePathValidator", "StorageFailure",
+            "DirectoryDeletionResult", "DirectoryWriteProbe", "FileCleanup", "FileSizeFormatter", "GamePathValidator", "StorageFailure",
             // Cafe.Launcher.Core.Models
             "ActivityData", "ActivityEntry", "AfterLaunchBehaviors", "AiHelpCustomerComplaint", "BackgroundFits", "BackgroundSources",
             "BaseConfigResponse", "BestHttpCookie", "BestHttpCookieLibrary", "CdnConfigResponse", "CloseBehaviors",

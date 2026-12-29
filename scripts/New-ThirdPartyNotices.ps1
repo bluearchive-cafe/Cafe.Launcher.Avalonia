@@ -194,5 +194,5 @@ $lines.Add("[zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild/rel
 $lines.Add("This asset is restored separately from NuGet. Its manifest, source links, notices and")
 $lines.Add("LGPL/GPL license texts travel in the ``libmpv`` directory; see ``libmpv/NOTICE.md``.")
 
-[System.IO.File]::WriteAllText($OutputPath, ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+Write-Utf8NoBomFile -Path $OutputPath -Content (($lines -join "`n") + "`n")
 Write-Host "Wrote $($entries.Count) package entries from $($scannedProjects.Count) production projects to $OutputPath"

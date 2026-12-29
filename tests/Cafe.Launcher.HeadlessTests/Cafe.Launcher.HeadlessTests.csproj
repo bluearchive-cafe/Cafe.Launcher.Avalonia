@@ -37,6 +37,9 @@
     <Compile Include="..\TestDoubles\StubGameOperationExecutor.cs" Link="TestDoubles\StubGameOperationExecutor.cs" />
     <Compile Include="..\TestDoubles\StubRemoteHttpTransport.cs" Link="TestDoubles\StubRemoteHttpTransport.cs" />
     <Compile Include="..\TestDoubles\CountingCoreService.cs" Link="TestDoubles\CountingCoreService.cs" />
+    <Compile Include="..\TestDoubles\RecorderCommand.cs" Link="TestDoubles\RecorderCommand.cs" />
+    <Compile Include="..\TestDoubles\StubWindowMetricsService.cs" Link="TestDoubles\StubWindowMetricsService.cs" />
+    <Compile Include="..\TestDoubles\BlockingSettingsObserver.cs" Link="TestDoubles\BlockingSettingsObserver.cs" />
   </ItemGroup>
 
   <ItemGroup>

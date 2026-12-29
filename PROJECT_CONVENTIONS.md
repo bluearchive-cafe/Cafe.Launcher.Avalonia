@@ -94,7 +94,7 @@
 ### 4.2 控件、样式与无障碍
 
 - 每个交互控件都必须有绑定到本地化字符串的 `AutomationProperties.Name`；契约测试全量扫描 `Views/` 与 `Controls/` 下的 XAML。
-- 控件使用语义化 `Classes`，不写内联 Style。样式归档：窗口级共享样式（标题栏、内容面板、共享按钮/文本/控件主题与对话框基础类）留在 `Views/MainWindow.Styles.axaml`；只服务单一覆盖层或功能、且类名已带组件限定的样式放 `Views/Styles/<Feature>.axaml`，由 `MainWindow.Styles.axaml` 末尾按固定顺序 `StyleInclude`（Diagnostics → RemoteContent → SetupWizard → Toast → DialogSurface → Segmented → ResourcePanel → GameTask → PlayTimeReport → Settings → Markdown → Uninstall）。同优先级选择器按包含顺序后者胜出，新增文件追加在末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。2–3 项互斥短选项的分段按钮组统一复用 `Controls/SegmentedGroup`（自带 `segmented` 胶囊边框、经 `StyleKeyOverride` 复用 `Border.segmented` 样式并自动生成分隔线），各选项的 `GroupName`、双值绑定与无障碍名称仍在调用处声明。
+- 控件使用语义化 `Classes`，不写内联 Style。样式归档：`Views/MainWindow.Styles.axaml` 作为总入口，在 `<Styles.Resources>` 中经 `ResourceInclude` 合并共享控件模板与主题 `Views/Styles/ControlThemes.axaml`，按固定层叠顺序先 `StyleInclude` 六个共享基础样式层（`TypographyChrome` → `ChoicesAndMenus` → `Buttons` → `ShellSurfaces` → `Motion` → `SharedComponents`），再 `StyleInclude` 十二个只服务单一覆盖层或功能、且类名已带组件限定的样式文件（`Diagnostics` → `RemoteContent` → `SetupWizard` → `Toast` → `DialogSurface` → `Segmented` → `ResourcePanel` → `GameTask` → `PlayTimeReport` → `Settings` → `Markdown` → `Uninstall`），末尾保留全局 `Control` 的 `FocusAdorner` 清空规则。同优先级选择器按包含顺序后者胜出，新增功能样式追加在功能层末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。2–3 项互斥短选项的分段按钮组统一复用 `Controls/SegmentedGroup`（自带 `segmented` 胶囊边框、经 `StyleKeyOverride` 复用 `Border.segmented` 样式并自动生成分隔线），各选项的 `GroupName`、双值绑定与无障碍名称仍在调用处声明。
 - Avalonia 使用编译绑定与显式绑定，没有反射式 view locator。
 - 崩溃窗口独立使用 `Crash.*` 令牌，就近定义在自身资源中；隔离报告进程没有 `App.axaml`，见 [ADR-020](docs/design/adr/ADR-020-崩溃窗口独立Fluent设计系统.md)。
 

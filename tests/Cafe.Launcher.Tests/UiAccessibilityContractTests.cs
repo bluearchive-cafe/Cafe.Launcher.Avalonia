@@ -86,15 +86,13 @@ public sealed class UiAccessibilityContractTests
     public void LogViewer_InteractiveControls_ExposeLocalizedAccessibleNames()
     {
         var document = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowLogViewerOverlay.axaml"));
-        var filterButtons = document
-            .Descendants(Avalonia + "Button")
-            .Where(element => HasClass(element, "log-filter"))
-            .ToArray();
-
-        Assert.Equal(7, filterButtons.Length);
-        Assert.All(filterButtons, button => Assert.StartsWith(
-            "{Binding Shell.I18n[logFilter",
-            button.Attribute("AutomationProperties.Name")?.Value));
+        var filterList = document
+            .Descendants(Avalonia + "ItemsControl")
+            .Single(element => element.Attribute("ItemsSource")?.Value == "{Binding LogViewer.SeverityFilters}");
+        var filterButton = Assert.Single(
+            filterList.Descendants(Avalonia + "Button"),
+            element => HasClass(element, "log-filter"));
+        Assert.Equal("{Binding Label}", filterButton.Attribute("AutomationProperties.Name")?.Value);
 
         var search = document
             .Descendants(Avalonia + "TextBox")

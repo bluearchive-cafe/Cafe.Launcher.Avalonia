@@ -254,7 +254,7 @@ public sealed partial class UiStyleContractTests
     [Fact]
     public void MainWindow_SemanticContractClasses_HaveDeclaredStyleSelectors()
     {
-        var selectors = new[] { "Views/MainWindow.Styles.axaml", "Views/Styles/RemoteContent.axaml" }
+        var selectors = StyleFiles
             .Select(LoadPresentationXaml).SelectMany(d => d.Descendants())
             .Where(e => e.Name.LocalName == "Style").Select(e => e.Attribute("Selector")?.Value ?? "").ToArray();
 

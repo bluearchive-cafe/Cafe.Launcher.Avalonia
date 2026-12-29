@@ -1,0 +1,195 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="using:Cafe.Launcher.UI.Helpers">
+    <Style Selector="HyperlinkButton.inline-link">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Link}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Size.None}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Size.None}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="TextBlock.TextDecorations" Value="Underline"/>
+        <Setter Property="Template" Value="{StaticResource Launcher.Component.About.ProductName.Template}"/>
+    </Style>
+    <Style Selector="HyperlinkButton.inline-link:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="HyperlinkButton.inline-link:pressed">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+    </Style>
+    <Style Selector="HyperlinkButton.inline-link:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+    </Style>
+    <Style Selector="HyperlinkButton.inline-link:focus-visible">
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="HyperlinkButton.inline-link:focus-visible /template/ Border#FocusRing">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    </Style>
+    <Style Selector="Button.icon-button">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Chip}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Chip}"/>
+    </Style>
+    <Style Selector="Button.icon-button.carousel-navigation">
+        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+    </Style>
+    <Style Selector="Button.icon-button:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="Button.icon-button:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+    </Style>
+    <!-- carousel 箭头压在壁纸上，状态反馈走 chrome 态（与 banner-link 同配方）；
+         图标前景保持 OnChrome 豁免（spec §7），反馈由背景状态层承担。 -->
+    <Style Selector="Button.icon-button.carousel-navigation:pointerover">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Chrome.Hover}"/>
+    </Style>
+    <Style Selector="Button.icon-button.carousel-navigation:pressed">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Chrome.Pressed}"/>
+    </Style>
+    <Style Selector="Button.primary-action">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Button.Theme}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
+    <Style Selector="Button.primary-action:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
+    </Style>
+    <Style Selector="Button.primary-action:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
+    </Style>
+    <Style Selector="Button.primary-action:disabled">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+    </Style>
+    <Style Selector="Button.flat-action">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Button.Theme}"/>
+    </Style>
+    <Style Selector="Button.flat-action.icon-only">
+        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <!-- 时钟入口卷轴式展开：按钮自身从图标宽度向右展开，文字随之裁切露出，不另起悬浮涂层。 -->
+    <Style Selector="Button.play-time-button">
+        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Button.play-time-button.play-time-expanded">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.PlayTime.Expanded.Width}"/>
+    </Style>
+    <Style Selector="TextBlock.play-time-hover-text">
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Button.play-time-button.play-time-expanded TextBlock.play-time-hover-text">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <!-- 167ms 快速档：宽度以点到点曲线卷开/收起，文字随展开/收起同步淡入淡出，图标始终不透明；降动效时瞬时定格。 -->
+    <Style Selector="Button.play-time-button.motion-enabled">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Width"
+                                  Duration="{x:Static helpers:MotionTokens.FastDuration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.PointToPoint}"/>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="Foreground"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.play-time-button.motion-enabled TextBlock.play-time-hover-text">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity"
+                                  Duration="{x:Static helpers:MotionTokens.FastDuration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.Enter}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="StackPanel.confirm-actions">
+        <Setter Property="Orientation" Value="Horizontal"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+    </Style>
+    <Style Selector="Button.danger-action">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Button.Theme}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Error}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnError}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
+    <Style Selector="Button.danger-action:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Error.Hover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnError}"/>
+    </Style>
+    <Style Selector="Button.danger-action:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Error.Pressed}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnError}"/>
+    </Style>
+    <Style Selector="Button.danger-action:disabled">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+    </Style>
+    <Style Selector="Button.dialog-action">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Dialog}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Dialog.Action.MinWidth}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+    </Style>
+    <!-- 调用点与自动化保留此类；外观只由主/次/危险语义类决定。 -->
+    <Style Selector="Button.confirm-dialog-action"/>
+    <Style Selector="Button.primary-action:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
+    </Style>
+    <Style Selector="Button.danger-action:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnError}"/>
+    </Style>
+    <Style Selector="Button.dialog-close">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
+    </Style>
+    <Style Selector="Button.dialog-close:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Close.Hover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="Button.dialog-close:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Close.Pressed}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="SplitButton.launcher-control.start">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Launch}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
+    </Style>
+    <Style Selector="SplitButton.launcher-control:disabled">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+    </Style>
+</Styles>

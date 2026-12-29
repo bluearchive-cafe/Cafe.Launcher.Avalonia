@@ -131,6 +131,9 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private IReadOnlyList<AboutCredit> specialThanks = [];
 
+    [ObservableProperty]
+    private IReadOnlyList<AboutBuildInfoRow> buildInfoRows = [];
+
     /// <param name="productProfile">
     /// 产品档案：窗口标题、托盘与关于页展示的产品名来自它。
     /// </param>
@@ -157,7 +160,13 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         isDecemberEighthEasterEggActive = IsDecemberEighth(startupDate);
         productName = ResolveProductName(defaultProductName, startupDate, Random.Shared.Next(2));
         I18n = new LocalizedTextCatalog(localizer);
+        frameworkVersionText = RuntimeDescription;
+        avaloniaVersionText = ResolveAvaloniaVersion();
+        commitShaValue = buildIdentity?.CommitSha ?? "";
+        buildConfigValue = buildIdentity?.BuildConfiguration ?? "";
+        platformValue = PlatformDescription;
         RefreshAboutCredits();
+        RefreshBuildInfoRows();
     }
 
     /// <summary>
@@ -362,6 +371,7 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
         CommitShaValue = buildIdentity?.CommitSha ?? "";
         BuildConfigValue = buildIdentity?.BuildConfiguration ?? "";
         PlatformValue = PlatformDescription;
+        RefreshBuildInfoRows();
 
         // 展示刷新不写设置草稿：首次向导的语言预览也走这里，预览改了草稿就等于用户
         // 没保存过也把编辑器变脏（保存按钮亮起、设置页显示预览过的语言）。语言进入
@@ -396,6 +406,18 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
     {
         PathText = localizer.T(LocalizationKeys.PathLoading);
         SetLoading();
+    }
+
+    private void RefreshBuildInfoRows()
+    {
+        BuildInfoRows =
+        [
+            new(localizer.T(LocalizationKeys.AboutRowCommit), CommitShaValue),
+            new(localizer.T(LocalizationKeys.AboutRowBuildConfig), BuildConfigValue),
+            new(localizer.T(LocalizationKeys.AboutRowRuntime), FrameworkVersionText),
+            new(localizer.T(LocalizationKeys.AboutRowAvalonia), AvaloniaVersionText),
+            new(localizer.T(LocalizationKeys.AboutRowPlatform), PlatformValue)
+        ];
     }
 
     private void RefreshAboutCredits()

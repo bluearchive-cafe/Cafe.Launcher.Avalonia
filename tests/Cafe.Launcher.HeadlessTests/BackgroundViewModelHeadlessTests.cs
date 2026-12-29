@@ -79,7 +79,7 @@ public sealed class BackgroundViewModelHeadlessTests
     {
         using var context = HeadlessTestHost.CreateContext();
         var path = WriteWallpaper(context, "large-wallpaper.png");
-        using var vm = CreateViewModel(context, new FixedWindowMetrics(new PixelSize(1300, 754)), defaultLoader: true);
+        using var vm = CreateViewModel(context, new StubWindowMetricsService(new PixelSize(1300, 754)), defaultLoader: true);
         await vm.UpdateBackgroundImageAsync(CustomSettings(path), snapshot: null, CancellationToken.None);
 
         var decoded = Assert.IsType<Bitmap>(vm.BackgroundImageSource);
@@ -93,7 +93,7 @@ public sealed class BackgroundViewModelHeadlessTests
     {
         using var _ = FastResizeDebounce();
         using var context = HeadlessTestHost.CreateContext();
-        var metrics = new MutableWindowMetrics(new PixelSize(1300, 754));
+        var metrics = new StubWindowMetricsService(new PixelSize(1300, 754));
         using var vm = CreateViewModel(context, metrics);
         await vm.UpdateBackgroundImageAsync(CustomSettings(WriteWallpaper(context, "grow.png")), null, CancellationToken.None);
         var initial = Assert.IsType<Bitmap>(vm.BackgroundImageSource);
@@ -110,7 +110,7 @@ public sealed class BackgroundViewModelHeadlessTests
     {
         using var _ = FastResizeDebounce();
         using var context = HeadlessTestHost.CreateContext();
-        var metrics = new MutableWindowMetrics(new PixelSize(1300, 754));
+        var metrics = new StubWindowMetricsService(new PixelSize(1300, 754));
         using var vm = CreateViewModel(context, metrics);
         await vm.UpdateBackgroundImageAsync(CustomSettings(WriteWallpaper(context, "shrink.png")), null, CancellationToken.None);
         var initial = Assert.IsType<Bitmap>(vm.BackgroundImageSource);
@@ -127,7 +127,7 @@ public sealed class BackgroundViewModelHeadlessTests
     {
         using var _ = FastResizeDebounce();
         using var context = HeadlessTestHost.CreateContext();
-        var metrics = new MutableWindowMetrics(new PixelSize(1300, 400));
+        var metrics = new StubWindowMetricsService(new PixelSize(1300, 400));
         using var vm = CreateViewModel(context, metrics);
         await vm.UpdateBackgroundImageAsync(CustomSettings(WriteWallpaper(context, "grow-height.png")), null, CancellationToken.None);
         var initialWidth = Assert.IsType<Bitmap>(vm.BackgroundImageSource).PixelSize.Width;
@@ -143,7 +143,7 @@ public sealed class BackgroundViewModelHeadlessTests
     {
         using var _ = FastResizeDebounce();
         using var context = HeadlessTestHost.CreateContext();
-        var metrics = new MutableWindowMetrics(new PixelSize(1300, 2000));
+        var metrics = new StubWindowMetricsService(new PixelSize(1300, 2000));
         using var vm = CreateViewModel(context, metrics);
         await vm.UpdateBackgroundImageAsync(CustomSettings(WriteWallpaper(context, "aspect-flip.png")), null, CancellationToken.None);
         var initial = Assert.IsType<Bitmap>(vm.BackgroundImageSource);
@@ -157,7 +157,7 @@ public sealed class BackgroundViewModelHeadlessTests
     public async Task UpdateBackgroundImageAsync_WhenWindowShrinksBeforeDecodeFinishes_DecodesAtRequestedTarget()
     {
         using var context = HeadlessTestHost.CreateContext();
-        var metrics = new MutableWindowMetrics(new PixelSize(2600, 1500));
+        var metrics = new StubWindowMetricsService(new PixelSize(2600, 1500));
         var path = WriteWallpaper(context, "shrink-midflight.png");
         var decodeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseDecode = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -190,7 +190,7 @@ public sealed class BackgroundViewModelHeadlessTests
     {
         using var _ = FastResizeDebounce();
         using var context = HeadlessTestHost.CreateContext();
-        var metrics = new MutableWindowMetrics(new PixelSize(1300, 754));
+        var metrics = new StubWindowMetricsService(new PixelSize(1300, 754));
         var folder = Path.Combine(context.Directory.Path, "wallpapers");
         Directory.CreateDirectory(folder);
         HeadlessTestHost.WriteSolidPng(Path.Combine(folder, "first.png"), Brushes.DarkSlateBlue, 3000, 1600);
@@ -380,17 +380,4 @@ public sealed class BackgroundViewModelHeadlessTests
     }
 
     private sealed class ActionDisposable(Action dispose) : IDisposable { public void Dispose() => dispose(); }
-
-    private sealed class FixedWindowMetrics(PixelSize size) : IWindowMetricsService
-    {
-        public event Action? PhysicalSizeChanged { add { } remove { } }
-        public PixelSize GetPhysicalClientSize() => size;
-    }
-
-    private sealed class MutableWindowMetrics(PixelSize size) : IWindowMetricsService
-    {
-        public event Action? PhysicalSizeChanged;
-        public PixelSize GetPhysicalClientSize() => size;
-        public void ResizeTo(PixelSize newSize) { size = newSize; PhysicalSizeChanged?.Invoke(); }
-    }
 }

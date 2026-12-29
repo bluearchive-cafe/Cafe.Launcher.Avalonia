@@ -1377,13 +1377,6 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         ToastService ToastService,
         LocalizationService Localizer);
 
-    private sealed class StubWindowMetricsService(Avalonia.PixelSize size) : IWindowMetricsService
-    {
-        public Avalonia.PixelSize GetPhysicalClientSize() => size;
-
-        public event Action? PhysicalSizeChanged { add { } remove { } }
-    }
-
     private sealed class StubLauncherSettingsService(LauncherSettings settings) : ILauncherSettingsService
     {
         public Task<LauncherSettings> ReadAsync(CancellationToken cancellationToken = default) =>

@@ -39,21 +39,9 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          # Pinned to the SDK named by global.json. `10.0.x` resolved to whatever the runner
-          # carried that day, which decides the Microsoft.NETCore.App version published inside
-          # every self-contained artifact without leaving a trace in the repository.
-          dotnet-version: 10.0.404
-
-      - name: Restore NuGet cache
+      - name: Setup .NET environment
         id: nuget-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-global-packages-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
-          restore-keys: nuget-global-packages-${{ runner.os }}-
+        uses: ./.github/actions/setup-dotnet-env
 
       - name: Install Linux packaging and smoke-test dependencies
         shell: bash
@@ -325,16 +313,9 @@ jobs:
       RestoreLockedMode: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.404
-      - name: Restore NuGet cache
+      - name: Setup .NET environment
         id: nuget-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-global-packages-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
-          restore-keys: nuget-global-packages-${{ runner.os }}-
+        uses: ./.github/actions/setup-dotnet-env
       - name: Verify native decode and local-only access
         shell: pwsh
         run: |
@@ -376,21 +357,9 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          # Pinned to the SDK named by global.json. `10.0.x` resolved to whatever the runner
-          # carried that day, which decides the Microsoft.NETCore.App version published inside
-          # every self-contained artifact without leaving a trace in the repository.
-          dotnet-version: 10.0.404
-
-      - name: Restore NuGet cache
+      - name: Setup .NET environment
         id: nuget-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-global-packages-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
-          restore-keys: nuget-global-packages-${{ runner.os }}-
+        uses: ./.github/actions/setup-dotnet-env
 
       - name: Install Inno Setup 7
         env:
