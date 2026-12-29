@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('linux-x64', 'osx-arm64')][string]$Rid,
+    [Parameter(Mandatory)][ValidateSet('linux-x64')][string]$Rid,
     [Parameter(Mandatory)][string]$OutputDirectory
 )
 

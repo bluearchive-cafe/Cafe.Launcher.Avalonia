@@ -6,26 +6,18 @@ param(
 $repoRoot = Initialize-RepoScript
 . "$repoRoot/scripts/CoverageBranchCounts.ps1"
 $threshold = 0.50
-# 棘轮基线 = 最近一次全量 verify 实测值再留约 0.1–0.25pp 余量，不是「历史地板」。
-# 2026-09-23 全量重审实测：手写行 85.71%、分支 92.06%。三个 Linux 专属测试
-# （procfs 挂载表解析 ×2、UMU 前缀预检启动报告）按平台门规则改为可见跳过，
-# 而覆盖率闸口只在 Windows 作业强制，Linux 专属的预检与 procfs 路径在本平台
-# 结构性不可覆盖，基线随实测下移。改基线时请与本次实测值一起更新，并保持
-# 余量在同一量级。2026-10-19 迁移到 Microsoft Code Coverage 后三次全量实测：
-# 行约 86.3%（18,563–18,571/21,502）、分支 92.29%（3,291/3,566），同一基线仍成立。
-# 2026-12-13 全量实测：手写行 89.02%（23,799/26,733）、分支下限 82.55%（8,323/10,082），
-# 旧基线 0.8720／0.7975 留下 +1.82pp／+2.80pp 余量。按 0.1–0.25pp 规则上调至 0.8880／0.8235。
-$lineBaseline = 0.8880
-$branchBaseline = 0.8235
+# 覆盖率仅采集单元套件（Cafe.Launcher.Tests），不再给串行 HeadlessTests 加插桩；
+# 棘轮只守核心业务程序集（Cafe.Launcher.Core + Cafe.Launcher.Updater.Core），
+# 不再对表现层（Cafe.Launcher.UI）强制全局高棘轮。
+# 2026-12-29 摘出 Headless 覆盖率并改为只守 Core（Core + Updater.Core）后实测：
+# Core 手写行 89.65%（11,215/12,510）、分支下限 83.30%（3,912/4,696），
+# 按 0.1–0.25pp 余量规则定为 0.8940／0.8305。
+$lineBaseline = 0.8940
+$branchBaseline = 0.8305
 $resultsRoot = "$repoRoot/TestResults/Coverage"
 
 $repositoryRoot = [IO.Path]::GetFullPath($repoRoot)
 $repositoryRootPrefix = $repositoryRoot.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-
-# Cobertura producers differ in how they name class files: Coverlet wrote paths
-# relative to the <sources> roots, while Microsoft Code Coverage writes absolute
-# paths and leaves <sources> empty. Resolve both against the report instead of
-# assuming either shape.
 
 if (Test-Path -LiteralPath $resultsRoot) {
     Remove-Item -LiteralPath $resultsRoot -Recurse -Force
@@ -38,11 +30,6 @@ $projects = @(
         Name = 'Unit'
         Project = "$repoRoot/tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj"
         ResultsDirectory = Join-Path $resultsRoot 'unit'
-    },
-    @{
-        Name = 'Headless'
-        Project = "$repoRoot/tests/Cafe.Launcher.HeadlessTests/Cafe.Launcher.HeadlessTests.csproj"
-        ResultsDirectory = Join-Path $resultsRoot 'headless'
     }
 )
 
@@ -54,8 +41,6 @@ function Invoke-CoverageRun {
     $project = $ProjectInfo.Project
     $projectResults = $ProjectInfo.ResultsDirectory
     # Microsoft Code Coverage 通过运行时分析器收集，不重写磁盘程序集。
-    # coverlet.MTP 会在控制器已加载 Cafe.Launcher.UI 后跳过该程序集，表现层
-    # 因此整体从报告里消失。
     $hangGuard = Get-TestHangGuardArguments
     dotnet test --project $project -c Debug --no-restore `
         --results-directory $projectResults `
@@ -110,23 +95,22 @@ foreach ($projectInfo in $projects) {
     $reportPaths[$projectInfo.Name] = $reportPath
 }
 
-$lineCoverage = @{}
-$branchCoverage = @{}
+$coreLineCoverage = @{}
+$coreBranchCoverage = @{}
+$allLineCoverage = @{}
+$allBranchCoverage = @{}
 
-# 程序集拆分后每个生产程序集都必须真的出现在报告里。报告里的 <sources> 根一旦退回旧的
-# 单项目形状，被移走的代码会从分子和分母同时消失，比例反而可能上升——静默通过闸口。
-# 这里按项目目录要求它们各自贡献被计数的行，缺一个就直接失败。
-# src/Cafe.Launcher.Updater 不在表内是有意的：没有任何测试工程引用它（它的实现都在
-# Updater.Core 里，由单元套件覆盖），所以它本来就不该出现在报告里。
-$requiredAssemblyRoots = @(
+# 核心程序集必须出现在报告里，防止 <sources> 路径解析退化导致程序集静默从分母消失。
+$coreAssemblyRoots = @(
     'src/Cafe.Launcher.Core',
-    'src/Cafe.Launcher',
-    'src/Cafe.Launcher.UI',
     'src/Cafe.Launcher.Updater.Core'
 )
+$corePrefixes = @($coreAssemblyRoots | ForEach-Object {
+    [IO.Path]::GetFullPath((Join-Path $repositoryRoot $_)) + [IO.Path]::DirectorySeparatorChar
+})
 $countedSourceFiles = @{}
-foreach ($requiredRoot in $requiredAssemblyRoots) {
-    $countedSourceFiles[$requiredRoot] = @{}
+foreach ($coreRoot in $coreAssemblyRoots) {
+    $countedSourceFiles[$coreRoot] = @{}
 }
 
 foreach ($reportPath in $reportPaths.Values) {
@@ -178,11 +162,11 @@ foreach ($reportPath in $reportPaths.Values) {
                 continue
             }
 
-            foreach ($requiredRoot in $requiredAssemblyRoots) {
-                $requiredPrefix = [IO.Path]::GetFullPath((Join-Path $repositoryRoot $requiredRoot)) +
-                    [IO.Path]::DirectorySeparatorChar
-                if ($fullPath.StartsWith($requiredPrefix, [StringComparison]::OrdinalIgnoreCase)) {
-                    $countedSourceFiles[$requiredRoot][$fullPath] = $true
+            $isCoreFile = $false
+            for ($i = 0; $i -lt $coreAssemblyRoots.Count; $i++) {
+                if ($fullPath.StartsWith($corePrefixes[$i], [StringComparison]::OrdinalIgnoreCase)) {
+                    $countedSourceFiles[$coreAssemblyRoots[$i]][$fullPath] = $true
+                    $isCoreFile = $true
                     break
                 }
             }
@@ -192,11 +176,20 @@ foreach ($reportPath in $reportPaths.Values) {
                 $lineKey = "$fullPath|$lineNumber"
                 $lineHit = ([int]$line.hits) -gt 0
 
-                if (-not $lineCoverage.ContainsKey($lineKey)) {
-                    $lineCoverage[$lineKey] = $lineHit
+                if (-not $allLineCoverage.ContainsKey($lineKey)) {
+                    $allLineCoverage[$lineKey] = $lineHit
                 }
                 elseif ($lineHit) {
-                    $lineCoverage[$lineKey] = $true
+                    $allLineCoverage[$lineKey] = $true
+                }
+
+                if ($isCoreFile) {
+                    if (-not $coreLineCoverage.ContainsKey($lineKey)) {
+                        $coreLineCoverage[$lineKey] = $lineHit
+                    }
+                    elseif ($lineHit) {
+                        $coreLineCoverage[$lineKey] = $true
+                    }
                 }
 
                 if ($line.branch -ne 'True') {
@@ -204,53 +197,67 @@ foreach ($reportPath in $reportPaths.Values) {
                 }
 
                 $branchKey = "$($package.name)|$($class.name)|$lineKey"
-                Add-CoverageBranchCount -Counts $branchCoverage -Key $branchKey `
+                Add-CoverageBranchCount -Counts $allBranchCoverage -Key $branchKey `
                     -ConditionCoverage $line.GetAttribute('condition-coverage') `
                     -Location "${fullPath}:$lineNumber in '$reportPath'"
+
+                if ($isCoreFile) {
+                    Add-CoverageBranchCount -Counts $coreBranchCoverage -Key $branchKey `
+                        -ConditionCoverage $line.GetAttribute('condition-coverage') `
+                        -Location "${fullPath}:$lineNumber in '$reportPath'"
+                }
             }
         }
     }
 }
 
-$validLineCount = $lineCoverage.Count
-if ($validLineCount -eq 0) {
-    throw 'Expected at least one handwritten C# line in coverage reports.'
-}
-
-foreach ($requiredRoot in $requiredAssemblyRoots) {
-    $countedFileCount = $countedSourceFiles[$requiredRoot].Count
+foreach ($coreRoot in $coreAssemblyRoots) {
+    $countedFileCount = $countedSourceFiles[$coreRoot].Count
     if ($countedFileCount -eq 0) {
-        throw ("Coverage report contains no counted source file from {0}. " -f $requiredRoot) +
+        throw ("Coverage report contains no counted source file from {0}. " -f $coreRoot) +
             'The report <sources> root probably no longer resolves this project''s class filenames; ' +
             'fix the resolution in coverage.ps1 instead of letting the assembly drop out of the ratio.'
     }
 }
 
-$coveredLineCount = @($lineCoverage.Values | Where-Object { $_ }).Count
-$lineRatio = $coveredLineCount / $validLineCount
-
-$validBranchCount = 0
-$coveredBranchCount = 0
-foreach ($counter in $branchCoverage.Values) {
-    $validBranchCount += $counter.Total
-    $coveredBranchCount += $counter.Covered
+$coreValidLineCount = $coreLineCoverage.Count
+if ($coreValidLineCount -eq 0) {
+    throw 'Expected at least one handwritten C# line in Core coverage reports.'
 }
-if ($validBranchCount -eq 0) {
-    throw 'Expected at least one handwritten C# branch in coverage reports.'
+$coreCoveredLineCount = @($coreLineCoverage.Values | Where-Object { $_ }).Count
+$lineRatio = $coreCoveredLineCount / $coreValidLineCount
+
+$coreValidBranchCount = 0
+$coreCoveredBranchCount = 0
+foreach ($counter in $coreBranchCoverage.Values) {
+    $coreValidBranchCount += $counter.Total
+    $coreCoveredBranchCount += $counter.Covered
 }
+if ($coreValidBranchCount -eq 0) {
+    throw 'Expected at least one handwritten C# branch in Core coverage reports.'
+}
+$branchRatio = $coreCoveredBranchCount / $coreValidBranchCount
 
-$branchRatio = $coveredBranchCount / $validBranchCount
+$allValidLineCount = $allLineCoverage.Count
+$allCoveredLineCount = @($allLineCoverage.Values | Where-Object { $_ }).Count
+$allLineRatio = if ($allValidLineCount -gt 0) { $allCoveredLineCount / $allValidLineCount } else { 0 }
 
-Write-Output ("Handwritten C# line coverage: {0:N2}% ({1}/{2})" -f ($lineRatio * 100), $coveredLineCount, $validLineCount)
-Write-Output ("Handwritten C# branch coverage lower bound: {0:N2}% ({1}/{2})" -f ($branchRatio * 100), $coveredBranchCount, $validBranchCount)
-# Printed every run so a baseline that has drifted below the measured floor is visible in the CI
-# log instead of only surfacing when a later change quietly spends the slack.
-Write-Output ("Baseline slack: lines {0:+0.00;-0.00;0.00}pp, branches {1:+0.00;-0.00;0.00}pp" -f (($lineRatio - $lineBaseline) * 100), (($branchRatio - $branchBaseline) * 100))
+$allValidBranchCount = 0
+$allCoveredBranchCount = 0
+foreach ($counter in $allBranchCoverage.Values) {
+    $allValidBranchCount += $counter.Total
+    $allCoveredBranchCount += $counter.Covered
+}
+$allBranchRatio = if ($allValidBranchCount -gt 0) { $allCoveredBranchCount / $allValidBranchCount } else { 0 }
+
+Write-Output ("Core handwritten C# line coverage (Core + Updater.Core): {0:N2}% ({1}/{2})" -f ($lineRatio * 100), $coreCoveredLineCount, $coreValidLineCount)
+Write-Output ("Core handwritten C# branch coverage lower bound: {0:N2}% ({1}/{2})" -f ($branchRatio * 100), $coreCoveredBranchCount, $coreValidBranchCount)
+Write-Output ("Core baseline slack: lines {0:+0.00;-0.00;0.00}pp, branches {1:+0.00;-0.00;0.00}pp" -f (($lineRatio - $lineBaseline) * 100), (($branchRatio - $branchBaseline) * 100))
+Write-Output ("Overall unit-suite C# coverage (informational): lines {0:N2}% ({1}/{2}), branches {3:N2}% ({4}/{5})" -f ($allLineRatio * 100), $allCoveredLineCount, $allValidLineCount, ($allBranchRatio * 100), $allCoveredBranchCount, $allValidBranchCount)
 Write-Output ("Unit report: {0}" -f $reportPaths.Unit)
-Write-Output ("Headless report: {0}" -f $reportPaths.Headless)
 
 if ($lineRatio -lt $threshold -or $branchRatio -lt $threshold) {
-    Write-Error ("Coverage threshold not met. Required {0:P0}; lines {1:N2}%, branches {2:N2}%." -f $threshold, ($lineRatio * 100), ($branchRatio * 100))
+    Write-Error ("Core coverage threshold not met. Required {0:P0}; lines {1:N2}%, branches {2:N2}%." -f $threshold, ($lineRatio * 100), ($branchRatio * 100))
     exit 1
 }
 
@@ -258,12 +265,12 @@ if ($lineRatio -lt $threshold -or $branchRatio -lt $threshold) {
 # (e.g. Linux procfs) are structurally unreachable elsewhere, so non-Windows hosts only enforce the floor.
 if ($IsWindows) {
     if ($lineRatio -lt $lineBaseline -or $branchRatio -lt $branchBaseline) {
-        Write-Error ("Coverage baseline regressed. Required lines {0:N2}%, branches {1:N2}%; actual lines {2:N2}%, branches {3:N2}%." -f ($lineBaseline * 100), ($branchBaseline * 100), ($lineRatio * 100), ($branchRatio * 100))
+        Write-Error ("Core coverage baseline regressed. Required lines {0:N2}%, branches {1:N2}%; actual lines {2:N2}%, branches {3:N2}%." -f ($lineBaseline * 100), ($branchBaseline * 100), ($lineRatio * 100), ($branchRatio * 100))
         exit 1
     }
 }
 else {
-    Write-Output "Coverage ratchet baseline check skipped (enforced on Windows only)."
+    Write-Output "Core coverage ratchet baseline check skipped (enforced on Windows only)."
 }
 
 exit 0

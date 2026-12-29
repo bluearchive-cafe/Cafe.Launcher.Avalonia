@@ -24,7 +24,6 @@ body:
       options:
         - Windows 安装版
         - Windows 便携版
-        - macOS Apple Silicon
         - Linux deb
         - Linux AppImage
         - Linux tar.gz

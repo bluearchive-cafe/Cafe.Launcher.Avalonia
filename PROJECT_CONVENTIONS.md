@@ -20,6 +20,9 @@
 3. **向后兼容** — `settings.json` 的新旧格式都要能读；公共 API 签名变更同步调用点。
 4. **零警告** — `TreatWarningsAsErrors`、`EnforceCodeStyleInBuild` 与 `MSBuildWarningsAsErrors`（含 `AVLN3001`）已启用，warning 即 error。
 5. **无远程遥测** — 诊断日志只留本地，不向第三方发送日志或遥测。
+6. **ADR 新增准入** — ADR 仅用于不可逆的顶层架构决策（如换框架、改持久化格式、改分发模型），不再为常规功能或小型重构新增微型 ADR（见 [ADR 索引](docs/design/adr/README.md)）。
+7. **默认具体类与克制拆层** — 新增服务默认直接写具体类，仅在存在 ≥2 个生产实现，或跨 OS / 网络 / 进程边界需要隔离测试时才抽取接口。新功能不再强制套用 `ViewModel → Journey → Executor → 多个 Formatter` 多层模板；改到旧模块时可顺手合并 ≤30 行的碎文件，但不为了瘦身发起全仓大重构。
+8. **边缘特性稳定冻结** — `libmpv` 视频背景、自研 Material 3 动态取色与独立 Fluent 崩溃窗口处于稳定冻结态；非真实缺陷修复不再追加新抽象、脚手架或复杂视觉测试。
 
 ## 2. 程序集与命名边界
 
@@ -70,7 +73,8 @@
 
 ### 3.2 文件组织
 
-- 默认一个文件一个主要类型；紧密协作的支持类型可同文件，但保持同一职责。
+- 默认一个文件一个主要类型；紧密协作的支持类型可同文件，但保持同一职责。改到旧模块时可顺手合并 ≤30 行的碎文件，避免机械拆碎，也不为了瘦身发起全仓大重构。
+- 新增服务默认直接写具体类，仅在存在 ≥2 个生产实现或跨 OS / 网络 / 进程边界需要隔离测试时抽接口；新功能避免无必要的 `ViewModel → Journey → Executor → 多个 Formatter` 多层样板。
 - `Services/` 下每个 Service 一个文件，文件名与类名一致。
 - `Models/` 按领域分组，每个文件一个 DTO 或一组强相关 DTO。
 - `Constants/` 每个文件一个常量类别；测试文件名为 `{TargetClassName}Tests.cs`。
@@ -96,7 +100,7 @@
 - 每个交互控件都必须有绑定到本地化字符串的 `AutomationProperties.Name`；契约测试全量扫描 `Views/` 与 `Controls/` 下的 XAML。
 - 控件使用语义化 `Classes`，不写内联 Style。样式归档：`Views/MainWindow.Styles.axaml` 作为总入口，在 `<Styles.Resources>` 中经 `ResourceInclude` 合并共享控件模板与主题 `Views/Styles/ControlThemes.axaml`（该入口再按控件族合并 `Views/Styles/ControlThemes/{ButtonThemes,ToggleThemes,RangeThemes,SelectionThemes}.axaml`），按固定层叠顺序先 `StyleInclude` 六个共享基础样式层（`TypographyChrome` → `ChoicesAndMenus` → `Buttons` → `ShellSurfaces` → `Motion` → `SharedComponents`），再 `StyleInclude` 十二个只服务单一覆盖层或功能、且类名已带组件限定的样式文件（`Diagnostics` → `RemoteContent` → `SetupWizard` → `Toast` → `DialogSurface` → `Segmented` → `ResourcePanel` → `GameTask` → `PlayTimeReport` → `Settings` → `Markdown` → `Uninstall`），末尾保留全局 `Control` 的 `FocusAdorner` 清空规则。同优先级选择器按包含顺序后者胜出，新增功能样式追加在功能层末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。2–3 项互斥短选项的分段按钮组统一复用 `Controls/SegmentedGroup`（自带 `segmented` 胶囊边框、经 `StyleKeyOverride` 复用 `Border.segmented` 样式并自动生成分隔线），各选项的 `GroupName`、双值绑定与无障碍名称仍在调用处声明。
 - Avalonia 使用编译绑定与显式绑定，没有反射式 view locator。
-- 崩溃窗口独立使用 `Crash.*` 令牌，就近定义在自身资源中；隔离报告进程没有 `App.axaml`，见 [ADR-020](docs/design/adr/ADR-020-崩溃窗口独立Fluent设计系统.md)。
+- 崩溃窗口独立使用 `Crash.*` 令牌，就近定义在自身资源中；隔离报告进程没有 `App.axaml`，见 [ADR-020](docs/design/adr/ADR-020-崩溃窗口独立Fluent设计系统.md)。该窗口与 `libmpv` 视频背景、自研 Material 3 动态取色均处于稳定冻结态，非真实缺陷不再追加新抽象、脚手架或复杂视觉测试。
 
 ### 4.3 覆盖层与模态实现
 
@@ -166,14 +170,14 @@
 ### 8.1 套件
 
 - 单元测试：`tests/Cafe.Launcher.Tests/`（xUnit v3 + Microsoft.Testing.Platform 2 + Microsoft Code Coverage）。
-- Headless UI 测试：`tests/Cafe.Launcher.HeadlessTests/`（xUnit v3 + Avalonia.Headless.XUnit，含黄金截图基线）。
+- Headless UI 测试：`tests/Cafe.Launcher.HeadlessTests/`（xUnit v3 + Avalonia.Headless.XUnit，聚焦窗口生命周期、交互流、焦点、托盘、崩溃窗与线程契约）。
 
 ### 8.2 规则
 
 - 一个测试类对应一个被测试类，文件名为 `{Target}Tests.cs`；使用 `Fact`/`Theory`。
 - 每个新功能必须有测试；修改日志、本地化、DI 等基础设施时先跑现有全套，再补新增行为。
 - 不引入 Mocking 框架；用手写 stub/fake/`HttpMessageHandler` 子类，共享替身放 `tests/TestDoubles/`，按需 Compile-Link 到测试工程（Headless 仅链接实际使用的子集，受 `TestSharedSourceLinkContractTests` 守护）。
-- 运行入口、UI 验证和黄金截图更新见[开发指南「命令与验证」](docs/DEVELOPMENT.md#命令与验证)。
+- 运行入口和 UI 验证见[开发指南「命令与验证」](docs/DEVELOPMENT.md#命令与验证)。
 - 平台门控测试用 `Assert.SkipUnless`/`Assert.SkipWhen` 显式跳过，禁止早期 `return`。
 - 通过接缝模拟其他平台时，序列化断言遵循目标格式而非宿主临时路径原文；路径转义测试保留固定的正斜杠与反斜杠用例，不因宿主平台跳过。
 - 等待异步状态用 `TestWait.UntilAsync`（Headless 用 `HeadlessTestHost.WaitUntilAsync`，额外推进 UI 调度）；能直接 `await` 就直接等待。例外是 ViewModel 暴露的 `Pending*` 任务，按 `TestSourceWaitContractTests` 使用 `WaitAsync` 限时。有界轮询只走这些设施，测试运行使用仓库入口的挂起保护，不另加临时超时。负向断言确需固定延时时，从 internal 生产常量推导。
@@ -233,7 +237,7 @@
 | CommunityToolkit.Mvvm | 8.4.2 | MVVM source generators |
 | Material.Icons.Avalonia | 3.0.2 | Icon library |
 | libmpv（Windows x64 LGPL 构建） | 2026-12-08-afd386480c | 视频背景 Render API；版本与双重 SHA-256 见 `native/libmpv/manifest.json`，不属于 NuGet 依赖 |
-| libmpv（Linux x64 / macOS arm64 便携版 LGPL 构建） | mpv 0.41.0，ic-plugin-videocodecs v0.1.1 | 视频背景 Render API；来源和 SHA-256 见 `native/libmpv/unix-manifest.json`，系统安装包使用发行版运行库 |
+| libmpv（Linux x64 便携版 LGPL 构建） | mpv 0.41.0，ic-plugin-videocodecs v0.1.1 | 视频背景 Render API；来源和 SHA-256 见 `native/libmpv/unix-manifest.json`，系统安装包使用发行版运行库 |
 | Microsoft.Extensions.DependencyInjection | 10.0.16 | DI 容器 |
 | Shirasagi0012.MaterialColorUtilities | 0.2.0 | Material 色彩工具 |
 | Serilog | 4.4.2 | Logging pipeline |
@@ -256,6 +260,6 @@
 
 ### 12.3 覆盖率
 
-覆盖率使用 Microsoft Code Coverage 的运行时分析器与 Cobertura 输出，保留生产程序集范围、设计器排除、四个程序集实际计数及基线检查。选择该收集器是因为 coverlet.MTP 静态插桩会跳过已被控制器加载的 UI 程序集。CLI 与迁移依据见 [MTP 迁移核对](docs/research/mtp-migration.md)，Headless 兼容性风险见[审计台账](CODEBASE_AUDIT.md)。
+覆盖率使用 Microsoft Code Coverage 的运行时分析器与 Cobertura 输出，仅采集单元套件（`Cafe.Launcher.Tests`），不再对串行 `HeadlessTests` 加插桩。选择该收集器是因为 coverlet.MTP 静态插桩会跳过已被控制器加载的 UI 程序集；Headless 兼容性风险见[审计台账](CODEBASE_AUDIT.md)。
 
-行覆盖率按文件和行合并命中。分支覆盖率使用类级源码行的 `condition-coverage` 分子与分母。同一程序集、类、文件、行在两套报告中的分母必须一致，取较大的已覆盖数作为合并下限。Cobertura 只提供命中数量，互补分支可能提高实际覆盖率。行覆盖率与分支覆盖率下限均须达到 50% 底线；棘轮基线仅在 Windows 强制（平台专属分支在非 Windows 上结构性不可达，非 Windows 宿主只校验 50% 底线并输出跳过说明）。
+棘轮基线仅守核心业务程序集（`Cafe.Launcher.Core` + `Cafe.Launcher.Updater.Core`），不再对表现层（`Cafe.Launcher.UI`）强制全局高棘轮；全单元套件手写 C# 覆盖率仍同步输出作参考。行覆盖率按文件和行统计命中；分支覆盖率使用类级源码行的 `condition-coverage` 分子与分母计算下限。Core 行覆盖率与分支覆盖率下限均须达到 50% 底线；棘轮基线仅在 Windows 强制（平台专属分支在非 Windows 上结构性不可达，非 Windows 宿主只校验 50% 底线并输出跳过说明）。

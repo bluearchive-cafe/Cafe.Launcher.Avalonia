@@ -125,7 +125,6 @@ public sealed class LauncherUpdatePackageSelectorTests
     {
         var selection = LauncherUpdatePackageSelector.Select(WindowsPortableHost, ReleaseFiles());
 
-        Assert.DoesNotContain("osx-arm64", selection.Package!.Name, StringComparison.Ordinal);
         Assert.DoesNotContain("linux-x64", selection.Package!.Name, StringComparison.Ordinal);
     }
 
@@ -201,7 +200,6 @@ public sealed class LauncherUpdatePackageSelectorTests
     [
         new() { Name = "Cafe.Launcher_v1.2.3_win-x64.zip", Url = Url, Size = 1 },
         new() { Name = "Cafe.Launcher_v1.2.3_setup.exe", Url = Url, Size = 1 },
-        new() { Name = "Cafe.Launcher_v1.2.3_osx-arm64.zip", Url = Url, Size = 1 },
         new() { Name = "Cafe.Launcher_v1.2.3_linux-x64.tar.gz", Url = Url, Size = 1 },
         new() { Name = "Cafe.Launcher_v1.2.3_linux-x64.AppImage", Url = Url, Size = 1 },
         new() { Name = "Cafe.Launcher_v1.2.3_linux-x64.deb", Url = Url, Size = 1 },

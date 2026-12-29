@@ -25,7 +25,7 @@ public sealed class AssemblyNamingContractTests
         "Cafe.Launcher.Updater.Core"
     ];
 
-    /// <summary>产品 token：exe 名、资产前缀与 macOS bundle 都用它。</summary>
+    /// <summary>产品 token：exe 名与资产前缀都用它。</summary>
     private const string HostToken = "Cafe.Launcher";
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class AssemblyNamingContractTests
     [Fact]
     public void ReleaseAssets_UseTheHostProductToken()
     {
-        // 资产前缀、exe 名、macOS bundle 与 Linux wrapper 的 exec 目标必须跟宿主程序集名同源；
+        // 资产前缀、exe 名与 Linux wrapper 的 exec 目标必须跟宿主程序集名同源；
         // 写死第二套名字会让用户在下载页/任务管理器里看到与程序集不同的产品。
         // 例外只有 GitHub 仓库名（bluearchive-cafe/Cafe.Launcher.Avalonia…），它是历史标识。
         foreach (var relative in PackagingFiles)
@@ -101,10 +101,6 @@ public sealed class AssemblyNamingContractTests
         // helper 在改名跨版本时用的兜底名（ADR-047）必须与安装器、宿主同源。
         Assert.Equal($"{HostToken}.exe", UpdateApplyPlan.LauncherExecutableName);
 
-        var plist = File.ReadAllText(
-            TestRepository.FromRepositoryRoot("installer/macos/Info.plist"));
-        Assert.Contains($"<string>{HostToken}</string>", plist, StringComparison.Ordinal);
-
         var wrapper = File.ReadAllText(
             TestRepository.FromRepositoryRoot("installer/linux/templates/cafe-launcher"));
         Assert.Contains($"exec {{APP_DIR}}/{HostToken} ", wrapper, StringComparison.Ordinal);
@@ -116,7 +112,6 @@ public sealed class AssemblyNamingContractTests
         "scripts/New-WindowsInstaller.ps1",
         ".github/workflows/release.yml",
         "installer/windows/Cafe.Launcher.iss",
-        "installer/macos/Info.plist",
         "installer/linux/templates/cafe-launcher",
     ];
 

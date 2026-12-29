@@ -9,7 +9,6 @@ param(
 
 . "$PSScriptRoot/ScriptCommon.ps1"
 . "$PSScriptRoot/Distribution/DistributionHelpers.ps1"
-. "$PSScriptRoot/Distribution/Package-MacOSDistribution.ps1"
 . "$PSScriptRoot/Distribution/Package-LinuxDistribution.ps1"
 
 $RootDir = Initialize-RepoScript
@@ -18,7 +17,6 @@ $ArtifactsDir = Join-Path $RootDir "artifacts"
 $PublishRoot = Join-Path $ArtifactsDir "publish"
 $DistributionDir = Join-Path $ArtifactsDir "distribution"
 $BundleRoot = Join-Path $ArtifactsDir "bundle"
-$MacOSAssetsDir = Join-Path $RootDir "installer/macos"
 $LinuxAssetsDir = Join-Path $RootDir "installer/linux"
 $DebianAssetsDir = Join-Path $LinuxAssetsDir "debian"
 $RpmAssetsDir = Join-Path $LinuxAssetsDir "rpm"
@@ -38,7 +36,7 @@ $version = & (Join-Path $ScriptDir "Read-LauncherVersion.ps1") -Tag $Tag
 $ProjectPath = $version.ProjectPath
 $Tag = $version.Tag
 
-$allowedRids = @("win-x64", "osx-arm64", "linux-x64")
+$allowedRids = @("win-x64", "linux-x64")
 # Normalize "a,b,c" into separate RIDs: pwsh -File passes comma lists as one literal string.
 $Rids = Split-ArgumentList -Values $Rids
 $unknownRids = @($Rids | Where-Object { $allowedRids -notcontains $_ })
@@ -46,7 +44,7 @@ if ($unknownRids.Count -gt 0) {
     throw "Unsupported RID(s): $($unknownRids -join ', '). Allowed RIDs: $($allowedRids -join ', ')."
 }
 $Rids = @($Rids | Select-Object -Unique)
-$IsUnixHost = $IsLinux -or $IsMacOS
+$IsUnixHost = $IsLinux
 
 if (-not $SkipPublish -and $Rids -contains "win-x64" -and -not $IsWindows) {
     throw "Publishing the win-x64 Native AOT launcher and updater requires a Windows host. Use -SkipPublish with Windows-built publish output for packaging only."
@@ -83,7 +81,7 @@ try {
 
             # The archives redistribute the .NET runtime and the NuGet dependencies, so the license
             # disclosure has to travel with the binaries rather than only living in the repository:
-            # every packaging step below (zip, .app, tar.gz, deb, AppImage) copies this directory.
+            # every packaging step below (zip, tar.gz, deb, rpm, AppImage) copies this directory.
             foreach ($noticeFile in @("LICENSE", "THIRD-PARTY-NOTICES.md")) {
                 Copy-Item -LiteralPath (Join-Path $RootDir $noticeFile) -Destination (Join-Path $publishDir $noticeFile) -Force
             }
@@ -103,13 +101,6 @@ try {
         $winZipPath = Join-Path $DistributionDir "Cafe.Launcher_${Tag}_win-x64.zip"
         New-DeterministicZip -SourceDirectory (Join-Path $PublishRoot "win-x64") -Destination $winZipPath -SourceDateEpoch $sourceDateEpoch
         $artifacts += [pscustomobject]@{ Rid = "win-x64"; Kind = "zip"; Path = $winZipPath }
-    }
-
-    if ($Rids -contains "osx-arm64") {
-        $artifacts += Invoke-MacOSDistributionPackaging `
-            -ScriptDir $ScriptDir -PublishRoot $PublishRoot -BundleRoot $BundleRoot `
-            -DistributionDir $DistributionDir -MacOSAssetsDir $MacOSAssetsDir `
-            -Tag $Tag -Version $version -SourceDateEpoch $sourceDateEpoch -IsUnixHost $IsUnixHost
     }
 
     if ($Rids -contains "linux-x64") {

@@ -19,12 +19,6 @@
         "libva-drm.so.2": "bb2917e7a30aa7fd131fdc859963cb6125639f849e3908abd796a868934951c3",
         "THIRD-PARTY-linux.txt": "e0aa4cb0699597d6882426f1e787310480cbf60d40c36c5dba67b3d6ba721f1a"
       }
-    },
-    "osx-arm64": {
-      "files": {
-        "libmpv.2.dylib": "b91ac932b5f25017595e20add4afed85d426d4e8edb0ff849ae9b7b3c22f54ef",
-        "THIRD-PARTY-macos.txt": "4ccdc9e6ec1641be45e6728dc98133444c9f76cee3f7cbb3f172a83607ccf836"
-      }
     }
   }
 }

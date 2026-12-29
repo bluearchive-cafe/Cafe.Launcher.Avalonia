@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 .NET 10 / Avalonia 12 desktop launcher for Blue Archive (JP). Windows is supported;
-macOS and Linux are experimental.
+Linux is experimental.
 
 ## Read first
 

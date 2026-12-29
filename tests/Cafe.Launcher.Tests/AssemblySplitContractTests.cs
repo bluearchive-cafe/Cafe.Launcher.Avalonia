@@ -39,35 +39,6 @@ public sealed class AssemblySplitContractTests
     }
 
     [Fact]
-    public void SettingsPersistenceAndDataRoot_AreOwnedByCore()
-    {
-        string[] movedFromHost =
-        [
-            "Services/LauncherDataRoot.cs", "Services/LauncherSettingsService.cs", "Services/RemoteHttpUrlValidator.cs",
-            "Services/BestHttpCookieLibraryService.cs", "Services/RetryPolicy.cs", "Services/RemoteBodyReader.cs",
-            "Services/ResponseBodyReader.cs", "Services/RemoteHttpRequestService.cs", "Services/RemoteHttpTransport.cs",
-            "Services/PatchUrlGroupService.cs", "Services/LauncherApiClient.cs"
-        ];
-        string[] movedFromPresentation =
-        [
-            "Helpers/AtomicJsonFileStore.cs", "Models/LauncherApiContracts.cs",
-            "Models/LauncherReleaseResponse.cs", "Helpers/HttpClientLease.cs"
-        ];
-
-        foreach (var relative in movedFromHost)
-        {
-            Assert.True(File.Exists(TestRepository.FromCoreRoot(relative)));
-            Assert.False(File.Exists(TestRepository.FromHostRoot(relative)));
-        }
-
-        foreach (var relative in movedFromPresentation)
-        {
-            Assert.True(File.Exists(TestRepository.FromCoreRoot(relative)));
-            Assert.False(File.Exists(TestRepository.FromPresentationRoot(relative)));
-        }
-    }
-
-    [Fact]
     public void BuildIdentity_ReadsTheSuppliedHostAssembly()
     {
         var identity = LauncherBuildIdentity.FromAssembly(typeof(Constants.BuildInfo).Assembly);

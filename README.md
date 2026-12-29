@@ -11,7 +11,7 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/bluearchive-cafe/Cafe.Launcher.Avalonia/build.yml?style=flat-square&label=Build)](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/actions/workflows/build.yml)
 ![.NET 版本](https://img.shields.io/badge/.NET-10-512bd4?style=flat-square)
 [![License](https://img.shields.io/github/license/bluearchive-cafe/Cafe.Launcher.Avalonia?style=flat-square)](LICENSE)
-[![支持平台](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2E7DF6?style=flat-square)](#平台支持)
+[![支持平台](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2E7DF6?style=flat-square)](#平台支持)
 
 [下载发行包](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases) | [使用文档](https://docs.bluearchive.cafe/cafe-launcher/) | [常见问题](https://docs.bluearchive.cafe/cafe-launcher/faq) | [反馈问题](https://docs.bluearchive.cafe/cafe-launcher/feedback)
 
@@ -34,9 +34,8 @@
 | --- | --- | --- |
 | Windows 10 1809+ / 11 (x64) | 安装程序、便携 ZIP | **正式支持**。Native AOT 发布（免装 .NET），支持启动游戏、视频背景与应用内更新 |
 | Linux (x64) | DEB、RPM、Arch、AppImage、tar.gz | **实验性**。通过自备 UMU / Proton 或 Wine 启动游戏；AppImage、DEB、RPM、Arch 支持应用内更新 |
-| macOS (Apple Silicon) | `.app` ZIP | **实验性**。可安装、更新、修复游戏及使用视频背景，暂不支持启动游戏 |
 
-> 日常使用请选择最新稳定版；带预发布标签的版本仅供测试。macOS 与 Linux `tar.gz` 请前往发布页手动更新。
+> 日常使用请选择最新稳定版；带预发布标签的版本仅供测试。Linux `tar.gz` 请前往发布页手动更新。
 
 ## 快速开始
 
@@ -73,7 +72,7 @@ Linux 的反作弊兼容性取决于发行版、运行器、Proton 版本和驱�
 - **内置默认壁纸**：[めるき（Meruki）](https://www.pixiv.net/users/15737611) 的 [《初めてのゲーム》](https://www.pixiv.net/artworks/142932674)，版权归原作者，不在本项目 MIT 许可范围内。
 - **12 月 8 日彩蛋壁纸**：B 站 UP主 与星bot 的 Midori & Momoi [生日贺图](https://www.bilibili.com/opus/1279448041433071621)，已获原作者授权使用，版权归原作者，同样不在本项目 MIT 许可范围内。
 - **远程与自定义媒体**：远程背景来自官方配置地址，按需缓存到本机，发行包不包含该图片；自定义图片、视频或文件夹仅在本地读取，不会上传。
-- **视频背景**：Windows x64 及 Linux / macOS 便携包随包提供视频运行库，Linux 系统包通过包管理器声明依赖。默认音量为 0（独立静音开关会保留音量）；最小化、隐藏到托盘或窗口失去焦点时暂停，开启减少动态效果时暂停并显示首帧静帧；主题色取自视频封面或首帧。详见[背景设置](https://docs.bluearchive.cafe/cafe-launcher/settings#背景)。
+- **视频背景**：Windows x64 及 Linux 便携包随包提供视频运行库，Linux 系统包通过包管理器声明依赖。默认音量为 0（独立静音开关会保留音量）；最小化、隐藏到托盘或窗口失去焦点时暂停，开启减少动态效果时暂停并显示首帧静帧；主题色取自视频封面或首帧。详见[背景设置](https://docs.bluearchive.cafe/cafe-launcher/settings#背景)。
 
 </details>
 
@@ -85,7 +84,6 @@ Linux 的反作弊兼容性取决于发行版、运行器、Proton 版本和驱�
 | 平台 | 用户数据目录 |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\Cafe Launcher` |
-| macOS | `~/Library/Application Support/Cafe Launcher` |
 | Linux | `$XDG_DATA_HOME/cafe-launcher`（未设置有效绝对路径时为 `~/.local/share/cafe-launcher`） |
 
 Linux 升级时会自动尝试迁移同目录下的旧 `Cafe Launcher` 目录并保留已有内容。清理前可通过“设置 → 高级 → 打开数据目录”核对位置。
@@ -93,9 +91,9 @@ Linux 升级时会自动尝试迁移同目录下的旧 `Cafe Launcher` 目录并
 </details>
 
 <details>
-<summary>与官方启动器的差异研究</summary>
+<summary>与官方启动器共用游戏目录</summary>
 
-切换启动器后，若更改了下载源，请按提示执行修复以使文件与所选清单一致；两个启动器共用同一游戏目录时避免同时操作文件。历史版本协议与功能对比见[官方启动器 v1.7.2 对比研究](docs/research/official-launcher-v1.7.2-comparison.md)（现行官方版本可能已有变化）。
+切换启动器后，若更改了下载源，请按提示执行修复以使文件与所选清单一致；两个启动器共用同一游戏目录时避免同时操作文件。
 
 </details>
 

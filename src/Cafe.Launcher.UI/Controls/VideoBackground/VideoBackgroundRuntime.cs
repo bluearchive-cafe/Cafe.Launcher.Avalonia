@@ -41,8 +41,7 @@ internal static class VideoBackgroundRuntime
     private static string[] GetCurrentLibraryPaths()
     {
         var platform = OperatingSystem.IsWindows() ? OSPlatform.Windows :
-            OperatingSystem.IsLinux() ? OSPlatform.Linux :
-            OperatingSystem.IsMacOS() ? OSPlatform.OSX : default;
+            OperatingSystem.IsLinux() ? OSPlatform.Linux : default;
         return GetLibraryPaths(platform, RuntimeInformation.ProcessArchitecture, AppContext.BaseDirectory);
     }
 
@@ -60,13 +59,6 @@ internal static class VideoBackgroundRuntime
             if (rid is null) return [];
             return [Path.Combine(baseDirectory, "libmpv", rid, "libmpv.so.2"),
                 .. GetLinuxSystemLibraryPaths(architecture, "libmpv.so.2")];
-        }
-        if (platform == OSPlatform.OSX)
-        {
-            var rid = architecture switch { Architecture.X64 => "osx-x64", Architecture.Arm64 => "osx-arm64", _ => null };
-            if (rid is null) return [];
-            var prefix = architecture == Architecture.Arm64 ? "/opt/homebrew" : "/usr/local";
-            return [Path.Combine(baseDirectory, "libmpv", rid, "libmpv.2.dylib"), $"{prefix}/lib/libmpv.2.dylib"];
         }
         return [];
     }

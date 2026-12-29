@@ -53,7 +53,7 @@ public static class ProcessService
 
     /// <summary>
     /// 终止属于 <paramref name="query"/> 的运行中游戏进程（Windows 走系统快照名字家族并排除可读路径位于
-    /// 安装目录之外的同名进程与零线程僵尸进程，macOS 走系统快照名字家族，Linux 经 <c>/proc</c> 按启动器所有权标记、安装目录
+    /// 安装目录之外的同名进程与零线程僵尸进程，Linux 经 <c>/proc</c> 按启动器所有权标记、安装目录
     /// 映射与名字家族），绝不终止当前启动器进程。
     /// 整体枚举失败向上传播；逐进程访问被拒写入 <see cref="GameProcessTerminationResult.FailedProcessNames"/>，
     /// 在扫描与终止之间已退出的进程按已终止处理。

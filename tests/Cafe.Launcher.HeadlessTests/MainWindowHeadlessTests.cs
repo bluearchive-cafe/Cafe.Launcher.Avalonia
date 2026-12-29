@@ -5,7 +5,7 @@ namespace Cafe.Launcher.HeadlessTests;
 
 // MainWindowHeadlessTests 的共享核心（上下文构造与跨域 helper）。
 // 各职责域的分卷见 MainWindowHeadlessTests.<域>.cs：Threading / Settings /
-// SetupWizard / Banner / Toast / Motion / RemoteContent / Dialogs / WindowState / Golden。
+// SetupWizard / Dialogs / GameOperations / Uninstall / WindowState。
 public sealed partial class MainWindowHeadlessTests
 {
     private static readonly (string Code, Type SectionType)[] SettingsSections =
@@ -61,18 +61,6 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
     }
 
-    private static void AssertControlInsideWindow(Control control, Window window)
-    {
-        var topLeft = control.TranslatePoint(default, window);
-        Assert.NotNull(topLeft);
-        Assert.True(control.Bounds.Width > 0);
-        Assert.True(control.Bounds.Height > 0);
-        Assert.True(topLeft.Value.X >= 0);
-        Assert.True(topLeft.Value.Y >= 0);
-        Assert.True(topLeft.Value.X + control.Bounds.Width <= window.ClientSize.Width);
-        Assert.True(topLeft.Value.Y + control.Bounds.Height <= window.ClientSize.Height);
-    }
-
     private sealed record TestContext(
         TestDirectory Directory,
         ServiceProvider Provider,
@@ -91,23 +79,11 @@ public sealed partial class MainWindowHeadlessTests
         public T ByAutomationName<T>(string name) where T : Control => Single<T>(c => AutomationProperties.GetName(c) == name);
         public Button ByCommand(System.Windows.Input.ICommand command) => Single<Button>(b => ReferenceEquals(b.Command, command));
 
-        public Button[] ButtonsFor(bool visibleOnly, params System.Windows.Input.ICommand[] commands) =>
-            All<Button>().Where(b => (!visibleOnly || b.IsEffectivelyVisible) && commands.Any(c => ReferenceEquals(b.Command, c))).ToArray();
-
-        public object? ThemeResource(string key) => Window.FindResource(Window.ActualThemeVariant, key);
-        public Color ThemeColor(string key) => Assert.IsAssignableFrom<ISolidColorBrush>(ThemeResource(key)).Color;
-
         public void PressKey(Key key, PhysicalKey physicalKey)
         {
             Window.KeyPress(key, RawInputModifiers.None, physicalKey, "");
             Window.KeyRelease(key, RawInputModifiers.None, physicalKey, "");
             Flush();
-        }
-
-        public void ClickPoint(Point point)
-        {
-            Window.MouseDown(point, MouseButton.Left);
-            Window.MouseUp(point, MouseButton.Left);
         }
 
         /// <summary>拆卸顺序即所有权顺序：先关窗（停掉绑定与后台操作），再放容器，最后删目录。</summary>

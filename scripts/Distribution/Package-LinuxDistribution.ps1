@@ -33,16 +33,9 @@ function Invoke-LinuxDistributionPackaging {
         Write-Warning "Non-Unix host: the tar.gz may lose executable bits. Build the Linux archive from Linux for release (the release workflow does this)."
     }
     # Pack with a relative archive name: GNU tar reads "E:\...\x.tar.gz" as a remote host path.
-    # macOS and Windows ship bsdtar, which lacks --sort and rejects GNU --mtime="@..."; require GNU tar.
+    # Windows ships bsdtar, which lacks --sort and rejects GNU --mtime="@..."; require GNU tar.
     $tarExecutable = 'tar'
-    if ($IsMacOS) {
-        $gnuTar = Get-Command gtar -ErrorAction SilentlyContinue
-        if ($null -eq $gnuTar) {
-            throw "Creating the Linux tar.gz on macOS requires GNU tar (gtar); the built-in BSD tar is incompatible. Install it with 'brew install gnu-tar' (or package on Linux)."
-        }
-        $tarExecutable = $gnuTar.Source
-    }
-    elseif (-not $IsLinux) {
+    if (-not $IsLinux) {
         $tarVersion = (& $tarExecutable --version 2>&1 | Out-String)
         if ($LASTEXITCODE -ne 0 -or $tarVersion -notmatch 'GNU tar') {
             throw "Creating the Linux tar.gz requires GNU tar; the built-in Windows bsdtar does not support --sort or GNU --mtime. Put GNU tar first on PATH or package Linux archives on Linux."

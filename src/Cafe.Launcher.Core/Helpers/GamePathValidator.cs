@@ -13,7 +13,7 @@ public static class GamePathValidator
     public static StringComparer PathComparer =>
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
-    // Windows filesystems are typically case-insensitive; Linux/macOS are
+    // Windows filesystems are typically case-insensitive; Linux is
     // case-sensitive, so a case-insensitive root check there would let a
     // differently-cased path bypass the escape validation.
     /// <summary>

@@ -26,7 +26,7 @@ internal static class WindowsProcessImageProbe
     /// 句柄被拒绝时尝试通过 <c>NtQuerySystemInformation(SystemProcessIdInformation)</c> 从内核直接读取
     /// 镜像路径（不依赖 <c>OpenProcess</c>，可穿透句柄降权）；明确检测到进程已不存在或正在终止时返回
     /// <see cref="ProcessImagePathProbeStatus.ProcessExited"/>，其余不可读场景回退名字家族判据。
-    /// 非 Windows 平台返回不可读（macOS 游戏运行于兼容层，镜像路径不在游戏目录内）。
+    /// 非 Windows 平台返回不可读。
     /// </summary>
     private static ProcessImagePathProbe ProbeProcessImagePath(
         Process process,

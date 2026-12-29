@@ -84,7 +84,7 @@ public sealed class CompatibilityEnvironmentPrecheckTests : IDisposable
     [Fact]
     public void IsCaseSensitive_OnLinux_ReturnsTrueForATemporaryDirectory()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "Case sensitivity differs on Windows and macOS.");
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Case sensitivity differs on Windows.");
 
         Assert.True(CompatibilityEnvironmentPrecheck.IsCaseSensitive(tempDir.Path));
     }

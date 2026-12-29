@@ -16,12 +16,12 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$repoRoot/coverage.ps1" -NoRestore
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+& "$repoRoot/test.ps1" -Suite Headless
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 $osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
 $releaseRid = if ($IsWindows) {
     if ($osArch -eq [System.Runtime.InteropServices.Architecture]::Arm64) { 'win-arm64' } else { 'win-x64' }
-}
-elseif ($IsMacOS) {
-    if ($osArch -eq [System.Runtime.InteropServices.Architecture]::X64) { 'osx-x64' } else { 'osx-arm64' }
 }
 else {
     if ($osArch -eq [System.Runtime.InteropServices.Architecture]::Arm64) { 'linux-arm64' } else { 'linux-x64' }

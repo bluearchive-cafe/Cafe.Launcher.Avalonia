@@ -45,11 +45,6 @@ public sealed class InstallerContractTests
         { "scripts/Restore-UnixVideoRuntime.ps1", ["Get-FileHash -LiteralPath $temporary -Algorithm SHA256"], [], [] },
         { "installer/windows/lang/ChineseSimplified.isl", ["Chinese Simplified messages", "https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation"], [], [] },
         {
-            "installer/macos/Info.plist",
-            ["CFBundleName", "Cafe Launcher", "cafe.bluearchive.Cafe-Launcher", "<string>Cafe.Launcher</string>", "<string>app-icon</string>", "{VERSION}", "{FILE_VERSION}", "NSHighResolutionCapable"],
-            [], []
-        },
-        {
             "installer/windows/Cafe.Launcher.iss",
             [
                 "#ifndef APP_VERSION", "#error \"APP_VERSION is required.\"",
@@ -91,7 +86,6 @@ public sealed class InstallerContractTests
                 "Cafe.Launcher_${Tag}_win-x64.zip",
                 "SOURCE_DATE_EPOCH",
                 "Distribution/DistributionHelpers.ps1",
-                "Distribution/Package-MacOSDistribution.ps1",
                 "Distribution/Package-LinuxDistribution.ps1"
             ],
             ["UninstallFiles.nsh"], ["makensis"]
@@ -107,16 +101,6 @@ public sealed class InstallerContractTests
                 "$wrapper.Replace(\"{PACKAGE_FORMAT}\", $PackageFormat)",
                 ".Replace(\"{EXEC_BLOCK}\", $ExecBlock)",
                 "-ExecBlock \"Exec=cafe-launcher`nTryExec=cafe-launcher\""
-            ],
-            [], []
-        },
-        {
-            "scripts/Distribution/Package-MacOSDistribution.ps1",
-            [
-                "Restore-UnixVideoRuntime.ps1') -Rid 'osx-arm64' -OutputDirectory $macOsDir",
-                "depends_on formula: \"mpv\"", "depends_on :macos",
-                "Get-FileHash -LiteralPath $osxZipPath -Algorithm SHA256",
-                "Cafe.Launcher_${Tag}_osx-arm64.zip"
             ],
             [], []
         },
@@ -173,7 +157,7 @@ public sealed class InstallerContractTests
                 "name: Append platform download links", "## 下载", "releases/download/${tag}",
                 "body_path: changelog.md", "body_path: changelog-distribution.md",
                 "linux-x64.pkg.tar.zst|Arch Linux 安装包（x86_64）", "sha256sum \"${packages[@]}\" > SHA256SUMS",
-                "Expected 8 distribution packages, found", "if [[ ${#packages[@]} -ne 8 ]]; then",
+                "Expected 7 distribution packages, found", "if [[ ${#packages[@]} -ne 7 ]]; then",
                 "ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
                 "fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5",
                 "archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c",
@@ -371,7 +355,7 @@ public sealed class InstallerContractTests
         Assert.DoesNotContain("@('-Tag', '${{ github.ref_name }}')", installerJob, StringComparison.Ordinal);
         Assert.DoesNotContain("apt-get", installerJob, StringComparison.OrdinalIgnoreCase);
 
-        string[] suffixes = ["win-x64.zip", "setup.exe", "osx-arm64.zip", "linux-x64.tar.gz", "linux-x64.AppImage", "linux-x64.deb", "linux-x64.rpm", "linux-x64.pkg.tar.zst"];
+        string[] suffixes = ["win-x64.zip", "setup.exe", "linux-x64.tar.gz", "linux-x64.AppImage", "linux-x64.deb", "linux-x64.rpm", "linux-x64.pkg.tar.zst"];
         Assert.All(suffixes, s => Assert.Equal(2, CountOccurrences(workflow, $"Cafe.Launcher_${{{{ github.ref_name }}}}_{s}")));
         Assert.Equal(1, CountOccurrences(workflow, "$env:Release_Tag.png"));
         Assert.Equal(2, CountOccurrences(workflow, "artifacts/distribution/SHA256SUMS"));
@@ -488,9 +472,6 @@ public sealed class InstallerContractTests
         Assert.True(File.Exists(resolved), $"SetupIconFile points to missing {resolved}.");
         var icon = File.ReadAllBytes(resolved);
         Assert.True(icon.Length > 6 && icon[0] == 0 && icon[1] == 0 && icon[2] == 1 && icon[3] == 0 && icon[4] > 0, $"{declared} must be valid .ico.");
-
-        var icns = File.ReadAllBytes(TestRepository.FromRepositoryRoot("installer/macos/app-icon.icns"));
-        Assert.True(icns.Length > 8 && icns.AsSpan(0, 4).SequenceEqual("icns"u8), "app-icon.icns must be valid icns.");
 
         foreach (var size in new[] { 256, 512 })
         {

@@ -10,12 +10,7 @@ param(
     [string[]]$FilterClass,
     [string]$FilterMethod,
     # 重跑上次对应套件 TRX 中失败的用例（自动读取 TestResults/Tests/{Suite}.trx）。
-    [switch]$LastFailed,
-    # Regenerate golden screenshot baselines instead of comparing:
-    # .\test.ps1 -UpdateGolden  ->  runs the Golden tests with CAFE_GOLDEN_UPDATE=1.
-    # Commit the refreshed PNGs under tests/Cafe.Launcher.HeadlessTests/Baselines
-    # together with the intentional visual change.
-    [switch]$UpdateGolden
+    [switch]$LastFailed
 )
 
 . "$PSScriptRoot/scripts/ScriptCommon.ps1"
@@ -36,35 +31,8 @@ $projects = @(
 )
 
 # MTP 的挂起检测扩展：5 分钟无测试活动即中止测试宿主，防止死锁永久挂起；None 表示
-# 不生成额外的 dump 文件。Golden 更新也依赖先安装同一个扩展包。
+# 不生成额外的 dump 文件。
 $hangGuard = Get-TestHangGuardArguments -Timeout '5m'
-
-if ($UpdateGolden) {
-    # 黄金截图只允许重头更新：任何筛选器都会把
-    # "零个测试匹配筛选器"和"实际只更新了一部分"的结果混在一起，直接拒绝。
-    if ($FilterClass -or $FilterMethod -or $LastFailed) {
-        throw '-UpdateGolden 不能与筛选参数或 -LastFailed 同时使用；请让它固定跑 Golden 测试。'
-    }
-
-    if ($Suite -eq 'Unit') {
-        throw '-UpdateGolden 不能与 -Suite Unit 同时使用；Golden 测试只在 Headless 套件。'
-    }
-
-    $env:CAFE_GOLDEN_UPDATE = '1'
-    try {
-        dotnet test --project $projects[1].Project -c $Configuration `
-            --results-directory $resultsRoot `
-            --filter-method '*Golden*' `
-            --report-trx --report-trx-filename 'Golden.trx' `
-            @hangGuard
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
-    finally {
-        Remove-Item Env:CAFE_GOLDEN_UPDATE -ErrorAction SilentlyContinue
-    }
-
-    exit 0
-}
 
 $selected = if ($Suite -eq 'All') { $projects } else { $projects | Where-Object { $_.Name -eq $Suite } }
 

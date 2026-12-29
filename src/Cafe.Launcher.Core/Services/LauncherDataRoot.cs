@@ -19,7 +19,7 @@ namespace Cafe.Launcher.Core.Services;
 /// 钉住。
 /// </para>
 /// <para>
-/// 所有平台都只有一个根：Windows/macOS 是 <c>%LOCALAPPDATA%\Cafe Launcher</c>，
+/// 所有平台都只有一个根：Windows 是 <c>%LOCALAPPDATA%\Cafe Launcher</c>，
 /// Linux 是 <c>$XDG_DATA_HOME/cafe-launcher</c>（未设置时 <c>~/.local/share/cafe-launcher</c>）。
 /// Unix 目录名取产品名的小写连字符形式，与旧版兼容前缀助手使用的拼写保持一致。
 /// ADR-048 曾按 XDG 的 data/config/state/cache 把根拆成四个，因复杂度高于收益，
@@ -194,7 +194,7 @@ public sealed class LauncherDataRoot
     public static LauncherDataRoot ForCurrentProcess(string productName)
     {
         var testOverride = Environment.GetEnvironmentVariable(TestOverrideEnvironmentVariable);
-        var isUnix = !OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS();
+        var isUnix = OperatingSystem.IsLinux();
         var homeDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var dataHome = isUnix
             ? ResolveXdgDirectory(Environment.GetEnvironmentVariable("XDG_DATA_HOME"), homeDirectory, ".local/share")

@@ -260,7 +260,6 @@ public sealed class ReleaseScriptTests
         var script = File.ReadAllText(TestRepository.FromRepositoryRoot("verify.ps1"));
 
         Assert.Contains("if ($IsWindows)", script, StringComparison.Ordinal);
-        Assert.Contains("elseif ($IsMacOS)", script, StringComparison.Ordinal);
         Assert.Contains("'linux-x64'", script, StringComparison.Ordinal);
         Assert.Contains("-r $releaseRid", script, StringComparison.Ordinal);
         Assert.DoesNotContain("-r win-x64", script, StringComparison.Ordinal);

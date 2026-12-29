@@ -4,7 +4,7 @@
 
 ## 环境与启动
 
-Windows 是支持平台，macOS 与 Linux 构建为实验性。先安装 [global.json](../global.json) 指定的 .NET SDK 和 PowerShell 7；SDK 的 `latestFeature` 策略允许在同一 major/minor 内使用较新的 feature band。工具链版本见[规范 §12](../PROJECT_CONVENTIONS.md#12-工具链与依赖)。
+Windows 是支持平台，Linux 构建为实验性。先安装 [global.json](../global.json) 指定的 .NET SDK 和 PowerShell 7；SDK 的 `latestFeature` 策略允许在同一 major/minor 内使用较新的 feature band。工具链版本见[规范 §12](../PROJECT_CONVENTIONS.md#12-工具链与依赖)。
 
 所有仓库脚本都使用 `pwsh`，从 Bash 调用时也一样。Windows PowerShell 5.1 无法解析脚本中的 `??`，也可能错误解码中文输出。脚本关闭 .NET、MTP 与 Avalonia 遥测；构建启用可空引用、编译绑定和警告视为错误。
 
@@ -40,14 +40,13 @@ Windows x64 首次构建还需要 curl 与 7-Zip，见下方[视频背景运行�
 pwsh ./verify.ps1
 ```
 
-验证顺序为：本地化契约 → Debug 构建（含独立 Updater，`build.ps1 -IncludeUpdater`）→ 两套测试与覆盖率 → 当前平台本机架构 RID（`win-x64`／`win-arm64`／`osx-x64`／`osx-arm64`／`linux-x64`／`linux-arm64`）下宿主、单元测试工程与独立 Updater 的还原和 Release 发布；最后运行 Release 资源契约及 Updater `--help` 冒烟测试。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。覆盖率口径与平台门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)；RID 还原改写的 `packages.lock.json` 会在 `finally` 中通过 `PackageLockSnapshot.ps1` 按验证前字节自动恢复，无需手动 `git restore`。
+验证顺序为：本地化契约 → Debug 构建（含独立 Updater，`build.ps1 -IncludeUpdater`）→ 单元覆盖率与 Headless 测试 → 当前平台本机架构 RID（`win-x64`／`win-arm64`／`linux-x64`／`linux-arm64`）下宿主、单元测试工程与独立 Updater 的还原和 Release 发布；最后运行 Release 资源契约及 Updater `--help` 冒烟测试。成功构建必须零警告；交付时记录通过项、失败项和未覆盖的平台或场景。覆盖率口径与平台门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)；RID 还原改写的 `packages.lock.json` 会在 `finally` 中通过 `PackageLockSnapshot.ps1` 按验证前字节自动恢复，无需手动 `git restore`。
 
 ### 按改动类型选择检查
 
 | 改动 | 先运行 |
 | --- | --- |
 | XAML、样式或控件模板 | `UiStyleContractTests`；较大 UI 改动运行 `pwsh ./dev.ps1 ui` |
-| 有意改变视觉 | `pwsh ./test.ps1 -UpdateGolden`，审阅并提交 `tests/Cafe.Launcher.HeadlessTests/Baselines/` 中的 PNG |
 | 资源键、占位符或翻译 | `pwsh ./dev.ps1 i18n`（或在本地构建时传 `-p:UpdateLocalizationCatalog=true` 自动刷新） |
 | 依赖版本或锁文件 | 按[依赖与 CI](#依赖与-ci)执行，并运行 `InstallerContractTests` |
 | 独立更新助手 | `pwsh ./dev.ps1 updater`（构建助手并跑更新相关单元测试） |
@@ -71,38 +70,27 @@ pwsh ./verify.ps1
 | 一次指定多个筛选类 | `pwsh ./test.ps1 -Suite Unit -FilterClass '*FooTests,*BarTests'`（逗号分隔） |
 | 刷新本地化目录并检查四语言契约 | `pwsh ./dev.ps1 i18n` |
 | 仅检查四语言键与占位符 | `pwsh ./scripts/Test-LocalizationContract.ps1` |
-| 运行覆盖率门禁 | `pwsh ./coverage.ps1`（已还原时可加 `-NoRestore`） |
-| 再生 Windows 黄金截图 | `pwsh ./test.ps1 -UpdateGolden` |
+| 运行覆盖率门禁（仅 Unit / Core 棘轮） | `pwsh ./coverage.ps1`（已还原时可加 `-NoRestore`） |
 | 打包 Windows 发行物（Windows 主机） | `pwsh ./scripts/Build-Distribution.ps1 -Rids win-x64` |
-| 打包 macOS 与 Linux 发行物 | `pwsh ./scripts/Build-Distribution.ps1 -Rids osx-arm64,linux-x64` |
+| 打包 Linux 发行物 | `pwsh ./scripts/Build-Distribution.ps1 -Rids linux-x64` |
 | 用 Windows 发布目录制作安装器 | `pwsh ./scripts/New-WindowsInstaller.ps1` |
 | 从宿主图标源再生平台图标 | `pwsh ./scripts/New-AppIconAssets.ps1` |
 
-验证脚本传给 `dotnet` 的工程路径使用正斜杠，兼容 Windows、macOS 与 Linux；不要把仅 PowerShell 能归一化的反斜杠路径直接传给原生命令。
+验证脚本传给 `dotnet` 的工程路径使用正斜杠，兼容 Windows 与 Linux；不要把仅 PowerShell 能归一化的反斜杠路径直接传给原生命令。
 
-`test.ps1` 使用原生 Microsoft.Testing.Platform，保留五分钟无活动挂起保护，空筛选返回失败。类名和方法名筛选支持首尾 `*`，`-FilterClass` 额外接受逗号分隔的多个模式（展开为多个原生 `--filter-class`）。`-LastFailed` 读取对应套件最近一次 `TestResults/Tests/{Unit|Headless}.trx` 中 `Failed`/`Error`/`Timeout` 的方法并重跑（Theory 多行失败合并到方法级），不能与 `-FilterClass`、`-FilterMethod` 或 `-UpdateGolden` 同用，也不能配 `-Suite All`；未找到失败项时打印说明并以 0 退出。部分测试失败时脚本结尾也会打印对应的 `-LastFailed` 命令。直接调用时使用 `dotnet test --project <csproj>` 与 `--filter-class`，并保留挂起保护参数；不要使用 VSTest 筛选参数。运行带 `--no-restore` 的命令前先还原依赖。
+`test.ps1` 使用原生 Microsoft.Testing.Platform，保留五分钟无活动挂起保护，空筛选返回失败。类名和方法名筛选支持首尾 `*`，`-FilterClass` 额外接受逗号分隔的多个模式（展开为多个原生 `--filter-class`）。`-LastFailed` 读取对应套件最近一次 `TestResults/Tests/{Unit|Headless}.trx` 中 `Failed`/`Error`/`Timeout` 的方法并重跑（Theory 多行失败合并到方法级），不能与 `-FilterClass` 或 `-FilterMethod` 同用，也不能配 `-Suite All`；未找到失败项时打印说明并以 0 退出。部分测试失败时脚本结尾也会打印对应的 `-LastFailed` 命令。直接调用时使用 `dotnet test --project <csproj>` 与 `--filter-class`，并保留挂起保护参数；不要使用 VSTest 筛选参数。运行带 `--no-restore` 的命令前先还原依赖。
 
 Avalonia 12 的无参 `DispatcherTimer` 绑定创建线程。横幅轮播和游戏任务计时器在 UI 线程创建。轮播 ViewModel 通过 `PresentationEnvironment` 创建并持有计时器，普通单元测试在同一接缝提供手动计时器，Headless 验证真实计时器的线程约束。[Avalonia 12.2.2 源码](https://github.com/AvaloniaUI/Avalonia/blob/12.2.2/src/Avalonia.Base/Threading/DispatcherTimer.cs#L12-L18)
 
-Windows CI 的 Debug 阶段通过 `coverage.ps1`（支持 `-NoRestore`）运行 Unit 与 Headless 并生成 TRX 与 Cobertura 报告，收集失败时报错并保留已有产物；范围、口径与门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)，测试设施见[规范 §8](../PROJECT_CONVENTIONS.md#8-测试)。
+Windows CI 的 Debug 阶段通过 `coverage.ps1`（支持 `-NoRestore`）运行 `Unit` 套件并生成 TRX 与 Cobertura 报告：不再对串行 `HeadlessTests` 加插桩，覆盖率棘轮仅守核心业务程序集（`Cafe.Launcher.Core` + `Cafe.Launcher.Updater.Core`），全单元套件覆盖率以参考值输出；收集失败时报错并保留已有产物。范围、口径与门槛见[规范 §12.3](../PROJECT_CONVENTIONS.md#123-覆盖率)，测试设施见[规范 §8](../PROJECT_CONVENTIONS.md#8-测试)。
 
-XAML 或样式变更先运行 `UiStyleContractTests`，较大 UI 改动运行 `dev.ps1 ui`。只有有意改变视觉时才使用 `-UpdateGolden`；该参数不能与筛选或 `-Suite Unit` 混用。Headless 与黄金截图在 Windows 验证，Linux CI 只运行 Unit。`dotnet format` 按需用于本次触及的文件，不是 CI 门禁。
-
-设置页布局矩阵可用 `pwsh ./test.ps1 -Suite Headless -FilterMethod '*Visual_Settings_AllCategoriesKeepCopyAndActionsSeparate'` 单独运行。每个语言和主题组合使用独立窗口，在窗口内遍历两档尺寸、三档文字缩放和六个设置分类。
-
-设置下拉菜单矩阵可用 `pwsh ./test.ps1 -Suite Headless -FilterMethod '*SettingsSelect_AllCategoriesLanguagesAndTextScales_KeepChecksAndReadableRows'` 单独运行。每种语言使用一个窗口验证亮暗主题，每个分类依次验证 100%、150%、200% 字号下的真实下拉菜单。
-
-设置页标题对齐矩阵可用 `pwsh ./test.ps1 -Suite Headless -FilterMethod '*Visual_SettingsHeader_TitlesAndCloseButtonShareVerticalCenter'` 单独运行。每种语言复用一个 1024×640 窗口，在 100%、150%、200% 字号下遍历全部六个设置分类。
-
-任务悬浮卡片布局矩阵可用 `pwsh ./test.ps1 -Suite Headless -FilterMethod '*GameTask_FloatsAboveSplitButtonWithoutMovingIt'` 单独运行。每个语言和主题组合复用一个窗口，在两档尺寸和 100%、125%、150% 字号下检查主操作执行前后的卡片与拆分按钮位置。
-
-描边和分隔线的像素对齐可用 `pwsh ./test.ps1 -Suite Headless -FilterMethod '*Visual_DecorativeBordersAndDividers_SnapToDevicePixels'` 单独检查。测试复用一个窗口，每个界面状态依次检查 100%、125%、150%、175%、200% 显示缩放下的边界坐标；切换缩放时先隐藏窗口，跳过显示状态下的 Skia 整帧渲染，重新显示仍会按新 DPI 触发布局。
+XAML 或样式变更先运行 `UiStyleContractTests`，较大 UI 改动运行 `pwsh ./dev.ps1 ui`。精简后的 `HeadlessTests` 聚焦主窗口/对话框/设置/向导/游戏操作/卸载交互流、覆盖层焦点陷阱、系统托盘、隔离崩溃窗口与 UI 线程契约，按需使用 `pwsh ./test.ps1 -Suite Headless -FilterClass '*<Target>*'` 聚焦运行；Headless 在 Windows 验证，Linux CI 只运行 Unit。`dotnet format` 按需用于本次触及的文件，不是 CI 门禁。
 
 ## 视频背景运行库与专项验证
 
 Windows x64 构建自动调用 [Restore-VideoBackgroundRuntime.ps1](../scripts/Restore-VideoBackgroundRuntime.ps1)。脚本需要 curl 与 `7z` 或 `7zz`，首次从 GitHub 获取固定 LGPL 构建，缓存在 `.artifacts/native/libmpv`，分别校验压缩包和 DLL 的 SHA-256。需要代理时可先手动调用恢复脚本并传入 `-Proxy`。应用运行时不下载播放器。
 
-升级运行库时，同步 [manifest.json](../native/libmpv/manifest.json)、许可证和来源说明，并完成原生冒烟验证。发布输出应包含 `libmpv/win-x64/libmpv-2.dll`、清单、来源和许可证；产品播放与缩略图规则见[领域契约](../CONTEXT.md#设置与操作)。Linux 的 deb、rpm 和 Arch 安装包声明系统 libmpv 依赖；Linux tar.gz、AppImage 和 macOS ZIP 通过 [Restore-UnixVideoRuntime.ps1](../scripts/Restore-UnixVideoRuntime.ps1) 获取 [unix-manifest.json](../native/libmpv/unix-manifest.json) 固定的 LGPL 运行库和许可证，逐文件验证 SHA-256。Linux 随包提供 libva 和 Debian ALSA 后备库（清单记录二进制包与对应源代码地址）；仍依赖操作系统的图形、字体、音频服务及 ALSA 配置。还原 Linux 运行库需要 `tar`、`curl`；Unix 上还需 `ar` 与 `xz`，Windows 上需要 7-Zip。macOS ZIP 同时生成包含 ZIP 校验值的 Homebrew Cask。运行时仅检查应用目录和固定系统路径，不搜索用户目录；缺少库、依赖或必要的本地媒体安全选项时回退到静态背景。各平台仍需实际设备验证。
+升级运行库时，同步 [manifest.json](../native/libmpv/manifest.json)、许可证和来源说明，并完成原生冒烟验证。发布输出应包含 `libmpv/win-x64/libmpv-2.dll`、清单、来源和许可证；产品播放与缩略图规则见[领域契约](../CONTEXT.md#设置与操作)。Linux 的 deb、rpm 和 Arch 安装包声明系统 libmpv 依赖；Linux tar.gz 与 AppImage 通过 [Restore-UnixVideoRuntime.ps1](../scripts/Restore-UnixVideoRuntime.ps1) 获取 [unix-manifest.json](../native/libmpv/unix-manifest.json) 固定的 LGPL 运行库和许可证，逐文件验证 SHA-256。Linux 随包提供 libva 和 Debian ALSA 后备库（清单记录二进制包与对应源代码地址）；仍依赖操作系统的图形、字体、音频服务及 ALSA 配置。还原 Linux 运行库需要 `tar`、`curl`；Unix 上还需 `ar` 与 `xz`，Windows 上需要 7-Zip。运行时仅检查应用目录和固定系统路径，不搜索用户目录；缺少库、依赖或必要的本地媒体安全选项时回退到静态背景。各平台仍需实际设备验证。
 
 Linux 随包 libmpv 的 ELF 依赖最高需要 glibc 2.35 与 `GLIBCXX_3.4.29`；若无法加载，会尝试系统固定位置的 libmpv。Ubuntu 24.04 的 libmpv 0.37 使用旧的背景色属性和截图命令参数，本地媒体安全限制、首帧与属性兼容由原生测试覆盖。媒体路径在传给 libmpv 前归一化为本地绝对路径，避免顶层 URL 绕过嵌套协议限制；安全选项设置失败时不跳过该限制。
 
@@ -116,7 +104,7 @@ Windows 游戏快捷方式通过原生 Shell Link COM 接口写入 `.lnk`。验�
 
 验证 Inno 从托管版覆盖升级到 Native AOT 时，使用独立的安装目录、用户数据目录和游戏目录。确认新版能启动，[旧文件清单](../installer/windows/LegacyJitFiles.iss)中的文件已清除，且用户数据和游戏文件未变。安装器仅在识别到旧安装标记与托管入口文件后执行清理。
 
-校验脚本检查主程序、更新助手、播放器、清单和许可证，也会拒绝包含旧托管产物的目录。使用 `-SkipPublish` 或单独调用安装器脚本时，需传入干净的 Native AOT 发布目录。`native/libmpv/COPYING*` 固定使用 LF，保证跨平台校验同一字节序列。Debug 通常使用本机安装的 .NET；macOS 与 Linux 的 Release 主程序继续使用自包含 .NET。
+校验脚本检查主程序、更新助手、播放器、清单和许可证，也会拒绝包含旧托管产物的目录。使用 `-SkipPublish` 或单独调用安装器脚本时，需传入干净的 Native AOT 发布目录。`native/libmpv/COPYING*` 固定使用 LF，保证跨平台校验同一字节序列。Debug 通常使用本机安装的 .NET；Linux 的 Release 主程序继续使用自包含 .NET。
 
 Linux x64 的 AppImage 单独收录 Native AOT 更新助手 `usr/bin/Cafe.Launcher.Updater`；发布它需要 `clang` 和 zlib 开发包（Ubuntu 为 `zlib1g-dev`）。打包及发布 CI 冒烟测试助手的私有协议入口；tar.gz、DEB、RPM 和 Arch 包不携带该助手。DEB、RPM、Arch 自更新复用各包的 `/usr/bin/cafe-launcher` 包装器标记与安装路径，在交互终端调用 `sudo` 和相应包管理器，不依赖软件源中存在 Cafe Launcher；RPM 路径要求 Fedora 系的 DNF。传给 `/bin/sh` 的内嵌脚本必须先统一为 LF，不依赖 C# 源文件的检出行尾。
 
@@ -180,14 +168,14 @@ fix(settings): 修复切换语言后法律信息不显示
 | [CONTEXT.md](../CONTEXT.md) | 领域概念和必须保持的行为契约 |
 | [UBIQUITOUS_LANGUAGE.md](../UBIQUITOUS_LANGUAGE.md) | 界面术语、四语言译名和翻译规则 |
 | [设计规范](design/design-system-spec.md) | 现行设计规格、实施现状及决策记录 |
-| [设计资料索引](design/README.md) | 现行规范、待执行计划与归档记录的入口和状态 |
+| [设计资料索引](design/README.md) | 现行规范与归档记录的入口和状态 |
 | [ADR 索引](design/adr/README.md) | 决策与替代关系；正文保留当时背景 |
 | [CODEBASE_AUDIT.md](../CODEBASE_AUDIT.md) | 当前审计发现、已接受风险及其维护规则 |
-| [研究记录索引](research/README.md) | 调查、选型与比对记录的主题和结论时点 |
+| [研究记录索引](research/README.md) | 保留的专项实测证据与结论时点 |
 | [隐私政策](../PRIVACY.md) | 信息处理、网络访问、本地保留和用户选择 |
 | [用户协议](../TERMS.md) | 使用条件、许可与分发、账号风险、免责与责任限制 |
 
-修改架构或开发流程时，同步权威文档与 `AGENTS.md` 的路由。相对链接须通过 `DocumentationLinkContractTests`；它不检查标题锚点，重命名标题还要检查入链。历史 ADR 与研究记录保留事实时间，路径变化时修复引用。第三方声明由脚本生成，发布说明随发布维护，审计台账随实际审计维护。
+修改架构或开发流程时，同步权威文档与 `AGENTS.md` 的路由。相对链接须通过 `DocumentationLinkContractTests`；它不检查标题锚点，重命名标题还要检查入链。历史 ADR 与研究记录保留事实时间，路径变化时修复引用。第三方声明由脚本生成，发布说明随发布维护，审计台账按需维护。
 
 ### 配套用户文档站
 

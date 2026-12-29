@@ -11,7 +11,7 @@ A community-built desktop launcher for Blue Archive JP, built with .NET 10 and A
 [![Build](https://img.shields.io/github/actions/workflow/status/bluearchive-cafe/Cafe.Launcher.Avalonia/build.yml?style=flat-square&label=Build)](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/actions/workflows/build.yml)
 ![.NET](https://img.shields.io/badge/.NET-10-512bd4?style=flat-square)
 [![License](https://img.shields.io/github/license/bluearchive-cafe/Cafe.Launcher.Avalonia?style=flat-square)](LICENSE)
-[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2E7DF6?style=flat-square)](#platforms)
+[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2E7DF6?style=flat-square)](#platforms)
 
 [Download](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases) | [Documentation](https://docs.bluearchive.cafe/en/cafe-launcher/) | [FAQ](https://docs.bluearchive.cafe/en/cafe-launcher/faq) | [Report a problem](https://docs.bluearchive.cafe/en/cafe-launcher/feedback)
 
@@ -34,9 +34,8 @@ A community-built desktop launcher for Blue Archive JP, built with .NET 10 and A
 | --- | --- | --- |
 | Windows 10 1809+ / 11 (x64) | Installer, portable ZIP | **Supported**. Published as Native AOT (no separate .NET needed), including game launch, video backgrounds, and in-app updates |
 | Linux (x64) | DEB, RPM, Arch, AppImage, tar.gz | **Experimental**. Launches via separately installed UMU / Proton or Wine; AppImage, DEB, RPM, and Arch support in-app updates |
-| macOS (Apple Silicon) | `.app` ZIP | **Experimental**. Installs, updates, and repairs game files with video backgrounds; cannot launch the game |
 
-> Choose the latest stable release for everyday use; prereleases are testing builds. On macOS and Linux `tar.gz`, update manually from the release page.
+> Choose the latest stable release for everyday use; prereleases are testing builds. On Linux `tar.gz`, update manually from the release page.
 
 ## Quick start
 
@@ -73,7 +72,7 @@ Linux anti-cheat compatibility depends on your distribution, runner, Proton buil
 - **Bundled default wallpaper**: [《初めてのゲーム》](https://www.pixiv.net/artworks/142932674) by [めるき (Meruki)](https://www.pixiv.net/users/15737611). Copyright remains with the artist and is not covered by this project's MIT license.
 - **December 8 Easter egg wallpaper**: Midori & Momoi [birthday illustration](https://www.bilibili.com/opus/1279448041433071621) by Bilibili creator 与星bot, used with permission. Copyright remains with the artist and is not covered by this project's MIT license.
 - **Remote and custom media**: Remote backgrounds are fetched on demand from the official launcher configuration and cached locally (never bundled in releases). Custom images, videos, or folders stay local and are never uploaded.
-- **Video backgrounds**: Windows x64 and Linux/macOS portable builds bundle the video runtime; Linux system packages declare it via the package manager. Volume defaults to 0 (with an independent mute switch that retains your chosen volume). Playback pauses when minimized, hidden to tray, or when the window loses focus, and reduced motion pauses playback on the first frame. Accent colors are sampled from the cover or first frame. See [Background](https://docs.bluearchive.cafe/en/cafe-launcher/settings#background).
+- **Video backgrounds**: Windows x64 and Linux portable builds bundle the video runtime; Linux system packages declare it via the package manager. Volume defaults to 0 (with an independent mute switch that retains your chosen volume). Playback pauses when minimized, hidden to tray, or when the window loses focus, and reduced motion pauses playback on the first frame. Accent colors are sampled from the cover or first frame. See [Background](https://docs.bluearchive.cafe/en/cafe-launcher/settings#background).
 
 </details>
 
@@ -85,7 +84,6 @@ Launcher binaries, user data, and the game directory are independent. Uninstalli
 | Platform | User data directory |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\Cafe Launcher` |
-| macOS | `~/Library/Application Support/Cafe Launcher` |
 | Linux | `$XDG_DATA_HOME/cafe-launcher` (`~/.local/share/cafe-launcher` without a valid absolute XDG path) |
 
 Linux upgrades automatically attempt to migrate the legacy `Cafe Launcher` folder in the same data home while keeping existing files. Verify the active path under **Settings → Advanced → Open Data Directory** before cleaning up.
@@ -93,9 +91,9 @@ Linux upgrades automatically attempt to migrate the legacy `Cafe Launcher` folde
 </details>
 
 <details>
-<summary>Differences from the official launcher</summary>
+<summary>Sharing a game directory with the official launcher</summary>
 
-After switching download sources, repair as prompted so game files match the selected manifest; avoid operating both launchers on the same directory at once. For a historical protocol and feature breakdown, see the [official launcher v1.7.2 comparison](docs/research/official-launcher-v1.7.2-comparison.md) (the current official build may differ).
+After switching download sources, repair as prompted so game files match the selected manifest; avoid operating both launchers on the same directory at once.
 
 </details>
 

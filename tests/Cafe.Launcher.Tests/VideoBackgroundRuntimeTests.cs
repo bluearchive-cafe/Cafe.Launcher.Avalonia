@@ -39,10 +39,7 @@ public sealed class VideoBackgroundRuntimeTests
         var linux = VideoBackgroundRuntime.GetLibraryPaths(OSPlatform.Linux, Architecture.X64, "base");
         Assert.Equal(Path.Combine("base", "libmpv", "linux-x64", "libmpv.so.2"), linux[0]);
         Assert.Contains("/usr/lib/x86_64-linux-gnu/libmpv.so.2", linux);
-        var mac = VideoBackgroundRuntime.GetLibraryPaths(OSPlatform.OSX, Architecture.Arm64, "base");
-        Assert.Equal(Path.Combine("base", "libmpv", "osx-arm64", "libmpv.2.dylib"), mac[0]);
-        Assert.Contains("/opt/homebrew/lib/libmpv.2.dylib", mac);
-        Assert.DoesNotContain("/usr/local/lib/libmpv.2.dylib", mac);
+        Assert.Empty(VideoBackgroundRuntime.GetLibraryPaths(OSPlatform.OSX, Architecture.Arm64, "base"));
         Assert.Empty(VideoBackgroundRuntime.GetLibraryPaths(OSPlatform.Linux, Architecture.X86, "base"));
     }
 
@@ -166,9 +163,8 @@ public sealed class VideoBackgroundRuntimeTests
 
         var libraryPath = OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "kernel32.dll")
             : OperatingSystem.IsLinux() ? "libc.so.6"
-            : OperatingSystem.IsMacOS() ? "/usr/lib/libSystem.B.dylib"
             : null;
-        Assert.SkipUnless(libraryPath is not null, "Requires Windows, Linux, or macOS.");
+        Assert.SkipUnless(libraryPath is not null, "Requires Windows or Linux.");
         Assert.NotNull(libraryPath);
 
         var before = MpvNative.ActiveLibraryCount;

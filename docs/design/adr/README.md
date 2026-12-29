@@ -2,6 +2,8 @@
 
 本目录保存当前仍具决策价值的架构与设计决策记录（ADR）。工程规则见 [PROJECT_CONVENTIONS.md](../../../PROJECT_CONVENTIONS.md)，行为契约见 [CONTEXT.md](../../../CONTEXT.md)，视觉规格见[设计系统规范](../design-system-spec.md)，工作流见[开发指南](../../DEVELOPMENT.md)。
 
+> **ADR 新增准入（冻结常规新增）**：ADR 仅用于**不可逆的顶层架构决策**（如更换框架、变更持久化格式、改写分发模型或安全信任锚）。不再为常规功能、界面微调或小型重构新增微型 ADR；常规实现约束写入 [PROJECT_CONVENTIONS.md](../../../PROJECT_CONVENTIONS.md)，行为不变量写入 [CONTEXT.md](../../../CONTEXT.md)。
+
 ## 架构、边界与基础设施
 
 | ADR | 决策 | 状态 |

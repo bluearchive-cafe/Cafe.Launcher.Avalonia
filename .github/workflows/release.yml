@@ -66,13 +66,13 @@ jobs:
         env:
           # NuGet lock 文件只能固定一个 RID 上下文（每个 -r restore 会重写
           # runtimeIdentifier 字段），因此提交的 lock 固定的是无 RID 的
-          # net10.0 依赖图；两个 RID 的发布还原无法使用 locked mode，显式豁免。
+          # net10.0 依赖图；指定 RID 的发布还原无法使用 locked mode，显式豁免。
           RestoreLockedMode: 'false'
           # tag 名经 env 传递而非文本插值，消除 run 脚本的注入面。
           Release_Tag: ${{ github.ref_name }}
         run: |
           $buildArguments = @{
-              Rids = 'osx-arm64', 'linux-x64'
+              Rids = 'linux-x64'
               AppImageToolPath = './appimagetool-x86_64.AppImage'
               AppImageRuntimePath = './runtime-x86_64'
           }
@@ -100,7 +100,7 @@ jobs:
             DOTNET_ROOT=/dotnet TESTINGPLATFORM_TELEMETRY_OPTOUT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 /dotnet/dotnet /tests/Cafe.Launcher.Tests.dll --results-directory /tmp/TestResults --filter-class "*VideoBackgroundRuntimeTests" --hangdump --hangdump-timeout 5m --hangdump-type None
           '
 
-      - name: Verify portable video assets and Homebrew cask
+      - name: Verify portable video assets
         shell: bash
         run: |
           tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/libmpv.so.2'
@@ -109,11 +109,6 @@ jobs:
           tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/libasound.so.2'
           tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/THIRD-PARTY-alsa.txt'
           tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/THIRD-PARTY-linux.txt'
-          unzip -Z1 artifacts/distribution/*_osx-arm64.zip | grep -Fx 'Cafe Launcher.app/Contents/MacOS/libmpv/osx-arm64/libmpv.2.dylib'
-          unzip -Z1 artifacts/distribution/*_osx-arm64.zip | grep -Fx 'Cafe Launcher.app/Contents/MacOS/libmpv/osx-arm64/THIRD-PARTY-macos.txt'
-          grep -F "$(sha256sum artifacts/distribution/*_osx-arm64.zip | cut -d' ' -f1)" artifacts/distribution/cafe-launcher.rb
-          grep -F 'depends_on formula: "mpv"' artifacts/distribution/cafe-launcher.rb
-          grep -F 'depends_on :macos' artifacts/distribution/cafe-launcher.rb
           scratch=$(mktemp -d)
           mkdir -p "$scratch/libmpv/linux-x64"
           touch "$scratch/libmpv/linux-x64/unexpected.so"
@@ -296,41 +291,6 @@ jobs:
           path: ~/.nuget/packages
           key: ${{ steps.nuget-cache.outputs.cache-primary-key }}
 
-  video-runtime-macos:
-    name: Verify macOS video runtime
-    # 仅在手动 workflow_dispatch 时运行，避免 macOS runner 队列/不可用阻塞 tag 发布；
-    # macOS 便携包与 Homebrew Cask 仍由 ubuntu-24.04 的 build 作业构建与校验。
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-15
-    timeout-minutes: 20
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-      TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
-      AVALONIA_TELEMETRY_OPTOUT: '1'
-      DOTNET_NOLOGO: '1'
-      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
-      ContinuousIntegrationBuild: 'true'
-      RestoreLockedMode: 'true'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Setup .NET environment
-        id: nuget-cache
-        uses: ./.github/actions/setup-dotnet-env
-      - name: Verify native decode and local-only access
-        shell: pwsh
-        run: |
-          if ([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne [System.Runtime.InteropServices.Architecture]::Arm64) { throw 'The video runtime smoke test requires Apple Silicon.' }
-          ./scripts/Restore-UnixVideoRuntime.ps1 -Rid osx-arm64 -OutputDirectory tests/Cafe.Launcher.Tests/bin/Debug/net10.0
-          if (-not (Test-Path -LiteralPath 'tests/Cafe.Launcher.Tests/bin/Debug/net10.0/libmpv/osx-arm64/libmpv.2.dylib' -PathType Leaf)) { throw 'Bundled macOS runtime is missing.' }
-          ./test.ps1 -Suite Unit -FilterClass '*VideoBackgroundRuntimeTests'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Save NuGet cache
-        if: always()
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: ${{ steps.nuget-cache.outputs.cache-primary-key }}
-
   installer:
     name: Release tests and Windows packages
     runs-on: windows-latest
@@ -483,7 +443,6 @@ jobs:
               done <<'ORDER'
           setup.exe|Windows 安装器（x64）
           win-x64.zip|Windows 便携版（x64）
-          osx-arm64.zip|macOS 便携版（Apple Silicon）
           linux-x64.tar.gz|Linux 便携压缩包（x64）
           linux-x64.AppImage|Linux AppImage（x64）
           linux-x64.deb|Linux deb 安装包（x64）
@@ -507,13 +466,10 @@ jobs:
           # （不另抄一份产物清单），但数量不符即失败——宁可让发布中断，也不要发出不完整
           # 或掺入意外文件的清单。
           mapfile -t packages < <(LC_ALL=C ls -1 Cafe.Launcher_* | LC_ALL=C sort)
-          if [[ ${#packages[@]} -ne 8 ]]; then
-            echo "Expected 8 distribution packages, found ${#packages[@]}: ${packages[*]}" >&2
+          if [[ ${#packages[@]} -ne 7 ]]; then
+            echo "Expected 7 distribution packages, found ${#packages[@]}: ${packages[*]}" >&2
             exit 1
           fi
-
-          test -f cafe-launcher.rb
-          packages+=(cafe-launcher.rb)
 
           sha256sum "${packages[@]}" > SHA256SUMS
           cat SHA256SUMS
@@ -535,8 +491,6 @@ jobs:
           files: |
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_win-x64.zip
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_setup.exe
-            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_osx-arm64.zip
-            artifacts/distribution/cafe-launcher.rb
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.tar.gz
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.AppImage
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.deb
@@ -558,8 +512,6 @@ jobs:
           files: |
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_win-x64.zip
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_setup.exe
-            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_osx-arm64.zip
-            artifacts/distribution/cafe-launcher.rb
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.tar.gz
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.AppImage
             artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.deb

@@ -1,6 +1,9 @@
+using Cafe.Launcher.Testing;
+
 namespace Cafe.Launcher.Tests;
 
-// Localization contracts: fixed-English-literal scanner over user-facing attributes.
+// Localization contracts: fixed-English-literal scanner over user-facing attributes
+// and cross-surface severity wording consistency across .resx locales.
 public sealed partial class UiStyleContractTests
 {
     [Fact]
@@ -53,5 +56,22 @@ public sealed partial class UiStyleContractTests
             LoadOptions.SetLineInfo);
 
         Assert.Empty(FindFixedEnglishLiterals(document, "fixture.axaml"));
+    }
+
+    [Theory]
+    [InlineData("LauncherStrings.resx")]
+    [InlineData("LauncherStrings.ja.resx")]
+    [InlineData("LauncherStrings.zh-Hans.resx")]
+    [InlineData("LauncherStrings.zh-Hant.resx")]
+    public void LogSeverityNames_MatchBetweenViewerFiltersAndSettings(string resxFile)
+    {
+        var values = TestRepository.ReadResx(TestRepository.FromPresentationRoot($"Resources/{resxFile}"));
+        foreach (var (filterKey, settingKey) in new (string, string)[]
+        {
+            ("logFilterVerbose", "logLevelVerbose"), ("logFilterDebug", "logLevelDebug"),
+            ("logFilterInfo", "logLevelInformation"), ("logFilterWarn", "logLevelWarning"),
+            ("logFilterError", "logLevelError"), ("logFilterFatal", "logLevelFatal")
+        })
+            Assert.Equal(values[settingKey], values[filterKey]);
     }
 }

@@ -164,7 +164,7 @@ jobs:
       - name: Compile Windows installer
         run: ./scripts/New-WindowsInstaller.ps1 -PublishDir publish -OutputDir artifacts/distribution
 
-  # AUD-CI-001：产品以实验性形态分发 Linux/macOS 包，平台分支（路径分隔符、
+  # AUD-CI-001：产品以实验性形态分发 Linux 包，平台分支（路径分隔符、
   # .desktop 快捷方式、runner 归一化）必须在随变更执行的 CI 上运行，而不只是
   # 每周的 linux-tests.yml。单元套件无 Avalonia 渲染依赖，提交的 lock 固定的
   # 无 RID 依赖图在 Linux 上同样成立；Headless/golden 套件按设计保持 Windows-only。
