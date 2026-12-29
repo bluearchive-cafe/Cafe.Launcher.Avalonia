@@ -142,12 +142,20 @@ public sealed class ActionButtonThemeHeadlessTests
         Assert.Equal(BrushColor(text.Background), BrushColor(border.Background));
         ((IPseudoClasses)text.Classes).Set(":pointerover", false);
 
-        // Focus state must forward Launcher.Color.FocusRing and 2 DIP thickness
+        // Focus state must forward Launcher.Color.FocusRing and 2 DIP thickness,
+        // and keep FocusRing even while pointer remains over the focused field.
         Assert.True(text.Focus(NavigationMethod.Tab));
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(BrushColor(text.BorderBrush), BrushColor(border.BorderBrush));
+        var focusedBorderColor = BrushColor(text.BorderBrush);
+        Assert.Equal(focusedBorderColor, BrushColor(border.BorderBrush));
         Assert.Equal(BrushColor(text.Background), BrushColor(border.Background));
         Assert.Equal(new Thickness(2), border.BorderThickness);
+
+        ((IPseudoClasses)text.Classes).Set(":pointerover", true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(focusedBorderColor, BrushColor(text.BorderBrush));
+        Assert.Equal(focusedBorderColor, BrushColor(border.BorderBrush));
+        ((IPseudoClasses)text.Classes).Set(":pointerover", false);
 
         // Error state must forward Launcher.Color.Error
         DataValidationErrors.SetError(text, new InvalidOperationException("invalid"));

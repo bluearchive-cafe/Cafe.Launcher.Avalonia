@@ -250,7 +250,7 @@
                                                             Kind="ChevronDown" Foreground="{TemplateBinding Foreground}"
                                                             Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
                                                             VerticalAlignment="Center"
-                                                            RenderTransformOrigin="0.5,0.5"
+                                                            RenderTransformOrigin="50%,50%"
                                                             RenderTransform="rotate(0deg)"/>
                             </Grid>
                         </Border>
@@ -736,7 +736,7 @@
         <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
         <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
         <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
-        <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+        <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
         <Setter Property="RenderTransform" Value="rotate(0deg)"/>
     </Style>
     <Style Selector="ComboBox:dropdownopen /template/ PathIcon#DropDownGlyph">
@@ -1620,7 +1620,31 @@
             </Transitions>
         </Setter>
     </Style>
-    <!-- M3 色板按钮与音量滑块状态过渡。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled ComboBoxItem /template/ Border#SettingsChoiceFocus">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <!-- M3 取色器触发按钮、色板按钮与音量滑块状态过渡。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled ColorPicker.setting-control /template/ DropDownButton">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="Foreground"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                                 Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+            </Transitions>
+        </Setter>
+    </Style>
     <Style Selector="Grid.motion-shell.motion-enabled RadioButton.color-swatch-button">
         <Setter Property="Transitions">
             <Transitions>
@@ -1791,11 +1815,11 @@
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="CaretBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
     </Style>
-    <Style Selector="TextBox.field-input:focus">
-        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
-    </Style>
     <Style Selector="TextBox.field-input:pointerover">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
+    </Style>
+    <Style Selector="TextBox.field-input:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
     </Style>
     <Style Selector="TextBox.field-input:error">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Error}"/>

@@ -130,6 +130,8 @@ public sealed partial class UiStyleContractTests
             "Grid.motion-shell.motion-enabled ComboBox",
             "Grid.motion-shell.motion-enabled ComboBox /template/ PathIcon#DropDownGlyph",
             "Grid.motion-shell.motion-enabled ComboBoxItem, Grid.motion-shell.motion-enabled MenuItem",
+            "Grid.motion-shell.motion-enabled ComboBoxItem /template/ Border#SettingsChoiceFocus",
+            "Grid.motion-shell.motion-enabled ColorPicker.setting-control /template/ DropDownButton",
             "Grid.motion-shell.motion-enabled RadioButton.color-swatch-button",
             "Grid.motion-shell.motion-enabled Slider.setting-control"
         };
@@ -141,6 +143,22 @@ public sealed partial class UiStyleContractTests
         {
             var style = Assert.Single(mainStyleMap[selector]);
             Assert.Contains(style.Descendants(), e => e.Name.LocalName == "Transitions");
+        }
+
+        // Rotating chevrons must use relative 50%,50% origin (bare 0.5,0.5 parses as Absolute pixels in Avalonia).
+        foreach (var element in mainStyles.Descendants())
+        {
+            var attr = element.Attribute("RenderTransformOrigin")?.Value;
+            if (attr is not null)
+            {
+                Assert.Contains('%', attr);
+            }
+            if (element.Name.LocalName == "Setter"
+                && element.Attribute("Property")?.Value == "RenderTransformOrigin"
+                && element.Attribute("Value")?.Value is { } setterValue)
+            {
+                Assert.Contains('%', setterValue);
+            }
         }
 
         Assert.Contains(

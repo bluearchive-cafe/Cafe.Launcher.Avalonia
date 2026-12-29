@@ -293,7 +293,7 @@ public sealed partial class MainWindowHeadlessTests
         var expander = context.ByName<Expander>("AdvancedColorsExpander");
         var expanderChevron = expander.GetVisualDescendants().OfType<Material.Icons.Avalonia.MaterialIcon>()
             .Single(icon => icon.Name == "SettingsExpanderChevron");
-        var combo = context.All<ComboBox>().First(c => c.IsVisible);
+        var combo = context.All<ComboBox>().First(c => c.IsEffectivelyVisible);
         var comboGlyph = combo.GetVisualDescendants().OfType<PathIcon>()
             .Single(icon => icon.Name == "DropDownGlyph");
 
@@ -339,6 +339,94 @@ public sealed partial class MainWindowHeadlessTests
         Assert.True(switchTrack.Transitions is null or { Count: 0 });
         Assert.True(switchThumb.Transitions is null or { Count: 0 });
         Assert.True(checkIcon.Transitions is null or { Count: 0 });
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ComponentM3Transitions_CoverPopupsToggleKnobAndChevronOrigins()
+    {
+        using var context = CreateContext();
+        context.ViewModel.IsMotionReduced = false;
+        OpenSettings(context, SettingsCategoryCodes.Appearance);
+
+        // Rotating chevrons must use relative 50%,50% origin so 180deg rotation stays centered.
+        var expander = context.ByName<Expander>("AdvancedColorsExpander");
+        var expanderChevron = expander.GetVisualDescendants().OfType<Material.Icons.Avalonia.MaterialIcon>()
+            .Single(icon => icon.Name == "SettingsExpanderChevron");
+        Assert.Equal(RelativePoint.Center, expanderChevron.RenderTransformOrigin);
+
+        var combo = context.All<ComboBox>().First(c => c.IsEffectivelyVisible);
+        var comboGlyph = combo.GetVisualDescendants().OfType<PathIcon>()
+            .Single(icon => icon.Name == "DropDownGlyph");
+        Assert.Equal(RelativePoint.Center, comboGlyph.RenderTransformOrigin);
+
+        // ComboBox popup items and settings choice parts must receive transitions when motion is enabled.
+        var popup = combo.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().First();
+        popup.ShouldUseOverlayLayer = true;
+        combo.BringIntoView();
+        context.Flush();
+        combo.IsDropDownOpen = true;
+        context.Flush();
+        var firstItem = popup.Child!.GetVisualDescendants().OfType<ComboBoxItem>().First();
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(firstItem.Transitions));
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(
+            firstItem.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SettingsChoiceSurface").Transitions));
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(
+            firstItem.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SettingsChoiceState").Transitions));
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(
+            firstItem.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SettingsChoiceFocus").Transitions));
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(
+            firstItem.GetVisualDescendants().OfType<Material.Icons.Avalonia.MaterialIcon>().Single(i => i.Name == "SettingsChoiceCheck").Transitions));
+        combo.IsDropDownOpen = false;
+        context.Flush();
+
+        // ColorPicker DropDownButton must receive transitions when realized in Custom theme color mode.
+        context.ViewModel.Settings.Editor.Current.ThemeColorMode = ThemeColorModes.Custom;
+        context.Flush();
+        var colorPicker = context.All<ColorPicker>().First(c => c.IsEffectivelyVisible);
+        var dropDownBtn = colorPicker.GetVisualDescendants().OfType<DropDownButton>().First();
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(dropDownBtn.Transitions));
+
+        // ToggleSwitch PART_MovingKnobs must inherit KnobTransitions, clear them on reduced motion, and slide cleanly.
+        context.ViewModel.Settings.SelectedCategory = SettingsCategoryCodes.General;
+        context.Flush();
+        var toggle = context.All<ToggleSwitch>().First(t => t.Classes.Contains("setting-toggle") && t.IsEffectivelyVisible);
+        var movingKnobs = toggle.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "PART_MovingKnobs");
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(movingKnobs.Transitions));
+
+        context.ViewModel.IsMotionReduced = true;
+        context.Flush();
+        Assert.True(movingKnobs.Transitions is null or { Count: 0 });
+        var leftBefore = Canvas.GetLeft(movingKnobs);
+        toggle.IsChecked = !(toggle.IsChecked ?? false);
+        context.Flush();
+        var leftAfter = Canvas.GetLeft(movingKnobs);
+        Assert.False(double.IsNaN(leftAfter));
+        Assert.NotEqual(leftBefore, leftAfter);
+
+        context.ViewModel.IsMotionReduced = false;
+        context.Flush();
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(movingKnobs.Transitions));
+
+        // SplitButton MenuFlyout and TitleBar ContextMenu items must receive transitions.
+        context.ViewModel.WindowChrome.ToggleSettingsCommand.Execute(null);
+        context.Flush();
+        var splitButton = context.All<SplitButton>().First(s => s.Classes.Contains("launcher-control"));
+        var menuFlyout = Assert.IsType<MenuFlyout>(splitButton.Flyout);
+        menuFlyout.ShowAt(splitButton);
+        context.Flush();
+        var flyoutItem = menuFlyout.Items.OfType<MenuItem>().First();
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(flyoutItem.Transitions));
+        menuFlyout.Hide();
+        context.Flush();
+
+        var titleBar = context.ByName<Grid>("TitleBar");
+        var ctxMenu = Assert.IsType<ContextMenu>(titleBar.ContextMenu);
+        ctxMenu.Open(titleBar);
+        context.Flush();
+        var ctxItem = ctxMenu.Items.OfType<MenuItem>().First();
+        Assert.NotEmpty(Assert.IsAssignableFrom<Avalonia.Animation.Transitions>(ctxItem.Transitions));
+        ctxMenu.Close();
+        context.Flush();
     }
 
     private static async Task<double> WaitUntilOperationSurfaceSettledAsync(Border surface)
