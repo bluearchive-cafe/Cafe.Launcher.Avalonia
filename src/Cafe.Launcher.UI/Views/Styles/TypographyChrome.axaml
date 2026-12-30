@@ -1,0 +1,89 @@
+<Styles xmlns="https://github.com/avaloniaui">
+    <Style Selector="TextBlock.caption">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+    </Style>
+    <Style Selector="TextBlock.value">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="TextBlock.body">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.dialog-title, TextBlock.category-title, TextBlock.about-product-name, Button.about-product-name">
+        <Setter Property="TextElement.FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Md}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="TextElement.FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
+    <Style Selector="TextBlock.titlebar-brand">
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
+    <Style Selector="Border.titlebar-version-badge">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.TitleBar.Version.Background}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Pill}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Xs}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.titlebar-version">
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome.Muted}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.progress-title">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
+    <Style Selector="TextBlock.on-dark-caption">
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnDark}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+    </Style>
+    <Style Selector="StackPanel.titlebar-brand-row">
+        <Setter Property="Orientation" Value="Horizontal"/>
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.TitleBar.Brand.Margin}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="StackPanel.titlebar-actions">
+        <Setter Property="Orientation" Value="Horizontal"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Right.Sm}"/>
+    </Style>
+    <Style Selector="Button.chrome">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+    </Style>
+    <Style Selector="Button.chrome.settings">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.TitleBar.Settings.Margin}"/>
+    </Style>
+    <Style Selector="Button.chrome:pointerover">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Chrome.Hover}"/>
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+    </Style>
+    <Style Selector="Button.chrome:pressed">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Chrome.Pressed}"/>
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+    </Style>
+    <!-- 模态遮罩已整体压暗标题栏；禁用态保持 OnChrome 前景与不透明，避免在遮罩下双重变暗。 -->
+    <Style Selector="Button.chrome:disabled">
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Button.chrome.close:pointerover">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Danger}"/>
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+    </Style>
+    <Style Selector="Button.chrome.close:pressed">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Danger.Pressed}"/>
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+    </Style>
+    <Style Selector="Button:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+    </Style>
+</Styles>

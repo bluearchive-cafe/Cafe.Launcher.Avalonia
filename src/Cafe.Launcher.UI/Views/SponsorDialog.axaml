@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="Cafe.Launcher.UI.Views.SponsorDialog"
+             x:Name="Root"
+             x:DataType="vm:MainWindowViewModel">
+    <Grid x:Name="SponsorDialogOverlay"
+          Classes="dialog-overlay motion-overlay"
+          Classes.motion-enabled="{Binding IsMotionEnabled}"
+          controls:MotionVisibility.IsOpen="{Binding Dialogs.Sponsor.IsVisible}"
+          controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
+        <controls:DialogSurface
+            Form="Basic"
+            Classes="motion-surface confirmation-surface"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            MinWidth="{StaticResource Launcher.Component.Dialog.Confirm.MinWidth}"
+            MaxHeight="{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"
+            Title="{Binding Shell.I18n[sponsorDialogTitle]}">
+            <controls:DialogSurface.Content>
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
+                    <Border Classes="about-credit-avatar"
+                            HorizontalAlignment="Center"
+                            IsHitTestVisible="False">
+                        <materialIcons:MaterialIcon Kind="HeartOutline"
+                                                    Width="{StaticResource Launcher.Icon.Lg}"
+                                                    Height="{StaticResource Launcher.Icon.Lg}"
+                                                    Foreground="{DynamicResource Launcher.Color.OnSecondaryContainer}"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="{Binding Shell.I18n[sponsorDialogMessage]}"
+                               Classes="dialog-message"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Shell.I18n[sponsorDialogVoluntaryNote]}"
+                               Classes="caption"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </controls:DialogSurface.Content>
+            <controls:DialogSurface.FooterLeading>
+                <Button x:Name="DontRemindButton"
+                        Classes="flat-action dialog-action"
+                        IsVisible="{Binding Dialogs.Sponsor.IsAutoPrompt}"
+                        Command="{Binding Dialogs.Sponsor.DismissPermanentlyCommand}"
+                        ToolTip.Tip="{Binding Shell.I18n[sponsorDialogDontRemind]}"
+                        AutomationProperties.Name="{Binding Shell.I18n[sponsorDialogDontRemind]}">
+                    <TextBlock Text="{Binding Shell.I18n[sponsorDialogDontRemind]}"/>
+                </Button>
+            </controls:DialogSurface.FooterLeading>
+            <controls:DialogSurface.Footer>
+                <StackPanel Classes="confirm-actions">
+                    <Button x:Name="PrimaryActionButton"
+                            Classes="primary-action dialog-action confirm-dialog-action"
+                            Command="{Binding Dialogs.Sponsor.OpenSponsorPageCommand}"
+                            ToolTip.Tip="{Binding Shell.I18n[sponsorDialogOpenPage]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[sponsorDialogOpenPage]}">
+                        <controls:IconLabel IconKind="HeartOutline" Text="{Binding Shell.I18n[sponsorDialogOpenPage]}"/>
+                    </Button>
+                    <Button x:Name="LaterActionButton"
+                            Classes="flat-action dialog-action confirm-dialog-action"
+                            IsVisible="{Binding Dialogs.Sponsor.IsAutoPrompt}"
+                            Command="{Binding Dialogs.Sponsor.CloseCommand}"
+                            ToolTip.Tip="{Binding Shell.I18n[sponsorDialogLater]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[sponsorDialogLater]}">
+                        <TextBlock Text="{Binding Shell.I18n[sponsorDialogLater]}"/>
+                    </Button>
+                    <Button x:Name="CloseActionButton"
+                            Classes="flat-action dialog-action confirm-dialog-action"
+                            IsVisible="{Binding !Dialogs.Sponsor.IsAutoPrompt}"
+                            Command="{Binding Dialogs.Sponsor.CloseCommand}"
+                            ToolTip.Tip="{Binding Shell.I18n[close]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[close]}">
+                        <TextBlock Text="{Binding Shell.I18n[close]}"/>
+                    </Button>
+                </StackPanel>
+            </controls:DialogSurface.Footer>
+        </controls:DialogSurface>
+    </Grid>
+</UserControl>

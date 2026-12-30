@@ -1,0 +1,305 @@
+using Cafe.Launcher.UI.Features.SetupWizard;
+using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.Core.Services.Update;
+using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.Core.Constants;
+
+namespace Cafe.Launcher.Tests;
+
+[Collection(nameof(LocalizationServiceTestIsolation))]
+public sealed class DialogsViewModelTests : IDisposable
+{
+    /// <summary>
+    /// 本类各装配辅助方法共用的临时父目录：xUnit 为每个测试方法新建实例，故它本身
+    /// 就是每测试一个；每次装配再取一个子目录，保持「每个上下文一个独立数据根」的原语义。
+    /// </summary>
+    private readonly TestDirectory tempDir = TestDirectory.Create();
+
+    public void Dispose() => tempDir.Dispose();
+
+    /// <summary>测试自身门控事件的等待上限，避免命令异常时测试无限挂起。</summary>
+    private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(5);
+
+    [Fact]
+    public void DownloadConfirmations_WhenLanguageIsApplied_PreserveDistinctConsequences()
+    {
+        var viewModel = CreateViewModel();
+        var localizer = new LocalizationService();
+        viewModel.ShowStopConfirm();
+        viewModel.ShowDownloadRunningCloseConfirm();
+
+        Assert.Equal(localizer.T(LocalizationKeys.StopDownloadMessage), viewModel.StopConfirm.Message);
+        Assert.Equal(localizer.T(LocalizationKeys.CloseDownloadMessage), viewModel.DownloadRunningCloseConfirm.Message);
+        viewModel.RefreshLocalizedText();
+        Assert.Equal(localizer.T(LocalizationKeys.StopDownloadMessage), viewModel.StopConfirm.Message);
+        Assert.Equal(localizer.T(LocalizationKeys.CloseDownloadMessage), viewModel.DownloadRunningCloseConfirm.Message);
+        Assert.NotEqual(viewModel.StopConfirm.Message, viewModel.DownloadRunningCloseConfirm.Message);
+    }
+
+    [Fact]
+    public void RefreshLocalizedText_AlsoRefreshesTheHostedSetupWizard()
+    {
+        // 向导不再自订阅语言事件，由宿主 DialogsViewModel 负责把刷新传下去。
+        var viewModel = CreateViewModel();
+        var notified = false;
+        viewModel.SetupWizard.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(SetupWizardViewModel.GamePathPresentation))
+            {
+                notified = true;
+            }
+        };
+
+        viewModel.RefreshLocalizedText();
+
+        Assert.True(notified);
+    }
+
+    [Fact]
+    public async Task ConfirmationCommands_WhenExecuted_RaiseConfirmedAndCloseDialogs()
+    {
+        var viewModel = CreateViewModel();
+        var repair = false;
+        var stop = false;
+        var switchSource = false;
+        var closeAfterStop = false;
+        viewModel.RepairConfirm.Confirmed += () =>
+        {
+            repair = true;
+            return Task.CompletedTask;
+        };
+        viewModel.StopConfirm.Confirmed += () =>
+        {
+            stop = true;
+            return Task.CompletedTask;
+        };
+        viewModel.ResourcePanelSourceConfirm.Confirmed += () =>
+        {
+            switchSource = true;
+            return Task.CompletedTask;
+        };
+        viewModel.DownloadRunningCloseConfirm.Confirmed += () =>
+        {
+            closeAfterStop = true;
+            return Task.CompletedTask;
+        };
+
+        viewModel.RepairConfirm.Show("repair");
+        await viewModel.RepairConfirm.ConfirmCommand.ExecuteAsync(null);
+        viewModel.ShowStopConfirm();
+        await viewModel.StopConfirm.ConfirmCommand.ExecuteAsync(null);
+        viewModel.ResourcePanelSourceConfirm.Show("switch");
+        await viewModel.ResourcePanelSourceConfirm.ConfirmCommand.ExecuteAsync(null);
+        viewModel.ShowDownloadRunningCloseConfirm();
+        await viewModel.DownloadRunningCloseConfirm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(repair);
+        Assert.True(stop);
+        Assert.True(switchSource);
+        Assert.True(closeAfterStop);
+        Assert.False(viewModel.RepairConfirm.IsVisible);
+        Assert.False(viewModel.StopConfirm.IsVisible);
+        Assert.False(viewModel.ResourcePanelSourceConfirm.IsVisible);
+        Assert.False(viewModel.DownloadRunningCloseConfirm.IsVisible);
+    }
+
+    [Fact]
+    public async Task RepairConfirm_WithMultipleAsyncSubscribers_AwaitsEverySubscriber()
+    {
+        var viewModel = CreateViewModel();
+        var firstSubscriberInvoked = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstSubscriberRelease = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondSubscriberInvoked = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        viewModel.RepairConfirm.Confirmed += async () =>
+        {
+            firstSubscriberInvoked.SetResult();
+            await firstSubscriberRelease.Task;
+        };
+        viewModel.RepairConfirm.Confirmed += () =>
+        {
+            secondSubscriberInvoked.SetResult();
+            return Task.CompletedTask;
+        };
+        viewModel.RepairConfirm.Show("repair");
+
+        var confirmTask = viewModel.RepairConfirm.ConfirmCommand.ExecuteAsync(null);
+        // 门控标志仅由被测命令触发，无界等待会导致测试运行器挂起而非失败；
+        // 所有门控等待都带有此类有界超时，这也是项目级抑制 xUnit1051 的依据。
+        await firstSubscriberInvoked.Task.WaitAsync(GateTimeout);
+
+        Assert.False(confirmTask.IsCompleted);
+        Assert.False(secondSubscriberInvoked.Task.IsCompleted);
+        firstSubscriberRelease.SetResult();
+        await secondSubscriberInvoked.Task.WaitAsync(GateTimeout);
+        await confirmTask.WaitAsync(GateTimeout);
+    }
+
+    [Fact]
+    public async Task CancelCommands_WhenExecuted_CloseEveryConfirmationDialog()
+    {
+        var viewModel = CreateViewModel();
+        var requested = false;
+        viewModel.RepairConfirm.Confirmed += () =>
+        {
+            requested = true;
+            return Task.CompletedTask;
+        };
+        viewModel.RepairConfirm.Show("repair");
+        viewModel.ShowStopConfirm();
+        viewModel.ResourcePanelSourceConfirm.Show("source");
+        viewModel.ShowDownloadRunningCloseConfirm();
+
+        viewModel.RepairConfirm.CancelCommand.Execute(null);
+        viewModel.StopConfirm.CancelCommand.Execute(null);
+        viewModel.ResourcePanelSourceConfirm.CancelCommand.Execute(null);
+        viewModel.DownloadRunningCloseConfirm.CancelCommand.Execute(null);
+
+        Assert.False(requested);
+        Assert.False(viewModel.RepairConfirm.IsVisible);
+        Assert.False(viewModel.StopConfirm.IsVisible);
+        Assert.False(viewModel.ResourcePanelSourceConfirm.IsVisible);
+        Assert.False(viewModel.DownloadRunningCloseConfirm.IsVisible);
+    }
+
+    [Fact]
+    public async Task ShowNoticeDialogIfNeededAsync_WhenNoticeWasNotShown_ShowsAndPersistsNotice()
+    {
+        var stateService = new NoticeStateService(tempDir.DataRoot);
+        var viewModel = new DialogsViewModel(LauncherProfiles.Cafe, 
+            new LocalizationService(),
+            stateService,
+            new SetupWizardViewModel(new LocalizationService(), new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan), new LocalDiagnostics(), new StubFilePickerService()),
+            new LocalDiagnostics(),
+            action =>
+            {
+                action();
+                return Task.CompletedTask;
+            });
+        var config = new BaseConfigResponse
+        {
+            NoticePopOpen = true,
+            NoticeContent = "notice-content"
+        };
+
+        await viewModel.ShowNoticeDialogIfNeededAsync(config, CancellationToken.None);
+
+        Assert.True(viewModel.IsNoticeDialogVisible);
+        Assert.Equal("notice-content", viewModel.NoticeDialogContent);
+        Assert.Single(await stateService.ReadShownNoticesAsync());
+
+        viewModel.IsNoticeDialogVisible = false;
+        await viewModel.ShowNoticeDialogIfNeededAsync(config, CancellationToken.None);
+
+        Assert.False(viewModel.IsNoticeDialogVisible);
+    }
+
+    [Fact]
+    public async Task DismissNotice_WhenExitIsConfigured_RequestsClose()
+    {
+        var viewModel = CreateViewModel();
+        var closeRequested = false;
+        viewModel.CloseRequested += () => closeRequested = true;
+        await viewModel.ShowNoticeDialogIfNeededAsync(
+            new BaseConfigResponse
+            {
+                NoticePopOpen = true,
+                NoticeContent = $"exit-{Guid.NewGuid():N}",
+                ExitLauncherOpen = true
+            },
+            CancellationToken.None);
+
+        viewModel.DismissNoticeCommand.Execute(null);
+
+        Assert.True(closeRequested);
+        Assert.False(viewModel.IsNoticeDialogVisible);
+    }
+
+    [Fact]
+    public void ApplyLanguage_RefreshesVisibleDialogText()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.ShowStopConfirm();
+        viewModel.ShowDownloadRunningCloseConfirm();
+        viewModel.LauncherUpdate.Show(
+            "1.2.0", [], LauncherUpdateInAppAvailability.PlatformUnsupported);
+
+        viewModel.RefreshLocalizedText();
+
+        Assert.NotEmpty(viewModel.StopConfirm.Message);
+        Assert.NotEqual(viewModel.StopConfirm.Message, viewModel.DownloadRunningCloseConfirm.Message);
+        Assert.Contains("1.2.0", viewModel.LauncherUpdate.SummaryText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShowStopConfirm_WhenInvoked_LocalizesDistinctStopMessages()
+    {
+        var viewModel = CreateViewModel();
+
+        viewModel.ShowStopConfirm();
+        viewModel.ShowDownloadRunningCloseConfirm();
+
+        Assert.True(viewModel.StopConfirm.IsVisible);
+        Assert.True(viewModel.DownloadRunningCloseConfirm.IsVisible);
+        Assert.NotEmpty(viewModel.StopConfirm.Message);
+        Assert.NotEqual(viewModel.StopConfirm.Message, viewModel.DownloadRunningCloseConfirm.Message);
+    }
+
+    [Fact]
+    public void SettingsResetConfirm_ShowAndCancel_ToggleVisibilityWithoutRequest()
+    {
+        var viewModel = CreateViewModel();
+        var requested = false;
+        viewModel.SettingsResetConfirm.Confirmed += () =>
+        {
+            requested = true;
+            return Task.CompletedTask;
+        };
+
+        viewModel.SettingsResetConfirm.Show();
+        Assert.True(viewModel.SettingsResetConfirm.IsVisible);
+
+        viewModel.SettingsResetConfirm.CancelCommand.Execute(null);
+
+        Assert.False(viewModel.SettingsResetConfirm.IsVisible);
+        Assert.False(requested);
+    }
+
+    [Fact]
+    public async Task SettingsResetConfirm_WhenConfirmed_RaisesRequestOnceAndCloses()
+    {
+        var viewModel = CreateViewModel();
+        var requestCount = 0;
+        viewModel.SettingsResetConfirm.Confirmed += () =>
+        {
+            requestCount++;
+            return Task.CompletedTask;
+        };
+        viewModel.SettingsResetConfirm.Show();
+
+        await viewModel.SettingsResetConfirm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, requestCount);
+        Assert.False(viewModel.SettingsResetConfirm.IsVisible);
+    }
+
+    private string NextDataRoot() => tempDir.Sub(Guid.NewGuid().ToString("N"));
+
+    private DialogsViewModel CreateViewModel()
+    {
+        return new DialogsViewModel(LauncherProfiles.Cafe, 
+            new LocalizationService(),
+            new NoticeStateService(TestDataRoot.ForDirectory(NextDataRoot())),
+            new SetupWizardViewModel(new LocalizationService(), new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan), new LocalDiagnostics(), new StubFilePickerService()),
+            new LocalDiagnostics(),
+            action =>
+            {
+                action();
+                return Task.CompletedTask;
+            });
+    }
+
+}

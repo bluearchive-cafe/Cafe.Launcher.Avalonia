@@ -1,0 +1,179 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+             xmlns:models="using:Cafe.Launcher.UI.Models"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="Cafe.Launcher.UI.Views.SettingsAboutSection"
+             x:Name="SettingsRoot"
+             Classes="settings-section"
+             x:DataType="vm:MainWindowViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="AboutCreditTemplate" x:DataType="models:AboutCredit">
+            <Grid>
+                <Button Classes="settings-action-row about-credit-row"
+                        Command="{Binding #SettingsRoot.((vm:MainWindowViewModel)DataContext).WindowChrome.OpenExternalUrlCommand}"
+                        CommandParameter="{Binding Url}"
+                        AutomationProperties.Name="{Binding Name}"
+                        AutomationProperties.HelpText="{Binding Description}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                        <Border Classes="about-credit-avatar">
+                            <materialIcons:MaterialIcon Kind="{Binding IconKind}" Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}"
+                                                        Foreground="{DynamicResource Launcher.Color.OnSecondaryContainer}"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                            <TextBlock Text="{Binding Name}" Classes="group-title" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Description}" Classes="caption" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
+                                                    Foreground="{DynamicResource Launcher.Text.Secondary}" VerticalAlignment="Center"/>
+                    </Grid>
+                </Button>
+                <Border Classes="settings-row-divider about-credit-divider" IsHitTestVisible="False"/>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <StackPanel>
+        <!-- M3 无边框色调身份卡：56 DIP 圆角应用图标 + 产品名（含 12/8 彩蛋）+ 版本与简介 + 常用动作。 -->
+        <StackPanel Classes="settings-group">
+            <Border Classes="about-identity-card">
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Lg}">
+                        <Border Classes="about-app-icon-frame">
+                            <Image Classes="about-app-icon"
+                                   Source="avares://Cafe.Launcher.UI/Assets/app-icon.png"
+                                   Stretch="UniformToFill"
+                                   IsHitTestVisible="False"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                            <TextBlock Text="{Binding Shell.ProductName}" Classes="about-product-name"
+                                       IsVisible="{Binding !Shell.CanTriggerDecemberEighthEasterEgg}"/>
+                            <Button Classes="about-product-name"
+                                    IsVisible="{Binding Shell.CanTriggerDecemberEighthEasterEgg}"
+                                    Content="{Binding Shell.ProductName}"
+                                    Command="{Binding Shell.ShowDecemberEighthEasterEggCommand}"
+                                    AutomationProperties.Name="{Binding Shell.ProductName}"/>
+                            <TextBlock Text="{Binding Shell.VersionCaptionText}" Classes="caption"/>
+                            <TextBlock Text="{Binding Shell.I18n[aboutDescription]}" Classes="caption" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Grid>
+                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <Button Classes="primary-action"
+                                Command="{Binding Settings.CheckForUpdatesCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[checkUpdates]}">
+                            <controls:IconLabel IconKind="Update" Text="{Binding Shell.I18n[checkUpdates]}"/>
+                        </Button>
+                        <Button Classes="flat-action"
+                                Command="{Binding WindowChrome.OpenHelpDocsCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[helpDocs]}">
+                            <controls:IconLabel IconKind="BookOpenPageVariantOutline" Text="{Binding Shell.I18n[helpDocs]}"/>
+                        </Button>
+                        <Button x:Name="AboutSponsorButton"
+                                Classes="flat-action"
+                                Command="{Binding Dialogs.ShowSponsorDialogCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[sponsorSupport]}">
+                            <controls:IconLabel IconKind="HeartOutline" Text="{Binding Shell.I18n[sponsorSupport]}"/>
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- 无边框 M3 色调分组：链接 -->
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[aboutQuickLinks]}">
+            <controls:SettingActionRow IconKind="Web"
+                                       Title="{Binding Shell.I18n[officialSite]}"
+                                       Command="{Binding WindowChrome.OpenAboutOfficialSiteCommand}"
+                                       AutomationProperties.Name="{Binding Shell.I18n[officialSite]}"/>
+            <Border Classes="settings-row-divider about-link-divider"/>
+            <controls:SettingActionRow IconKind="Github"
+                                       Title="{Binding Shell.I18n[gitHubRepository]}"
+                                       Command="{Binding WindowChrome.OpenGitHubRepositoryCommand}"
+                                       AutomationProperties.Name="{Binding Shell.I18n[gitHubRepository]}"/>
+            <Border Classes="settings-row-divider about-link-divider"/>
+            <controls:SettingActionRow IconKind="MessageAlertOutline"
+                                       Title="{Binding Shell.I18n[issueTracker]}"
+                                       Command="{Binding WindowChrome.OpenIssueTrackerCommand}"
+                                       AutomationProperties.Name="{Binding Shell.I18n[issueTracker]}"/>
+        </controls:SettingsCardGroup>
+
+        <!-- 无边框 M3 色调分组：贡献者 -->
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[aboutContributors]}">
+            <ItemsControl Classes="about-credit-list"
+                          ItemsSource="{Binding Shell.Contributors}"
+                          ItemTemplate="{StaticResource AboutCreditTemplate}"/>
+        </controls:SettingsCardGroup>
+
+        <!-- 无边框 M3 色调分组：特别感谢 -->
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[aboutSpecialThanks]}">
+            <ItemsControl Classes="about-credit-list"
+                          ItemsSource="{Binding Shell.SpecialThanks}"
+                          ItemTemplate="{StaticResource AboutCreditTemplate}"/>
+            <controls:SettingsCardGroup.Footer>
+                <TextBlock Text="{Binding Shell.I18n[aboutCommunityThanks]}" Classes="caption about-community-thanks" TextWrapping="Wrap"/>
+            </controls:SettingsCardGroup.Footer>
+        </controls:SettingsCardGroup>
+
+        <!-- 无边框 M3 色调折叠容器：构建信息（默认折叠） -->
+        <controls:SettingsCardGroup>
+            <Expander x:Name="AboutBuildExpander" Classes="settings-appearance-expander settings-about-build"
+                      Header="{Binding Shell.I18n[aboutBuildInformation]}"
+                      AutomationProperties.Name="{Binding Shell.I18n[aboutBuildInformation]}">
+                <ItemsControl ItemsSource="{Binding Shell.BuildInfoRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:AboutBuildInfoRow">
+                            <StackPanel>
+                                <Border Classes="settings-row-divider settings-card-divider"/>
+                                <Grid Classes="about-kv-row" ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{Binding Label}" Classes="caption"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" Classes="about-kv-value" TextWrapping="Wrap"/>
+                                </Grid>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Expander>
+        </controls:SettingsCardGroup>
+
+        <!-- 无边框 M3 色调分组：法律信息 + 底部简洁免责声明 -->
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[aboutLinks]}">
+            <controls:SettingActionRow Classes="about-legal-row"
+                                       Command="{Binding WindowChrome.OpenTermsOfServiceCommand}"
+                                       IconKind="FileDocumentOutline"
+                                       Title="{Binding Shell.I18n[userAgreement]}"
+                                       AutomationProperties.Name="{Binding Shell.I18n[userAgreement]}"/>
+            <Border Classes="settings-row-divider about-link-divider"/>
+            <controls:SettingActionRow Classes="about-legal-row"
+                                       Command="{Binding WindowChrome.OpenPrivacyPolicyCommand}"
+                                       IconKind="ShieldAccountOutline"
+                                       Title="{Binding Shell.I18n[privacyPolicy]}"
+                                       AutomationProperties.Name="{Binding Shell.I18n[privacyPolicy]}"/>
+            <Border Classes="settings-row-divider about-link-divider"/>
+            <controls:SettingActionRow Classes="about-legal-row"
+                                       Command="{Binding WindowChrome.OpenDefaultBackgroundArtworkCommand}"
+                                       IconKind="ImageOutline"
+                                       Title="{Binding Shell.I18n[defaultBackgroundArtwork]}"
+                                       Description="{Binding Shell.I18n[defaultBackgroundCopyrightText]}"
+                                       AutomationProperties.Name="{Binding Shell.I18n[defaultBackgroundArtwork]}"
+                                       AutomationProperties.HelpText="{Binding Shell.I18n[defaultBackgroundCopyrightText]}"/>
+            <!-- 彩蛋背景只在 12/8 展示，署名行也只在当天出现，避免日常页面挂一条对不上的出处。 -->
+            <StackPanel IsVisible="{Binding Shell.IsDecemberEighthEasterEggActive}">
+                <Border Classes="settings-row-divider about-link-divider"/>
+                <controls:SettingActionRow Classes="about-legal-row"
+                                           Command="{Binding WindowChrome.OpenDecemberEighthBackgroundArtworkCommand}"
+                                           IconKind="CakeVariantOutline"
+                                           Title="{Binding Shell.I18n[decemberEighthBackgroundArtwork]}"
+                                           Description="{Binding Shell.I18n[decemberEighthBackgroundCopyrightText]}"
+                                           AutomationProperties.Name="{Binding Shell.I18n[decemberEighthBackgroundArtwork]}"
+                                           AutomationProperties.HelpText="{Binding Shell.I18n[decemberEighthBackgroundCopyrightText]}"/>
+            </StackPanel>
+            <controls:SettingsCardGroup.Footer>
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
+                    <TextBlock Text="{Binding Shell.I18n[aboutCopyrightText]}" Classes="caption about-disclaimer" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Shell.I18n[aboutDisclaimerText]}" Classes="caption about-disclaimer" TextWrapping="Wrap"/>
+                </StackPanel>
+            </controls:SettingsCardGroup.Footer>
+        </controls:SettingsCardGroup>
+    </StackPanel>
+</UserControl>

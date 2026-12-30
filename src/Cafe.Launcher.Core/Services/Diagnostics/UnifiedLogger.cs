@@ -1,0 +1,414 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Cafe.Launcher.Core.Constants;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
+
+namespace Cafe.Launcher.Core.Services.Diagnostics;
+
+/// <summary>
+/// 集中式日志引擎。所有错误、警告和信息日志均经由该实例持久化到按大小轮转的统一日志文件
+/// （底层由带异步 sink 包装的 Serilog 驱动）。
+/// </summary>
+public sealed class UnifiedLogger : IDisposable
+{
+    private const string LiteralMessageTemplate = "{MessageBody:l}";
+    private readonly Logger serilogLogger;
+    private readonly LoggingLevelSwitch levelSwitch;
+    private readonly string logFilePath;
+    private readonly string launcherVersion;
+    private readonly string commitSha;
+    private readonly string buildConfiguration;
+    private readonly Action? onDisposed;
+    private readonly object disposeSync = new();
+    private bool disposed;
+
+    // Serilog 的 SelfLog 在进程内只有单一槽位。注册一次并维护有界内存队列，
+    // 以便在 Debug.WriteLine 被裁剪的 Release 构建中仍能捕获 sink 失败或事件丢弃报告，同时避免内存无限增长。
+    private static readonly object SelfLogRegistrationSync = new();
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<string> SelfLogEntries = new();
+    private static int selfLogRegistered;
+
+    internal static string[] GetSerilogSelfLogSnapshot() => SelfLogEntries.ToArray();
+
+    /// <summary>
+    /// 初始化统一日志引擎。
+    /// </summary>
+    /// <param name="logDirectory">
+    /// 日志目录，由组合根或启动早期路径显式传入，日志器本身不再自行隐式解析路径。
+    /// </param>
+    /// <param name="buildIdentity">
+    /// 宿主注入的构建标识：版本、提交与配置会写入会话日志头及 Serilog 属性。
+    /// 缺省时留空，测试与辅助宿主无需伪造。
+    /// </param>
+    public UnifiedLogger(string logDirectory, LauncherBuildIdentity? buildIdentity = null)
+        : this(logDirectory, buildIdentity, onDisposed: null)
+    {
+    }
+
+    /// <summary>
+    /// 初始化统一日志引擎，并支持注入释放完成回调（供测试使用）。
+    /// </summary>
+    /// <param name="logDirectory">日志文件所在目录。</param>
+    /// <param name="buildIdentity">宿主注入的构建标识，缺省时留空。</param>
+    /// <param name="onDisposed">
+    /// 测试缝：<see cref="Dispose"/> 真正关闭 Serilog 管道之后回调一次，为所有权语义提供跨平台确定性信号。
+    /// </param>
+    internal UnifiedLogger(
+        string logDirectory,
+        LauncherBuildIdentity? buildIdentity,
+        Action? onDisposed)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(logDirectory);
+        this.onDisposed = onDisposed;
+        logFilePath = Path.Combine(logDirectory, LauncherPaths.UnifiedLogFileName);
+        launcherVersion = buildIdentity?.LauncherVersion ?? "";
+        commitSha = buildIdentity?.CommitSha ?? "";
+        buildConfiguration = buildIdentity?.BuildConfiguration ?? "";
+
+        // Debug 构建默认 Verbose 便于开发排查；Release 构建默认 Information 保持生产日志精简。
+        // 运行期可通过 SetMinimumLevel() 动态调整。
+        levelSwitch = new LoggingLevelSwitch(
+#if DEBUG
+            LogEventLevel.Verbose
+#else
+            LogEventLevel.Information
+#endif
+        );
+
+        serilogLogger = new LoggerConfiguration()
+            .MinimumLevel.ControlledBy(levelSwitch)
+            .WriteTo.Async(a => a.File(
+                logFilePath,
+                formatProvider: CultureInfo.InvariantCulture,
+                fileSizeLimitBytes: 5L * 1024 * 1024,     // 5 MB
+                rollOnFileSizeLimit: true,
+                retainedFileCountLimit: 4,                  // 当前文件 + 3 个轮转文件
+                rollingInterval: RollingInterval.Infinite,
+                outputTemplate: "{Timestamp:O} [{Level:u3}] [{LogTitle}] {Message}{NewLine}{Exception}"),
+                bufferSize: 10000)
+            .CreateLogger();
+
+        RegisterSelfLogOnce();
+    }
+
+    // ── 诊断与测试辅助 ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// 当前统一日志文件路径。这是<strong>词干</strong>而不是「一定存在的那个文件」：日志一旦按大小
+    /// 轮转（<c>rollOnFileSizeLimit</c> + <c>RollingInterval.Infinite</c>），Serilog 会把后续内容写进
+    /// <c>unified_001.log</c> 一类带序号的名字，基名从此不再被创建。需要读「现在正在写的那个文件」的
+    /// 调用点必须走 <see cref="ResolveActiveLogFile"/>，否则 5 MB 之后日志查看器会全空、导出会抛异常。
+    /// </summary>
+    public string LogFilePath => logFilePath;
+
+    /// <summary>
+    /// 解析当前<strong>正在写入</strong>的统一日志文件：取轮转代次最高的那一份，基名是第 0 代。
+    /// 日志目录读不到或没有任何候选时返回 <c>null</c>（调用点按「暂无日志」处理，而不是把基名当成
+    /// 一个必然存在的文件）。
+    /// </summary>
+    /// <remarks>
+    /// 代次是权威信号，写入时间只做同代次的兜底比较：Serilog 的 <c>RollingFileSink</c> 打开时自己也是
+    /// 按「当前检查点里序号最大的文件」续写（<c>RollingInterval.Infinite</c> 下检查点固定），所以
+    /// <c>unified_001.log</c> 一旦存在，后续内容就写在它（或更大的序号）里，基名只剩第一次轮转前的
+    /// 旧内容。只看写入时间会被两件事骗过：文件被拷贝/备份工具改过时间戳，以及基名在轮转之后仍留着
+    /// 更晚的 mtime——两种情况下按 mtime 选都会指向那份**已经封笔**的文件。
+    /// </remarks>
+    /// <param name="expectedPath">
+    /// <see cref="LogFilePath"/> 给出的基名路径。词干与扩展名由它推导，因此改 <see cref="LauncherPaths.UnifiedLogFileName"/>
+    /// 会带着轮转命名一起走。
+    /// </param>
+    public static string? ResolveActiveLogFile(string expectedPath)
+    {
+        if (string.IsNullOrWhiteSpace(expectedPath))
+        {
+            return null;
+        }
+
+        var existing = ExistingLogFiles(expectedPath);
+        if (existing.Count == 0)
+        {
+            return null;
+        }
+
+        // 未轮转时目录里只有基名，代次 0 自然胜出：不必为「基名优先」另写一条捷径。
+        return existing
+            .OrderByDescending(path => RotationSequence(expectedPath, path))
+            .ThenByDescending(path => File.GetLastWriteTimeUtc(path))
+            .ThenByDescending(path => path, StringComparer.Ordinal)
+            .First();
+    }
+
+    /// <summary>
+    /// 轮转代次：基名是第 0 代，<c>unified_001.log</c> 是第 1 代。序号段缺失或不是纯数字时按 0
+    /// 处理（<see cref="ExistingLogFiles"/> 已经把非轮转产物滤掉，这里只兜底）。
+    /// </summary>
+    private static int RotationSequence(string expectedPath, string candidatePath)
+    {
+        var stem = Path.GetFileNameWithoutExtension(expectedPath);
+        var extension = Path.GetExtension(expectedPath);
+        var name = Path.GetFileName(candidatePath);
+        var middleLength = name.Length - stem.Length - extension.Length;
+        if (middleLength <= 1
+            || !name.StartsWith(stem, StringComparison.Ordinal)
+            || !name.EndsWith(extension, StringComparison.Ordinal)
+            || name[stem.Length] != '_')
+        {
+            return 0;
+        }
+
+        // Serilog 用 "000" 补零；位数超出 int 的名字不可能是这个 sink 写的，按 0 处理而不是抛异常。
+        return int.TryParse(
+            name.AsSpan(stem.Length + 1, middleLength - 1),
+            NumberStyles.None,
+            CultureInfo.InvariantCulture,
+            out var sequence)
+            ? sequence
+            : 0;
+    }
+
+    /// <summary>
+    /// 目录里现有的统一日志文件：基名（若在）加上所有 <c>unified_*.log</c> 兄弟文件。
+    /// 供导出面板枚举「基名 + 轮转文件」使用，避免第二处自己拼序号名。
+    /// </summary>
+    public static IReadOnlyList<string> ExistingLogFiles(string expectedPath)
+    {
+        if (string.IsNullOrWhiteSpace(expectedPath))
+        {
+            return [];
+        }
+
+        var directory = Path.GetDirectoryName(expectedPath);
+        if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+        {
+            return [];
+        }
+
+        var stem = Path.GetFileNameWithoutExtension(expectedPath);
+        var extension = Path.GetExtension(expectedPath);
+        if (string.IsNullOrEmpty(stem) || string.IsNullOrEmpty(extension))
+        {
+            return [];
+        }
+
+        var files = new List<string>();
+        try
+        {
+            if (File.Exists(expectedPath))
+            {
+                files.Add(expectedPath);
+            }
+
+            // 只认「词干 + 可选序号 + 原扩展名」：目录里同前缀的其他文件（例如用户手工留下的
+            // unified.log.bak）不该被当成轮转产物读进日志查看器。
+            foreach (var candidate in Directory.EnumerateFiles(directory, $"{stem}*{extension}"))
+            {
+                var name = Path.GetFileName(candidate);
+                if (files.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var middleLength = name.Length - stem.Length - extension.Length;
+                if (middleLength < 0
+                    || !name.StartsWith(stem, StringComparison.Ordinal)
+                    || !name.EndsWith(extension, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                // 序号段必须全为数字：unified_001.log 是轮转产物，unified_notes.log 不是。
+                // Serilog 的拼接是「词干 + _ + 序号 + 扩展名」（PathRoller），所以先吃掉那一个下划线。
+                var sequence = name.AsSpan(stem.Length, middleLength);
+                if (sequence.Length > 0 && sequence[0] == '_')
+                {
+                    sequence = sequence[1..];
+                }
+
+                if (middleLength == 0 || IsAllDigits(sequence))
+                {
+                    files.Add(candidate);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // 读不到目录就是「没有日志可读」，不是错误：诊断读取本身不该把界面打断。
+            return files.Count > 0 ? files : [];
+        }
+
+        return files;
+    }
+
+    /// <summary>序号段是否为纯数字（空段按纯数字处理：基名本身没有序号）。</summary>
+    private static bool IsAllDigits(ReadOnlySpan<char> value)
+    {
+        foreach (var character in value)
+        {
+            if (!char.IsAsciiDigit(character))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // ── 公开 API ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// 在运行期动态调整最低日志级别，无需重启进程。
+    /// </summary>
+    public void SetMinimumLevel(LogEventLevel level)
+    {
+        levelSwitch.MinimumLevel = level;
+    }
+
+    /// <summary>
+    /// 获取当前最低日志级别，供设置界面展示或持久化。
+    /// </summary>
+    public LogEventLevel MinimumLevel => levelSwitch.MinimumLevel;
+
+    internal static LogEventLevel ToSerilog(LogEntrySeverity severity) => severity switch
+    {
+        LogEntrySeverity.Verbose => LogEventLevel.Verbose,
+        LogEntrySeverity.Debug => LogEventLevel.Debug,
+        LogEntrySeverity.Info => LogEventLevel.Information,
+        LogEntrySeverity.Warn => LogEventLevel.Warning,
+        LogEntrySeverity.Error => LogEventLevel.Error,
+        LogEntrySeverity.Fatal => LogEventLevel.Fatal,
+        _ => LogEventLevel.Information
+    };
+
+    internal void Log(
+        LogEntrySeverity severity,
+        string title,
+        string? message = null,
+        Exception? exception = null)
+    {
+        try
+        {
+            var level = ToSerilog(severity);
+
+            // [LogTitle] 属性已在头部渲染标签；若把 title 重复放进 {Message} 会导致查看器误解析为正文。
+            // 通过常量字面量模板传入动态文本，确保消息中的花括号不会被 Serilog 当作模板占位符解析。
+            serilogLogger
+                .ForContext("LogTitle", title)
+                .ForContext("LogMessage", message)
+                .Write(level, exception, LiteralMessageTemplate, message ?? string.Empty);
+        }
+        catch
+        {
+            // 尽力写入：日志失败绝不能导致应用崩溃。
+        }
+    }
+
+    public Task LogAsync(
+        LogEntrySeverity severity,
+        string title,
+        string? message = null,
+        Exception? exception = null,
+        CancellationToken cancellationToken = default)
+    {
+        // 即使被记录的操作已取消，仍保留诊断日志写入。
+        Log(severity, title, message, exception);
+        return Task.CompletedTask;
+    }
+
+    public Task WriteSessionStartAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var version = launcherVersion;
+            var commitSha = this.commitSha;
+            var os = Environment.OSVersion.ToString();
+            var framework = RuntimeInformation.FrameworkDescription;
+            var buildConfig = buildConfiguration;
+
+            var message = new StringBuilder();
+            message.AppendLine("Session started");
+            message.Append("Version: ").Append(version)
+                   .Append("  CommitSha: ").Append(commitSha).AppendLine();
+            message.Append("OS: ").Append(os)
+                   .Append("  Framework: ").Append(framework).AppendLine();
+            message.Append("BuildConfig: ").Append(buildConfig).AppendLine();
+
+            serilogLogger
+                .ForContext("LogTitle", "Session")
+                .ForContext("SessionVersion", version)
+                .ForContext("SessionCommitSha", commitSha)
+                .ForContext("SessionOS", os)
+                .ForContext("SessionFramework", framework)
+                .ForContext("SessionBuildConfig", buildConfig)
+                .Information(LiteralMessageTemplate, message.ToString());
+        }
+        catch
+        {
+            // 尽力写入，忽略日志异常。
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task WriteSessionEndAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            serilogLogger.ForContext("LogTitle", "Session").Information("Session ended");
+        }
+        catch
+        {
+            // 尽力写入，忽略日志异常。
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // ── IDisposable ────────────────────────────────────────────────────
+
+    public void Dispose()
+    {
+        lock (disposeSync)
+        {
+            if (disposed) return;
+            disposed = true;
+            serilogLogger.Dispose();
+            onDisposed?.Invoke();
+        }
+        GC.SuppressFinalize(this);
+    }
+
+    private static void RegisterSelfLogOnce()
+    {
+        if (Volatile.Read(ref selfLogRegistered) == 1)
+        {
+            return;
+        }
+
+        lock (SelfLogRegistrationSync)
+        {
+            if (selfLogRegistered == 1)
+            {
+                return;
+            }
+
+            Serilog.Debugging.SelfLog.Enable(msg =>
+            {
+                SelfLogEntries.Enqueue(msg);
+                while (SelfLogEntries.Count > 200 && SelfLogEntries.TryDequeue(out _))
+                {
+                }
+            });
+            Volatile.Write(ref selfLogRegistered, 1);
+        }
+    }
+}

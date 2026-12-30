@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Cafe.Launcher.UI.Models;
+using Cafe.Launcher.UI.Services;
+using Cafe.Launcher.Core.Services.Diagnostics;
+using Cafe.Launcher.Core.Services.GameRuntime;
+using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services;
+
+namespace Cafe.Launcher.UI.Features.ResourcePanel;
+
+internal sealed partial class ResourcePanelUidService
+{
+    private const string ResourcePanelCookieName = "uid";
+    private const string ResourcePanelCookieDomain = "bluearchive.cafe";
+    private const string ResourcePanelCookiePath = "/";
+    private readonly ILauncherDiagnostics? diagnostics;
+
+    /// <summary>
+    /// UID 格式：严格为 8 位大写 ASCII 字母（如 <c>ABCDEFGH</c>）。
+    /// 与看板端 <c>/^[A-Z]{8}$/</c> 校验保持一致，避免将非法 UID 发送至服务端。
+    /// </summary>
+    [GeneratedRegex("^[A-Z]{8}$")]
+    private static partial Regex UidFormat { get; }
+
+    /// <summary>当 <paramref name="uid"/> 符合 8 位大写字母格式时返回 <see langword="true"/>。</summary>
+    public static bool IsValidUid(string? uid)
+    {
+        return !string.IsNullOrEmpty(uid) && UidFormat.IsMatch(uid);
+    }
+
+    private readonly YostarGameProfile gameProfile;
+    private readonly BestHttpCookieLibraryService cookieLibraryService;
+    private readonly ILauncherSettingsService settingsService;
+    private readonly ISavedSettingsWriter savedSettingsWriter;
+    private readonly string? cookieLibraryPathOverride;
+    private readonly GameCompatibilityPaths? compatibilityPaths;
+    private string cookieLibraryPath;
+
+    public ResourcePanelUidService(
+        YostarGameProfile gameProfile,
+        BestHttpCookieLibraryService cookieLibraryService,
+        ILauncherSettingsService settingsService,
+        ISavedSettingsWriter savedSettingsWriter,
+        GameCompatibilityPaths compatibilityPaths,
+        ILauncherDiagnostics? diagnostics = null)
+        : this(gameProfile, cookieLibraryService, settingsService, savedSettingsWriter, null, diagnostics, compatibilityPaths)
+    {
+    }
+
+    internal ResourcePanelUidService(
+        YostarGameProfile gameProfile,
+        BestHttpCookieLibraryService cookieLibraryService,
+        ILauncherSettingsService settingsService,
+        ISavedSettingsWriter savedSettingsWriter,
+        string? cookieLibraryPath = null,
+        ILauncherDiagnostics? diagnostics = null,
+        GameCompatibilityPaths? compatibilityPaths = null)
+    {
+        this.gameProfile = gameProfile;
+        this.cookieLibraryService = cookieLibraryService;
+        this.settingsService = settingsService;
+        this.savedSettingsWriter = savedSettingsWriter;
+        this.compatibilityPaths = compatibilityPaths;
+        cookieLibraryPathOverride = cookieLibraryPath;
+        this.cookieLibraryPath = cookieLibraryPath ?? GetDefaultCookieLibraryPath();
+        this.diagnostics = diagnostics;
+    }
+
+    public string CookieLibraryPath => cookieLibraryPath;
+
+    internal Task SaveUidSourceAsync(string uidSource, CancellationToken cancellationToken = default) =>
+        savedSettingsWriter.UpdateAsync(settings => settings.ResourcePanelUidSource = uidSource, cancellationToken);
+
+    // 来源和实际 UID 必须来自同一份已保存设置。自动回退不改变用户选定的来源。
+    public async Task<(string Source, string Uid)> ResolveUidAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = await settingsService.ReadAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = settings.ResourcePanelUidSource;
+        var manualUid = settings.ResourcePanelUid.Trim();
+        if (source == ResourcePanelUidSources.Custom && IsValidUid(manualUid))
+        {
+            return (source, manualUid);
+        }
+
+        var cookieUid = TryReadCookieUid(settings);
+        if (IsValidUid(cookieUid))
+        {
+            return (source, cookieUid);
+        }
+
+        return (source, IsValidUid(manualUid) ? manualUid : "");
+    }
+
+    public async Task SaveManualUidAsync(string uid, CancellationToken cancellationToken = default)
+    {
+        var trimmed = uid.Trim();
+        if (!IsValidUid(trimmed))
+        {
+            throw new ArgumentException("UID must be exactly 8 uppercase letters (A-Z).", nameof(uid));
+        }
+
+        await savedSettingsWriter.UpdateAsync(
+            settings =>
+            {
+                settings.ResourcePanelUid = trimmed;
+                settings.ResourcePanelUidSource = ResourcePanelUidSources.Custom;
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private string TryReadCookieUid(LauncherSettings settings)
+    {
+        try
+        {
+            cookieLibraryPath = cookieLibraryPathOverride ?? (OperatingSystem.IsLinux()
+                ? ResolveLinuxCookieLibraryPath(
+                    settings.GameRuntime,
+                    Environment.UserName,
+                    runner => (compatibilityPaths
+                        ?? throw new InvalidOperationException(
+                            "The launcher data root is required to resolve the managed compatibility prefix."))
+                        .GetDefaultPrefixPath(gameProfile.RuntimeId, runner),
+                    gameProfile.CookieLibraryRelativeSegments)
+                : GetDefaultCookieLibraryPath());
+            if (!File.Exists(cookieLibraryPath))
+            {
+                return "";
+            }
+
+            var library = cookieLibraryService.Read(cookieLibraryPath);
+            return library.Cookies.FirstOrDefault(IsResourcePanelUidCookie)?.Value ?? "";
+        }
+        catch (Exception exception)
+        {
+            _ = diagnostics?.WarningAsync(
+                "ResourcePanelUid",
+                $"Reading the cookie library failed: {exception.Message}");
+            return "";
+        }
+    }
+
+    private static bool IsResourcePanelUidCookie(BestHttpCookie cookie)
+    {
+        return cookie.Name == ResourcePanelCookieName
+            && cookie.Domain == ResourcePanelCookieDomain
+            && cookie.Path == ResourcePanelCookiePath
+            && !string.IsNullOrWhiteSpace(cookie.Value);
+    }
+
+    /// <summary>
+    /// 仅在已配置的兼容环境前缀内查找 Cookie 库。
+    /// 自动模式依次检查受管 UMU 与 Wine 前缀；Wine 用户名不必与宿主机用户名一致。
+    /// </summary>
+    internal static string ResolveLinuxCookieLibraryPath(
+        GameRuntimeSettings settings,
+        string userName,
+        Func<string, string> defaultPrefix,
+        IReadOnlyList<string> cookieLibraryRelativeSegments)
+    {
+        string[] runners = settings.Runner == GameRuntimeRunners.Wine
+            ? [GameRuntimeRunners.Wine]
+            : settings.Runner == GameRuntimeRunners.Umu
+                ? [GameRuntimeRunners.Umu]
+                : [GameRuntimeRunners.Umu, GameRuntimeRunners.Wine];
+        string[] prefixes = !string.IsNullOrWhiteSpace(settings.PrefixPath)
+            ? [settings.PrefixPath]
+            : runners.Select(defaultPrefix).ToArray();
+        var fallback = CookiePath(Path.Combine(prefixes[0], "drive_c", "users", userName), cookieLibraryRelativeSegments);
+        foreach (var prefix in prefixes)
+        {
+            var users = Path.Combine(prefix, "drive_c", "users");
+            var currentUserPath = CookiePath(Path.Combine(users, userName), cookieLibraryRelativeSegments);
+            if (File.Exists(currentUserPath))
+            {
+                return currentUserPath;
+            }
+
+            if (!Directory.Exists(users))
+            {
+                continue;
+            }
+
+            foreach (var profile in Directory.EnumerateDirectories(users).Order(StringComparer.Ordinal))
+            {
+                var path = CookiePath(profile, cookieLibraryRelativeSegments);
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+        }
+
+        return fallback;
+    }
+
+    private static string CookiePath(string profile, IReadOnlyList<string> relativeSegments) =>
+        Path.Combine([profile, .. relativeSegments]);
+
+    private string GetDefaultCookieLibraryPath()
+    {
+        return CookiePath(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            gameProfile.CookieLibraryRelativeSegments);
+    }
+}

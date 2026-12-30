@@ -1,0 +1,37 @@
+<Project>
+  <!--
+    仓库级 NuGet 供应链配置：
+    - packages.lock.json 随源码提交，锁定完整依赖闭包（含传递依赖）。
+      lock 文件只能固定一个 RID 上下文，因此提交的 lock 固定无 RID 的
+      net10.0 依赖图；RID 专属发布还原无法使用 locked mode（在 CI 工作流中
+      对应步骤显式豁免 RestoreLockedMode）。注意：本地执行带 -r 的构建或
+      还原会把 RID 段写回 lock；verify.ps1 与 Build-Distribution.ps1 均已通过
+      PackageLockSnapshot.ps1 在 finally 中按运行前字节自动恢复（保留未提交改动），
+      只有手动执行带 -r 的 dotnet restore 才需在提交前自行清理 lock 差异。
+    - locked mode 不会自动启用：SDK 不会从 CI 环境推断任何属性
+      （dotnet/sdk#23795）。CI 在 workflow 的 job env 中显式设置
+      ContinuousIntegrationBuild=true 与 RestoreLockedMode=true，
+      使 restore 与 lock 不一致时直接失败（NU1004）。
+    - NuGetAudit 审计直接与传递依赖的已知漏洞；配合 TreatWarningsAsErrors，
+      任何已披露漏洞（audit level 低及以上）都会导致构建失败。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- AVLN 码由 Avalonia XAML 编译器任务发出，TreatWarningsAsErrors（csc 范围）覆盖不到。 -->
+    <MSBuildWarningsAsErrors>AVLN3001</MSBuildWarningsAsErrors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' and '$(VideoRetentionTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);VIDEO_RETENTION_TEST</DefineConstants>
+  </PropertyGroup>
+</Project>

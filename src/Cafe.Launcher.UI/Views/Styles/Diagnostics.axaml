@@ -1,0 +1,60 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+    <Style Selector="Grid.log-filter-bar">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.LogViewer.FilterBar.Margin}"/>
+    </Style>
+    <Style Selector="Button.filter-tab">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.FilterChip.Theme}"/>
+    </Style>
+    <Style Selector="Button.filter-tab.active">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+    </Style>
+    <Style Selector="Button.filter-tab.active /template/ materialIcons|MaterialIcon#FilterChipCheck">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="Button.filter-tab.active:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
+    </Style>
+    <Style Selector="Button.filter-tab.active:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
+    </Style>
+    <Style Selector="Button.filter-tab.active:focus-visible /template/ Border#FilterChipFocus">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+    </Style>
+    <Style Selector="Button.filter-tab.active:disabled">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Disabled.Container}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+    </Style>
+    <Style Selector="Border.log-empty-state">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Border.log-empty-state TextBlock.media-placeholder-text">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+    </Style>
+    <Style Selector="ListBox.log-entry-list">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="ListBox.log-entry-list > ListBoxItem">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Dialog.Content.BottomMargin}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBox.log-entry-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+    </Style>
+    <Style Selector="ListBox.log-entry-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+    </Style>
+    <Style Selector="Border.log-export-warning">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
+    </Style>
+</Styles>

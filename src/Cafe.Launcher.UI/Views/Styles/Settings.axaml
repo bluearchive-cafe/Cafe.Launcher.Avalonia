@@ -1,0 +1,352 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Cafe.Launcher.UI.Views"
+        xmlns:viewModels="using:Cafe.Launcher.UI.ViewModels"
+        xmlns:controls="using:Cafe.Launcher.UI.Controls"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+    <Styles.Resources>
+        <ControlTemplate x:Key="ColorPickerTriggerTemplate" TargetType="Button">
+            <Panel>
+                <Border x:Name="ButtonSurface"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </Border>
+                <!-- 独立底部活跃指示线层不参与测量，按压与键盘聚焦时无 1→2 DIP 布局抖动。 -->
+                <Border x:Name="ActiveIndicator"
+                        IsHitTestVisible="False"
+                        BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                        BorderThickness="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"/>
+            </Panel>
+        </ControlTemplate>
+    </Styles.Resources>
+    <!-- 工作区外壳、导航栏与底部操作区 -->
+    <Style Selector="Grid.settings-workspace">
+        <Setter Property="ColumnSpacing" Value="{StaticResource Launcher.Spacing.None}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="Grid.settings-navigation-pane">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Surface}"/>
+    </Style>
+    <Style Selector="Border.settings-navigation-header">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Surface}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Dialog.Title.Height}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Navigation.Header.Padding}"/>
+    </Style>
+    <Style Selector="ListBox.settings-navigation">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Surface}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Navigation.List.Padding}"/>
+    </Style>
+    <Style Selector="ListBox.settings-navigation > ListBoxItem">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Settings.NavItem.Theme}"/>
+    </Style>
+    <Style Selector="ListBox.settings-navigation > ListBoxItem materialIcons|MaterialIcon.settings-navigation-icon-filled">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected materialIcons|MaterialIcon.settings-navigation-icon-outline">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="ListBox.settings-navigation > ListBoxItem:selected materialIcons|MaterialIcon.settings-navigation-icon-filled">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="TextBlock.settings-navigation-item">
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Grid.settings-content">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Background}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Color.OnSurface}"/>
+    </Style>
+    <Style Selector="Grid.settings-content-body">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Content.Padding}"/>
+    </Style>
+    <Style Selector="Grid.settings-content-heading">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.ContentHeading.Margin}"/>
+    </Style>
+    <Style Selector="Button.dialog-close.content-header-action">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="ScrollViewer.settings-content-scroll">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Content.Scroll.Padding}"/>
+    </Style>
+    <Style Selector="Border.settings-content-actions">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Footer.BorderThickness}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Footer.Padding}"/>
+    </Style>
+    <Style Selector="ProgressBar.settings-save-progress">
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.Progress.Bar.Height}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+
+    <!-- 分组容器、设置行、动作行与内联提示条（六大分类共用） -->
+    <Style Selector="StackPanel.settings-sections">
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.None}"/>
+    </Style>
+    <Style Selector="StackPanel.settings-group">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Group.Margin}"/>
+    </Style>
+    <Style Selector=".settings-section StackPanel.settings-group">
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+    </Style>
+    <!-- M3 无边框色调分组容器：承载设置行、交互动作行、致谢列表与折叠区。 -->
+    <Style Selector="Border.settings-section-card">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerLow}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="Border.settings-section-card controls|SettingRow">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
+    </Style>
+    <Style Selector="Border.settings-card-divider">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
+    </Style>
+    <!-- SettingRow 及其子类（SettingSelect / SettingSwitch / SettingCheckBox，经 StyleKeyOverride 共享）。 -->
+    <Style Selector="controls|SettingRow">
+        <Setter Property="MinimumCopyWidth" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
+        <Setter Property="ContentSpacing" Value="{StaticResource Launcher.Spacing.Md}"/>
+    </Style>
+    <Style Selector="controls|SettingRow TextBlock.section-title">
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
+    </Style>
+    <Style Selector="Grid.settings-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Settings.Row.MinHeight}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="StackPanel.settings-row-copy">
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- 整行可点击动作/导航行（SettingActionRow 与关于页致谢行共用）。 -->
+    <Style Selector="Button.settings-action-row">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.InteractiveRow.Theme}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.None}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Row}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Settings.Row.MinHeight}"/>
+    </Style>
+    <Style Selector="Button.settings-action-row:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    </Style>
+    <Style Selector="Grid.settings-action-row-layout">
+        <Setter Property="ColumnSpacing" Value="{StaticResource Launcher.Spacing.Md}"/>
+    </Style>
+    <Style Selector="StackPanel.settings-action-row-copy">
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Xs}"/>
+    </Style>
+    <Style Selector="TextBlock.settings-action-row-title">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="materialIcons|MaterialIcon.settings-action-row-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+    </Style>
+    <Style Selector="materialIcons|MaterialIcon.settings-action-row-chevron">
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+    </Style>
+    <!-- 设置卡片内联提示条外边距；视觉本体由共享 Border.inline-banner 承载。 -->
+    <Style Selector="Border.settings-section-card Border.inline-banner">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.InlineBanner.Margin}"/>
+    </Style>
+    <!-- 卡片内折叠面板（外观高级配色 + 关于构建信息共用）。 -->
+    <Style Selector="Border.settings-section-card Expander.settings-appearance-expander /template/ ToggleButton">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Expander.CardHeader.Padding}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.None}"/>
+    </Style>
+    <Style Selector="Expander.settings-appearance-advanced /template/ ToggleButton">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Shell.I18n[settingsAdvancedColors], DataType={x:Type viewModels:MainWindowViewModel}}"/>
+    </Style>
+    <Style Selector="Expander.settings-about-build /template/ ToggleButton">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Shell.I18n[aboutBuildInformation], DataType={x:Type viewModels:MainWindowViewModel}}"/>
+    </Style>
+
+    <!-- 共享文本与按钮内容排版（group-title / category-title / about-product-name 已归并入 ShellSurfaces.axaml 与 TypographyChrome.axaml） -->
+    <Style Selector="TextBlock.chip-text">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="StackPanel.button-content">
+        <Setter Property="Orientation" Value="Horizontal"/>
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+    </Style>
+    <Style Selector="StackPanel.button-content > TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- 外观分区专属部件（背景预览、音量数值与取色器） -->
+    <Style Selector="Border.settings-appearance-preview-card">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.PreviewCard.Margin}"/>
+    </Style>
+    <Style Selector="Grid.settings-volume-value">
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.settings-volume-value">
+        <Setter Property="TextAlignment" Value="Right"/>
+    </Style>
+    <Style Selector="Border.settings-appearance-thumbnail">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.Settings.Appearance.Thumbnail.Width}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.Settings.Appearance.Thumbnail.Height}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Field.Background}"/>
+    </Style>
+    <Style Selector="Image.settings-appearance-thumbnail-image.video">
+        <Setter Property="Effect">
+            <BlurEffect Radius="{StaticResource Launcher.Component.Settings.Appearance.Thumbnail.VideoBlurRadius}"/>
+        </Setter>
+    </Style>
+    <Style Selector="Border.settings-appearance-video-shade">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Overlay.Scrim.Sm}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control">
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Field}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control /template/ DropDownButton">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Button.Theme}"/>
+        <Setter Property="Template" Value="{StaticResource ColorPickerTriggerTemplate}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerHighest}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Outline}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Hover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:pressed /template/ Border#ActiveIndicator">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Outline}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:focus-visible /template/ Border#ActiveIndicator">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="ColorPicker.setting-control /template/ DropDownButton:disabled">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Disabled.Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+    </Style>
+
+    <!-- 关于分区专属部件（身份卡、键值行、致谢头像与缩进分隔线） -->
+    <Style Selector="Border.about-identity-card">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
+    </Style>
+    <Style Selector="Border.about-app-icon-frame">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.About.AppIcon.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.About.AppIcon.Size}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+    <Style Selector="Image.about-app-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.About.AppIcon.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.About.AppIcon.Size}"/>
+    </Style>
+    <Style Selector="Button.about-product-name">
+        <Setter Property="Template" Value="{StaticResource Launcher.Component.About.ProductName.Template}"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="Button.about-product-name:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="Button.about-product-name:pressed">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+        <Setter Property="RenderTransform" Value="none"/>
+    </Style>
+    <Style Selector="Button.about-product-name:focus-visible">
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="Button.about-product-name:focus-visible /template/ Border#FocusRing">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    </Style>
+    <Style Selector="Grid.about-kv-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.About.KvRow.MinHeight}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
+        <Setter Property="ColumnSpacing" Value="{StaticResource Launcher.Spacing.Md}"/>
+    </Style>
+    <Style Selector="Grid.about-kv-row > TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.about-kv-value">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="TextAlignment" Value="Right"/>
+    </Style>
+    <Style Selector="ItemsControl.about-credit-list">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="Button.settings-action-row.about-legal-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.About.LegalRow.MinHeight}"/>
+    </Style>
+    <Style Selector="Button.settings-action-row.about-credit-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.About.CreditRow.MinHeight}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Row}"/>
+    </Style>
+    <Style Selector="Border.about-credit-avatar">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.About.CreditAvatar.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.About.CreditAvatar.Size}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+    </Style>
+    <Style Selector="Border.about-link-divider">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.About.Divider.Link.Margin}"/>
+    </Style>
+    <Style Selector="Border.about-credit-divider">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.About.Divider.Credit.Margin}"/>
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="ItemsControl.about-credit-list ContentPresenter:nth-child(n+2) > Grid > Border.about-credit-divider">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="TextBlock.about-community-thanks, TextBlock.about-disclaimer">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
+    </Style>
+</Styles>

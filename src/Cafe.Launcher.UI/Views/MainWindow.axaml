@@ -1,0 +1,419 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+        xmlns:models="using:Cafe.Launcher.UI.Models"
+        xmlns:constants="using:Cafe.Launcher.Core.Constants"
+        xmlns:views="using:Cafe.Launcher.UI.Views"
+        xmlns:controls="using:Cafe.Launcher.UI.Controls"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1300" d:DesignHeight="754"
+        x:Class="Cafe.Launcher.UI.Views.MainWindow"
+        x:Name="Root"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/app-icon.ico"
+        Title="{Binding Shell.ProductName}"
+        FontFamily="{Binding Shell.FontFamily}"
+             Width="{StaticResource Launcher.Layout.Window.Width}"
+             Height="{StaticResource Launcher.Layout.Window.Height}"
+             MinWidth="{StaticResource Launcher.Layout.Window.MinWidth}"
+             MinHeight="{StaticResource Launcher.Layout.Window.MinHeight}"
+        CanResize="True"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="0"
+        Background="{StaticResource Launcher.Color.Media.Placeholder}">
+        <Grid x:Name="ShellRoot"
+              KeyboardNavigation.TabNavigation="Cycle"
+              Classes="motion-shell"
+              Classes.motion-enabled="{Binding IsMotionEnabled}">
+        <Rectangle Fill="{Binding Background.BackgroundFillBrush}"/>
+        <Image Source="{Binding Background.BackgroundImageSource}"
+               Stretch="{Binding Background.BackgroundStretch}"
+               RenderOptions.BitmapInterpolationMode="HighQuality"/>
+        <Image x:Name="BackgroundCrossFade"
+               Stretch="{Binding Background.BackgroundStretch}"
+               RenderOptions.BitmapInterpolationMode="HighQuality"/>
+
+        <Grid x:Name="MainContentLayer" RowDefinitions="Auto,*"
+              IsEnabled="{Binding ModalHost.IsBaseLayerInteractive}">
+            <Grid x:Name="TitleBar"
+                  ColumnDefinitions="*,Auto"
+                  Height="{StaticResource Launcher.Layout.TitleBar.Height}">
+                <Grid.Background>
+                    <StaticResource ResourceKey="Launcher.Color.TitleBar.Gradient"/>
+                </Grid.Background>
+                <!-- 标题栏右键上下文菜单 -->
+                <Grid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{Binding Shell.I18n[showLauncher]}"
+                                  AutomationProperties.Name="{Binding Shell.I18n[showLauncher]}"
+                                  Command="{Binding WindowChrome.ExecuteRestoreWindowCommand}"/>
+                        <MenuItem Header="{Binding Shell.I18n[nextWallpaper]}"
+                                  IsVisible="{Binding Background.CanCycleWallpaper}"
+                                  AutomationProperties.Name="{Binding Shell.I18n[nextWallpaper]}"
+                                  Command="{Binding NextWallpaperCommand}"/>
+                        <MenuItem Header="{Binding Shell.I18n[settings]}"
+                                  AutomationProperties.Name="{Binding Shell.I18n[settings]}"
+                                  Command="{Binding WindowChrome.ToggleSettingsCommand}"/>
+                        <Separator/>
+                        <MenuItem Header="{Binding Shell.I18n[close]}"
+                                  AutomationProperties.Name="{Binding Shell.I18n[close]}"
+                                  Command="{Binding WindowChrome.CloseCommand}"/>
+                    </ContextMenu>
+                </Grid.ContextMenu>
+                <StackPanel Classes="titlebar-brand-row">
+                    <TextBlock Text="{Binding Shell.ProductName}" Classes="titlebar-brand"/>
+                    <Border Classes="titlebar-version-badge">
+                        <TextBlock Text="{Binding Shell.TitleBarVersionText}" Classes="titlebar-version"/>
+                    </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Classes="titlebar-actions">
+                    <Button Classes="chrome" Command="{Binding ResourcePanel.OpenResourcePanelCommand}" ToolTip.Tip="{Binding Shell.I18n[resourcePanel]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[resourcePanel]}">
+                        <materialIcons:MaterialIcon Kind="ClipboardText" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                    </Button>
+                    <Button Classes="chrome settings" Command="{Binding WindowChrome.ToggleSettingsCommand}" ToolTip.Tip="{Binding Shell.I18n[settings]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[settings]}">
+                        <materialIcons:MaterialIcon Kind="CogOutline" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                    </Button>
+                    <Button Classes="chrome" Command="{Binding WindowChrome.MinimizeCommand}" ToolTip.Tip="{Binding Shell.I18n[minimize]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[minimize]}">
+                        <materialIcons:MaterialIcon Kind="Minus" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                    </Button>
+                    <Button Classes="chrome close" Command="{Binding WindowChrome.CloseCommand}" ToolTip.Tip="{Binding Shell.I18n[close]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[close]}">
+                        <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1" RowDefinitions="*,Auto">
+                <Panel>
+                    <Border Classes="remote-surface"
+                            IsVisible="{Binding RemoteContent.IsPanelVisible}">
+                    <Panel>
+                        <ScrollViewer Classes="remote-content-layout-host">
+                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
+                            <Border IsVisible="{Binding RemoteContent.HasNotice}"
+                                    Classes="remote-content-card notice-card">
+                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
+                                    <TextBlock Text="{Binding Shell.I18n[notice]}" Classes="panel-title"/>
+                                    <TextBlock Text="{Binding RemoteContent.NoticeText}"
+                                               Classes="body"
+                        MaxHeight="{StaticResource Launcher.Component.Dialog.Notice.MaxHeight}"
+                                               TextWrapping="Wrap"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel Spacing="{StaticResource Launcher.Spacing.None}">
+                            <Border Classes="banner-frame"
+                                    Classes.joined-below="{Binding RemoteContent.HasNewsItems}"
+                                    IsVisible="{Binding RemoteContent.HasBannerItems}">
+                                <Grid x:Name="BannerStage"
+                                      Classes="banner-stage"
+                                      Classes.active="{Binding RemoteContent.IsBannerInteractionActive}"
+                                      PointerEntered="OnBannerPointerEntered"
+                                      PointerExited="OnBannerPointerExited"
+                                      GotFocus="OnBannerGotFocus"
+                                      LostFocus="OnBannerLostFocus">
+                                <!-- 带水平滑动切换过渡效果的横幅轮播 -->
+                                <Carousel x:Name="BannerCarousel"
+                                          Classes="banner-carousel"
+                                          Classes.joined-below="{Binding RemoteContent.HasNewsItems}"
+                                          ItemsSource="{Binding RemoteContent.BannerItems}"
+                                          SelectedIndex="{Binding RemoteContent.CarouselSelectedIndex, Mode=TwoWay}"
+                                          PageTransition="{Binding RemoteContent.CarouselTransition}"
+                                          Height="{StaticResource Launcher.Layout.Banner.Height}"
+                                          ClipToBounds="True">
+                                    <Carousel.ItemTemplate>
+                                        <DataTemplate x:DataType="models:RemoteContentItem">
+                                            <Grid Classes="banner-item"
+                                                  Width="{Binding #BannerCarousel.Bounds.Width}"
+                                                  Height="{Binding #BannerCarousel.Bounds.Height}">
+                                                <Border Classes="banner-media"
+                                                        Classes.joined-below="{Binding #Root.((vm:MainWindowViewModel)DataContext).RemoteContent.HasNewsItems}">
+                                                    <Panel>
+                                                        <Border Classes="media-placeholder"
+                                                                IsVisible="{Binding IsImageLoadFailed}">
+                                                            <TextBlock Text="{Binding #Root.((vm:MainWindowViewModel)DataContext).Shell.I18n[bannerLoadingFailed]}"
+                                                                       Classes="media-placeholder-text"/>
+                                                        </Border>
+                                                        <Image Source="{Binding BannerBitmap}"
+                                                               Stretch="UniformToFill"/>
+                                                        <controls:LoadingOverlay IsVisible="{Binding IsImageLoading}"
+                                                                                  Text="{Binding #Root.((vm:MainWindowViewModel)DataContext).Shell.I18n[bannerLoading]}"/>
+                                                    </Panel>
+                                                </Border>
+                                                <Button Classes="banner-link"
+                                                        Cursor="Hand"
+                                                        Width="{Binding #BannerCarousel.Bounds.Width}"
+                                                        Height="{Binding #BannerCarousel.Bounds.Height}"
+                                                        AutomationProperties.Name="{Binding #Root.((vm:MainWindowViewModel)DataContext).Shell.I18n[banner]}"
+                                                        Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).RemoteContent.OpenExternalUrlCommand}"
+                                                        CommandParameter="{Binding Url}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </Carousel.ItemTemplate>
+                                </Carousel>
+                                <Border Classes="banner-edge-gradient banner-edge-gradient-left"
+                                        Classes.joined-below="{Binding RemoteContent.HasNewsItems}"
+                                        IsHitTestVisible="False"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Stretch"/>
+                                <Border Classes="banner-edge-gradient banner-edge-gradient-right"
+                                        Classes.joined-below="{Binding RemoteContent.HasNewsItems}"
+                                        IsHitTestVisible="False"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Stretch"/>
+                                <Button Classes="icon-button banner-control carousel-navigation banner-previous"
+                                        Cursor="Hand"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Center"
+                                        IsEnabled="{Binding RemoteContent.HasMultipleBanners}"
+                                        Command="{Binding RemoteContent.SelectPreviousBannerCommand}"
+                                        ToolTip.Tip="{Binding Shell.I18n[previousBanner]}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[previousBanner]}">
+                                    <materialIcons:MaterialIcon Kind="ChevronLeft" Width="{StaticResource Launcher.Icon.Xxl}" Height="{StaticResource Launcher.Icon.Xxl}"
+                                                                Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                                </Button>
+                                <Grid Classes="banner-control banner-indicators"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Bottom"
+                                      IsHitTestVisible="False"
+                                      Margin="{StaticResource Launcher.Component.Banner.Indicator.Margin}">
+                                    <ItemsControl ItemsSource="{Binding RemoteContent.BannerDots}">
+                                        <ItemsControl.ItemsPanel>
+                                            <StaticResource ResourceKey="Launcher.Component.RowPanel.Sm"/>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:BannerDot">
+                                                <Border Classes="banner-dot"
+                                                        Classes.active="{Binding IsActive}"
+                                                        IsHitTestVisible="False"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                                <Button Classes="icon-button banner-control carousel-navigation banner-next"
+                                        Cursor="Hand"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        IsEnabled="{Binding RemoteContent.HasMultipleBanners}"
+                                        Command="{Binding RemoteContent.SelectNextBannerCommand}"
+                                        ToolTip.Tip="{Binding Shell.I18n[nextBanner]}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[nextBanner]}">
+                                    <materialIcons:MaterialIcon Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Xxl}" Height="{StaticResource Launcher.Icon.Xxl}"
+                                                                Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                                </Button>
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="remote-content-card news-card"
+                                    Classes.joined-above="{Binding RemoteContent.HasBannerItems}"
+                                    IsVisible="{Binding RemoteContent.HasNewsItems}">
+                                <TabControl Classes="news-tabs"
+                                            AutomationProperties.Name="{Binding Shell.I18n[newsCategories]}"
+                                            ItemsSource="{Binding RemoteContent.NewsCategories}"
+                                            SelectedItem="{Binding RemoteContent.SelectedNewsCategory, Mode=TwoWay}"
+                                            TabStripPlacement="Top"
+                                            PageTransition="{x:Null}"
+                                            Theme="{StaticResource Launcher.RemoteContent.NewsTabControlTheme}"
+                                            ItemContainerTheme="{StaticResource Launcher.RemoteContent.NewsTabItemTheme}">
+                                    <TabControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:NewsCategory">
+                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </TabControl.ItemTemplate>
+                                    <TabControl.ContentTemplate>
+                                        <DataTemplate x:DataType="models:NewsCategory">
+                                                    <ScrollViewer Classes="news-viewport"
+                                                          MaxHeight="{StaticResource Launcher.Layout.News.Viewport.Height}"
+                                                          HorizontalScrollBarVisibility="Disabled"
+                                                          VerticalScrollBarVisibility="Auto">
+                                                <ItemsControl ItemsSource="{Binding Items}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}"/>
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="models:RemoteContentItem">
+                                                            <Button Classes="content-link news-row"
+                                                                    Cursor="Hand"
+                                                                    MinHeight="{StaticResource Launcher.Control.Height.Setting}"
+                                                                    ToolTip.Tip="{Binding Title}"
+                                                                    AutomationProperties.Name="{Binding Title}"
+                                                                    Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).RemoteContent.OpenExternalUrlCommand}"
+                                                                    CommandParameter="{Binding Url}">
+                                                                <Border Classes="content-row news-content-row">
+                                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Lg}">
+                                                                        <TextBlock Text="{Binding Title}"
+                                                                                   Classes="value"
+                                                                                   MaxLines="1"
+                                                                                   TextWrapping="NoWrap"
+                                                                                   TextTrimming="CharacterEllipsis"/>
+                                                                        <TextBlock Grid.Column="1"
+                                                                                   Text="{Binding Subtitle}"
+                                                                                   HorizontalAlignment="Right"
+                                                                                   TextAlignment="Right"
+                                                                                   TextTrimming="CharacterEllipsis"
+                                                                                   Classes="caption"/>
+                                                                    </Grid>
+                                                                </Border>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </DataTemplate>
+                                    </TabControl.ContentTemplate>
+                                </TabControl>
+                            </Border>
+                            </StackPanel>
+
+                            </StackPanel>
+                        </ScrollViewer>
+                        <Border Classes="remote-content-load-error"
+                                IsVisible="{Binding RemoteContent.HasLoadError}">
+                            <StackPanel HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Spacing="{StaticResource Launcher.Spacing.Md}">
+                                <materialIcons:MaterialIcon Kind="AlertCircle"
+                                                            Width="{StaticResource Launcher.Icon.Md}"
+                                                            Height="{StaticResource Launcher.Icon.Md}"
+                                                            HorizontalAlignment="Center"
+                                                            Foreground="{StaticResource Launcher.Color.Danger}"/>
+                                <TextBlock Text="{Binding Shell.I18n[remoteContentLoadFailed]}"
+                                           Classes="body"
+                                           TextAlignment="Center"/>
+                                <!-- 失败态的就地恢复路径：文案指引"刷新重试"，按钮直接给出重试动作。 -->
+                                <Button Classes="flat-action"
+                                        Cursor="Hand"
+                                        HorizontalAlignment="Center"
+                                        Command="{Binding RefreshCommand}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[retry]}">
+                                    <StackPanel Classes="button-content">
+                                        <materialIcons:MaterialIcon Kind="Refresh" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                        <TextBlock Text="{Binding Shell.I18n[retry]}"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                        <controls:LoadingOverlay Classes="remote-content-loading-overlay"
+                                                  IsVisible="{Binding RemoteContent.IsLoading}"
+                                                  Text="{Binding Shell.I18n[remoteContentLoading]}"/>
+                    </Panel>
+                    </Border>
+                <StackPanel Classes="social-actions" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                    <Button Classes="social-chip social-action official-site"
+                            Cursor="Hand"
+                            IsVisible="{Binding RemoteContent.HasRemoteContent}"
+                            ToolTip.Tip="{Binding Shell.I18n[officialSite]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[officialSite]}"
+                            Command="{Binding WindowChrome.OpenOfficialSiteCommand}">
+                        <materialIcons:MaterialIcon Kind="Web"
+                                                    Width="{StaticResource Launcher.Icon.Md}"
+                                                    Height="{StaticResource Launcher.Icon.Md}"/>
+                    </Button>
+                    <ItemsControl IsVisible="{Binding RemoteContent.HasRemoteContent}"
+                                  ItemsSource="{Binding RemoteContent.SocialMediaItems}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Vertical"
+                                            Spacing="{StaticResource Launcher.Spacing.Sm}"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:RemoteContentItem">
+                                <Button Classes="social-chip social-action"
+                                        Cursor="Hand"
+                                        ToolTip.Tip="{Binding Title}"
+                                        AutomationProperties.Name="{Binding Title}"
+                                        Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).RemoteContent.OpenExternalUrlCommand}"
+                                        CommandParameter="{Binding Url}">
+                                    <materialIcons:MaterialIcon Kind="{Binding SocialIconKind}"
+                                                                Width="{StaticResource Launcher.Icon.Md}"
+                                                                Height="{StaticResource Launcher.Icon.Md}"/>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Panel>
+
+
+                <!-- 固定底部操作面板；浮动任务进度卡片不参与面板尺寸测量。 -->
+                <Border Grid.Row="1" x:Name="OperationSurface"
+                        Classes="operation-surface motion-bottom motion-enter"
+                        Classes.motion-enabled="{Binding IsMotionEnabled}">
+                    <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                    <Border x:Name="OperationControlState" Classes="operation-state bottom-panel control-panel"
+                            Classes.status-hidden="{Binding IsStatusDetailHidden}">
+                        <Grid Classes="operation-layout" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+                              VerticalAlignment="Bottom"
+                              ColumnSpacing="{StaticResource Launcher.Spacing.Xl}"
+                              RowSpacing="{StaticResource Launcher.Spacing.None}">
+                            <Button x:Name="PlayTimeButton" Classes="flat-action play-time-button"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    IsVisible="{Binding Tools.ShowPlayTime}"
+                                    Command="{Binding OpenPlayTimeCommand}" ToolTip.Tip="{Binding Tools.ToolTipText}"
+                                    AutomationProperties.Name="{Binding Tools.ToolTipText}"
+                                    Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                    Classes.play-time-expanded="{Binding Tools.PlayTimeHoverExpanded}"
+                                    PointerEntered="OnPlayTimeButtonPointerEnter"
+                                    PointerExited="OnPlayTimeButtonPointerLeave">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
+                                      VerticalAlignment="Center" ClipToBounds="True"
+                                      HorizontalAlignment="Stretch">
+                                    <!-- 36 DIP 按钮扣除 2 DIP 焦点预留边框后内容区为 32 DIP；图标槽同宽，收起态图标居中且展开时不位移。 -->
+                                    <Panel Width="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"
+                                           Height="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"
+                                           VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="ClockOutline" Width="{StaticResource Launcher.Icon.Sm}"
+                                                                    Height="{StaticResource Launcher.Icon.Sm}"
+                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Panel>
+                                    <TextBlock Grid.Column="1" x:Name="PlayTimeHoverText" Classes="caption play-time-hover-text"
+                                               Text="{Binding Tools.TodayPlayTimeText}" TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+                            <controls:GameOperationsSplitButton Grid.Column="1" VerticalAlignment="Center"/>
+                            <Canvas Grid.Column="1" VerticalAlignment="Top" Height="{StaticResource Launcher.Spacing.None}"
+                                    IsVisible="{Binding Operations.IsTaskCardVisible}">
+                                <views:GameTaskCard Canvas.Right="{StaticResource Launcher.Spacing.None}"
+                                                    Canvas.Bottom="{StaticResource Launcher.Spacing.Lg}"/>
+                            </Canvas>
+                            <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Right"
+                                       Margin="{StaticResource Launcher.Component.BottomPanel.Status.Margin}"
+                                       ItemSpacing="{StaticResource Launcher.Spacing.Lg}" LineSpacing="{StaticResource Launcher.Spacing.Xs}"
+                                       IsVisible="{Binding !IsStatusDetailHidden}">
+                                <TextBlock x:Name="GameSessionStatusText"
+                                           Text="{Binding Operations.GameSessionStateText}"
+                                           IsVisible="{Binding Operations.IsGameSessionVisible}"
+                                           Classes="on-dark-caption"/>
+                                <TextBlock Text="{Binding Shell.LaunchCheckText}" Classes="on-dark-caption"/>
+                                <TextBlock Text="{Binding Shell.NetworkText}" Classes="on-dark-caption"/>
+                                <TextBlock Text="{Binding Shell.DownloadSourceText}" Classes="on-dark-caption"/>
+                                <TextBlock Text="{Binding Shell.VersionText}" Classes="on-dark-caption"/>
+                            </WrapPanel>
+                        </Grid>
+                    </Border>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- 覆盖层层级在真正的兄弟节点上声明：样式里的 ZIndex 只排序各 UserControl
+             内部的根 Grid，无法决定顶层覆盖层之间的绘制顺序。 -->
+        <views:MainWindowSettingsOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexSettings}"/>
+        <views:MainWindowPlayTimeReportOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+        <views:MainWindowLogViewerOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+        <views:MainWindowLogExportOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+        <views:MainWindowDialogsOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+        <views:MainWindowToastOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexToast}"/>
+    </Grid>
+</Window>

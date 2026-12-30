@@ -1,0 +1,280 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <ControlTheme x:Key="Launcher.RemoteContent.NewsTabControlTheme"
+                      TargetType="TabControl"
+                      BasedOn="{StaticResource {x:Type TabControl}}">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Background="{TemplateBinding Background}"
+                            HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalAlignment}">
+                        <DockPanel>
+                            <Border DockPanel.Dock="{TemplateBinding TabStripPlacement}"
+                                    BorderBrush="{DynamicResource Launcher.Color.Dialog.Section.Divider}"
+                                    BorderThickness="{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}">
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                              VerticalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter Name="PART_ItemsPresenter"
+                                                    ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                                </ScrollViewer>
+                            </Border>
+                            <Panel ClipToBounds="True">
+                                <ContentPresenter Name="PART_SelectedContentHost2"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                  IsVisible="False"/>
+                                <ContentPresenter Name="PART_SelectedContentHost"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            </Panel>
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="{StaticResource Launcher.Spacing.Xs}"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </ControlTheme>
+        <!-- MD3 Primary Tab：未选中 OnSurfaceVariant（Text.Secondary）、选中 Primary + 3 DIP 顶部圆角指示条 + 满格状态层。 -->
+        <ControlTheme x:Key="Launcher.RemoteContent.NewsTabItemTheme"
+                      TargetType="TabItem">
+            <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+            <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+            <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+            <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+            <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
+            <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_LayoutRoot"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{StaticResource Launcher.Radius.None}">
+                        <Panel>
+                            <ContentPresenter x:Name="PART_ContentPresenter"
+                                              Content="{TemplateBinding Header}"
+                                              ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                              Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            <Border x:Name="PART_SelectedPipe"
+                                    Height="{StaticResource Launcher.Component.Tab.Indicator.Height}"
+                                    CornerRadius="{StaticResource Launcher.Component.Tab.Indicator.CornerRadius}"
+                                    Background="{DynamicResource Launcher.Color.Primary}"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Bottom"
+                                    Margin="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"
+                                    IsVisible="False"/>
+                            <!-- 独立焦点环层不参与测量，避免键盘取焦时 0→2 DIP 边框引起标签页抖动。 -->
+                            <Border x:Name="TabFocus"
+                                    IsHitTestVisible="False"
+                                    BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                                    BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                                    CornerRadius="{StaticResource Launcher.Radius.None}"/>
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:selected">
+                <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+            </Style>
+            <Style Selector="^:selected /template/ Border#PART_SelectedPipe">
+                <Setter Property="IsVisible" Value="True"/>
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#PART_LayoutRoot">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#PART_LayoutRoot">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+            </Style>
+            <Style Selector="^:selected:pointerover /template/ Border#PART_LayoutRoot">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+            </Style>
+            <Style Selector="^:focus-visible /template/ Border#TabFocus">
+                <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+            </Style>
+            <Style Selector="^:selected:disabled /template/ Border#PART_SelectedPipe">
+                <Setter Property="Background" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+            </Style>
+        </ControlTheme>
+        <ControlTemplate x:Key="SocialChipTemplate" TargetType="Button">
+            <Panel>
+                <Border x:Name="ButtonSurface"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </Border>
+                <!-- 独立焦点环层不参与内容测量，保持 1 DIP 静息描边并在键盘取焦时无布局抖动。 -->
+                <Border x:Name="SocialChipFocus"
+                        IsHitTestVisible="False"
+                        BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                        BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                        CornerRadius="{TemplateBinding CornerRadius}"/>
+            </Panel>
+        </ControlTemplate>
+    </Styles.Resources>
+    <Style Selector="Carousel.banner-carousel ContentControl">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Border.banner-dot">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Carousel.Dot.Inactive}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Spacing.Xs}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Spacing.Xs}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Banner.Indicator.CornerRadius}"/>
+    </Style>
+    <Style Selector="Border.banner-dot.active">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Carousel.Dot.Active}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Spacing.Md}"/>
+    </Style>
+    <Style Selector="Button.social-chip">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
+        <Setter Property="Template" Value="{StaticResource SocialChipTemplate}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Button.Border}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Compact}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Chip}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.WrapAction.Margin}"/>
+    </Style>
+    <Style Selector="Button.social-chip.social-action">
+        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="Button.social-chip:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SocialChip.Hover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="Button.social-chip:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SocialChip.Pressed}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary.Pressed}"/>
+    </Style>
+    <Style Selector="Button.social-chip:focus-visible">
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+    </Style>
+    <Style Selector="Button.social-chip:focus-visible /template/ Border#SocialChipFocus">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    </Style>
+    <Style Selector="Button.social-chip:disabled">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Disabled.Container}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+    </Style>
+    <Style Selector="TabControl.news-tabs">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Button.banner-link">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="ZIndex" Value="1"/>
+        <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+    </Style>
+    <Style Selector="Button.banner-link:disabled">
+        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+    </Style>
+    <Style Selector="Grid.banner-item">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="Border.banner-media, Border.banner-frame">
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="Carousel.banner-carousel">
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+    </Style>
+    <Style Selector="Border.banner-frame.joined-below">
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.RemoteContent.JoinedUpper.CornerRadius}"/>
+    </Style>
+    <Style Selector="Carousel.banner-carousel.joined-below">
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.RemoteContent.JoinedUpper.CornerRadius}"/>
+    </Style>
+    <Style Selector="Border.banner-media.joined-below">
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.RemoteContent.JoinedUpper.CornerRadius}"/>
+    </Style>
+    <Style Selector="Grid.banner-stage">
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="Button.banner-control">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="ZIndex" Value="1"/>
+    </Style>
+    <Style Selector="Button.banner-control.carousel-navigation">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Sm}"/>
+    </Style>
+    <Style Selector="Border.banner-edge-gradient">
+        <Setter Property="Width" Value="{StaticResource Launcher.Layout.Banner.EdgeGradient.Width}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="ZIndex" Value="1"/>
+    </Style>
+    <Style Selector="Border.banner-edge-gradient.joined-below">
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.RemoteContent.JoinedUpper.CornerRadius}"/>
+    </Style>
+    <Style Selector="Border.banner-edge-gradient-left">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Banner.EdgeGradient.Left}"/>
+    </Style>
+    <Style Selector="Border.banner-edge-gradient-right">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Banner.EdgeGradient.Right}"/>
+    </Style>
+    <Style Selector="Grid.banner-control">
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="ZIndex" Value="1"/>
+    </Style>
+    <Style Selector="Grid.banner-stage.active > Button.banner-control, Grid.banner-stage.active > Grid.banner-control">
+        <Setter Property="Opacity" Value="1"/>
+        <Setter Property="IsHitTestVisible" Value="True"/>
+    </Style>
+    <Style Selector="Grid.banner-stage.active > Border.banner-edge-gradient">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Button.banner-control:disabled">
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Grid.banner-stage.active > Button.banner-control:disabled">
+        <Setter Property="Opacity" Value="{StaticResource Launcher.StateLayer.Disabled.Content}"/>
+    </Style>
+</Styles>

@@ -1,0 +1,489 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cafe.Launcher.App"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             RequestedThemeVariant="Default">
+             <!-- ThemeVariant 为 "Default" 时跟随系统主题；也可显式指定 "Dark" 或 "Light"。 -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- 设计 Token 定义（间距、圆角、尺寸、动效、排版与语义色） -->
+            <x:Double x:Key="Launcher.Spacing.None">0</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Xxs">2</x:Double>
+            <x:Double x:Key="Launcher.Component.GameTask.Width">320</x:Double>
+            <x:Double x:Key="Launcher.Component.GameTask.TitleWidth">116</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Xs">4</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Sm">8</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Md">12</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Lg">16</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Xl">20</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Xxl">24</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Xxxl">32</x:Double>
+            <x:Double x:Key="Launcher.Spacing.Section">40</x:Double>
+            <Thickness x:Key="Launcher.Spacing.Thickness.None">0</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Xs">4</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Sm">8</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Md">12</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Lg">16</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Xl">20</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Xxl">24</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Horizontal.Md">12,0</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Horizontal.Lg">16,0</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Right.Sm">0,0,8,0</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Compact">12,8</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Row">16,8</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Pill">8,4</Thickness>
+            <Thickness x:Key="Launcher.Component.Toast.Message.Margin">0,4,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Toast.Action.RowMargin">0,8,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Markdown.Quote.BorderThickness">3,0,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Tabs.Header.Margin">0,0,0,4</Thickness>
+            <Thickness x:Key="Launcher.Component.Tabs.Indicator.Margin">0,4,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.FilterTab.Padding">12,4</Thickness>
+            <!-- 关于分区解剖（M3 无边框色调分组）：应用图标、致谢/法律行与缩进分隔线密度。 -->
+            <x:Double x:Key="Launcher.Component.About.AppIcon.Size">56</x:Double>
+            <x:Double x:Key="Launcher.Component.About.KvRow.MinHeight">40</x:Double>
+            <x:Double x:Key="Launcher.Component.About.LegalRow.MinHeight">56</x:Double>
+            <x:Double x:Key="Launcher.Component.About.CreditRow.MinHeight">64</x:Double>
+            <x:Double x:Key="Launcher.Component.About.CreditAvatar.Size">40</x:Double>
+            <Thickness x:Key="Launcher.Component.About.Divider.Link.Margin">44,0,16,0</Thickness>
+            <Thickness x:Key="Launcher.Component.About.Divider.Credit.Margin">68,0,16,0</Thickness>
+            <Thickness x:Key="Launcher.Component.WrapAction.Margin">0,0,8,8</Thickness>
+            <!-- 过滤栏下边距承担与日志列表的间距：位于固定工具行，不随内容滚动。 -->
+            <Thickness x:Key="Launcher.Component.LogViewer.FilterBar.Margin">24,12,24,16</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Navigation.Header.Padding">16,16,16,4</Thickness>
+            <x:Double x:Key="Launcher.Component.Settings.Navigation.Width">216</x:Double>
+            <Thickness x:Key="Launcher.Component.Settings.Content.Padding">16,16,0,16</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Content.Scroll.Padding">0,0,16,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Navigation.List.Padding">16,8,16,16</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Navigation.Item.Margin">0,2</Thickness>
+            <Thickness x:Key="Launcher.Component.TitleBar.Brand.Margin">20,0,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.TitleBar.Settings.Margin">0,0,4,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Footer.BorderThickness">0,1,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.FooterLeading.Margin">0,0,12,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Group.Margin">0,16,0,0</Thickness>
+            <!-- 右缩进与 Content.Scroll.Padding 的滚动条槽位同宽，标题行在滚动区之外。 -->
+            <Thickness x:Key="Launcher.Component.Settings.ContentHeading.Margin">0,0,16,4</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Footer.Padding">16,12,16,16</Thickness>
+            <Thickness x:Key="Launcher.Component.RemoteSurface.Margin">40,64,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.BottomPanel.Padding">40,20,40,24</Thickness>
+            <Thickness x:Key="Launcher.Component.BottomPanel.HiddenStatus.Padding">40,20,40,40</Thickness>
+            <Thickness x:Key="Launcher.Component.BottomPanel.Status.Margin">0,16,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.ContentRow.Margin">0,0,0,4</Thickness>
+            <Thickness x:Key="Launcher.Component.Action.Launcher.Padding">20,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Toast.Host.Margin">0,56,16,0</Thickness>
+            <!-- 横向条目行共享面板（主壳内容行 / 外观色板行）；值经 StaticResource 引用间距刻度。 -->
+            <ItemsPanelTemplate x:Key="Launcher.Component.RowPanel.Sm">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"/>
+            </ItemsPanelTemplate>
+            <!-- 零圆角显式档：分段按钮的段内接缝与中间段四角必须平直。 -->
+            <CornerRadius x:Key="Launcher.Radius.None">0</CornerRadius>
+            <CornerRadius x:Key="Launcher.Radius.Xs">4</CornerRadius>
+            <CornerRadius x:Key="Launcher.Radius.Sm">8</CornerRadius>
+            <CornerRadius x:Key="Launcher.Radius.Md">12</CornerRadius>
+            <CornerRadius x:Key="Launcher.Radius.Lg">16</CornerRadius>
+            <!-- MD3 ExtraLarge（Basic 对话框外壳圆角）。 -->
+            <CornerRadius x:Key="Launcher.Radius.Xl">28</CornerRadius>
+            <!-- 整圆（胶囊按钮 / 圆形图标按钮 / 分段按钮端头 / 状态 chip / 指示点）。 -->
+            <CornerRadius x:Key="Launcher.Radius.Full">999</CornerRadius>
+            <!-- M3 Expressive 按钮按压收敛圆角与分体按钮双段圆角。 -->
+            <CornerRadius x:Key="Launcher.Component.Button.Pressed.CornerRadius">12</CornerRadius>
+            <CornerRadius x:Key="Launcher.Component.SplitButton.Leading.CornerRadius">28,4,4,28</CornerRadius>
+            <CornerRadius x:Key="Launcher.Component.SplitButton.Trailing.CornerRadius">4,28,28,4</CornerRadius>
+            <CornerRadius x:Key="Launcher.Component.SplitButton.Trailing.Open.CornerRadius">28</CornerRadius>
+            <!-- MD3 Filled 输入框/下拉触发器：顶部 4 DIP，底部 0 DIP。 -->
+            <CornerRadius x:Key="Launcher.Component.Field.Filled.CornerRadius">4,4,0,0</CornerRadius>
+            <Thickness x:Key="Launcher.Component.Field.ActiveIndicator.Thickness">0,0,0,1</Thickness>
+            <Thickness x:Key="Launcher.Component.Field.ActiveIndicator.Focused.Thickness">0,0,0,2</Thickness>
+            <!-- MD3 Primary Tab 顶部圆角指示条。 -->
+            <CornerRadius x:Key="Launcher.Component.Tab.Indicator.CornerRadius">3,3,0,0</CornerRadius>
+            <x:Double x:Key="Launcher.Component.Tab.Indicator.Height">3</x:Double>
+            <!-- MD3 Menu 弹窗内边距（上下 8 DIP、左右 0 DIP）。 -->
+            <Thickness x:Key="Launcher.Component.Menu.Padding">0,8</Thickness>
+            <!-- MD3 CheckBox / Slider / Progress 几何刻度。 -->
+            <x:Double x:Key="Launcher.Component.CheckBox.Size">18</x:Double>
+            <CornerRadius x:Key="Launcher.Component.CheckBox.CornerRadius">2</CornerRadius>
+            <x:Double x:Key="Launcher.Component.CheckBox.StateLayer.Size">36</x:Double>
+            <x:Double x:Key="Launcher.Component.Slider.Track.Height">4</x:Double>
+            <x:Double x:Key="Launcher.Component.Slider.Thumb.Size">20</x:Double>
+            <x:Double x:Key="Launcher.Component.Slider.StateLayer.Size">36</x:Double>
+            <x:Double x:Key="Launcher.Component.Progress.StopDot.Size">4</x:Double>
+            <Thickness x:Key="Launcher.Component.Progress.Gap.Margin">4,0,0,0</Thickness>
+            <CornerRadius x:Key="Launcher.Component.Banner.Indicator.CornerRadius">999</CornerRadius>
+            <Thickness x:Key="Launcher.Component.Banner.Indicator.Margin">0,0,0,16</Thickness>
+            <!-- 横幅与信息卡无缝拼接：接缝侧平角，外缘保留 Radius.Md（12 DIP）。 -->
+            <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedUpper.CornerRadius">12,12,0,0</CornerRadius>
+            <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedLower.CornerRadius">0,0,12,12</CornerRadius>
+            <x:Double x:Key="Launcher.Icon.Sm">16</x:Double>
+            <x:Double x:Key="Launcher.Icon.Md">18</x:Double>
+            <x:Double x:Key="Launcher.Icon.Lg">20</x:Double>
+            <x:Double x:Key="Launcher.Icon.Xxl">24</x:Double>
+            <x:Double x:Key="Launcher.Control.Height.Setting">36</x:Double>
+            <x:Double x:Key="Launcher.Control.Height.Dialog">40</x:Double>
+            <x:Double x:Key="Launcher.Control.Height.Launch">56</x:Double>
+            <x:Double x:Key="Launcher.Component.Toast.Action.MinHeight">36</x:Double>
+            <x:Double x:Key="Launcher.Layout.Window.Width">1300</x:Double>
+            <x:Double x:Key="Launcher.Layout.Window.Height">754</x:Double>
+            <x:Double x:Key="Launcher.Layout.Window.MinWidth">1024</x:Double>
+            <x:Double x:Key="Launcher.Layout.Window.MinHeight">640</x:Double>
+            <x:Double x:Key="Launcher.Layout.TitleBar.Height">48</x:Double>
+            <x:Double x:Key="Launcher.Layout.Banner.Height">220</x:Double>
+            <x:Double x:Key="Launcher.Layout.Banner.EdgeGradient.Width">180</x:Double>
+            <x:Double x:Key="Launcher.Layout.Settings.MaxWidth">960</x:Double>
+            <x:Double x:Key="Launcher.Layout.Settings.MaxHeight">620</x:Double>
+            <x:Double x:Key="Launcher.Layout.SetupWizard.Width">920</x:Double>
+            <x:Double x:Key="Launcher.Layout.SetupWizard.Height">480</x:Double>
+            <x:Double x:Key="Launcher.Layout.ResourcePanel.Width">720</x:Double>
+            <x:Double x:Key="Launcher.Layout.ResourcePanel.Height">592</x:Double>
+            <x:Double x:Key="Launcher.Layout.Appearance.Preview.Width">212</x:Double>
+            <x:Double x:Key="Launcher.Component.Settings.Appearance.Thumbnail.Width">64</x:Double>
+            <x:Double x:Key="Launcher.Component.Settings.Appearance.Thumbnail.Height">44</x:Double>
+            <x:Double x:Key="Launcher.Component.Settings.Appearance.Thumbnail.VideoBlurRadius">3</x:Double>
+            <x:Double x:Key="Launcher.Control.Size.None">0</x:Double>
+            <x:Double x:Key="Launcher.Control.Size.Swatch">28</x:Double>
+            <x:Double x:Key="Launcher.Control.Height.Chip">32</x:Double>
+            <x:Double x:Key="Launcher.Control.Height.Field">40</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Title.Height">56</x:Double>
+            <x:Double x:Key="Launcher.Layout.News.Viewport.Height">184</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Confirm.MaxHeight">480</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Confirm.MaxWidth">540</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Confirm.MinWidth">392</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Confirm.Short.MaxWidth">440</x:Double>
+            <Thickness x:Key="Launcher.Component.Dialog.Confirm.Short.Content.Padding">24,8,24,12</Thickness>
+            <x:Double x:Key="Launcher.Component.Dialog.Notice.MaxHeight">112</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Update.MaxWidth">620</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Update.MinWidth">480</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Update.MinHeight">320</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Update.ReleaseNotes.MaxHeight">240</x:Double>
+            <!-- 对话框家族表面档案：Basic 28 DIP / Panel 16 DIP 圆角 + 双层阴影；
+                 Menu 与 Snackbar 使用各自 M3 Elevation 阴影。 -->
+            <x:String x:Key="Launcher.Elevation.Shadow.Dialog">0 16 40 0 #330F1222, 0 2 6 0 #140F1222</x:String>
+            <x:String x:Key="Launcher.Elevation.Shadow.Menu">0 6 16 0 #260F1222, 0 1 3 0 #140F1222</x:String>
+            <x:String x:Key="Launcher.Elevation.Shadow.Snackbar">0 8 20 0 #330F1222, 0 2 6 0 #1A0F1222</x:String>
+            <x:Double x:Key="Launcher.Component.Dialog.Badge.Size">32</x:Double>
+            <Thickness x:Key="Launcher.Component.Dialog.Panel.Head.Padding">20,0,12,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Panel.Body.Padding">24,16,24,16</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Panel.Footer.Padding">24,16,24,20</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Basic.Head.Padding">24,24,24,8</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Basic.Content.Padding">24,0,24,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Basic.Actions.Padding">24,16,24,24</Thickness>
+            <x:Double x:Key="Launcher.Layout.LogViewer.Width">720</x:Double>
+            <x:Double x:Key="Launcher.Layout.LogViewer.Height">592</x:Double>
+            <!-- 日志正文顶端无边距（列表贴过滤栏下方），左右与底边保持对话框内缩。 -->
+            <Thickness x:Key="Launcher.Component.LogViewer.Body.Padding">24,0,24,16</Thickness>
+            <x:Double x:Key="Launcher.Component.LogViewer.Search.MinWidth">160</x:Double>
+            <x:Double x:Key="Launcher.Component.LogViewer.EntryDetails.MaxHeight">120</x:Double>
+            <x:Double x:Key="Launcher.Layout.LogExport.Width">560</x:Double>
+            <x:Double x:Key="Launcher.Layout.LogExport.MaxHeight">640</x:Double>
+            <!-- 资源面板 M3 重设计度量：分段按钮段宽、状态 chip 与条目行密度。 -->
+            <x:Double x:Key="Launcher.Component.Segmented.Segment.MinWidth">96</x:Double>
+            <x:Double x:Key="Launcher.Component.Segmented.Divider.Width">1</x:Double>
+            <x:Double x:Key="Launcher.Component.ResourcePanel.StatusChip.Height">24</x:Double>
+            <Thickness x:Key="Launcher.Component.ResourcePanel.StatusChip.Padding">8,0</Thickness>
+            <x:Double x:Key="Launcher.Component.SetupWizard.Select.MinWidth">280</x:Double>
+            <Thickness x:Key="Launcher.Component.Dialog.Content.BottomMargin">0,0,0,8</Thickness>
+            <x:Double x:Key="Launcher.Component.Settings.Row.Content.MinWidth">0</x:Double>
+            <x:Double x:Key="Launcher.Component.Settings.Control.MinWidth">220</x:Double>
+            <x:Double x:Key="Launcher.Component.Input.MinWidth">160</x:Double>
+            <x:Double x:Key="Launcher.Component.Dialog.Action.MinWidth">80</x:Double>
+            <x:Double x:Key="Launcher.Component.LauncherControl.Width">192</x:Double>
+            <x:Double x:Key="Launcher.Component.Menu.Separator.Height">1</x:Double>
+            <Thickness x:Key="Launcher.Component.Menu.Separator.Margin">8,4</Thickness>
+            <x:Double x:Key="Launcher.Component.LaunchSplit.Separator.Width">1</x:Double>
+            <Thickness x:Key="Launcher.Component.LaunchSplit.Separator.Margin">0,12</Thickness>
+            <x:Double x:Key="Launcher.Component.LaunchSplit.Menu.VerticalOffset">-8</x:Double>
+            <x:Double x:Key="Launcher.Component.RemoteSurface.Width">500</x:Double>
+            <x:Double x:Key="Launcher.Component.RemoteSurface.MinHeight">360</x:Double>
+            <x:Double x:Key="Launcher.Component.RemoteSurface.MaxHeight">480</x:Double>
+            <x:Double x:Key="Launcher.Component.NoticeCard.MaxHeight">160</x:Double>
+            <x:Double x:Key="Launcher.Component.BottomPanel.MinHeight">132</x:Double>
+            <x:Double x:Key="Launcher.Component.ControlPanel.MinHeight">156</x:Double>
+            <x:Double x:Key="Launcher.Component.ColorSwatch.Preview.Size">16</x:Double>
+            <x:Double x:Key="Launcher.Component.Toast.Message.MaxWidth">280</x:Double>
+            <!-- 设置向导舞台度量：全幅头部 + 左引导 / 右面板 + 全幅动作带；
+                 七个步骤共用同一布局结构，仅右面板内容随步骤变化。 -->
+            <x:Double x:Key="Launcher.Component.Wizard.Stage.Width">860</x:Double>
+            <x:Double x:Key="Launcher.Component.Wizard.Context.Width">300</x:Double>
+            <x:Double x:Key="Launcher.Component.Wizard.Context.Icon.Size">56</x:Double>
+            <Thickness x:Key="Launcher.Component.Wizard.Header.Padding">24,16</Thickness>
+            <Thickness x:Key="Launcher.Component.Wizard.Body.Margin">0,20,0,16</Thickness>
+            <Thickness x:Key="Launcher.Component.Wizard.Footer.Padding">24,0</Thickness>
+            <x:Double x:Key="Launcher.Component.Wizard.Footer.Height">64</x:Double>
+            <x:Double x:Key="Launcher.Component.Wizard.Progress.Height">3</x:Double>
+            <!-- 动作带两枚动作的最小宽度：大于共享 80 DIP，使不同文案与语言下
+                 上一步、下一步保持同宽（表面级例外，角色外观仍走共享主题）。 -->
+            <x:Double x:Key="Launcher.Component.Wizard.Action.MinWidth">100</x:Double>
+            <!-- 协议步骤：版次 pill 在左引导，同意项固定在文档面板底栏。
+                 左右留白与文档阅读器同取 20，保持面板内边距一致。 -->
+            <Thickness x:Key="Launcher.Component.Wizard.Agreement.Consent.Padding">20,12</Thickness>
+            <x:Double x:Key="Launcher.Component.Wizard.Divider.Height">1</x:Double>
+            <!-- 复核页图标摘要行的度量。 -->
+            <x:Double x:Key="Launcher.Component.Wizard.Summary.Row.MinHeight">56</x:Double>
+            <x:Double x:Key="Launcher.Component.Wizard.Summary.IconChip.Size">36</x:Double>
+            <!-- 欢迎页配置概览：五行紧凑清单的行高。 -->
+            <x:Double x:Key="Launcher.Component.Wizard.Welcome.Row.MinHeight">44</x:Double>
+            <!-- M3 选项行：两行内容（标题 + 说明）的最小命中行高与内容内边距。 -->
+            <x:Double x:Key="Launcher.Component.Wizard.Option.MinHeight">64</x:Double>
+            <Thickness x:Key="Launcher.Component.Wizard.Option.Padding">16,12</Thickness>
+            <x:Double x:Key="Launcher.Component.Wizard.Option.Radio.Size">20</x:Double>
+            <x:Double x:Key="Launcher.Component.Wizard.Option.Radio.Dot.Size">10</x:Double>
+            <x:Double x:Key="Launcher.Component.Settings.Row.MinHeight">52</x:Double>
+            <Thickness x:Key="Launcher.Component.Settings.Row.Content.Padding">0,8</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Expander.CardHeader.Padding">16,12</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.InlineBanner.Margin">16,0,16,12</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.PreviewCard.Margin">16,4,16,12</Thickness>
+            <x:Double x:Key="Launcher.Component.Settings.Row.Action.MaxWidth">440</x:Double>
+            <!-- M3 Switch 几何刻度（适配桌面 36 DIP 设置行密度，开启态旋钮内置勾号）。 -->
+            <x:Double x:Key="Launcher.Component.Switch.Track.Width">48</x:Double>
+            <x:Double x:Key="Launcher.Component.Switch.Track.Height">28</x:Double>
+            <x:Double x:Key="Launcher.Component.Switch.Track.InnerHeight">24</x:Double>
+            <Thickness x:Key="Launcher.Component.Switch.Track.Padding">2,0</Thickness>
+            <x:Double x:Key="Launcher.Component.Switch.Thumb.Unchecked.Size">16</x:Double>
+            <x:Double x:Key="Launcher.Component.Switch.Thumb.Checked.Size">20</x:Double>
+            <x:Double x:Key="Launcher.Component.Switch.Thumb.Pressed.Size">24</x:Double>
+            <!-- 折叠标题是独立可点表面：比设置行略矮，左右内缩让文字与箭头不贴边。 -->
+            <x:Double x:Key="Launcher.Component.Settings.Expander.Header.MinHeight">48</x:Double>
+            <x:Double x:Key="Launcher.Component.Loading.Bar.Width">120</x:Double>
+            <x:Double x:Key="Launcher.Component.Loading.Bar.Height">4</x:Double>
+            <x:Double x:Key="Launcher.Component.PlayTime.Chart.Height">120</x:Double>
+            <x:Double x:Key="Launcher.Component.PlayTime.IconSlot.Size">32</x:Double>
+            <x:Double x:Key="Launcher.Component.PlayTime.Expanded.Width">208</x:Double>
+            <Thickness x:Key="Launcher.Component.PlayTime.Bar.Margin">2,0</Thickness>
+            <x:Double x:Key="Launcher.Component.Progress.Bar.Height">8</x:Double>
+            <Thickness x:Key="Launcher.Border.Thickness.Default">1</Thickness>
+            <Thickness x:Key="Launcher.Border.Thickness.Focus">2</Thickness>
+            <x:Double x:Key="Launcher.Component.Toast.Action.Progress.Height">3</x:Double>
+            <x:Double x:Key="Launcher.Component.Toast.Width">340</x:Double>
+            <x:Double x:Key="Launcher.Component.ToolTip.MinHeight">24</x:Double>
+            <x:Double x:Key="Launcher.Component.ToolTip.MaxWidth">320</x:Double>
+            <x:Double x:Key="Launcher.Motion.Offset.Toast">12</x:Double>
+            <x:Double x:Key="Launcher.Motion.Offset.Surface">8</x:Double>
+            <x:Double x:Key="Launcher.Motion.Offset.Bottom">12</x:Double>
+            <x:Double x:Key="Launcher.Motion.Offset.StepForward">14</x:Double>
+            <x:Double x:Key="Launcher.Motion.Offset.StepBackward">-14</x:Double>
+            <x:Double x:Key="Launcher.Motion.Offset.CarouselManual">18</x:Double>
+            <!-- Windows 语义曲线（与已确认的原型一致）：进入减速 / 退出加速 / 点到点位移。 -->
+            <SplineEasing x:Key="Launcher.Motion.Easing.Enter" X1="0" Y1="0" X2="0" Y2="1"/>
+            <SplineEasing x:Key="Launcher.Motion.Easing.Exit" X1="1" Y1="0" X2="1" Y2="1"/>
+            <SplineEasing x:Key="Launcher.Motion.Easing.PointToPoint" X1="0.55" Y1="0.55" X2="0" Y2="1"/>
+            <!-- Material 3 标准组件动效曲线：Standard (0.2, 0, 0, 1) / StandardDecelerate (0, 0, 0, 1) / StandardAccelerate (0.3, 0, 1, 1)。 -->
+            <SplineEasing x:Key="Launcher.Motion.Easing.Standard" X1="0.2" Y1="0" X2="0" Y2="1"/>
+            <SplineEasing x:Key="Launcher.Motion.Easing.StandardDecelerate" X1="0" Y1="0" X2="0" Y2="1"/>
+            <SplineEasing x:Key="Launcher.Motion.Easing.StandardAccelerate" X1="0.3" Y1="0" X2="1" Y2="1"/>
+            <!-- StateLayer (选中与禁用态不透明度；悬停/聚焦/按压由 MaterialSchemeGenerator 预混) -->
+            <x:Double x:Key="Launcher.StateLayer.Selected">0.24</x:Double>
+            <x:Double x:Key="Launcher.StateLayer.Disabled.Content">0.38</x:Double>
+            <!-- M3 桌面 6 档字阶（12 / 13 / 14 / 16 / 18 / 22） -->
+            <x:Double x:Key="Launcher.Typography.FontSize.Label.Md">12</x:Double>
+            <x:Double x:Key="Launcher.Typography.FontSize.Body.Sm">13</x:Double>
+            <x:Double x:Key="Launcher.Typography.FontSize.Body.Md">14</x:Double>
+            <x:Double x:Key="Launcher.Typography.FontSize.Title.Md">16</x:Double>
+            <x:Double x:Key="Launcher.Typography.FontSize.Headline.Md">18</x:Double>
+            <x:Double x:Key="Launcher.Typography.FontSize.Display">22</x:Double>
+            <FontWeight x:Key="Launcher.Typography.FontWeight.Normal">Normal</FontWeight>
+            <FontWeight x:Key="Launcher.Typography.FontWeight.Strong">SemiBold</FontWeight>
+            <FontFamily x:Key="Launcher.Typography.FontFamily.Monospace">Consolas</FontFamily>
+            <!-- 协议正文固定为简体中文；显式 CJK 族避免按界面语言继承时把中文交给
+                 字体回退链，回退选择随进程内已加载字体变化，截图与实机都可能漂移。 -->
+            <FontFamily x:Key="Launcher.Typography.FontFamily.Document">Microsoft YaHei UI, Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif</FontFamily>
+            <x:Double x:Key="Launcher.Typography.LetterSpacing.Lg">2</x:Double>
+            <SolidColorBrush x:Key="Launcher.Color.Primary" Color="{DynamicResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key="Launcher.Color.Primary.Hover" Color="{DynamicResource SystemAccentColorLight1}"/>
+            <SolidColorBrush x:Key="Launcher.Color.Primary.Pressed" Color="{DynamicResource SystemAccentColorDark1}"/>
+            <SolidColorBrush x:Key="Launcher.Color.Primary.Soft" Color="{DynamicResource SystemAccentColor}" Opacity="0.10"/>
+            <SolidColorBrush x:Key="Launcher.Color.Primary.Border" Color="{DynamicResource SystemAccentColor}" Opacity="0.40"/>
+            <SolidColorBrush x:Key="Launcher.Color.Settings.Select.Selected.Foreground" Color="{DynamicResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key="Launcher.Color.Segmented.Selected.Foreground" Color="{DynamicResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key="Launcher.Color.Settings.Select.Selected.Foreground.Hover" Color="{DynamicResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key="Launcher.Color.Settings.Select.Selected.Foreground.Pressed" Color="{DynamicResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnPrimary" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Text.OnChrome" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Text.OnChrome.Muted" Color="#CCFFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.TitleBar.Version.Background" Color="#22FFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Text.OnDark" Color="#B3FFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.Transparent" Color="#00000000"/>
+            <SolidColorBrush x:Key="Launcher.Color.Chrome.Hover" Color="#22FFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.Chrome.Pressed" Color="#33FFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.Danger" Color="#FFD93840"/>
+            <SolidColorBrush x:Key="Launcher.Color.Danger.Pressed" Color="#FFC9353A"/>
+            <SolidColorBrush x:Key="Launcher.Color.Error" Color="#FFD93840"/>
+            <SolidColorBrush x:Key="Launcher.Color.Error.Hover" Color="#FFD32F35"/>
+            <SolidColorBrush x:Key="Launcher.Color.Error.Pressed" Color="#FFC9353A"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnError" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.Overlay.Scrim.Sm" Color="#40000000"/>
+            <SolidColorBrush x:Key="Launcher.Color.Overlay.Scrim.Md" Color="#99000000"/>
+            <SolidColorBrush x:Key="Launcher.Color.FocusRing" Color="{DynamicResource SystemAccentColor}" Opacity="0.60"/>
+            <SolidColorBrush x:Key="Launcher.Color.Carousel.Dot.Active" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.Carousel.Dot.Inactive" Color="#99D0D4DA"/>
+            <LinearGradientBrush x:Key="Launcher.Color.Banner.EdgeGradient.Left" StartPoint="0%,0%" EndPoint="100%,0%">
+                <GradientStop Color="#99000000" Offset="0"/>
+                <GradientStop Color="#00000000" Offset="1"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="Launcher.Color.Banner.EdgeGradient.Right" StartPoint="100%,0%" EndPoint="0%,0%">
+                <GradientStop Color="#99000000" Offset="0"/>
+                <GradientStop Color="#00000000" Offset="1"/>
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="Launcher.Color.Info" Color="#FF2E7DF6"/>
+            <!-- 三段 scrim：加深顶部并延长过渡，保证白字标题栏在任意壁纸上可读。 -->
+            <LinearGradientBrush x:Key="Launcher.Color.TitleBar.Gradient" StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#8C000000" Offset="0"/>
+                <GradientStop Color="#2E000000" Offset="0.55"/>
+                <GradientStop Color="#00000000" Offset="1"/>
+            </LinearGradientBrush>
+            <!-- 主题无关暗色渐变（主壳底部控制面板压在壁纸上；与 TitleBar.Gradient 同理不使用 Light/Dark 档）。 -->
+            <LinearGradientBrush x:Key="Launcher.Color.ControlPanel.Gradient" StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#00000000" Offset="0"/>
+                <GradientStop Color="#73000000" Offset="0.33"/>
+                <GradientStop Color="#A8000000" Offset="1"/>
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="Launcher.Color.Media.Placeholder" Color="#FF2A3A5C"/>
+            <SolidColorBrush x:Key="Launcher.Text.Media.Placeholder" Color="#99FFFFFF"/>
+            <!-- M3 scheme 角色占位/回退值（运行时由 ApplyScheme 经 DynamicScheme 覆盖，此处声明值仅为初始占位）。 -->
+            <SolidColorBrush x:Key="Launcher.Color.Secondary" Color="#FF625B71"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnSecondary" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.SecondaryContainer" Color="#FFE8DEF8"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnSecondaryContainer" Color="#FF1D192B"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnSecondaryContainer.Hover" Color="#FF1D192B"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnSecondaryContainer.Pressed" Color="#FF1D192B"/>
+            <SolidColorBrush x:Key="Launcher.Color.SecondaryContainer.Hover" Color="#FFD8CEE8"/>
+            <SolidColorBrush x:Key="Launcher.Color.SecondaryContainer.Pressed" Color="#FFC8BED7"/>
+            <SolidColorBrush x:Key="Launcher.Color.Tertiary" Color="#FF7D5260"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnTertiary" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.TertiaryContainer" Color="#FFFFD8E4"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnTertiaryContainer" Color="#FF31111D"/>
+            <SolidColorBrush x:Key="Launcher.Color.PrimaryContainer" Color="#FFEADDFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnPrimaryContainer" Color="#FF21005D"/>
+            <SolidColorBrush x:Key="Launcher.Color.Surface" Color="#FFFEF7FF"/>
+            <SolidColorBrush x:Key="Launcher.Color.OnSurface" Color="#FF1D1B20"/>
+            <SolidColorBrush x:Key="Launcher.Color.Outline" Color="#FF79747E"/>
+            <SolidColorBrush x:Key="Launcher.Color.InversePrimary" Color="#FFD0BCFF"/>
+            <SolidColorBrush x:Key="Launcher.Color.InversePrimary.Hover" Color="#FF3E4248"/>
+            <SolidColorBrush x:Key="Launcher.Color.InversePrimary.Pressed" Color="#FF4D5158"/>
+            <SolidColorBrush x:Key="Launcher.Color.InverseSurface.Hover" Color="#FF3D4146"/>
+            <SolidColorBrush x:Key="Launcher.Color.InverseSurface.Pressed" Color="#FF474C52"/>
+
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="Launcher.Color.InverseSurface" Color="#FF2D3135"/>
+                    <SolidColorBrush x:Key="Launcher.Color.InverseOnSurface" Color="#FFEEF1F6"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Primary" Color="#FF232A31"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Secondary" Color="#FF646D79"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Body" Color="#FF3F4954"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Link" Color="#FF313233"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Panel.Background" Color="#EAF6FAFE"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Panel.Bottom.Background" Color="#F2F8FBFF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerLow" Color="#FFF4F7FB"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainer" Color="#FFEBF1FA"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHigh" Color="#FFECF1FA"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHighest" Color="#FFE9EFF9"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Info" Color="#FF7EB8FF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Success" Color="#FF4ADE80"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Warning" Color="#FFFBBF24"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Danger" Color="#FFFF7B82"/>
+                    <SolidColorBrush x:Key="Launcher.Color.About.IdentityAction.Background" Color="#FFFFFFFF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Card.Background" Color="#FFFAFCFF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Card.Border" Color="#FFD6E2EE"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Background" Color="#FFFFFFFF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Header" Color="#FFF4F8FD"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Footer" Color="#FFFFFFFF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Close.Hover" Color="#FFEDF2F7"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Close.Pressed" Color="#FFDDE6F0"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Field.Background" Color="#FFF9FAFC"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Field.Border" Color="#FF8290A5"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Secondary.Background" Color="#FFEDF0F5"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Secondary.Hover" Color="#FFDDE0E5"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Secondary.Pressed" Color="#FFCDD0D6"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Info.Background" Color="#FFDCEFFF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Notice.Background" Color="#FFFFF6D8"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Warning.Background" Color="#FFFFF2C2"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Danger.Soft" Color="#FFFFECEE"/>
+                    <!-- soft 底色上的状态文字/图标：与 *Soft 成对，保证 4.5:1 对比度。 -->
+                    <SolidColorBrush x:Key="Launcher.Color.Danger.OnSoft" Color="#FFC42B33"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Success.OnSoft" Color="#FF126B33"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Content.Row" Color="#FFF1F5F9"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Content.Row.Hover" Color="#0A000000"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Border" Color="#FFC8D2DE"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Hover" Color="#14232A31"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#1F232A31"/>
+                    <!-- M3 禁用态：内容/选中容器 OnSurface 38%，填充容器与描边 OnSurface 12%，字段容器 OnSurface 4%；
+                         以中性色替代整控件降透明，避免强调色在禁用态透出色相。 -->
+                    <SolidColorBrush x:Key="Launcher.Color.Disabled.Content" Color="#61232A31"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Disabled.Container" Color="#1F232A31"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Disabled.Surface" Color="#0A232A31"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SocialChip.Hover" Color="#FFE2ECF9"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SocialChip.Pressed" Color="#FFD2E2F9"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Info" Color="#FF24415E"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Warning" Color="#FFB45309"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Success" Color="#FF15803D"/>
+                    <!-- 状态 chip（Ready）的浅色底色；与 Success 前景成对。 -->
+                    <SolidColorBrush x:Key="Launcher.Color.Success.Soft" Color="#FFD9F4E9"/>
+                    <!-- 对话框正文内的发丝分隔线：弱于 Card.Border 一阶。 -->
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Section.Divider" Color="#FFE0E3EB"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="Launcher.Color.InverseSurface" Color="#FFE0E3E8"/>
+                    <SolidColorBrush x:Key="Launcher.Color.InverseOnSurface" Color="#FF2D3135"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Carousel.Dot.Inactive" Color="#FF5A6270"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Primary" Color="#FFE8EEF6"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Secondary" Color="#FFA8B3C2"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Body" Color="#FFC8D2DF"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Link" Color="#FFDDE7F3"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Panel.Background" Color="#E819202A"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Panel.Bottom.Background" Color="#F219202A"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerLow" Color="#FF1D2430"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainer" Color="#FF232C3B"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHigh" Color="#FF283242"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHighest" Color="#FF303B4D"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Info" Color="#FF1A65D6"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Success" Color="#FF15803D"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Warning" Color="#FFB45309"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Snackbar.Danger" Color="#FFC42B33"/>
+                    <SolidColorBrush x:Key="Launcher.Color.About.IdentityAction.Background" Color="#FF303744"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Card.Background" Color="#FF202733"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Card.Border" Color="#FF344150"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Background" Color="#FF161C26"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Header" Color="#FF1B2430"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Footer" Color="#FF161C26"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Close.Hover" Color="#FF2A3547"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Close.Pressed" Color="#FF344156"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Field.Background" Color="#FF272E3A"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Field.Border" Color="#FF7B89A0"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Secondary.Background" Color="#FF303744"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Secondary.Hover" Color="#FF3F4652"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Secondary.Pressed" Color="#FF4D5460"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Info.Background" Color="#FF19324D"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Notice.Background" Color="#FF352D17"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Warning.Background" Color="#FF463817"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Danger.Soft" Color="#FF3A1D22"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Danger.OnSoft" Color="#FFE4676F"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Success.OnSoft" Color="#FF4ADE80"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Content.Row" Color="#FF202833"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Content.Row.Hover" Color="#18FFFFFF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Border" Color="#FF4A5B73"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Hover" Color="#14E8EEF6"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Button.Flat.Pressed" Color="#1FE8EEF6"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Disabled.Content" Color="#61E8EEF6"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Disabled.Container" Color="#1FE8EEF6"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Disabled.Surface" Color="#0AE8EEF6"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SocialChip.Hover" Color="#FF243653"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SocialChip.Pressed" Color="#FF1D426C"/>
+                    <SolidColorBrush x:Key="Launcher.Text.Info" Color="#FFD6E8FF"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Warning" Color="#FFFBBF24"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Success" Color="#FF4ADE80"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Success.Soft" Color="#FF16302A"/>
+                    <SolidColorBrush x:Key="Launcher.Color.Dialog.Section.Divider" Color="#FF2C3844"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+        <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
+        <materialIcons:MaterialIconStyles />
+        <StyleInclude Source="avares://MarkView.Avalonia/Themes/MarkdownTheme.axaml"/>
+        <StyleInclude Source="avares://Cafe.Launcher.UI/Views/MainWindow.Styles.axaml"/>
+        <Style Selector="ProgressBar">
+            <Setter Property="Theme" Value="{StaticResource Launcher.Component.ProgressBar.Theme}"/>
+        </Style>
+    </Application.Styles>
+</Application>

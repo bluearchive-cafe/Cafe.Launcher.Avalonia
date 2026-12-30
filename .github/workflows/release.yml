@@ -1,0 +1,520 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    name: Build platform packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        shell: pwsh
+
+    env:
+      Project_Path: src/Cafe.Launcher/Cafe.Launcher.csproj
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      AVALONIA_TELEMETRY_OPTOUT: 1
+      # 供应链闭环：SDK 不会从 CI 环境自动推断这两个属性（dotnet/sdk#23795），
+      # 必须显式设置；RID 专属发布还原步骤显式豁免 RestoreLockedMode。
+      ContinuousIntegrationBuild: 'true'
+      RestoreLockedMode: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET environment
+        id: nuget-cache
+        uses: ./.github/actions/setup-dotnet-env
+
+      - name: Install Linux packaging and smoke-test dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y clang zlib1g-dev appstream desktop-file-utils dpkg rpm xvfb xauth libx11-6 libice6 libsm6 libfontconfig1 libxkbcommon0 libmpv2 7zip
+          appstreamcli validate --pedantic installer/linux/templates/cafe-launcher.metainfo.xml
+
+      - name: Acquire pinned AppImage tools
+        shell: bash
+        env:
+          APPIMAGETOOL_SHA256: 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0'
+          APPIMAGE_RUNTIME_SHA256: '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d'
+        run: |
+          curl -fL --retry 3 -o appimagetool-x86_64.AppImage "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+          curl -fL --retry 3 -o runtime-x86_64 "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+          echo "${APPIMAGETOOL_SHA256}  appimagetool-x86_64.AppImage" | sha256sum -c -
+          echo "${APPIMAGE_RUNTIME_SHA256}  runtime-x86_64" | sha256sum -c -
+          chmod +x appimagetool-x86_64.AppImage
+
+      - name: Build distribution packages
+        env:
+          # NuGet lock 文件只能固定一个 RID 上下文（每个 -r restore 会重写
+          # runtimeIdentifier 字段），因此提交的 lock 固定的是无 RID 的
+          # net10.0 依赖图；指定 RID 的发布还原无法使用 locked mode，显式豁免。
+          RestoreLockedMode: 'false'
+          # tag 名经 env 传递而非文本插值，消除 run 脚本的注入面。
+          Release_Tag: ${{ github.ref_name }}
+        run: |
+          $buildArguments = @{
+              Rids = 'linux-x64'
+              AppImageToolPath = './appimagetool-x86_64.AppImage'
+              AppImageRuntimePath = './runtime-x86_64'
+          }
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+              $buildArguments.Tag = $env:Release_Tag
+          }
+          ./scripts/Build-Distribution.ps1 @buildArguments
+
+      - name: Verify Linux system and portable video runtimes
+        shell: bash
+        env:
+          RestoreLockedMode: 'false'
+        run: |
+          test -f /usr/lib/x86_64-linux-gnu/libmpv.so.2
+          dotnet test --project tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj -c Debug --filter-class '*VideoBackgroundRuntimeTests' --hangdump --hangdump-timeout 5m --hangdump-type None
+          mkdir -p tests/Cafe.Launcher.Tests/bin/Debug/net10.0/libmpv
+          cp -a artifacts/bundle/linux-x64/portable/libmpv/linux-x64 tests/Cafe.Launcher.Tests/bin/Debug/net10.0/libmpv/
+          dotnet test --project tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj -c Debug --filter-class '*VideoBackgroundRuntimeTests' --hangdump --hangdump-timeout 5m --hangdump-type None
+          # 在未安装 ALSA 和 VA 的纯净环境中验证回退行为。
+          docker run --rm -v "$DOTNET_ROOT:/dotnet:ro" -v "$PWD/tests/Cafe.Launcher.Tests/bin/Debug/net10.0:/tests:ro" ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 bash -euxo pipefail -c '
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libicu74 libssl3t64 libstdc++6 libdrm2 libfribidi0 libharfbuzz0b libfontconfig1 libfreetype6 libegl1
+            test ! -e /usr/lib/x86_64-linux-gnu/libasound.so.2
+            test ! -e /usr/lib/x86_64-linux-gnu/libva.so.2
+            DOTNET_ROOT=/dotnet TESTINGPLATFORM_TELEMETRY_OPTOUT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 /dotnet/dotnet /tests/Cafe.Launcher.Tests.dll --results-directory /tmp/TestResults --filter-class "*VideoBackgroundRuntimeTests" --hangdump --hangdump-timeout 5m --hangdump-type None
+          '
+
+      - name: Verify portable video assets
+        shell: bash
+        run: |
+          tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/libmpv.so.2'
+          tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/libva.so.2'
+          tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/libva-drm.so.2'
+          tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/libasound.so.2'
+          tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/THIRD-PARTY-alsa.txt'
+          tar -tzf artifacts/distribution/*_linux-x64.tar.gz | grep -Fx './libmpv/linux-x64/THIRD-PARTY-linux.txt'
+          scratch=$(mktemp -d)
+          mkdir -p "$scratch/libmpv/linux-x64"
+          touch "$scratch/libmpv/linux-x64/unexpected.so"
+          if pwsh -NoProfile ./scripts/Restore-UnixVideoRuntime.ps1 -Rid linux-x64 -OutputDirectory "$scratch"; then
+            echo 'Unexpected runtime files must be rejected.' >&2
+            exit 1
+          fi
+
+      - name: Verify Debian and RPM packages and smoke test AppImage
+        shell: bash
+        run: |
+          debs=(artifacts/distribution/*_linux-x64.deb)
+          if [[ ${#debs[@]} -ne 1 || ! -f "${debs[0]}" ]]; then
+            echo "Expected exactly one Linux Debian package." >&2
+            exit 1
+          fi
+          [[ $(dpkg-deb --field "${debs[0]}" Package) == cafe-launcher ]]
+          [[ $(dpkg-deb --field "${debs[0]}" Architecture) == amd64 ]]
+          dpkg-deb --field "${debs[0]}" Depends | grep -F 'libmpv2 (>= 0.37)'
+          mkdir -p "$RUNNER_TEMP/deb-root"
+          dpkg-deb --extract "${debs[0]}" "$RUNNER_TEMP/deb-root"
+          test -x "$RUNNER_TEMP/deb-root/usr/bin/cafe-launcher"
+          test -x "$RUNNER_TEMP/deb-root/opt/cafe-launcher/Cafe.Launcher"
+          test ! -e "$RUNNER_TEMP/deb-root/opt/cafe-launcher/libmpv/linux-x64"
+          test -f "$RUNNER_TEMP/deb-root/usr/share/doc/cafe-launcher/copyright"
+          test -f "$RUNNER_TEMP/deb-root/usr/share/doc/cafe-launcher/changelog.Debian.gz"
+          test -f "$RUNNER_TEMP/deb-root/usr/share/doc/cafe-launcher/THIRD-PARTY-NOTICES.md"
+          desktop-file-validate "$RUNNER_TEMP/deb-root/usr/share/applications/cafe-launcher.desktop"
+          appstreamcli validate --pedantic "$RUNNER_TEMP/deb-root/usr/share/metainfo/cafe-launcher.metainfo.xml"
+          sudo apt-get install --no-install-recommends -y "./${debs[0]}"
+          test "$(command -v cafe-launcher)" = /usr/bin/cafe-launcher
+          cafe-launcher --version
+
+          rpms=(artifacts/distribution/*_linux-x64.rpm)
+          if [[ ${#rpms[@]} -ne 1 || ! -f "${rpms[0]}" ]]; then
+            echo "Expected exactly one Linux RPM package." >&2
+            exit 1
+          fi
+          [[ $(rpm -qp --queryformat '%{NAME}' "${rpms[0]}") == cafe-launcher ]]
+          [[ $(rpm -qp --queryformat '%{ARCH}' "${rpms[0]}") == x86_64 ]]
+          rpm -qp --requires "${rpms[0]}" | grep -Fx 'libmpv.so.2()(64bit)'
+          rpm -qp --queryformat '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' "${rpms[0]}"
+          # 安装到备用根目录而非 runner 宿主机：在不修改宿主环境的前提下验证载荷与文件权限，
+          # 并用 --nodeps 跳过宿主机未声明的依赖检查。
+          rpm --root "$RUNNER_TEMP/rpm-root" --initdb
+          rpm --root "$RUNNER_TEMP/rpm-root" -ivh --nodeps --noscripts "${rpms[0]}"
+          test -x "$RUNNER_TEMP/rpm-root/usr/bin/cafe-launcher"
+          test -x "$RUNNER_TEMP/rpm-root/opt/cafe-launcher/Cafe.Launcher"
+          test ! -e "$RUNNER_TEMP/rpm-root/opt/cafe-launcher/libmpv/linux-x64"
+          test -f "$RUNNER_TEMP/rpm-root/usr/share/metainfo/cafe-launcher.metainfo.xml"
+          sh -n "$RUNNER_TEMP/rpm-root/usr/bin/cafe-launcher"
+          desktop-file-validate "$RUNNER_TEMP/rpm-root/usr/share/applications/cafe-launcher.desktop"
+          appstreamcli validate --pedantic "$RUNNER_TEMP/rpm-root/usr/share/metainfo/cafe-launcher.metainfo.xml"
+          "$RUNNER_TEMP/rpm-root/opt/cafe-launcher/Cafe.Launcher" --version
+
+          appimages=(artifacts/distribution/*_linux-x64.AppImage)
+          if [[ ${#appimages[@]} -ne 1 || ! -f "${appimages[0]}" ]]; then
+            echo "Expected exactly one Linux AppImage artifact." >&2
+            exit 1
+          fi
+
+          image=$(realpath "${appimages[0]}")
+          (
+            cd "$(mktemp -d)"
+            "$image" --appimage-extract usr/bin/Cafe.Launcher.Updater
+            ./squashfs-root/usr/bin/Cafe.Launcher.Updater --help
+          )
+
+          set +e
+          timeout --kill-after=5s 10s xvfb-run -a -s "-screen 0 1280x720x24" "${appimages[0]}"
+          status=$?
+          set -e
+          if [[ $status -ne 124 ]]; then
+            echo "AppImage exited before the desktop startup smoke-test timeout (status $status)." >&2
+            exit 1
+          fi
+
+      - name: Verify native RPM dependency installation on Fedora
+        shell: bash
+        run: |
+          rpm_path=$(realpath artifacts/distribution/*_linux-x64.rpm)
+          docker run --rm -v "$rpm_path:/tmp/cafe-launcher.rpm:ro" fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 bash -euxo pipefail -c '
+            dnf install --setopt=install_weak_deps=False -y /tmp/cafe-launcher.rpm
+            # Fedora 41+ 已将 /usr/sbin 合并到 /usr/bin，PATH 中首次命中的路径可能显示为
+            # /usr/sbin/cafe-launcher，即使包实际安装到 %{_bindir}；因此比较文件本身而非路径拼写。
+            test "$(command -v cafe-launcher)" -ef /usr/bin/cafe-launcher
+            cafe-launcher --version
+          '
+
+      - name: Build and validate Arch package with namcap
+        shell: bash
+        run: |
+          arch_dir="$RUNNER_TEMP/arch-package"
+          cp -a installer/linux/arch "$arch_dir"
+          # 基于当前工作流对应的精确提交构建，确保在尚未存在对应 Git tag 时
+          # 通过 workflow_dispatch 也能复现。
+          sed -i "s/#tag=v[^\" ]*/#commit=$GITHUB_SHA/g" "$arch_dir/PKGBUILD" "$arch_dir/.SRCINFO"
+          docker run --rm -v "$arch_dir:/pkg" archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c bash -euo pipefail -c '
+            pacman -Syu --noconfirm --needed base-devel dotnet-sdk-10.0 git namcap >/dev/null
+            useradd --create-home builder
+            printf "builder ALL=(ALL) NOPASSWD: /usr/bin/pacman\n" > /etc/sudoers.d/builder
+            chmod 0440 /etc/sudoers.d/builder
+            chown -R builder:builder /pkg
+            su builder -c "cd /pkg && makepkg --printsrcinfo > .SRCINFO.generated && diff -u .SRCINFO .SRCINFO.generated"
+            su builder -c "cd /pkg && makepkg --syncdeps --noconfirm"
+            namcap /pkg/PKGBUILD
+            namcap /pkg/*.pkg.tar.*
+          ' 2>&1 | tee "$RUNNER_TEMP/arch-package.log"
+          if grep -Eq '(^|[[:space:]])E:' "$RUNNER_TEMP/arch-package.log"; then
+            echo "namcap reported an Arch package error." >&2
+            exit 1
+          fi
+          # 安装到全新镜像中，避免 SDK 依赖掩盖缺失的运行时依赖。
+          docker run --rm -v "$arch_dir:/pkg:ro" archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c bash -euo pipefail -c '
+            pacman -Syu --noconfirm >/dev/null
+            pacman -U --noconfirm /pkg/*.pkg.tar.*
+            pacman -Q mpv
+            # /usr/sbin 是 /usr/bin 的符号链接，可能在 PATH 中排在更前面。
+            test "$(command -v cafe-launcher)" -ef /usr/bin/cafe-launcher
+            if command -v dotnet; then
+              echo "Runtime smoke test must not have a system .NET SDK or runtime installed." >&2
+              exit 1
+            fi
+            cafe-launcher --version
+          '
+
+      - name: Stage Arch release package
+        env:
+          Release_Tag: ${{ github.ref_name }}
+        run: |
+          $versionArguments = @{}
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+              $versionArguments.Tag = $env:Release_Tag
+          }
+          $version = ./scripts/Read-LauncherVersion.ps1 @versionArguments
+          $archPackages = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'arch-package') -Filter '*.pkg.tar.zst' -File)
+          if ($archPackages.Count -ne 1) {
+              throw "Expected exactly one validated Arch package, found $($archPackages.Count)."
+          }
+          New-Item -ItemType Directory -Path artifacts/distribution -Force | Out-Null
+          $destination = Join-Path artifacts/distribution "Cafe.Launcher_$($version.Tag)_linux-x64.pkg.tar.zst"
+          Copy-Item -LiteralPath $archPackages[0].FullName -Destination $destination
+
+      - name: Prepare changelog
+        if: github.event_name == 'push'
+        run: Copy-Item "CHANGELOG_RELEASE.md" "changelog.md"
+
+      - name: Verify release banner
+        if: github.event_name == 'push'
+        env:
+          Release_Tag: ${{ github.ref_name }}
+        run: |
+          $bannerPath = "docs/assets/release-banners/$env:Release_Tag.png"
+          if (-not (Test-Path $bannerPath -PathType Leaf)) {
+            throw "Release banner must be committed to the source repository: $bannerPath"
+          }
+          Write-Host "Using repository release banner: $bannerPath"
+
+      - name: Upload platform packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distribution-packages
+          path: artifacts/distribution/*
+          retention-days: 1
+
+      - name: Upload changelog
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: changelog
+          path: changelog.md
+          retention-days: 1
+
+      - name: Save NuGet cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: ${{ steps.nuget-cache.outputs.cache-primary-key }}
+
+  installer:
+    name: Release tests and Windows packages
+    runs-on: windows-latest
+    timeout-minutes: 35
+
+    defaults:
+      run:
+        shell: pwsh
+
+    env:
+      Project_Path: src/Cafe.Launcher/Cafe.Launcher.csproj
+      INNO_SETUP_VERSION: 7.1.1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      AVALONIA_TELEMETRY_OPTOUT: 1
+      # 供应链闭环：与 build job 相同的锁定还原与确定性构建。
+      ContinuousIntegrationBuild: 'true'
+      RestoreLockedMode: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET environment
+        id: nuget-cache
+        uses: ./.github/actions/setup-dotnet-env
+
+      - name: Install Inno Setup 7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pwsh ./scripts/Install-InnoSetup.ps1
+
+      - name: Test
+        env:
+          # Release 配置在 csproj 中声明 SelfContained=true，dotnet test -c Release
+          # 的还原会按当前平台 RID（windows-latest 上为 win-x64）解析依赖图，与
+          # 提交的无 RID 段 lock 无法在 locked mode 下匹配（NU1004）。与 build job
+          # 对 RID 还原的显式豁免同理，测试还原也豁免 locked mode。
+          RestoreLockedMode: 'false'
+        run: .\test.ps1 -Configuration Release
+
+      - name: Build Windows packages
+        env:
+          RestoreLockedMode: 'false'
+          Release_Tag: ${{ github.ref_name }}
+        run: |
+          $tagArguments = @{}
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+              $tagArguments.Tag = $env:Release_Tag
+          }
+          ./scripts/Build-Distribution.ps1 -Rids win-x64 @tagArguments
+          ./artifacts/publish/win-x64/Cafe.Launcher.Updater.exe --help
+          if ($LASTEXITCODE -ne 0) {
+              throw "Native AOT updater smoke test failed with exit code $LASTEXITCODE."
+          }
+          ./scripts/New-WindowsInstaller.ps1 @tagArguments
+
+      - name: Upload Windows packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-packages
+          path: |
+            artifacts/distribution/Cafe.Launcher_*_win-x64.zip
+            artifacts/distribution/Cafe.Launcher_*_setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Save NuGet cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: ${{ steps.nuget-cache.outputs.cache-primary-key }}
+
+  release:
+    name: Publish GitHub releases
+    runs-on: ubuntu-latest
+    needs: [ build, installer ]
+    if: github.event_name == 'push'
+    timeout-minutes: 10
+
+    permissions:
+      contents: write
+      # attest-build-provenance 经 OIDC 签名构建来源证明并写入
+      # GitHub attestation API，缺少 id-token 或 attestations 权限会导致失败。
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout release channel helper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Classify release channel
+        id: channel
+        shell: pwsh
+        env:
+          Release_Tag: ${{ github.ref_name }}
+        run: |
+          . ./scripts/ReleaseVersion.ps1
+          $isPrerelease = Test-ReleasePrereleaseVersion -Version $env:Release_Tag
+          "prerelease=$($isPrerelease.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Download platform packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distribution-packages
+          path: artifacts/distribution
+
+      - name: Download Windows packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-packages
+          path: artifacts/distribution
+
+      - name: Download changelog
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: changelog
+          path: .
+
+      - name: Append platform download links
+        shell: bash
+        env:
+          Release_Tag: ${{ github.ref_name }}
+        run: |
+          tag="$Release_Tag"
+          source_base="${{ github.server_url }}/${{ github.repository }}/releases/download/${tag}"
+          # 与 LauncherConstants.GitHubReleaseRepositorySlug 保持同步
+          distribution_base="${{ github.server_url }}/bluearchive-cafe/Cafe.Launcher.Avalonia_Release/releases/download/${tag}"
+
+          download_section() {
+            local base="$1" output="$2"
+            {
+              echo ""
+              echo "## 下载"
+              echo ""
+              local entry name
+              while IFS='|' read -r suffix label; do
+                for entry in artifacts/distribution/Cafe.Launcher_*_"${suffix}"; do
+                  if [[ -f "$entry" ]]; then
+                    name="$(basename "$entry")"
+                    echo "- ${label}：[${name}](${base}/${name})"
+                  fi
+                done
+              done <<'ORDER'
+          setup.exe|Windows 安装器（x64）
+          win-x64.zip|Windows 便携版（x64）
+          linux-x64.tar.gz|Linux 便携压缩包（x64）
+          linux-x64.AppImage|Linux AppImage（x64）
+          linux-x64.deb|Linux deb 安装包（x64）
+          linux-x64.rpm|Linux rpm 安装包（x64）
+          linux-x64.pkg.tar.zst|Arch Linux 安装包（x86_64）
+          ORDER
+            } >> "$output"
+          }
+
+          cp changelog.md changelog-source.md
+          cp changelog.md changelog-distribution.md
+          download_section "$source_base" changelog-source.md
+          download_section "$distribution_base" changelog-distribution.md
+          mv changelog-source.md changelog.md
+
+      - name: Generate checksum manifest
+        shell: bash
+        run: |
+          cd artifacts/distribution
+          # 摘要清单随产物一并发布，用户据此校验下载内容。文件集合由该目录实际内容推导
+          # （不另抄一份产物清单），但数量不符即失败——宁可让发布中断，也不要发出不完整
+          # 或掺入意外文件的清单。
+          mapfile -t packages < <(LC_ALL=C ls -1 Cafe.Launcher_* | LC_ALL=C sort)
+          if [[ ${#packages[@]} -ne 7 ]]; then
+            echo "Expected 7 distribution packages, found ${#packages[@]}: ${packages[*]}" >&2
+            exit 1
+          fi
+
+          sha256sum "${packages[@]}" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          # SHA256SUMS 只提供完整性，不提供来源。此处以 OIDC 签名的来源证明补全
+          # 信任链：用户可经 GitHub 公共 attestation 账本核验产物确由本仓库的
+          # 本工作流在此 tag 上构建。
+          subject-path: artifacts/distribution/*
+
+      - name: Create source repository release
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: changelog.md
+          files: |
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_win-x64.zip
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_setup.exe
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.tar.gz
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.AppImage
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.deb
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.rpm
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.pkg.tar.zst
+            artifacts/distribution/SHA256SUMS
+          prerelease: ${{ steps.channel.outputs.prerelease == 'true' }}
+          fail_on_unmatched_files: true
+
+      - name: Create distribution repository release
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          # 与 LauncherConstants.GitHubReleaseRepositorySlug 保持同步
+          repository: bluearchive-cafe/Cafe.Launcher.Avalonia_Release
+          token: ${{ secrets.RELEASE_REPOSITORY_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: changelog-distribution.md
+          files: |
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_win-x64.zip
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_setup.exe
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.tar.gz
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.AppImage
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.deb
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.rpm
+            artifacts/distribution/Cafe.Launcher_${{ github.ref_name }}_linux-x64.pkg.tar.zst
+            artifacts/distribution/SHA256SUMS
+          prerelease: ${{ steps.channel.outputs.prerelease == 'true' }}
+          fail_on_unmatched_files: true

@@ -1,0 +1,24 @@
+# Line endings. .editorconfig declares the policy for editors; these rules make git agree, so a
+# file written by a differently configured tool cannot land as CRLF in the repository. Before these
+# rules existed, five scripts/*.ps1 files were committed with CRLF and every later edit to them
+# showed up as a whole-file diff.
+* text=auto eol=lf
+*.cs text eol=lf
+*.axaml text eol=lf
+*.csproj text eol=lf
+*.props text eol=lf
+*.targets text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.ps1 text eol=lf
+
+# These files travel from Linux publish output to the Windows installer unchanged.
+native/libmpv/COPYING* text eol=lf
+
+installer/linux/appimage/* text eol=lf
+installer/linux/arch/* text eol=lf
+installer/linux/debian/* text eol=lf
+installer/linux/rpm/* text eol=lf
+installer/linux/templates/* text eol=lf

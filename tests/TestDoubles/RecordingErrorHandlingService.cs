@@ -1,0 +1,40 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Cafe.Launcher.UI.Services;
+
+namespace Cafe.Launcher.Testing;
+
+/// <summary>一次 <see cref="IErrorHandlingService.HandleErrorAsync"/> 调用的完整记录。</summary>
+public readonly record struct HandledError(
+    string Context,
+    Exception Exception,
+    ErrorHandlingOptions? Options);
+
+/// <summary>
+/// 记录型 <see cref="IErrorHandlingService"/> 替身（无 mocking 框架）。
+/// </summary>
+/// <remarks>
+/// 必须记录 <see cref="ErrorHandlingOptions"/> 而不只是计数：本仓库有多处
+/// 「失败是否真的会到达用户」的断言（例如确认后拒绝必须对用户可见、卸载预检失败
+/// 不得静默），只看调用次数无法区分「报给了用户」与「只写了日志」。
+/// </remarks>
+public sealed class RecordingErrorHandlingService : IErrorHandlingService
+{
+    /// <summary>按调用顺序记录的全部错误。</summary>
+    public List<HandledError> Handled { get; } = [];
+
+    public int HandleErrorCount => Handled.Count;
+
+    public string? LastContext => Handled.Count == 0 ? null : Handled[^1].Context;
+
+    public Exception? LastException => Handled.Count == 0 ? null : Handled[^1].Exception;
+
+    public ErrorHandlingOptions? LastOptions => Handled.Count == 0 ? null : Handled[^1].Options;
+
+    public Task HandleErrorAsync(string context, Exception exception, ErrorHandlingOptions? options = null)
+    {
+        Handled.Add(new HandledError(context, exception, options));
+        return Task.CompletedTask;
+    }
+}

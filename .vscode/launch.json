@@ -1,0 +1,36 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Cafe Launcher (Debug，隔离开发实例)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build (launcher)",
+            "program": "${workspaceFolder}/src/Cafe.Launcher/bin/Debug/net10.0/Cafe.Launcher.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Cafe.Launcher/bin/Debug/net10.0",
+            "console": "internalConsole",
+            "stopAtEntry": false,
+            "env": {
+                "DOTNET_ENVIRONMENT": "Development",
+                "CAFE_LAUNCHER_DEV_INSTANCE": "vscode"
+            }
+        },
+        {
+            "name": "Cafe Launcher (Debug，默认单实例)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build (launcher)",
+            "program": "${workspaceFolder}/src/Cafe.Launcher/bin/Debug/net10.0/Cafe.Launcher.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Cafe.Launcher/bin/Debug/net10.0",
+            "console": "internalConsole",
+            "stopAtEntry": false
+        },
+        {
+            "name": ".NET Attach",
+            "type": "coreclr",
+            "request": "attach"
+        }
+    ]
+}

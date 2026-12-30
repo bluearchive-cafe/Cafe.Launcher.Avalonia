@@ -1,0 +1,265 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+    <Styles.Resources>
+        <!-- 样张单选圈：20 圆 + 2 描边，选中换主色并显示 10 圆点。
+             自绘模板让指示圆只服务向导选项行，不继承共享 RadioButton 主题。 -->
+        <ControlTemplate x:Key="WizardOptionTemplate" TargetType="RadioButton">
+            <Panel>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                        <Panel Width="{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"
+                               Height="{StaticResource Launcher.Component.Wizard.Option.Radio.Size}"
+                               VerticalAlignment="Top">
+                            <Border x:Name="WizardRadioRing"
+                                    CornerRadius="{StaticResource Launcher.Radius.Full}"
+                                    BorderBrush="{DynamicResource Launcher.Color.Field.Border}"
+                                    BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"/>
+                            <Border x:Name="WizardRadioDot"
+                                    Width="{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"
+                                    Height="{StaticResource Launcher.Component.Wizard.Option.Radio.Dot.Size}"
+                                    CornerRadius="{StaticResource Launcher.Radius.Full}"
+                                    Background="{DynamicResource Launcher.Color.Primary}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    IsVisible="False"/>
+                        </Panel>
+                        <ContentPresenter Grid.Column="1"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Grid>
+                </Border>
+                <!-- 独立焦点环层不参与内容测量，避免 1→2 DIP 边框变化引起选项行布局抖动。 -->
+                <Border x:Name="WizardOptionFocus"
+                        IsHitTestVisible="False"
+                        BorderBrush="{StaticResource Launcher.Color.Transparent}"
+                        BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                        CornerRadius="{TemplateBinding CornerRadius}"/>
+            </Panel>
+        </ControlTemplate>
+    </Styles.Resources>
+    <!-- 向导统一舞台：全幅头部（标题 + 步骤计数 + 跳过 + 七段进度轨）、
+         300 左引导 + 32 间距 + 528 右面板的双栏舞台、全幅动作带。头部与动作带贴表面边缘，
+         视图侧不自带 Padding 或几何尺寸。 -->
+    <Style Selector="Border.wizard-header">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Header}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Wizard.Header.Padding}"/>
+    </Style>
+    <Style Selector="Border.wizard-footer">
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.Wizard.Footer.Height}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Wizard.Footer.Padding}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Background}"/>
+    </Style>
+    <!-- 头部跳过钮与复核页编辑钮共用 QuietAction 主题；仅保留语义 class，
+         以便调用点继续表达用途并保留现有自动化标记。 -->
+    <Style Selector="Button.wizard-skip, Button.wizard-summary-edit">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.QuietAction.Theme}"/>
+    </Style>
+    <Style Selector="TextBlock.wizard-skip-label, TextBlock.wizard-summary-edit-label">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- 七段进度轨：已到达段取主色，其余为弱底；到达状态由后置代码随显示步翻转。 -->
+    <Style Selector="Border.wizard-progress-segment">
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.Wizard.Progress.Height}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
+    </Style>
+    <Style Selector="Border.wizard-progress-segment.reached">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="Grid.wizard-step-layout">
+        <Setter Property="ColumnSpacing" Value="{StaticResource Launcher.Spacing.Xxxl}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.Wizard.Stage.Width}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Grid.wizard-step-layout > Border.wizard-panel">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Wizard.Body.Margin}"/>
+    </Style>
+    <!-- 左引导栏：属性图标 + 步骤标题 + 说明，纵向居中；宽度固定，右面板随之对齐。 -->
+    <Style Selector="StackPanel.wizard-context">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.Wizard.Context.Width}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Lg}"/>
+    </Style>
+    <Style Selector="Border.wizard-context-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.Wizard.Context.Icon.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.Wizard.Context.Icon.Size}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="materialIcons|MaterialIcon.wizard-context-glyph">
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Xxl}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Xxl}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="materialIcons|MaterialIcon.wizard-context-glyph.success">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success}"/>
+    </Style>
+    <!-- 完成态徽章与勾选图标共用 Success 家族；色彩不作唯一信号，清单勾选形本身即状态图形。 -->
+    <Style Selector="Border.wizard-context-icon.success">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Success.Soft}"/>
+    </Style>
+    <Style Selector="Border.wizard-panel">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerLow}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Xl}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <!-- 协议面板自管留白：文档阅读器贴边滚动，同意项固定在面板底栏。 -->
+    <Style Selector="Border.wizard-agreement-panel">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <!-- 同意底栏不自带不透明底：卡片 Border 的圆角不裁剪子元素（子元素渲染在描边之上），
+         铺 Dialog 底色会盖住卡片左右/底边描边与圆角；底栏与正文同取卡片表面，用上方发丝线分界。 -->
+    <Style Selector="Border.wizard-agreement-footer">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+    </Style>
+    <!-- 向导沿用共享按钮主题；主动作通过 primary-action 选择角色，不覆盖颜色和轮廓。
+         动作带只有上一步、下一步两枚，最小宽度取 100 以保证任意文案／语言下二者同宽；
+         该值贴近中文动作的自然宽度（约 98），短文案不再被拉出多余空档
+         （表面级布局例外；角色外观仍由共享主题决定）。 -->
+    <Style Selector="Button.wizard-action">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Button.Theme}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Wizard.Action.MinWidth}"/>
+    </Style>
+    <!-- 步骤标题左对齐承载于引导栏。完成语义由上下文徽章的 Success 底 + 勾承载，
+         标题回归中性——原 wizard-complete Success 标题色已退场，不得回归。
+         步骤面板的顺序换页由后置代码驱动，不使用声明式动画类。 -->
+    <Style Selector="TextBlock.wizard-step-title">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Display}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.wizard-step-hint">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <!-- 版次是同意记录的稳定标识：小号 pill 与正文分离，不抢勾选动作的注意力。 -->
+    <Style Selector="Border.wizard-agreement-version">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Pill}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <!-- M3 选项行：单选组按列表行呈现，整行为命中目标，悬停铺状态层圆角底；
+         选中行取 SecondaryContainer 底色与主色描边。
+         选项语义由 RadioButton 承载，不使用卡片按钮改写语义。 -->
+    <Style Selector="RadioButton.wizard-option">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Wizard.Option.MinHeight}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Wizard.Option.Padding}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template" Value="{StaticResource WizardOptionTemplate}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row.Hover}"/>
+    </Style>
+    <!-- 未选中按压取次级按钮按压底；选中态的悬停与按压分别取 SecondaryContainer 对应的状态层底色。 -->
+    <Style Selector="RadioButton.wizard-option:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:checked">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Border}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:checked:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:checked:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:checked /template/ Border#WizardRadioRing">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:checked /template/ Border#WizardRadioDot">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <!-- 选项行经键盘聚焦时由独立覆盖层绘制 token 焦点环，不改变静息 1 DIP 几何。 -->
+    <Style Selector="RadioButton.wizard-option:focus-visible /template/ Border#WizardOptionFocus">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    </Style>
+    <!-- 对话框压顶时向导整体失活（根节点绑定 IsSetupWizardInteractive）：
+         采用 M3 中性禁用令牌，避免选中态的 SecondaryContainer/Primary 色相在禁用时透出。 -->
+    <Style Selector="RadioButton.wizard-option:disabled">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:disabled TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:disabled /template/ Border#WizardRadioRing">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:checked:disabled">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Disabled.Container}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Disabled.Container}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:checked:disabled /template/ Border#WizardRadioRing">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option:checked:disabled /template/ Border#WizardRadioDot">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+    </Style>
+    <!-- 复核页图标摘要行：语义图标 chip（Field.Background 底）+
+         标签/值两行 + 尾部 Pencil + 「修改」文本钮；行间发丝线取 Dialog.Section.Divider
+         （弱于 Card.Border 一阶），不使用 info-strip 着色卡承载摘要。 -->
+    <Style Selector="Grid.wizard-summary-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Wizard.Summary.Row.MinHeight}"/>
+    </Style>
+    <Style Selector="Border.wizard-summary-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.Wizard.Summary.IconChip.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.Wizard.Summary.IconChip.Size}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Field.Background}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- 欢迎页配置概览：五行「图标块 + 名称/说明」，行间发丝线同复核页摘要。
+         图标块用 Content.Row 静底而非主色，让右侧清单保持预览语气，不与左栏欢迎徽章争夺焦点。 -->
+    <Style Selector="Grid.wizard-welcome-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Wizard.Welcome.Row.MinHeight}"/>
+    </Style>
+    <Style Selector="Border.wizard-welcome-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.wizard-welcome-name">
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.wizard-welcome-desc">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="RadioButton.wizard-option TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.wizard-game-path-status.checking">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="TextBlock.wizard-game-path-status.ready">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success}"/>
+    </Style>
+    <Style Selector="TextBlock.wizard-game-path-status.corrupted, TextBlock.wizard-game-path-status.inaccessible, TextBlock.wizard-game-path-status.notwritable">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
+    </Style>
+</Styles>

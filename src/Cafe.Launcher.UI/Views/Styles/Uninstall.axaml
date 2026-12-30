@@ -1,0 +1,67 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:views="using:Cafe.Launcher.UI.Views"
+        xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+        xmlns:controls="using:Cafe.Launcher.UI.Controls">
+    <!-- UninstallDialog 正文与头部状态样式（从 UserControl.Styles 提取，统一全局样式加载与扫描域）。 -->
+    <Style Selector="views|UninstallDialog Border.uninstall-directory">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerLow}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
+    </Style>
+    <Style Selector="views|UninstallDialog SelectableTextBlock.uninstall-path">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="views|UninstallDialog TextBlock.uninstall-number">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Display}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
+    <!-- 行内小图标（执行说明 / 不可恢复警告 / 底带锁定提示）：16 = Icon.Sm。 -->
+    <Style Selector="views|UninstallDialog materialIcons|MaterialIcon.uninstall-inline-icon">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+    </Style>
+    <Style Selector="views|UninstallDialog materialIcons|MaterialIcon.uninstall-inline-icon.danger">
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Color.Danger}"/>
+    </Style>
+    <Style Selector="views|UninstallDialog TextBlock.uninstall-step">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+    </Style>
+    <Style Selector="views|UninstallDialog TextBlock.uninstall-step.active">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
+    <Style Selector="views|UninstallDialog TextBlock.uninstall-step.done">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success}"/>
+    </Style>
+    <!-- 步骤徽章状态：active = 强调软底，done = 成功软底（与 DialogSurface 徽章、向导 Hero 徽章同配方），
+         待办项只有一枚浅描边的空圈——三态不靠颜色单一信号区分。 -->
+    <Style Selector="views|UninstallDialog ContentControl.uninstall-step-badge.active">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="views|UninstallDialog ContentControl.uninstall-step-badge.done">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Success.Soft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Success.Soft}"/>
+    </Style>
+    <Style Selector="views|UninstallDialog TextBlock.uninstall-step-badge-text">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+    </Style>
+    <Style Selector="views|UninstallDialog ContentControl.uninstall-step-badge.active TextBlock.uninstall-step-badge-text">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+    </Style>
+    <Style Selector="views|UninstallDialog ContentControl.uninstall-step-badge.done TextBlock.uninstall-step-badge-text">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
+    </Style>
+    <!-- 执行中头部 ✕ 只「点了没反应」会像坏掉的控件：置灰并说明原因。
+         :disabled 外观由 Button.dialog-close:disabled 提供，原因由 CloseToolTip 承载。 -->
+    <Style Selector="views|UninstallDialog controls|DialogSurface /template/ Button#PART_CloseButton" x:DataType="vm:MainWindowViewModel">
+        <Setter Property="IsEnabled"
+                Value="{Binding Operations.Uninstall.IsExecuting, Converter={x:Static BoolConverters.Not}}"/>
+    </Style>
+</Styles>

@@ -1,0 +1,273 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="using:Cafe.Launcher.UI.Helpers">
+    <!-- 共享的 M3 填充式选择框与 M3 菜单弹出表面，保留原生选择、快捷键与菜单逻辑。
+         模板部件选择器通过伪类提升至 StyleTrigger 优先级，以覆盖模板字面量与 Fluent 状态 setter；
+         普通 Style setter 无法重绘这些部件。 -->
+    <Style Selector="ComboBox">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Field}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerHighest}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Outline}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ComboBox:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Hover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="ComboBox:pressed, ComboBox:dropdownopen">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Secondary.Pressed}"/>
+    </Style>
+    <Style Selector="ComboBox:pressed /template/ Border#HighlightBackground, ComboBox:dropdownopen /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="True"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
+    </Style>
+    <Style Selector="ComboBox:error">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Error}"/>
+    </Style>
+    <Style Selector="ComboBox:error /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="True"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Error}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
+    </Style>
+    <Style Selector="ComboBox:disabled">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Disabled.Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+    </Style>
+    <Style Selector="ComboBox:disabled /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="True"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
+    </Style>
+    <Style Selector="ComboBox:not(:disabled) /template/ ContentControl#ContentPresenter">
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+    </Style>
+    <Style Selector="ComboBox:disabled /template/ ContentControl#ContentPresenter">
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+    </Style>
+    <Style Selector="ComboBox:not(:disabled) /template/ TextBlock#PlaceholderTextBlock">
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+    </Style>
+    <Style Selector="ComboBox:disabled /template/ TextBlock#PlaceholderTextBlock">
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+    </Style>
+    <Style Selector="ComboBox:not(:disabled) /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Template" Value="{StaticResource Launcher.Component.Select.Chevron.Template}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+        <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+        <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+    </Style>
+    <Style Selector="ComboBox:dropdownopen /template/ PathIcon#DropDownGlyph">
+        <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+    </Style>
+    <Style Selector="ComboBox:disabled /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Template" Value="{StaticResource Launcher.Component.Select.Chevron.Template}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+    </Style>
+    <Style Selector="ComboBox /template/ Border#PopupBorder:not(:disabled)">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Xs}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Menu.Padding}"/>
+        <Setter Property="BoxShadow" Value="{helpers:BoxShadows {StaticResource Launcher.Elevation.Shadow.Menu}}"/>
+    </Style>
+    <Style Selector="ComboBox /template/ ItemsPresenter#PART_ItemsPresenter:not(:disabled)">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="ComboBoxItem">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.ChoiceItem.Theme}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ComboBoxItem, MenuItem">
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Dialog}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.None}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover, MenuItem:pointerover, MenuItem:selected, MenuItem:open">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:pressed, MenuItem:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:focus-visible, MenuItem:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    </Style>
+    <!-- 选中项表面亮度可能与中性弹出层差异较大，焦点环需改用 OnSecondaryContainer 系列色。 -->
+    <Style Selector="ComboBoxItem:selected:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pointerover:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pressed:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
+    </Style>
+    <Style Selector="MenuItem.danger-menu-item">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Error}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:disabled, MenuItem:disabled">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+    </Style>
+    <Style Selector="ToolTip">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.InverseSurface}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.InverseOnSurface}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Xs}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Pill}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.ToolTip.MinHeight}"/>
+        <Setter Property="MaxWidth" Value="{StaticResource Launcher.Component.ToolTip.MaxWidth}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
+    </Style>
+    <Style Selector="MenuFlyoutPresenter, ContextMenu">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Xs}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Menu.Padding}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+    </Style>
+    <Style Selector="MenuFlyoutPresenter /template/ Border#LayoutRoot:not(:disabled)">
+        <Setter Property="Padding" Value="{Binding Padding, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuFlyoutPresenter}}"/>
+        <Setter Property="BoxShadow" Value="{helpers:BoxShadows {StaticResource Launcher.Elevation.Shadow.Menu}}"/>
+    </Style>
+    <Style Selector="MenuFlyoutPresenter /template/ ItemsPresenter:not(:disabled), ContextMenu /template/ ItemsPresenter:not(:disabled)">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <!-- 原生菜单模板同时包含菜单项边框与子菜单表面；菜单项自身样式在下方重新绑定。 -->
+    <Style Selector="MenuItem /template/ Border:not(:disabled)">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Xs}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Menu.Padding}"/>
+    </Style>
+    <Style Selector="MenuItem /template/ ItemsPresenter:not(:disabled)">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="MenuItem:not(:disabled) /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+    </Style>
+    <Style Selector="MenuItem:disabled /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+    </Style>
+    <Style Selector="MenuItem:not(:disabled) /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+    </Style>
+    <Style Selector="MenuItem:disabled /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+    </Style>
+    <Style Selector="MenuItem:not(:disabled) /template/ Path#PART_ChevronPath">
+        <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+    </Style>
+    <Style Selector="MenuItem:disabled /template/ Path#PART_ChevronPath">
+        <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+    </Style>
+    <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator, MenuItem Separator">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Card.Border}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.Menu.Separator.Height}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Menu.Separator.Margin}"/>
+    </Style>
+    <!-- Fluent 主题在伪状态下直接绘制这些模板部件，需在所有状态下转发共享的控件样式角色。 -->
+    <Style Selector="ComboBox:not(:disabled) /template/ Border#Background">
+        <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+        <Setter Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+        <Setter Property="BorderThickness" Value="{Binding BorderThickness, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+        <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+    </Style>
+    <Style Selector="ComboBox:disabled /template/ Border#Background">
+        <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+        <Setter Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+        <Setter Property="BorderThickness" Value="{Binding BorderThickness, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+        <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
+    </Style>
+    <Style Selector="MenuItem:not(:disabled) /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+        <Setter Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+        <Setter Property="BorderThickness" Value="{Binding BorderThickness, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+        <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+        <Setter Property="Padding" Value="{Binding Padding, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+    </Style>
+    <Style Selector="MenuItem:disabled /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+        <Setter Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+        <Setter Property="BorderThickness" Value="{Binding BorderThickness, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+        <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+        <Setter Property="Padding" Value="{Binding Padding, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type MenuItem}}"/>
+    </Style>
+    <!-- 尺寸几何、字段配色与交互状态复用上方基础 ComboBox 样式；此处仅覆写设置项的最小宽度与对齐。 -->
+    <Style Selector="ComboBox.setting-control">
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Settings.Control.MinWidth}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- 设置页专用下拉样式：复用 M3 填充式触发器与 M3 菜单弹出层，并在选项前增加勾选图标槽位。 -->
+    <Style Selector=".settings-section ComboBox.setting-control">
+        <Setter Property="ItemContainerTheme" Value="{StaticResource Launcher.Component.Settings.Select.ItemTheme}"/>
+    </Style>
+    <!-- 复用 Fluent 独立的 HighlightBackground 层绘制底部激活指示线，避免焦点切换时触发内容重新测量。 -->
+    <Style Selector=".settings-section ComboBox.setting-control:dropdownopen /template/ Border#HighlightBackground, .settings-section ComboBox.setting-control:focus-visible /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="True"/>
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Focused.Thickness}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.Field.Filled.CornerRadius}"/>
+    </Style>
+    <Style Selector=".settings-section ComboBox.setting-control ComboBoxItem">
+        <Setter Property="Theme" Value="{StaticResource Launcher.Component.Settings.Select.ItemTheme}"/>
+    </Style>
+    <Style Selector=".settings-section ComboBox.setting-control:error">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Error}"/>
+    </Style>
+    <Style Selector=".settings-section ComboBox.setting-control:error /template/ Border#HighlightBackground">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Error}"/>
+    </Style>
+    <Style Selector=".settings-section ComboBox.setting-control:disabled">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+    </Style>
+    <Style Selector=".settings-section ComboBox.setting-control:disabled /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+</Styles>

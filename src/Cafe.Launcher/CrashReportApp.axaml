@@ -1,0 +1,11 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="Cafe.Launcher.CrashReportApp"
+             RequestedThemeVariant="Default">
+    <Application.Styles>
+        <FluentTheme/>
+        <!-- 崩溃报告窗口使用 MaterialIcon；独立报告进程必须像主应用一样注册相同控件主题，否则图标会渲染为空白。 -->
+        <materialIcons:MaterialIconStyles />
+    </Application.Styles>
+</Application>

@@ -1,0 +1,13 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Cafe Launcher
+Source: https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia
+
+Files: *
+Copyright: 2026 蔚蓝咖啡厅
+           See THIRD-PARTY-NOTICES.md for the respective contributors.
+License: MIT and Apache-2.0 and BSD-2-Clause
+{LICENSE}
+ .
+ Bundled third-party components retain their own licenses.
+ See /usr/share/doc/cafe-launcher/THIRD-PARTY-NOTICES.md for the licenses
+ and sources of the bundled dependencies.

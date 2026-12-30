@@ -1,0 +1,206 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Cafe.Launcher.UI;
+using Cafe.Launcher.Composition;
+using Cafe.Launcher.Services;
+using Cafe.Launcher.Core.Services.Diagnostics;
+
+namespace Cafe.Launcher;
+
+public partial class App : Application
+{
+    private readonly CancellationTokenSource shutdownCts = new();
+    private ServiceProvider? serviceProvider;
+    private CrossProcessSignalListener? showWindowListener;
+    private CrossProcessSignalListener? launchGameListener;
+
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+#if DEBUG
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime)
+        {
+            this.AttachDeveloperTools();
+        }
+#endif
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            // 构建 DI 容器，复用 pre-DI 阶段的 UnifiedLogger，确保整个进程共用一条 Serilog 日志管道。
+            var serviceCollection = new ServiceCollection();
+            var shutdownDeferral = new ShutdownDeferral();
+            // 组合根复用 Program.Main 解析的唯一数据根。
+            serviceCollection.AddLauncherServices(
+                existingLogger: Program.PreDiLogger,
+                launcherDataRoot: Program.PreDiDataRoot);
+            serviceProvider = serviceCollection.BuildServiceProvider();
+            Program.ServiceProvider = serviceProvider;
+
+            // 先解析表现层生命周期门面，由它拉入 UI（含 LocalizationService）与 Core 依赖，
+            // 确保容器按解析逆序先释放表现层再释放 Core；宿主只拿到一个 Window 交回应用生命周期。
+            var presentationSession = serviceProvider.GetRequiredService<LauncherPresentationSession>();
+            var mainWindow = presentationSession.CreateMainWindow();
+
+            // 记录应用启动完成轨迹（尽力而为，不阻塞启动流程）
+            _ = serviceProvider.GetRequiredService<ILauncherDiagnostics>()
+                .DebugAsync("Application", "Application started, DI container built", CancellationToken.None);
+
+            async void HandleShutdownRequested(object? _, ShutdownRequestedEventArgs eventArgs)
+            {
+                if (shutdownDeferral.IsCommitted)
+                {
+                    return;
+                }
+
+                if (!presentationSession.CanShutdown)
+                {
+                    eventArgs.Cancel = true;
+                    return;
+                }
+
+                if (shutdownDeferral.ShouldCancelRequest)
+                {
+                    eventArgs.Cancel = true;
+                    return;
+                }
+
+                // 关闭请求阶段先停听：此后不再派发转发信号，退出清理无需等待轮询循环；
+                // 资源释放在 desktop.Exit 中执行且不在 UI 线程上阻塞等待。
+                showWindowListener?.StopListening();
+                launchGameListener?.StopListening();
+                shutdownCts.Cancel();
+                Task shutdownTask = presentationSession.PrepareForShutdownAsync();
+                if (shutdownTask.IsCompletedSuccessfully)
+                {
+                    return;
+                }
+
+                eventArgs.Cancel = true;
+                shutdownDeferral.Defer();
+                try
+                {
+                    await shutdownTask;
+                }
+                catch (Exception exception)
+                {
+                    LauncherLog.LogSync(LogEntrySeverity.Error, "App", $"Launcher shutdown coordination failed: {exception}");
+                }
+                finally
+                {
+                    shutdownDeferral.Commit();
+                    desktop.Shutdown();
+                }
+            }
+
+            desktop.ShutdownRequested += HandleShutdownRequested;
+
+            // 清理：容器由 Program.RunSession 释放。Avalonia 对同一次关闭可能触发多次 Exit，
+            // 因此清理只跑一次。
+            var exited = false;
+            desktop.Exit += (_, _) =>
+            {
+                if (exited)
+                {
+                    return;
+                }
+
+                exited = true;
+                desktop.ShutdownRequested -= HandleShutdownRequested;
+                // 监听器释放只取消并把收尾排到线程池，不在 UI 线程上等待轮询/接收循环；
+                // 正常退出路径已在关闭请求阶段先行停听。
+                showWindowListener?.Dispose();
+                launchGameListener?.Dispose();
+                shutdownCts.Cancel();
+
+                // 启动续体结束后才释放令牌源：它仍可能在 ReadAsync(shutdownToken) 等调用里
+                // 注册令牌，此时释放会把正常收尾变成未观察的 ObjectDisposedException。
+                // 未结束时宁可留下一个令牌源（进程正在退出）。
+                var startupFinished = presentationSession.IsStartupFinished;
+                presentationSession.Dispose();
+                if (startupFinished)
+                {
+                    shutdownCts.Dispose();
+                }
+            };
+
+            // 监听来自后续实例的显示窗口与 --launch-game 跨进程信号。
+            showWindowListener = new CrossProcessSignalListener(
+                Program.ShowWindowSignal!,
+                "Window restore",
+                presentationSession.ShowWindow);
+            launchGameListener = new CrossProcessSignalListener(
+                Program.LaunchGameSignal!,
+                "Launch-game signal",
+                () => _ = presentationSession.LaunchGameAsync());
+
+            // 启动行为由表现层挂载：首启走向导，否则完整初始化（两者都只跑一次）。
+            presentationSession.AttachStartupBehavior(
+                Program.FirstLaunch,
+                Program.LaunchGameRequested,
+                shutdownCts.Token);
+
+            desktop.MainWindow = mainWindow;
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// 跨进程信号监听器：持有轮询循环（<see cref="CrossProcessPollingListener"/>），
+    /// 并将消费到的信号封送到 UI 线程；丢弃释放后到达的信号，避免已停止的监听器响应迟到派发。
+    /// </summary>
+    private sealed class CrossProcessSignalListener : IDisposable
+    {
+        private readonly CrossProcessPollingListener pollingListener;
+        private readonly string failureLogPrefix;
+        private readonly Action onSignalRaised;
+
+        public CrossProcessSignalListener(
+            CrossProcessLaunchSignal signal,
+            string failureLogPrefix,
+            Action onSignalRaised)
+        {
+            this.failureLogPrefix = failureLogPrefix;
+            this.onSignalRaised = onSignalRaised;
+            pollingListener = new CrossProcessPollingListener(signal.WaitOne, OnSignalConsumed);
+        }
+
+        /// <summary>
+        /// 关闭请求阶段的先行停听：不再接受新的转发信号，且不做任何阻塞等待，
+        /// 因此可安全地从 UI 线程调用。
+        /// </summary>
+        public void StopListening() => pollingListener.StopListening();
+
+        public void Dispose() => pollingListener.Dispose();
+
+        private void OnSignalConsumed()
+        {
+            Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (pollingListener.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                try
+                {
+                    onSignalRaised();
+                }
+                catch (Exception ex)
+                {
+                    LauncherLog.LogSync(LogEntrySeverity.Warn, "App", $"{failureLogPrefix} dispatch failed: {ex.Message}");
+                }
+            });
+        }
+    }
+}

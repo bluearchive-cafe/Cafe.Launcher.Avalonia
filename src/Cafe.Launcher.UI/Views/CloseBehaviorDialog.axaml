@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+             xmlns:coreModels="using:Cafe.Launcher.Core.Models"
+             xmlns:converters="using:Cafe.Launcher.UI.Converters"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             x:Class="Cafe.Launcher.UI.Views.CloseBehaviorDialog"
+             x:Name="Root"
+             x:DataType="vm:MainWindowViewModel">
+    <Grid x:Name="CloseBehaviorOverlay"
+          Classes="dialog-overlay motion-overlay"
+          Classes.motion-enabled="{Binding IsMotionEnabled}"
+          controls:MotionVisibility.IsOpen="{Binding Dialogs.CloseBehaviorPrompt.IsVisible}"
+          controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
+        <controls:DialogSurface
+            Form="Basic"
+            Classes="motion-surface confirmation-surface"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            MinWidth="{StaticResource Launcher.Component.Dialog.Confirm.MinWidth}"
+            MaxHeight="{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"
+            Title="{Binding Shell.I18n[closeBehaviorPromptTitle]}">
+            <controls:DialogSurface.Content>
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
+                    <TextBlock Text="{Binding Shell.I18n[closeBehaviorPromptMessage]}"
+                               Classes="dialog-message"
+                               TextWrapping="Wrap"/>
+                    <controls:SegmentedGroup>
+                        <RadioButton x:Name="MinimizeOptionButton"
+                                     Classes="segment-option"
+                                     GroupName="CloseBehaviorPromptChoice"
+                                     IsChecked="{Binding Dialogs.CloseBehaviorPrompt.SelectedBehavior, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:CloseBehaviors.Minimize}, Mode=TwoWay}"
+                                     Content="{Binding Shell.I18n[closeBehaviorMinimize]}"
+                                     AutomationProperties.Name="{Binding Shell.I18n[closeBehaviorMinimize]}"/>
+                        <RadioButton x:Name="ExitOptionButton"
+                                     Classes="segment-option"
+                                     GroupName="CloseBehaviorPromptChoice"
+                                     IsChecked="{Binding Dialogs.CloseBehaviorPrompt.SelectedBehavior, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:CloseBehaviors.Exit}, Mode=TwoWay}"
+                                     Content="{Binding Shell.I18n[closeBehaviorExit]}"
+                                     AutomationProperties.Name="{Binding Shell.I18n[closeBehaviorExit]}"/>
+                    </controls:SegmentedGroup>
+                    <CheckBox x:Name="RememberChoiceCheckBox"
+                              Classes="setting-checkbox"
+                              IsChecked="{Binding Dialogs.CloseBehaviorPrompt.RememberChoice, Mode=TwoWay}"
+                              Content="{Binding Shell.I18n[closeBehaviorPromptRemember]}"
+                              AutomationProperties.Name="{Binding Shell.I18n[closeBehaviorPromptRemember]}"/>
+                </StackPanel>
+            </controls:DialogSurface.Content>
+            <controls:DialogSurface.Footer>
+                <StackPanel Classes="confirm-actions">
+                    <Button x:Name="PrimaryActionButton"
+                            Classes="primary-action dialog-action confirm-dialog-action"
+                            Command="{Binding Dialogs.CloseBehaviorPrompt.ConfirmCommand}"
+                            ToolTip.Tip="{Binding Shell.I18n[noticeConfirm]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[noticeConfirm]}">
+                        <TextBlock Text="{Binding Shell.I18n[noticeConfirm]}"/>
+                    </Button>
+                    <Button x:Name="SafeActionButton"
+                            Classes="flat-action dialog-action confirm-dialog-action"
+                            Command="{Binding Dialogs.CloseBehaviorPrompt.CancelCommand}"
+                            ToolTip.Tip="{Binding Shell.I18n[cancel]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[cancel]}">
+                        <TextBlock Text="{Binding Shell.I18n[cancel]}"/>
+                    </Button>
+                </StackPanel>
+            </controls:DialogSurface.Footer>
+        </controls:DialogSurface>
+    </Grid>
+</UserControl>

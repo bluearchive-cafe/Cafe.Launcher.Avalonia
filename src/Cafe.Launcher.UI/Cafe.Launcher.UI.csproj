@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Cafe.Launcher.UI</AssemblyName>
+    <!-- 表现层命名空间与程序集同名：RootNamespace 因此是 Cafe.Launcher.UI，
+         附带效果是 Resources/*.resx 的清单名推导为 Cafe.Launcher.UI.Resources.LauncherStrings，
+         与生成的 Designer 完全对齐。 -->
+    <RootNamespace>Cafe.Launcher.UI</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cafe.Launcher.Core\Cafe.Launcher.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 运行时资产归表现层：/Assets/app-icon.ico 是窗口与托盘的图标（同时拷到输出目录供磁盘路径读取），
+         launcher-background.png 通过 avares 载入。app-icon-source.png（图标流水线输入）留在宿主。 -->
+    <AvaloniaResource Include="Assets\**" />
+    <!-- 协议正文以仓库根目录的单一来源嵌入，避免与应用内文本分叉。 -->
+    <AvaloniaResource Include="..\..\TERMS.md" Link="Assets\Legal\TERMS.md" />
+    <AvaloniaResource Include="..\..\PRIVACY.md" Link="Assets\Legal\PRIVACY.md" />
+    <None Update="Assets\app-icon.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="MarkView.Avalonia" />
+    <PackageReference Include="Material.Icons.Avalonia" />
+    <PackageReference Include="Shirasagi0012.MaterialColorUtilities" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <!-- Keep the native player replaceable and ship only the executable's architecture. -->
+  <PropertyGroup>
+    <BackgroundVideoRid>$(RuntimeIdentifier)</BackgroundVideoRid>
+    <BackgroundVideoRid Condition="'$(BackgroundVideoRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</BackgroundVideoRid>
+    <BackgroundVideoRoot>$(MSBuildProjectDirectory)/../../.artifacts/native/libmpv</BackgroundVideoRoot>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(BackgroundVideoRid)' == 'win-x64'">
+    <Content Include="$(BackgroundVideoRoot)/win-x64/libmpv-2.dll"
+             Link="libmpv/win-x64/libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../native/libmpv/*" Link="libmpv/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RestoreVideoBackgroundRuntime" BeforeTargets="PrepareForBuild"
+          Condition="'$(BackgroundVideoRid)' == 'win-x64' and '$(DesignTimeBuild)' != 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/Restore-VideoBackgroundRuntime.ps1&quot;" />
+  </Target>
+  <!-- 包管理器容器（如 Arch）可能没有 pwsh；同一提交在构建任务里已执行该校验。
+       默认以 -Check 运行保持只读构建；本地增改 .resx 时可传 -p:UpdateLocalizationCatalog=true 自动刷新。 -->
+  <Target Name="ValidateLocalizationCatalog" BeforeTargets="BeforeCompile"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipLocalizationCatalogValidation)' != 'true'">
+    <PropertyGroup>
+      <_LocalizationCatalogCheckArg Condition="'$(UpdateLocalizationCatalog)' != 'true'"> -Check</_LocalizationCatalogCheckArg>
+    </PropertyGroup>
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/Generate-LocalizationCatalog.ps1&quot;$(_LocalizationCatalogCheckArg)" />
+  </Target>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug' and '$(VideoRetentionTest)' == 'true'">
+    <Compile Include="../../tests/VideoRetention/MainWindow.VideoRetention.cs" />
+  </ItemGroup>
+</Project>

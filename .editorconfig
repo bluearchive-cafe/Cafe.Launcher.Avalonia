@@ -1,0 +1,46 @@
+root = true
+
+[*.cs]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_style_qualification_for_event = false:suggestion
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:suggestion
+
+csharp_style_namespace_declarations = file_scoped:suggestion
+csharp_style_var_for_built_in_types = false:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = false:suggestion
+csharp_prefer_braces = true:suggestion
+
+# 现有服务 API 为保持 DI 注入风格一致，有意使用实例方法。
+dotnet_diagnostic.CA1822.severity = suggestion
+dotnet_diagnostic.CA1826.severity = suggestion
+dotnet_diagnostic.CA1859.severity = suggestion
+dotnet_diagnostic.CA1861.severity = suggestion
+
+# 应用生命周期内的所有权由 Avalonia 与 DI 容器统一管理。
+dotnet_diagnostic.CA1001.severity = suggestion
+dotnet_diagnostic.CA1816.severity = suggestion
+
+# 官方启动器通信协议与本地兼容性校验哈希要求使用 MD5。
+dotnet_diagnostic.CA5351.severity = none
+
+[tests/**/*.cs]
+# 测试名称有意采用 Method_State_ExpectedResult 格式，以提升 xUnit 输出可读性。
+dotnet_diagnostic.CA1707.severity = none
+
+[*.{axaml,csproj,props,targets,yml,yaml,json,md,ps1}]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+[native/libmpv/COPYING*]
+charset = utf-8
+end_of_line = lf

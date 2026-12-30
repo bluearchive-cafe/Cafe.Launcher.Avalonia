@@ -1,0 +1,79 @@
+<Styles xmlns="https://github.com/avaloniaui">
+    <Style Selector="TextBlock.panel-title, TextBlock.section-title, TextBlock.group-title, TextBlock.wizard-welcome-name">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
+    <Style Selector="Border.remote-surface">
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.RemoteSurface.Margin}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.RemoteSurface.Width}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.RemoteSurface.MinHeight}"/>
+        <Setter Property="MaxHeight" Value="{StaticResource Launcher.Component.RemoteSurface.MaxHeight}"/>
+    </Style>
+    <Style Selector="StackPanel.social-actions">
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Xl}"/>
+    </Style>
+    <Style Selector="Border.remote-content-card">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Panel.Background}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
+    </Style>
+    <Style Selector="Border.remote-content-card.joined-above">
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.RemoteContent.JoinedLower.CornerRadius}"/>
+    </Style>
+    <Style Selector="Border.notice-card">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Notice.Background}"/>
+        <Setter Property="MaxHeight" Value="{StaticResource Launcher.Component.NoticeCard.MaxHeight}"/>
+    </Style>
+    <Style Selector="Border.media-placeholder">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Media.Placeholder}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Border.loading-overlay">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Overlay.Scrim.Md}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="UserControl.remote-content-loading-overlay">
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ScrollViewer.remote-content-layout-host">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+    </Style>
+    <!-- 加载失败态与内容卡片同底：错误面板铺满 remote-surface，须自带 Panel.Background
+         与卡片圆角，否则内容消失后透出壁纸，呈现为无背景的悬空文字。 -->
+    <Style Selector="Border.remote-content-load-error">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Panel.Background}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Xl}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="TextBlock.media-placeholder-text">
+        <Setter Property="Foreground" Value="{StaticResource Launcher.Text.Media.Placeholder}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- 底部操作面板共享 40 DIP 水平对齐与统一内边距。 -->
+    <Style Selector="Border.bottom-panel">
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.BottomPanel.MinHeight}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Panel.Bottom.Background}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.BottomPanel.Padding}"/>
+    </Style>
+    <Style Selector="Border.bottom-panel.status-hidden">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.BottomPanel.HiddenStatus.Padding}"/>
+    </Style>
+</Styles>

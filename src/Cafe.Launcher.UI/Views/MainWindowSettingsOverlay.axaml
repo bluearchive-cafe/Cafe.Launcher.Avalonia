@@ -1,0 +1,171 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+             xmlns:models="using:Cafe.Launcher.UI.Models"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:views="using:Cafe.Launcher.UI.Views"
+             x:Class="Cafe.Launcher.UI.Views.MainWindowSettingsOverlay"
+             x:Name="SettingsRoot"
+             x:DataType="vm:MainWindowViewModel">
+    <Grid Classes="settings-overlay motion-overlay"
+          IsEnabled="{Binding ModalHost.IsSettingsInteractive}"
+          Classes.motion-enabled="{Binding IsMotionEnabled}"
+          controls:MotionVisibility.IsOpen="{Binding WindowChrome.IsSettingsVisible}"
+          controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
+        <!-- 纯表面外壳：无标题栏头带，工作区与固定关闭按钮由内部承载，
+             圆角、阴影与底色由 DialogSurface 统一提供。
+             由于外壳模式无标题文本，需通过 AutomationProperties.Name 显式提供本地化无障碍名称。 -->
+        <controls:DialogSurface
+            Form="Panel"
+            Classes="motion-surface settings-surface"
+            AutomationProperties.Name="{Binding Shell.I18n[settings]}"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            MaxWidth="{StaticResource Launcher.Layout.Settings.MaxWidth}"
+            MaxHeight="{StaticResource Launcher.Layout.Settings.MaxHeight}">
+            <controls:DialogSurface.Content>
+                <Grid Classes="settings-workspace" ColumnDefinitions="Auto,*">
+                    <Grid Classes="settings-navigation-pane"
+                          Width="{StaticResource Launcher.Component.Settings.Navigation.Width}"
+                          RowDefinitions="Auto,*">
+                        <Border Classes="settings-navigation-header">
+                            <TextBlock Text="{Binding Shell.I18n[settings]}" Classes="dialog-title" VerticalAlignment="Center"/>
+                        </Border>
+                        <ListBox Grid.Row="1" Classes="settings-navigation"
+                             x:Name="SettingsNavigation"
+                             AutomationProperties.AutomationId="SettingsNavigation"
+                             AutomationProperties.Name="{Binding Shell.I18n[settingsNavigation]}"
+                             Focusable="True"
+                             FocusAdorner="{x:Null}"
+                             ItemsSource="{Binding Settings.Options.SettingsCategories}"
+                             SelectedValue="{Binding Settings.SelectedCategory, Mode=TwoWay}"
+                             SelectedValueBinding="{Binding Code}"
+                             ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:SettingOption">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                                    <materialIcons:MaterialIcon Kind="{Binding IconKind}"
+                                                                Width="{StaticResource Launcher.Icon.Md}"
+                                                                Height="{StaticResource Launcher.Icon.Md}"
+                                                                VerticalAlignment="Center"
+                                                                Classes="settings-navigation-icon-outline"/>
+                                    <materialIcons:MaterialIcon Kind="{Binding SelectedIconKind}"
+                                                                Width="{StaticResource Launcher.Icon.Md}"
+                                                                Height="{StaticResource Launcher.Icon.Md}"
+                                                                VerticalAlignment="Center"
+                                                                Classes="settings-navigation-icon-filled"/>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding DisplayName}"
+                                               Classes="settings-navigation-item"
+                                               ToolTip.Tip="{Binding DisplayName}"
+                                               AutomationProperties.Name="{Binding DisplayName}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+
+                    <Grid Grid.Column="1" Classes="settings-content" RowDefinitions="*,Auto">
+                        <Grid Grid.Row="0" RowDefinitions="Auto,*" Classes="settings-content-body">
+                            <!-- 标题行与关闭按钮固定在内容区顶部，不随下方内容滚动。 -->
+                            <Grid Classes="settings-content-heading" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                <TextBlock DataContext="{Binding SelectedItem, ElementName=SettingsNavigation}"
+                                           x:DataType="models:SettingOption"
+                                           Classes="category-title"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding DisplayName}"
+                                           AutomationProperties.Name="{Binding DisplayName}"/>
+                                <Button Grid.Column="1"
+                                        Classes="dialog-close content-header-action"
+                                        Command="{Binding WindowChrome.ToggleSettingsCommand}"
+                                        IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}"
+                                        ToolTip.Tip="{Binding Shell.I18n[close]}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[close]}"
+                                        VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                                </Button>
+                            </Grid>
+                            <ScrollViewer x:Name="SettingsContentScroll" Grid.Row="1"
+                                          Classes="dialog-scroll settings-content-scroll"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}">
+                                <StackPanel Classes="settings-sections">
+                                    <TextBlock x:Name="SettingsCategoryDescription"
+                                               DataContext="{Binding SelectedItem, ElementName=SettingsNavigation}"
+                                               x:DataType="models:SettingOption"
+                                               Text="{Binding Description}"
+                                               Classes="caption" TextWrapping="Wrap"/>
+
+                                    <!-- 入场锚点由 MotionEntrance 单次触发并在快速档时长后摘除：
+                                         若把 motion-enter 绑成常驻类，运行期重新开启动效会让当前分类整体重播淡入动画。 -->
+                                    <views:SettingsGeneralSection IsVisible="{Binding Settings.IsGeneralCategorySelected}"
+                                                                  Classes="motion-content"
+                                                                  Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                  controls:MotionEntrance.IsTriggered="{Binding Settings.IsGeneralCategorySelected}"/>
+                                    <views:SettingsGameSection IsVisible="{Binding Settings.IsGameCategorySelected}"
+                                                               Classes="motion-content"
+                                                               Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                               controls:MotionEntrance.IsTriggered="{Binding Settings.IsGameCategorySelected}"/>
+                                    <views:SettingsDownloadNetworkSection IsVisible="{Binding Settings.IsDownloadNetworkCategorySelected}"
+                                                                          Classes="motion-content"
+                                                                          Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                          controls:MotionEntrance.IsTriggered="{Binding Settings.IsDownloadNetworkCategorySelected}"/>
+                                    <views:SettingsAppearanceSection IsVisible="{Binding Settings.IsAppearanceCategorySelected}"
+                                                                     Classes="motion-content"
+                                                                     Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                     controls:MotionEntrance.IsTriggered="{Binding Settings.IsAppearanceCategorySelected}"/>
+                                    <views:SettingsAdvancedSection IsVisible="{Binding Settings.IsAdvancedCategorySelected}"
+                                                                   Classes="motion-content"
+                                                                   Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                   controls:MotionEntrance.IsTriggered="{Binding Settings.IsAdvancedCategorySelected}"/>
+                                    <views:SettingsAboutSection IsVisible="{Binding Settings.IsAboutCategorySelected}"
+                                                                Classes="motion-content"
+                                                                Classes.motion-enabled="{Binding IsMotionEnabled}"
+                                                                controls:MotionEntrance.IsTriggered="{Binding Settings.IsAboutCategorySelected}"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                        <Border Grid.Row="1" Classes="settings-content-actions">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                                    <TextBlock x:Name="SettingsSaveStatus"
+                                               Text="{Binding Settings.SaveStatusText}"
+                                               Classes="caption" TextWrapping="Wrap"
+                                               AutomationProperties.LiveSetting="Polite"
+                                               IsVisible="{Binding Settings.SaveStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    <ProgressBar Classes="settings-save-progress"
+                                                 IsVisible="{Binding Settings.IsSaving}"
+                                                 IsIndeterminate="{Binding Settings.IsSaving}"
+                                                 AutomationProperties.Name="{Binding Settings.SaveButtonText}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                            Spacing="{StaticResource Launcher.Spacing.Sm}"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center">
+                                    <Button Classes="primary-action dialog-action"
+                                            Command="{Binding Settings.SaveSettingsCommand}"
+                                            IsEnabled="{Binding Settings.CanSaveSettings}"
+                                            ToolTip.Tip="{Binding Settings.SaveButtonText}"
+                                            AutomationProperties.Name="{Binding Settings.SaveButtonText}">
+                                        <controls:IconLabel IconKind="ContentSave" Text="{Binding Settings.SaveButtonText}"/>
+                                    </Button>
+                                    <Button Classes="flat-action dialog-action"
+                                            Command="{Binding WindowChrome.ToggleSettingsCommand}"
+                                            IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}"
+                                            ToolTip.Tip="{Binding Shell.I18n[cancel]}"
+                                            AutomationProperties.Name="{Binding Shell.I18n[cancel]}">
+                                        <controls:IconLabel IconKind="CloseCircleOutline" Text="{Binding Shell.I18n[cancel]}"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </controls:DialogSurface.Content>
+        </controls:DialogSurface>
+    </Grid>
+</UserControl>

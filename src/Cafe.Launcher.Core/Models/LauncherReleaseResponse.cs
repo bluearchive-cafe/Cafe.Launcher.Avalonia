@@ -1,0 +1,53 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
+namespace Cafe.Launcher.Core.Models;
+
+/// <summary>
+/// 启动器更新服务端代理返回的发行版本信息。
+/// </summary>
+public sealed class LauncherReleaseResponse
+{
+    [JsonPropertyName("version")]
+    public string Version { get; set; } = "";
+
+    [JsonPropertyName("files")]
+    public List<ReleaseFile> Files { get; set; } = [];
+
+    [JsonPropertyName("releaseDate")]
+    public DateTime? ReleaseDate { get; set; }
+
+    [JsonPropertyName("releaseNotes")]
+    public string ReleaseNotes { get; set; } = "";
+}
+
+/// <summary>
+/// 启动器更新服务端代理返回的单版本发行说明。
+/// </summary>
+public sealed class LauncherReleaseNotesResponse
+{
+    [JsonPropertyName("releaseNotes")]
+    public string ReleaseNotes { get; set; } = "";
+}
+
+/// <summary>
+/// 发行版中的一个可下载文件条目。
+/// </summary>
+public sealed class ReleaseFile
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("url")]
+    public string Url { get; set; } = "";
+
+    /// <summary>
+    /// 可选的镜像下载地址；仅在通过产品档案的基址与版本路径校验后才会被下载器优先使用。
+    /// </summary>
+    [JsonPropertyName("mirrorUrl")]
+    public string? MirrorUrl { get; set; }
+
+    [JsonPropertyName("size")]
+    public long Size { get; set; }
+}

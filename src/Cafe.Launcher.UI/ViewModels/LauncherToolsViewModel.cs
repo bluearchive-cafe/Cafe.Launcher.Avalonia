@@ -1,0 +1,446 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Cafe.Launcher.Core;
+using Cafe.Launcher.Core.Constants;
+using Cafe.Launcher.Core.Helpers;
+using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Features.GameOperations;
+using Cafe.Launcher.UI.Features.Settings;
+using Cafe.Launcher.UI.Models;
+using Cafe.Launcher.UI.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Cafe.Launcher.UI.ViewModels;
+
+/// <summary>设置页中的本地活动统计、网络连通性诊断与便携配置导入导出 ViewModel。</summary>
+internal sealed partial class LauncherToolsViewModel : ObservableObject, IDisposable, IModalContentViewModel, ILanguageAwarePresentation
+{
+    private readonly GameOperationsViewModel operations;
+    private readonly IGameSessionMonitor monitor;
+    private readonly IActivityStore activityStore;
+    private readonly PresentationEnvironment environment;
+    private readonly LocalizationService text;
+    private readonly SettingsEditor editor;
+    private readonly SettingsViewModel settings;
+    private readonly IFilePickerService picker;
+    private readonly IRemoteHttpTransport transport;
+    private readonly string userAgent;
+    private readonly LauncherProductProfile product;
+    private readonly YostarGameProfile game;
+    private readonly Lock gate = new();
+    private Task pendingObservation = Task.CompletedTask;
+    private DateTime? started;
+    private bool disposed;
+    private bool recording;
+    private ActivityData? savedActivity;
+
+    /// <summary>一次游戏会话结束并写入最新游玩统计后触发。</summary>
+    public event Action<ActivityData>? SessionRecorded;
+    [ObservableProperty] private PlayTimeChart? chart;
+    [ObservableProperty] private string playRange = PlayTimeChart.Week;
+    [ObservableProperty] private string rangeAverageLabel = "";
+    [ObservableProperty] private string lifetimeSummary = "";
+    [ObservableProperty] private string taskHistory = "";
+
+    partial void OnPlayRangeChanged(string value) => RefreshPlayTime();
+    [ObservableProperty] private bool showPlayTime;
+    [ObservableProperty] private bool playTimeHoverExpanded;
+    [ObservableProperty] private bool isReportPanelVisible;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExportPreferencesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportPreferencesCommand))]
+    private bool isTransferring;
+
+    private bool CanTransferPreferences => !IsTransferring && !settings.IsSaving;
+
+    /// <summary>今日游玩时长，主界面时钟入口悬停时显示。</summary>
+    public string TodayPlayTimeText
+    {
+        get
+        {
+            var now = environment.GetLocalNow();
+            var start = PlayInterval.Timestamp(now.Date);
+            var end = PlayInterval.Timestamp(now);
+            ActivityData? data;
+            DateTime? liveStart;
+            lock (gate)
+            {
+                data = savedActivity;
+                liveStart = started;
+            }
+            var seconds = data?.Intervals.Sum(item => item.Overlap(start, end)) ?? 0;
+            if (liveStart is { } time) seconds += new PlayInterval(PlayInterval.Timestamp(time), end).Overlap(start, end);
+            return text.F(LocalizationKeys.PlayTimeToday, seconds / 3600, seconds / 60 % 60);
+        }
+    }
+
+    /// <summary>刷新主界面时长文本；报告已加载时一并重建当前区间的图表与任务摘要。</summary>
+    public void RefreshPlayTime()
+    {
+        OnPropertyChanged(nameof(TodayPlayTimeText));
+        if (!ActivityVisible) return;
+        ActivityData? data;
+        DateTime? start;
+        lock (gate)
+        {
+            data = savedActivity;
+            start = started;
+        }
+        if (data is null) return;
+        var now = environment.GetLocalNow();
+        PlayInterval? live = start is { } time
+            ? new PlayInterval(PlayInterval.Timestamp(time), PlayInterval.Timestamp(now)) : null;
+        Chart = PlayTimeChart.Build(PlayRange, now, data.Intervals, live);
+        RangeAverageLabel = text.T(PlayRange == PlayTimeChart.Day ? LocalizationKeys.PlayHourlyAverage : LocalizationKeys.PlayDailyAverage);
+        var total = data.Seconds + (live is { } span ? Math.Max(0, span.End - span.Start) : 0);
+        LifetimeSummary = text.F(LocalizationKeys.PlaySummary, total / 3600, total / 60 % 60,
+            data.Sessions + (live.HasValue ? 1 : 0));
+        TaskHistory = string.Join(Environment.NewLine, data.Recent.Select(item =>
+            $"{item.At:g}   "
+            + text.T(item.Repair ? LocalizationKeys.Repair : LocalizationKeys.ActivityDownload)
+            + "   "
+            + text.T(item.Success ? LocalizationKeys.ActivitySuccess :
+                item.Stopped ? LocalizationKeys.OperationStopped : LocalizationKeys.ActivityFailed)));
+    }
+
+    /// <inheritdoc cref="ILanguageAwarePresentation.RefreshLocalizedText"/>
+    public void RefreshLocalizedText()
+    {
+        RefreshPlayTime();
+        ToolTipText = text.T(LocalizationKeys.PlayTimeTodayTooltip);
+        OnPropertyChanged(nameof(ToolTipText));
+    }
+
+    /// <summary>主界面时钟图标的本地化工具提示。</summary>
+    public string ToolTipText { get; private set; } = "";
+
+    [ObservableProperty] private bool confirmingClear;
+    [ObservableProperty] private bool activityVisible;
+
+    [ObservableProperty] private string networkResult = "";
+    [ObservableProperty] private string transferResult = "";
+
+    /// <summary>初始化本地活动、网络诊断与便携偏好呈现模型并订阅会话与任务事件。</summary>
+    public LauncherToolsViewModel(GameOperationsViewModel operations, IGameSessionMonitor monitor,
+        IActivityStore activityStore, PresentationEnvironment environment, LocalizationService text,
+        SettingsEditor editor, SettingsViewModel settings, IFilePickerService picker, IRemoteHttpTransport transport,
+        LauncherProductProfile product, YostarGameProfile game, LauncherBuildIdentity build)
+    {
+        this.operations = operations;
+        this.monitor = monitor;
+        this.activityStore = activityStore;
+        this.environment = environment;
+        this.text = text;
+        this.editor = editor;
+        this.settings = settings;
+        this.picker = picker;
+        this.transport = transport;
+        this.product = product;
+        this.game = game;
+        userAgent = build.UserAgent;
+        ToolTipText = text.T(LocalizationKeys.PlayTimeTodayTooltip);
+        recording = editor.GetSavedSnapshot().RecordActivity;
+        editor.PropertyChanged += SettingsChanged;
+        settings.PropertyChanged += SettingsViewModelChanged;
+        UpdatePlayTimeVisibility();
+        monitor.StateChanged += SessionChanged;
+        operations.TaskFinished += RecordTask;
+    }
+
+    private void SettingsViewModelChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(SettingsViewModel.IsSaving))
+        {
+            ExportPreferencesCommand.NotifyCanExecuteChanged();
+            ImportPreferencesCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private void UpdatePlayTimeVisibility()
+    {
+        var show = editor.HasSnapshot && recording;
+        if (show == ShowPlayTime) return;
+        ShowPlayTime = show;
+        if (show)
+        {
+            lock (gate) _ = LoadActivityAsync();
+        }
+    }
+
+    private void SettingsChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName != nameof(SettingsEditor.Current)) return;
+        lock (gate)
+        {
+            var enabled = editor.GetSavedSnapshot().RecordActivity;
+            if (enabled != recording)
+            {
+                recording = enabled;
+                started = enabled && monitor.State == GameSessionState.Running ? environment.GetLocalNow() : null;
+            }
+        }
+        UpdatePlayTimeVisibility();
+    }
+
+    private void SessionChanged()
+    {
+        lock (gate)
+        {
+            if (disposed || !recording) return;
+            if (monitor.State == GameSessionState.Running)
+                started ??= environment.GetLocalNow();
+            else
+                EndSession();
+        }
+    }
+
+    private void EndSession()
+    {
+        if (started is not { } start) return;
+        started = null;
+        var now = environment.GetLocalNow();
+        var interval = new PlayInterval(PlayInterval.Timestamp(start), PlayInterval.Timestamp(now));
+        var recordedTask = ObserveAsync(activityStore.UpdateAsync(now, data => data with
+        {
+            Seconds = data.Seconds + Math.Max(0, interval.End - interval.Start),
+            Sessions = data.Sessions + 1,
+            Intervals = interval.End > interval.Start ? [.. data.Intervals, interval] : data.Intervals
+        }), forceRefresh: true);
+        _ = NotifySessionRecordedAsync(recordedTask);
+    }
+
+    private async Task NotifySessionRecordedAsync(Task<ActivityData?> recordedTask)
+    {
+        var data = await recordedTask.ConfigureAwait(false);
+        if (data is null || disposed)
+        {
+            return;
+        }
+
+        SessionRecorded?.Invoke(data);
+    }
+
+    private void RecordTask(bool repair, GameOperationResult result)
+    {
+        var now = environment.GetLocalNow();
+        var entry = new ActivityEntry(now, repair, result.Success,
+            result.ErrorCode == GameOperationErrorCode.Stopped);
+        lock (gate)
+        {
+            if (!disposed && recording)
+            {
+                _ = ObserveAsync(activityStore.UpdateAsync(now, data => data with
+                {
+                    Recent = data.Recent.Prepend(entry).Take(10).ToArray()
+                }), forceRefresh: true);
+            }
+        }
+    }
+
+    private Task<ActivityData?> LoadActivityAsync() =>
+        ObserveAsync(activityStore.ReadAsync(environment.GetLocalNow()), forceRefresh: false);
+
+    private Task<ActivityData?> ObserveAsync(Task<ActivityData?> operation, bool forceRefresh)
+    {
+        var observed = ObserveCoreAsync(operation, forceRefresh);
+        lock (gate)
+        {
+            pendingObservation = observed;
+        }
+        return observed;
+    }
+
+    private async Task<ActivityData?> ObserveCoreAsync(Task<ActivityData?> operation, bool forceRefresh)
+    {
+        var data = await operation.ConfigureAwait(false);
+        if (data is null) return null;
+        bool refresh;
+        lock (gate)
+        {
+            refresh = !disposed && (savedActivity?.Seconds != data.Seconds || forceRefresh);
+            savedActivity = data;
+        }
+        // 即使窗口调度器正在关闭，存储队列也必须继续排空。
+        if (refresh)
+        {
+            _ = environment.InvokeOnUiAsync(() =>
+            {
+                if (!disposed) RefreshPlayTime();
+            });
+        }
+        return data;
+    }
+
+    [RelayCommand]
+    private void RequestClear() => ConfirmingClear = true;
+
+    [RelayCommand]
+    private void CancelClear() => ConfirmingClear = false;
+
+    [RelayCommand]
+    private async Task ClearActivityAsync()
+    {
+        if (!ConfirmingClear) return;
+        ConfirmingClear = false;
+        Task<ActivityData?> reset;
+        lock (gate)
+        {
+            if (started.HasValue) started = environment.GetLocalNow();
+            reset = ObserveAsync(activityStore.ResetAsync(environment.GetLocalNow()), forceRefresh: true);
+        }
+        if (await reset is null)
+        {
+            Chart = null;
+            TaskHistory = "";
+            LifetimeSummary = text.T(LocalizationKeys.ToolsFailed);
+        }
+        else
+        {
+            await ShowActivityAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenReportPanelAsync()
+    {
+        if (disposed) return;
+        PlayTimeHoverExpanded = false;
+        IsReportPanelVisible = true;
+        await ShowActivityAsync();
+    }
+
+    [RelayCommand]
+    private void CloseReportPanel()
+    {
+        if (disposed) return;
+        IsReportPanelVisible = false;
+        ConfirmingClear = false;
+    }
+
+    [RelayCommand]
+    private async Task ShowActivityAsync()
+    {
+        ActivityVisible = true;
+        Task<ActivityData?> read;
+        lock (gate) read = LoadActivityAsync();
+        if (await read is null)
+        {
+            lock (gate) savedActivity = null;
+            Chart = null;
+            TaskHistory = "";
+            LifetimeSummary = text.T(LocalizationKeys.ToolsFailed);
+            return;
+        }
+        RefreshPlayTime();
+    }
+
+    [RelayCommand]
+    private async Task DiagnoseAsync(CancellationToken cancellationToken)
+    {
+        NetworkResult = text.T(LocalizationKeys.Diagnosing);
+        var proxy = editor.Current.ProxyMode;
+        var results = await Task.WhenAll(
+            ProbeAsync(new Uri(game.OfficialWebsiteUrl), proxy, cancellationToken),
+            ProbeAsync(new Uri(new Uri(product.LauncherApiBaseUrl), product.LauncherReleasesPath), proxy, cancellationToken),
+            ProbeAsync(new Uri(product.GitHubReleasesApiUrl), proxy, cancellationToken));
+        if (!disposed) NetworkResult = string.Join(Environment.NewLine, results);
+    }
+
+    private async Task<string> ProbeAsync(Uri target, string proxy, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(8));
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            var body = await transport.GetStreamAsync(target, new RemoteRequestOptions
+            {
+                ProxyMode = proxy,
+                ConfigureRequest = request => request.Headers.UserAgent.ParseAdd(userAgent)
+            }, timeout.Token);
+            await using var stream = body.Content;
+            return $"{target.Host}   {watch.ElapsedMilliseconds} ms";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or IOException or OperationCanceledException)
+        {
+            var status = ex is HttpRequestException { StatusCode: { } code } ? $"HTTP {(int)code}"
+                : text.T(ex is OperationCanceledException ? LocalizationKeys.ProbeTimeout : LocalizationKeys.ProbeFailed);
+            return $"{target.Host}   {status}";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanTransferPreferences))]
+    private Task ExportPreferencesAsync() => TransferPreferencesAsync(import: false);
+
+    [RelayCommand(CanExecute = nameof(CanTransferPreferences))]
+    private Task ImportPreferencesAsync() => TransferPreferencesAsync(import: true);
+
+    private async Task TransferPreferencesAsync(bool import)
+    {
+        if (!CanTransferPreferences || disposed) return;
+        IsTransferring = true;
+        TransferResult = "";
+        try
+        {
+            var folder = await picker.PickFolderAsync(text.T(import ? LocalizationKeys.ImportPreferences : LocalizationKeys.ExportPreferences));
+            if (folder is null || disposed || settings.IsSaving) return;
+            var path = Path.Combine(folder, LauncherPaths.PortablePreferencesFileName);
+            if (import)
+            {
+                var value = await PortablePreferences.ReadFromFileAsync(path);
+                if (disposed || settings.IsSaving) return;
+                if (value is null || !value.TryApply(editor.Current)) throw new JsonException();
+                TransferResult = text.T(LocalizationKeys.PreferencesImported);
+            }
+            else
+            {
+                await PortablePreferences.From(editor.GetSavedSnapshot()).WriteNewFileAsync(path);
+                if (disposed) return;
+                TransferResult = text.F(LocalizationKeys.PreferencesExported, path);
+            }
+        }
+        catch (Exception ex) when (StorageFailure.IsRecoverableOrInvalidJson(ex))
+        {
+            if (!disposed) TransferResult = text.T(LocalizationKeys.TransferFailed);
+        }
+        finally
+        {
+            IsTransferring = false;
+        }
+    }
+
+    /// <summary>结算当前进行中的游戏会话并等待在途的本地活动存储队列写完。</summary>
+    public async Task FlushAsync()
+    {
+        Task observed;
+        lock (gate)
+        {
+            EndSession();
+            observed = pendingObservation;
+        }
+        await activityStore.FlushAsync().ConfigureAwait(false);
+        await observed.ConfigureAwait(false);
+    }
+
+    /// <summary>退订运行期事件并取消在途的网络诊断请求。</summary>
+    public void Dispose()
+    {
+        lock (gate) disposed = true;
+        editor.PropertyChanged -= SettingsChanged;
+        settings.PropertyChanged -= SettingsViewModelChanged;
+        monitor.StateChanged -= SessionChanged;
+        operations.TaskFinished -= RecordTask;
+        DiagnoseCommand.Cancel();
+    }
+}

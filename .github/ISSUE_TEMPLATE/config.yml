@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用指南与安装说明
+    url: https://docs.bluearchive.cafe/cafe-launcher/installation
+    about: 查看 Windows / Linux 安装方式、首次设置向导与核心功能说明
+  - name: 常见问题与故障排查
+    url: https://docs.bluearchive.cafe/cafe-launcher/faq
+    about: 排查网络代理、下载校验、视频背景（libmpv）、Linux 兼容层与日志导出问题
+  - name: 安全漏洞私密上报
+    url: https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/blob/main/SECURITY.md
+    about: 发现安全漏洞请发送邮件至 feedback@bluearchive.cafe 私密提交（详见 SECURITY.md），切勿在公开 Issue 中披露

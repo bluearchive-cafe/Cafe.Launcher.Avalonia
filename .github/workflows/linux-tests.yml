@@ -1,0 +1,60 @@
+name: Linux Tests
+
+# 通过 workflow_call 被 build.yml 的 linux-unit-tests 作业复用，覆盖 push 与 PR；
+# 本工作流同时作为每周定时与手动触发的独立健康检查，用于及早暴露 ubuntu-24.04
+# runner 镜像更新带来的环境漂移。Headless/golden 套件按设计仍保持 Windows-only。
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      AVALONIA_TELEMETRY_OPTOUT: 1
+      ContinuousIntegrationBuild: 'true'
+      RestoreLockedMode: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET environment
+        id: nuget-cache
+        uses: ./.github/actions/setup-dotnet-env
+
+      # 提交的 packages.lock.json 固定的是无 RID 的 net10.0 依赖图，locked mode
+      # 还原在 Linux 上同样成立；本 job 只跑单元套件（无 Avalonia 渲染依赖），
+      # 不做 RID 专属发布还原。
+      - name: Unit tests
+        run: >
+          dotnet test --project tests/Cafe.Launcher.Tests/Cafe.Launcher.Tests.csproj
+          -c Debug --report-trx --results-directory TestResults
+          --hangdump --hangdump-timeout 5m --hangdump-type None
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-unit-test-results
+          retention-days: 7
+          path: TestResults/**/*.trx
+
+      - name: Save NuGet cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: ${{ steps.nuget-cache.outputs.cache-primary-key }}

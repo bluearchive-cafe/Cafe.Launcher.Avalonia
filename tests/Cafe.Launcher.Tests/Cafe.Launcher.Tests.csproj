@@ -1,0 +1,75 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>Cafe.Launcher.Tests</AssemblyName>
+    <RootNamespace>Cafe.Launcher.Tests</RootNamespace>
+    <!--
+      xUnit1051 要求所有带可选 CancellationToken 的调用（含全部文件 IO）显式传
+      TestContext.Current.CancellationToken，全项目约 1100+ 处，故按项目整体抑制。
+      悬挂防护不由该规则承担，而是两层（AUD-TEST-014）：
+      ①等待被测代码产出的任务时显式给上限——被测 VM 暴露的 Pending* 系列统一写
+        .WaitAsync(TimeSpan.FromSeconds(5))
+        （替身与事件处理体里的故意阻塞点不在此限：那里长阻塞是场景本身）；
+      ②整类净网在 test.ps1 的挂起检测（hangdump，5 分钟无活动即中止 testhost 并失败），
+        覆盖扫描不到的一次性任务局部变量与未来新增站点。
+    -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Cafe.Launcher.Testing" />
+    <Using Include="Cafe.Launcher.UI.Constants" />
+    <Using Include="Cafe.Launcher.UI.Features.GameOperations" />
+    <Using Include="Cafe.Launcher.UI.Helpers" />
+    <Using Include="Cafe.Launcher.UI.Models" />
+    <Using Include="Cafe.Launcher.UI.Services" />
+    <Using Include="Cafe.Launcher.UI.Services.GameRuntime" />
+    <Using Include="Cafe.Launcher.UI.ViewModels" />
+    <Using Include="System.Globalization" />
+    <Using Include="System.Net" />
+    <Using Include="System.Text" />
+    <Using Include="System.Text.RegularExpressions" />
+    <Using Include="System.Xml.Linq" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cafe.Launcher.Core\Cafe.Launcher.Core.csproj" />
+    <ProjectReference Include="..\..\src\Cafe.Launcher\Cafe.Launcher.csproj" />
+    <ProjectReference Include="..\..\src\Cafe.Launcher.Updater.Core\Cafe.Launcher.Updater.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TestUserDataIsolation.cs" Link="TestUserDataIsolation.cs" />
+    <Compile Include="..\TestAnimationSetup.cs" Link="TestAnimationSetup.cs" />
+    <Compile Include="..\Support\TestDirectory.cs" Link="Support\TestDirectory.cs" />
+    <Compile Include="..\Support\LocalizationTestSource.cs" Link="Support\LocalizationTestSource.cs" />
+    <Compile Include="..\Support\TestRepository.cs" Link="Support\TestRepository.cs" />
+    <Compile Include="..\Support\TestWait.cs" Link="Support\TestWait.cs" />
+    <Compile Include="..\TestDoubles\CallbackRecorder.cs" Link="TestDoubles\CallbackRecorder.cs" />
+    <Compile Include="..\TestDoubles\FakeGameSessionMonitor.cs" Link="TestDoubles\FakeGameSessionMonitor.cs" />
+    <Compile Include="..\TestDoubles\StubFileDownloadService.cs" Link="TestDoubles\StubFileDownloadService.cs" />
+    <Compile Include="..\TestDoubles\StubFilePickerService.cs" Link="TestDoubles\StubFilePickerService.cs" />
+    <Compile Include="..\TestDoubles\TestGameProcessTracker.cs" Link="TestDoubles\TestGameProcessTracker.cs" />
+    <Compile Include="..\TestDoubles\ScriptedReadStream.cs" Link="TestDoubles\ScriptedReadStream.cs" />
+    <Compile Include="..\TestDoubles\BestHttpCookieLibraryFixture.cs" Link="TestDoubles\BestHttpCookieLibraryFixture.cs" />
+    <Compile Include="..\TestDoubles\StubGameOperationExecutor.cs" Link="TestDoubles\StubGameOperationExecutor.cs" />
+    <Compile Include="..\TestDoubles\StubRemoteHttpTransport.cs" Link="TestDoubles\StubRemoteHttpTransport.cs" />
+    <Compile Include="..\TestDoubles\StubDownloadTransport.cs" Link="TestDoubles\StubDownloadTransport.cs" />
+    <Compile Include="..\TestDoubles\StubDownloadTransportSource.cs" Link="TestDoubles\StubDownloadTransportSource.cs" />
+    <Compile Include="..\TestDoubles\MutableTimestampClock.cs" Link="TestDoubles\MutableTimestampClock.cs" />
+    <Compile Include="..\TestDoubles\RecordingDiagnostics.cs" Link="TestDoubles\RecordingDiagnostics.cs" />
+    <Compile Include="..\TestDoubles\RecordingErrorHandlingService.cs" Link="TestDoubles\RecordingErrorHandlingService.cs" />
+    <Compile Include="..\TestDoubles\StubLauncherUpdateApplier.cs" Link="TestDoubles\StubLauncherUpdateApplier.cs" />
+    <Compile Include="..\TestDoubles\CountingCoreService.cs" Link="TestDoubles\CountingCoreService.cs" />
+    <Compile Include="..\TestDoubles\RecorderCommand.cs" Link="TestDoubles\RecorderCommand.cs" />
+    <Compile Include="..\TestDoubles\StubWindowMetricsService.cs" Link="TestDoubles\StubWindowMetricsService.cs" />
+    <Compile Include="..\TestDoubles\FixedLauncherUpdateHostInfoProvider.cs" Link="TestDoubles\FixedLauncherUpdateHostInfoProvider.cs" />
+    <Compile Include="..\TestDoubles\BlockingSettingsObserver.cs" Link="TestDoubles\BlockingSettingsObserver.cs" />
+  </ItemGroup>
+
+</Project>

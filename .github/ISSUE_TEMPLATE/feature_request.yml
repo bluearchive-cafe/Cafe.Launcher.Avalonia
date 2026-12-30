@@ -1,0 +1,69 @@
+name: 功能建议
+description: 为 Cafe Launcher 提出新的功能能力或交互体验改进建议
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢提出建议！请先说明你要解决的实际问题，再描述期望方案。
+        > **范围声明**：涉及游戏内存修改、进程注入、篡改客户端或绕过反作弊的请求不属于本项目范围，将被直接关闭。
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及领域
+      options:
+        - 游戏安装、更新或文件校验修复
+        - 下载传输、断点续传与网络代理
+        - 首次设置向导与多语言本地化
+        - Material 3 界面、主题配色与无障碍
+        - 动态视频背景（libmpv）
+        - 诊断、日志导出与崩溃报告
+        - 启动器自更新与分发打包
+        - Linux 兼容层（Wine / Proton）与跨平台
+        - 文档与开发者体验
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与痛点
+      description: 谁在什么场景下遇到了什么问题？当前行为为什么不够好？
+      placeholder: 当……时，我需要……，因为……
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案
+      description: 描述功能入口、交互流程与预期效果；如涉及配置或数据变更，请说明如何兼容既有用户数据。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+      description: 你目前如何绕过这个问题？是否有更轻量的替代做法？
+
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充参考
+      description: 可附上界面草图、流程示意、相关 Issue 或其他桌面应用的参考实现。
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 Issue，确认没有相同或高度重合的建议。
+          required: true
+        - label: 该建议与 Cafe Launcher 的游戏管理或桌面启动器职责直接相关。
+          required: true
+        - label: 该建议不涉及修改游戏进程、注入代码或绕过反作弊。
+          required: true

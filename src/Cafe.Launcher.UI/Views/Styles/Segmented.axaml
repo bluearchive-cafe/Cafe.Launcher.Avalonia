@@ -1,0 +1,144 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="using:Cafe.Launcher.UI.Helpers"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+  <!-- MD3 分段按钮的共享视觉契约：用于 2–3 个短标签的互斥单选
+       （资源面板 UID 来源；常规页关闭行为/状态面板/更新通道；下载源；外观页主题/背景来源/适配方式/中性色）。
+       长标签或 ≥4 项仍使用暴露式菜单；业务绑定由 SegmentOptionConverter 承担。 -->
+
+  <Styles.Resources>
+    <!-- 分段按钮的 Border+Content 模板：RadioButton 语义、普通按钮的几何，
+         与 LauncherBorderButtonTemplate 同构（TargetType 须为 RadioButton 分支）。 -->
+    <ControlTemplate x:Key="SegmentedOptionTemplate" TargetType="RadioButton">
+      <Panel>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <StackPanel Classes="segment-content"
+                      Orientation="Horizontal"
+                      Spacing="{StaticResource Launcher.Spacing.Xs}"
+                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+            <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
+                                        Width="{StaticResource Launcher.Icon.Sm}"
+                                        Height="{StaticResource Launcher.Icon.Sm}"/>
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"/>
+          </StackPanel>
+        </Border>
+        <!-- 独立焦点环层不参与布局测量，保持分段原有尺寸与接缝几何。 -->
+        <Border x:Name="SegmentFocus" IsHitTestVisible="False"
+                CornerRadius="{StaticResource Launcher.Radius.Full}"
+                BorderThickness="{StaticResource Launcher.Border.Thickness.Focus}"
+                BorderBrush="{StaticResource Launcher.Color.Transparent}"/>
+      </Panel>
+    </ControlTemplate>
+  </Styles.Resources>
+
+  <!-- 两端整圆、Outline 发丝竖线、选中段 SecondaryContainer 家族、段内勾选图标仅 :checked 显形
+       （非颜色线索）；禁用整组时改用中性禁用令牌（Disabled.Container/Disabled.Content），不降整控件不透明度。 -->
+  <Style Selector="Border.segmented">
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <!-- 分段是行内控件而非行容器：不要让 Grid 操作列把它拉满整行高度。 -->
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Outline}"/>
+    <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+    <Setter Property="ClipToBounds" Value="True"/>
+  </Style>
+  <Style Selector="Border.segmented-clip">
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+    <Setter Property="ClipToBounds" Value="True"/>
+  </Style>
+  <Style Selector="Border.segmented-divider">
+    <Setter Property="Width" Value="{StaticResource Launcher.Component.Segmented.Divider.Width}"/>
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Outline}"/>
+  </Style>
+  <Style Selector="Border.segmented:disabled">
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Disabled.Container}"/>
+  </Style>
+  <Style Selector="Border.segmented:disabled Border.segmented-divider">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Disabled.Container}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option">
+    <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+    <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+    <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Segmented.Segment.MinWidth}"/>
+    <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Chip}"/>
+    <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <!-- 段内方角是分段按钮的几何契约：只有整组两端随 Border.segmented 的圆角成圆，
+         内侧接缝（以及中间段的四角）必须平直。Fluent 的 RadioButton 主题把
+         CornerRadius 定为 3，模板又用 TemplateBinding 继承它——不在这里清掉，
+         选中底色就会在分隔线上下各露出一个圆角缺口。 -->
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.None}"/>
+    <Setter Property="Template" Value="{StaticResource SegmentedOptionTemplate}"/>
+  </Style>
+  <!-- 勾选图标只在选中段参与布局（IsVisible 而非 Opacity：透明占位会让未选中段
+       左侧出现一截空白）；非颜色线索由「选中段多一枚图标」继续承担。 -->
+  <Style Selector="RadioButton.segment-option /template/ materialIcons|MaterialIcon.segment-check">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:pressed">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+  </Style>
+  <!-- 选中段 = MD3 SecondaryContainer + OnSecondaryContainer 及悬停/按压状态层。 -->
+  <Style Selector="RadioButton.segment-option:checked">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:checked:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:checked:pressed">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:disabled">
+    <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:checked:disabled">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Disabled.Container}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:focus-visible /template/ Border#SegmentFocus">
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:checked:focus-visible /template/ Border#SegmentFocus">
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+  </Style>
+  <Style Selector="RadioButton.segment-option:checked /template/ materialIcons|MaterialIcon.segment-check">
+    <Setter Property="IsVisible" Value="True"/>
+  </Style>
+  <Style Selector="Grid.motion-shell.motion-enabled RadioButton.segment-option">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background"
+                         Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                         Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+        <BrushTransition Property="Foreground"
+                         Duration="{x:Static helpers:MotionTokens.Short4Duration}"
+                         Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Grid.motion-shell.motion-enabled RadioButton.segment-option /template/ Border#SegmentFocus">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="BorderBrush"
+                         Duration="{x:Static helpers:MotionTokens.Short2Duration}"
+                         Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
+      </Transitions>
+    </Setter>
+  </Style>
+</Styles>

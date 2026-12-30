@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Models;
+using Cafe.Launcher.UI.Services;
+using Cafe.Launcher.Core.Models;
+
+namespace Cafe.Launcher.UI.Features.Settings;
+
+/// <summary>设置页的选项集合与随语言变化的显示名。</summary>
+internal sealed class SettingsOptionsViewModel(LocalizationService localizer, bool? isWindowsPlatform = null)
+{
+
+    public ObservableCollection<ThemeColorOption> ThemeColor { get; } =
+    [
+        new() { Code = ThemeColorModes.Default, DisplayNameKey = LocalizationKeys.ThemeColorDefault },
+        new() { Code = ThemeColorModes.System, DisplayNameKey = LocalizationKeys.ThemeColorSystem },
+        new() { Code = ThemeColorModes.Wallpaper, DisplayNameKey = LocalizationKeys.ThemeColorWallpaper },
+        new() { Code = ThemeColorModes.Custom, DisplayNameKey = LocalizationKeys.ThemeColorCustom }
+    ];
+
+    public ObservableCollection<SettingOption> ThemeColorExtractionAlgorithm { get; } =
+    [
+        new() { Code = ThemeColorExtractionAlgorithms.Octree, DisplayNameKey = LocalizationKeys.ThemeColorExtractionAlgorithmOctree },
+        new() { Code = ThemeColorExtractionAlgorithms.CelebiScore, DisplayNameKey = LocalizationKeys.ThemeColorExtractionAlgorithmCelebiScore },
+        new() { Code = ThemeColorExtractionAlgorithms.Wu, DisplayNameKey = LocalizationKeys.ThemeColorExtractionAlgorithmWu },
+        new() { Code = ThemeColorExtractionAlgorithms.Wsmeans, DisplayNameKey = LocalizationKeys.ThemeColorExtractionAlgorithmWsmeans }
+    ];
+
+    public ObservableCollection<SettingOption> ThemeColorVariant { get; } =
+    [
+        new() { Code = ThemeColorVariants.TonalSpot, DisplayNameKey = LocalizationKeys.ThemeColorVariantTonalSpot },
+        new() { Code = ThemeColorVariants.Vibrant, DisplayNameKey = LocalizationKeys.ThemeColorVariantVibrant },
+        new() { Code = ThemeColorVariants.Expressive, DisplayNameKey = LocalizationKeys.ThemeColorVariantExpressive },
+        new() { Code = ThemeColorVariants.Fidelity, DisplayNameKey = LocalizationKeys.ThemeColorVariantFidelity },
+        new() { Code = ThemeColorVariants.Content, DisplayNameKey = LocalizationKeys.ThemeColorVariantContent },
+        new() { Code = ThemeColorVariants.Monochrome, DisplayNameKey = LocalizationKeys.ThemeColorVariantMonochrome },
+        new() { Code = ThemeColorVariants.Neutral, DisplayNameKey = LocalizationKeys.ThemeColorVariantNeutral },
+        new() { Code = ThemeColorVariants.Rainbow, DisplayNameKey = LocalizationKeys.ThemeColorVariantRainbow }
+    ];
+
+    public ObservableCollection<SettingOption> LaunchCheckMode { get; } =
+    [
+        new() { Code = LaunchCheckModes.LocalManifest, DisplayNameKey = LocalizationKeys.LaunchCheckLocalManifest },
+        new() { Code = LaunchCheckModes.RemoteManifest, DisplayNameKey = LocalizationKeys.LaunchCheckRemoteManifest },
+        new() { Code = LaunchCheckModes.None, DisplayNameKey = LocalizationKeys.LaunchCheckNone }
+    ];
+
+    public ObservableCollection<SettingOption> GameWindowMode { get; } =
+        BuildGameWindowModes(isWindowsPlatform ?? OperatingSystem.IsWindows());
+
+    private static ObservableCollection<SettingOption> BuildGameWindowModes(bool isWindows)
+    {
+        var modes = new ObservableCollection<SettingOption>
+        {
+            new() { Code = GameWindowModes.Default, DisplayNameKey = LocalizationKeys.GameWindowModeDefault },
+            new() { Code = GameWindowModes.Fullscreen, DisplayNameKey = LocalizationKeys.GameWindowModeFullscreen },
+            new() { Code = GameWindowModes.Windowed, DisplayNameKey = LocalizationKeys.GameWindowModeWindowed }
+        };
+        if (isWindows)
+        {
+            modes.Add(new() { Code = GameWindowModes.Maximized, DisplayNameKey = LocalizationKeys.GameWindowModeMaximized });
+            modes.Add(new() { Code = GameWindowModes.Minimized, DisplayNameKey = LocalizationKeys.GameWindowModeMinimized });
+        }
+        return modes;
+    }
+
+    public ObservableCollection<SettingOption> GameWindowSizeMode { get; } =
+    [
+        new() { Code = GameWindowSizeModes.FollowLauncher, DisplayNameKey = LocalizationKeys.GameWindowSizeFollowLauncher },
+        new() { Code = GameWindowSizeModes.Custom, DisplayNameKey = LocalizationKeys.GameWindowSizeCustom }
+    ];
+
+    // 有意不包含 Native：运行时设置区仅在 Linux 渲染，该平台无法原生执行 PE 可执行文件。
+    public ObservableCollection<SettingOption> GameRuntimeRunner { get; } =
+    [
+        new() { Code = GameRuntimeRunners.Auto, DisplayNameKey = LocalizationKeys.GameRuntimeRunnerAuto },
+        new() { Code = GameRuntimeRunners.Umu, DisplayNameKey = LocalizationKeys.GameRuntimeRunnerUmu },
+        new() { Code = GameRuntimeRunners.Wine, DisplayNameKey = LocalizationKeys.GameRuntimeRunnerWine }
+    ];
+
+    public ObservableCollection<SettingOption> ProxyMode { get; } =
+    [
+        new() { Code = ProxyModes.Auto, DisplayNameKey = LocalizationKeys.ProxyAuto },
+        new() { Code = ProxyModes.Direct, DisplayNameKey = LocalizationKeys.ProxyDirect },
+        new() { Code = ProxyModes.System, DisplayNameKey = LocalizationKeys.ProxySystem }
+    ];
+
+    public ObservableCollection<SettingOption> DownloadSpeedLimit { get; } =
+    [
+        new() { Code = DownloadSpeedLimits.Unlimited, DisplayNameKey = LocalizationKeys.SpeedUnlimited },
+        new() { Code = DownloadSpeedLimits.Speed1MBs, DisplayNameKey = LocalizationKeys.Speed1MBs },
+        new() { Code = DownloadSpeedLimits.Speed5MBs, DisplayNameKey = LocalizationKeys.Speed5MBs },
+        new() { Code = DownloadSpeedLimits.Speed10MBs, DisplayNameKey = LocalizationKeys.Speed10MBs },
+        new() { Code = DownloadSpeedLimits.Speed25MBs, DisplayNameKey = LocalizationKeys.Speed25MBs },
+        new() { Code = DownloadSpeedLimits.Speed50MBs, DisplayNameKey = LocalizationKeys.Speed50MBs }
+    ];
+
+    // 「最小化到托盘」与「退出启动器」与关闭行为选项对应同一组动作，
+    // 直接复用对应文案键以避免多语言间产生近义词漂移。
+    public ObservableCollection<SettingOption> AfterLaunchBehavior { get; } =
+    [
+        new() { Code = AfterLaunchBehaviors.KeepOpen, DisplayNameKey = LocalizationKeys.LaunchBehaviorKeepOpen },
+        new() { Code = AfterLaunchBehaviors.Minimize, DisplayNameKey = LocalizationKeys.CloseBehaviorMinimize },
+        new() { Code = AfterLaunchBehaviors.Exit, DisplayNameKey = LocalizationKeys.ExitLauncher }
+    ];
+
+    public IReadOnlyList<LanguageOption> Language { get; } = LocalizationService.GetLanguageOptions(localizer);
+
+    public ObservableCollection<SettingOption> LogLevel { get; } =
+    [
+        new() { Code = LogLevels.Verbose, DisplayNameKey = LocalizationKeys.LogLevelVerbose },
+        new() { Code = LogLevels.Debug, DisplayNameKey = LocalizationKeys.LogLevelDebug },
+        new() { Code = LogLevels.Information, DisplayNameKey = LocalizationKeys.LogLevelInformation },
+        new() { Code = LogLevels.Warning, DisplayNameKey = LocalizationKeys.LogLevelWarning },
+        new() { Code = LogLevels.Error, DisplayNameKey = LocalizationKeys.LogLevelError },
+        new() { Code = LogLevels.Fatal, DisplayNameKey = LocalizationKeys.LogLevelFatal }
+    ];
+
+    public ObservableCollection<SettingOption> MotionMode { get; } =
+    [
+        new() { Code = MotionModes.System, DisplayNameKey = LocalizationKeys.MotionModeSystem },
+        new() { Code = MotionModes.Full, DisplayNameKey = LocalizationKeys.MotionModeFull },
+        new() { Code = MotionModes.Reduced, DisplayNameKey = LocalizationKeys.MotionModeReduced }
+    ];
+
+    public ObservableCollection<SettingOption> SettingsCategories { get; } =
+    [
+        new() { Code = SettingsCategoryCodes.General, IconKind = "CogOutline", SelectedIconKind = "Cog", DisplayNameKey = LocalizationKeys.SettingsCategoryGeneral, DescriptionKey = LocalizationKeys.SettingsCategoryGeneralDescription },
+        new() { Code = SettingsCategoryCodes.Game, IconKind = "GamepadSquareOutline", SelectedIconKind = "GamepadSquare", DisplayNameKey = LocalizationKeys.SettingsCategoryGame, DescriptionKey = LocalizationKeys.SettingsCategoryGameDescription },
+        new() { Code = SettingsCategoryCodes.DownloadNetwork, IconKind = "DownloadOutline", SelectedIconKind = "Download", DisplayNameKey = LocalizationKeys.SettingsCategoryDownloadNetwork, DescriptionKey = LocalizationKeys.SettingsCategoryDownloadNetworkDescription },
+        new() { Code = SettingsCategoryCodes.Appearance, IconKind = "PaletteOutline", SelectedIconKind = "Palette", DisplayNameKey = LocalizationKeys.SettingsCategoryAppearance, DescriptionKey = LocalizationKeys.SettingsCategoryAppearanceDescription },
+        new() { Code = SettingsCategoryCodes.Advanced, IconKind = "Tune", SelectedIconKind = "Tune", DisplayNameKey = LocalizationKeys.SettingsCategoryAdvanced, DescriptionKey = LocalizationKeys.SettingsCategoryAdvancedDescription },
+        new() { Code = SettingsCategoryCodes.About, IconKind = "InformationOutline", SelectedIconKind = "Information", DisplayNameKey = LocalizationKeys.SettingsCategoryAbout, DescriptionKey = LocalizationKeys.SettingsCategoryAboutDescription }
+    ];
+
+    public void RefreshDisplayNames()
+    {
+        Language.First(option => option.Code == LauncherLanguages.Auto).DisplayName = localizer.T(LocalizationKeys.LanguageAuto);
+
+        IEnumerable<SelectableOption>[] optionGroups =
+        [
+            SettingsCategories,
+            MotionMode,
+            ThemeColor,
+            ThemeColorExtractionAlgorithm,
+            ThemeColorVariant,
+            LaunchCheckMode,
+            GameWindowMode,
+            GameWindowSizeMode,
+            GameRuntimeRunner,
+            ProxyMode,
+            AfterLaunchBehavior,
+            DownloadSpeedLimit,
+            LogLevel
+        ];
+
+        foreach (var group in optionGroups)
+        {
+            foreach (var option in group)
+            {
+                if (option.DisplayNameKey is { } displayNameKey)
+                {
+                    option.DisplayName = localizer.T(displayNameKey);
+                }
+
+                if (option.DescriptionKey is { } descriptionKey)
+                {
+                    option.Description = localizer.T(descriptionKey);
+                }
+            }
+        }
+    }
+}

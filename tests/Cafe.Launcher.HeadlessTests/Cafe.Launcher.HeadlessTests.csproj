@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>Cafe.Launcher.HeadlessTests</AssemblyName>
+    <RootNamespace>Cafe.Launcher.HeadlessTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.XUnit" />
+    <!--
+      Avalonia.Headless.XUnit 12.2.2 uses the xUnit 3.2.2 extensibility API.
+      xUnit 4.0.4 still changes the xUnit 4 extensibility surface it calls
+      (TestIntrospectionHelper.GetTestCaseDetails gained a parameter), so discovery
+      would fail with MissingMethodException as it did when 4.0.2 was tested on
+      2026-11-01. Keep 3.2.2 until Avalonia's adapter supports xUnit 4; the nuspec's
+      minimum version does not establish compatibility.
+      The explicit mtp-v2 package selects MTP 2 independently of that xUnit
+      framework version. See docs/dev/development.md for the toolchain table.
+    -->
+    <PackageReference Include="xunit.v3.mtp-v2" VersionOverride="3.2.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cafe.Launcher\Cafe.Launcher.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TestUserDataIsolation.cs" Link="TestUserDataIsolation.cs" />
+    <Compile Include="..\TestAnimationSetup.cs" Link="TestAnimationSetup.cs" />
+    <Compile Include="..\Support\TestDirectory.cs" Link="Support\TestDirectory.cs" />
+    <Compile Include="..\Support\LocalizationTestSource.cs" Link="Support\LocalizationTestSource.cs" />
+    <Compile Include="..\Support\TestRepository.cs" Link="Support\TestRepository.cs" />
+    <Compile Include="..\Support\TestWait.cs" Link="Support\TestWait.cs" />
+    <Compile Include="..\TestDoubles\StubFileDownloadService.cs" Link="TestDoubles\StubFileDownloadService.cs" />
+    <Compile Include="..\TestDoubles\TestGameProcessTracker.cs" Link="TestDoubles\TestGameProcessTracker.cs" />
+    <Compile Include="..\TestDoubles\FakeGameSessionMonitor.cs" Link="TestDoubles\FakeGameSessionMonitor.cs" />
+    <Compile Include="..\TestDoubles\StubGameOperationExecutor.cs" Link="TestDoubles\StubGameOperationExecutor.cs" />
+    <Compile Include="..\TestDoubles\StubRemoteHttpTransport.cs" Link="TestDoubles\StubRemoteHttpTransport.cs" />
+    <Compile Include="..\TestDoubles\CountingCoreService.cs" Link="TestDoubles\CountingCoreService.cs" />
+    <Compile Include="..\TestDoubles\RecorderCommand.cs" Link="TestDoubles\RecorderCommand.cs" />
+    <Compile Include="..\TestDoubles\StubWindowMetricsService.cs" Link="TestDoubles\StubWindowMetricsService.cs" />
+    <Compile Include="..\TestDoubles\BlockingSettingsObserver.cs" Link="TestDoubles\BlockingSettingsObserver.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Avalonia" />
+    <Using Include="Avalonia.Automation" />
+    <Using Include="Avalonia.Controls" />
+    <Using Include="Avalonia.Headless" />
+    <Using Include="Avalonia.Headless.XUnit" />
+    <Using Include="Avalonia.Input" />
+    <Using Include="Avalonia.Media" />
+    <Using Include="Avalonia.Media.Imaging" />
+    <Using Include="Avalonia.Styling" />
+    <Using Include="Avalonia.Threading" />
+    <Using Include="Avalonia.VisualTree" />
+    <Using Include="Cafe.Launcher.Testing" />
+    <Using Include="Cafe.Launcher.UI.Constants" />
+    <Using Include="Cafe.Launcher.UI.Controls" />
+    <Using Include="Cafe.Launcher.UI.Features.GameOperations" />
+    <Using Include="Cafe.Launcher.UI.Helpers" />
+    <Using Include="Cafe.Launcher.UI.Models" />
+    <Using Include="Cafe.Launcher.UI.Services" />
+    <Using Include="Cafe.Launcher.UI.ViewModels" />
+    <Using Include="Cafe.Launcher.UI.Views" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

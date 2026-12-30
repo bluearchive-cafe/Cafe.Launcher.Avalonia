@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             x:Class="Cafe.Launcher.UI.Views.SettingsAdvancedSection"
+             x:Name="SettingsRoot"
+             Classes="settings-section"
+             x:DataType="vm:MainWindowViewModel">
+    <StackPanel>
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[settingsGroupDiagnostics]}">
+            <controls:SettingSelect ShowTopDivider="False"
+                                    Title="{Binding Shell.I18n[logLevel]}"
+                                    Description="{Binding Shell.I18n[logLevelDescription]}"
+                                    AutomationName="{Binding Shell.I18n[logLevel]}"
+                                    ItemsSource="{Binding Settings.Options.LogLevel}"
+                                    SelectedValue="{Binding Settings.Editor.Current.LogLevel, Mode=TwoWay}"/>
+
+            <controls:SettingRow Title="{Binding Shell.I18n[logFiles]}"
+                                 Description="{Binding Shell.I18n[logFilesDescription]}">
+                <controls:SettingRow.Action>
+                    <WrapPanel MaxWidth="{StaticResource Launcher.Component.Settings.Row.Action.MaxWidth}"
+                               ItemSpacing="{StaticResource Launcher.Spacing.Sm}"
+                               LineSpacing="{StaticResource Launcher.Spacing.Sm}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center">
+                        <Button Classes="flat-action"
+                                Command="{Binding LogViewer.OpenCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[viewLog]}">
+                            <controls:IconLabel IconKind="TextBoxOutline" Text="{Binding Shell.I18n[viewLog]}"/>
+                        </Button>
+                        <Button Classes="flat-action"
+                                Command="{Binding LogExport.OpenCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[exportLogs]}">
+                            <controls:IconLabel IconKind="ExitToApp" Text="{Binding Shell.I18n[exportLogs]}"/>
+                        </Button>
+                    </WrapPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+        </controls:SettingsCardGroup>
+
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[settingsGroupNetworkCompatibility]}">
+            <controls:SettingSwitch ShowTopDivider="False"
+                                    Title="{Binding Shell.I18n[allowBlockedNetworkAddresses]}"
+                                    Description="{Binding Shell.I18n[allowBlockedNetworkAddressesDescription]}"
+                                    AutomationName="{Binding Shell.I18n[allowBlockedNetworkAddresses]}"
+                                    IsChecked="{Binding Settings.Editor.Current.AllowBlockedNetworkAddresses, Mode=TwoWay}"/>
+        </controls:SettingsCardGroup>
+
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[settingsGroupDataRecovery]}">
+            <controls:SettingActionRow IconKind="FolderOpenOutline"
+                                       Title="{Binding Shell.I18n[settingsDataDirectory]}"
+                                       Description="{Binding Shell.I18n[settingsDataDirectoryDescription]}"
+                                       Command="{Binding WindowChrome.OpenDataDirectoryCommand}"
+                                       AutomationProperties.Name="{Binding Shell.I18n[openDataDirectory]}"
+                                       AutomationProperties.HelpText="{Binding Shell.I18n[settingsDataDirectoryDescription]}"/>
+
+            <controls:SettingRow Title="{Binding Shell.I18n[preferencesTitle]}"
+                                 Description="{Binding Shell.I18n[preferencesDescription]}">
+                <controls:SettingRow.Action>
+                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <Button Classes="flat-action" Command="{Binding Tools.ImportPreferencesCommand}"
+                                Content="{Binding Shell.I18n[importPreferences]}" AutomationProperties.Name="{Binding Shell.I18n[importPreferences]}"/>
+                        <Button Classes="flat-action" Command="{Binding Tools.ExportPreferencesCommand}"
+                                Content="{Binding Shell.I18n[exportPreferences]}" AutomationProperties.Name="{Binding Shell.I18n[exportPreferences]}"/>
+                    </WrapPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+
+            <controls:InlineBanner Message="{Binding Tools.TransferResult}"
+                                   IsVisible="{Binding Tools.TransferResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+
+            <!-- 破坏性操作须经确认对话框；重置执行与反馈由 Shell 接线（复用调试重置逻辑）。 -->
+            <controls:SettingRow Title="{Binding Shell.I18n[resetSettingsConfirm]}"
+                                 Description="{Binding Shell.I18n[resetSettingsDescription]}">
+                <controls:SettingRow.Action>
+                    <Button Classes="danger-action"
+                            Command="{Binding Settings.RequestResetSettingsCommand}"
+                            AutomationProperties.Name="{Binding Shell.I18n[resetSettingsTitle]}">
+                        <controls:IconLabel IconKind="Restore" Text="{Binding Shell.I18n[resetSettingsConfirm]}"/>
+                    </Button>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+        </controls:SettingsCardGroup>
+    </StackPanel>
+</UserControl>

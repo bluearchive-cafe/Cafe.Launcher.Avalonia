@@ -1,0 +1,275 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+             xmlns:converters="using:Cafe.Launcher.UI.Converters"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             xmlns:constants="using:Cafe.Launcher.Core.Constants"
+             xmlns:views="using:Cafe.Launcher.UI.Views"
+             x:Class="Cafe.Launcher.UI.Views.MainWindowDialogsOverlay"
+             x:Name="DialogsRoot"
+             x:DataType="vm:MainWindowViewModel">
+    <Grid>
+        <views:GameTaskDialog ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+
+        <!-- 资源面板（主叠层）宿主于此容器并占据 FirstChild：其层序位于对话框
+             层之下依赖「首个子元素先渲染」这一顺序，勿移动或插入子项到其前。 -->
+        <views:ResourcePanelOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+
+        <!-- 公告弹窗 -->
+        <Grid x:Name="NoticeDialogLayer"
+              Classes="dialog-overlay motion-overlay"
+              ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+              Classes.motion-enabled="{Binding IsMotionEnabled}"
+              controls:MotionVisibility.IsOpen="{Binding Dialogs.IsNoticeDialogVisible}"
+              controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
+                <!-- Basic 形态：公告标题与正文分离，动作即出口。 -->
+                <controls:DialogSurface
+                    Form="Basic"
+                    Classes="motion-surface"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    MaxWidth="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
+                    MaxHeight="{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"
+                    Title="{Binding Shell.I18n[notice]}">
+                    <controls:DialogSurface.Content>
+                        <controls:InlineBanner Severity="Info"
+                                               Title="{Binding Shell.I18n[notice]}"
+                                               Message="{Binding Dialogs.NoticeDialogContent}"/>
+                    </controls:DialogSurface.Content>
+                    <controls:DialogSurface.Footer>
+                        <StackPanel Classes="confirm-actions">
+                            <Button Classes="primary-action dialog-action" Command="{Binding Dialogs.DismissNoticeCommand}"
+                                    AutomationProperties.Name="{Binding Dialogs.NoticeDialogConfirmText}">
+                                <StackPanel Classes="button-content" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Dialogs.NoticeDialogConfirmText}"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </controls:DialogSurface.Footer>
+                </controls:DialogSurface>
+        </Grid>
+
+        <!-- 修复确认对话框 -->
+        <controls:ConfirmDialog IsOpen="{Binding Dialogs.RepairConfirm.IsVisible}"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[repairConfirm]}"
+                                Message="{Binding Dialogs.RepairConfirm.Message}"
+                                CancelText="{Binding Shell.I18n[cancel]}"
+                                CancelCommand="{Binding Dialogs.RepairConfirm.CancelCommand}"
+                                ConfirmText="{Binding Shell.I18n[repair]}"
+                                ConfirmCommand="{Binding Dialogs.RepairConfirm.ConfirmCommand}"/>
+
+        <!-- 强制结束游戏确认对话框 -->
+        <controls:ConfirmDialog IsOpen="{Binding Dialogs.TerminateGameConfirm.IsVisible}"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[terminateGameConfirmTitle]}"
+                                Message="{Binding Dialogs.TerminateGameConfirm.Message}"
+                                CancelText="{Binding Shell.I18n[cancel]}"
+                                CancelCommand="{Binding Dialogs.TerminateGameConfirm.CancelCommand}"
+                                ConfirmText="{Binding Shell.I18n[terminateGameConfirmAction]}"
+                                ConfirmCommand="{Binding Dialogs.TerminateGameConfirm.ConfirmCommand}"
+                                IsDangerConfirm="True"/>
+
+        <!-- 资源面板下载源切换确认对话框 -->
+        <controls:ConfirmDialog IsOpen="{Binding Dialogs.ResourcePanelSourceConfirm.IsVisible}"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[resourcePanelCafeOnlyTitle]}"
+                                Message="{Binding Dialogs.ResourcePanelSourceConfirm.Message}"
+                                CancelText="{Binding Shell.I18n[cancel]}"
+                                CancelCommand="{Binding Dialogs.ResourcePanelSourceConfirm.CancelCommand}"
+                                ConfirmText="{Binding Shell.I18n[resourcePanelCafeOnlySwitch]}"
+                                ConfirmCommand="{Binding Dialogs.ResourcePanelSourceConfirm.ConfirmCommand}"/>
+
+        <!-- 启动器更新提示对话框 -->
+        <Grid x:Name="UpdateAvailableOverlay" Classes="dialog-overlay motion-overlay"
+              ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+              Classes.motion-enabled="{Binding IsMotionEnabled}"
+              controls:MotionVisibility.IsOpen="{Binding Dialogs.LauncherUpdate.IsVisible}"
+              controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
+            <!-- Panel 形态：版本信息位于更新说明正文。 -->
+            <controls:DialogSurface
+                Form="Panel"
+                Classes="motion-surface"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                MaxWidth="{StaticResource Launcher.Component.Dialog.Update.MaxWidth}"
+                MinWidth="{StaticResource Launcher.Component.Dialog.Update.MinWidth}"
+                MinHeight="{StaticResource Launcher.Component.Dialog.Update.MinHeight}"
+                Title="{Binding Shell.I18n[launcherUpdateAvailableTitle]}"
+                CloseCommand="{Binding Dialogs.LauncherUpdate.CancelCommand}"
+                CloseAutomationName="{Binding Shell.I18n[close]}"
+                CloseToolTip="{Binding Shell.I18n[close]}">
+                <controls:DialogSurface.Content>
+                    <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
+                        <TextBlock Text="{Binding Dialogs.LauncherUpdate.SummaryText}"
+                                   Classes="caption" TextWrapping="Wrap"/>
+                        <!-- 本机没有应用内更新路径时，主动作是「前往发布页」；这一行说明出口换了。 -->
+                        <controls:InlineBanner Severity="Info"
+                                               Message="{Binding Dialogs.LauncherUpdate.InAppUnavailableNoticeText}"
+                                               IsVisible="{Binding Dialogs.LauncherUpdate.IsInAppUnavailable}"/>
+                        <StackPanel IsVisible="{Binding Dialogs.LauncherUpdate.IsReleaseNotesLoading}"
+                                    Spacing="{StaticResource Launcher.Spacing.Sm}">
+                            <TextBlock Text="{Binding Shell.I18n[launcherUpdateReleaseNotesLoading]}"
+                                       Classes="body"/>
+                            <ProgressBar IsIndeterminate="True"
+                                         Height="{StaticResource Launcher.Component.Loading.Bar.Height}"/>
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding Dialogs.LauncherUpdate.HasReleaseNotesFailed}"
+                                    Spacing="{StaticResource Launcher.Spacing.Sm}">
+                            <TextBlock Text="{Binding Shell.I18n[launcherUpdateReleaseNotesFailed]}"
+                                       Classes="body"/>
+                            <Button Classes="flat-action dialog-action" HorizontalAlignment="Left"
+                                    Content="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"
+                                    AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"
+                                    Command="{Binding Dialogs.LauncherUpdate.OpenReleasePageCommand}"/>
+                        </StackPanel>
+                        <controls:RemoteMarkdownView
+                            x:Name="UpdateReleaseNotesViewer"
+                            IsVisible="{Binding Dialogs.LauncherUpdate.HasReleaseNotes}"
+                            ImageLoader="{Binding RemoteContent.MarkdownImageLoader}"
+                            IsDocumentActive="{Binding #UpdateAvailableOverlay.IsVisible}"
+                            Markdown="{Binding Dialogs.LauncherUpdate.ReleaseNotes}"
+                            MaxHeight="{StaticResource Launcher.Component.Dialog.Update.ReleaseNotes.MaxHeight}"/>
+                        <TextBlock IsVisible="{Binding #UpdateReleaseNotesViewer.IsImageLoading}"
+                                   Text="{Binding Shell.I18n[bannerLoading]}"
+                                   Classes="body"/>
+                        <TextBlock IsVisible="{Binding #UpdateReleaseNotesViewer.HasImageLoadFailed}"
+                                   Text="{Binding Shell.I18n[bannerLoadingFailed]}"
+                                   Classes="body"/>
+                        <Border Classes="m3-divider update-progress-divider"
+                                IsVisible="{Binding Dialogs.LauncherUpdate.IsApplying}"/>
+                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}"
+                                    IsVisible="{Binding Dialogs.LauncherUpdate.IsApplying}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                                <TextBlock Text="{Binding Dialogs.LauncherUpdate.StatusText}"
+                                           Classes="body"/>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Dialogs.LauncherUpdate.DownloadSpeedText}"
+                                           Classes="body"
+                                           IsVisible="{Binding Dialogs.LauncherUpdate.IsDownloading}"
+                                           VerticalAlignment="Center"/>
+                            </Grid>
+                            <ProgressBar Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding Dialogs.LauncherUpdate.Progress}"
+                                         IsVisible="{Binding Dialogs.LauncherUpdate.IsDownloading}"
+                                         Height="{StaticResource Launcher.Component.Progress.Bar.Height}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </controls:DialogSurface.Content>
+                <controls:DialogSurface.Footer>
+                    <!-- 按钮顺序：主动作（下载 / 重启）在最左，「稍后」作为安全动作在最右。 -->
+                    <StackPanel Classes="confirm-actions">
+                        <Button Classes="primary-action dialog-action"
+                                Command="{Binding Dialogs.LauncherUpdate.ConfirmCommand}"
+                                IsEnabled="{Binding Dialogs.LauncherUpdate.CanConfirm}"
+                                IsVisible="{Binding !Dialogs.LauncherUpdate.IsReadyToRestart}"
+                                AutomationProperties.Name="{Binding Dialogs.LauncherUpdate.PrimaryActionText}">
+                            <!-- 单一 Content 内按是否支持应用内更新切换形态：下载（应用内）/ 前往发布页（浏览器交接）。 -->
+                            <StackPanel Classes="button-content">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
+                                            IsVisible="{Binding Dialogs.LauncherUpdate.SupportsInAppApply}">
+                                    <materialIcons:MaterialIcon Kind="Download" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                    <TextBlock Text="{Binding Shell.I18n[launcherUpdateDownload]}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
+                                            IsVisible="{Binding !Dialogs.LauncherUpdate.SupportsInAppApply}">
+                                    <materialIcons:MaterialIcon Kind="OpenInNew" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                    <TextBlock Text="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="primary-action dialog-action"
+                                Command="{Binding Dialogs.LauncherUpdate.ConfirmCommand}"
+                                IsVisible="{Binding Dialogs.LauncherUpdate.IsReadyToRestart}"
+                                AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateRestart]}">
+                            <controls:IconLabel IconKind="Update" Text="{Binding Shell.I18n[launcherUpdateRestart]}"/>
+                        </Button>
+                        <Button Classes="flat-action dialog-action" Command="{Binding Dialogs.LauncherUpdate.CancelCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateLater]}">
+                            <controls:IconLabel IconKind="ClockOutline" Text="{Binding Shell.I18n[launcherUpdateLater]}"/>
+                        </Button>
+                    </StackPanel>
+                </controls:DialogSurface.Footer>
+            </controls:DialogSurface>
+        </Grid>
+
+        <!-- 停止下载确认对话框 -->
+        <controls:ConfirmDialog IsOpen="{Binding Dialogs.StopConfirm.IsVisible}"
+                                Classes="short-confirmation"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[stopDownloadTitle]}"
+                                Message="{Binding Dialogs.StopConfirm.Message}"
+                                CancelText="{Binding Shell.I18n[cancel]}"
+                                CancelCommand="{Binding Dialogs.StopConfirm.CancelCommand}"
+                                ConfirmText="{Binding Shell.I18n[stop]}"
+                                ConfirmCommand="{Binding Dialogs.StopConfirm.ConfirmCommand}"
+                                IsDangerConfirm="True"/>
+
+        <!-- 首次关闭窗口时的关闭行为选择对话框 -->
+        <views:CloseBehaviorDialog ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+
+        <!-- 赞助支持对话框 -->
+        <views:SponsorDialog ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+
+        <!-- 下载进行中关闭窗口确认对话框 -->
+        <controls:ConfirmDialog IsOpen="{Binding Dialogs.DownloadRunningCloseConfirm.IsVisible}"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[closeDownloadTitle]}"
+                                Message="{Binding Dialogs.DownloadRunningCloseConfirm.Message}"
+                                CancelText="{Binding Shell.I18n[continueDownload]}"
+                                CancelCommand="{Binding Dialogs.DownloadRunningCloseConfirm.CancelCommand}"
+                                ConfirmText="{Binding Shell.I18n[stopAndExit]}"
+                                ConfirmCommand="{Binding Dialogs.DownloadRunningCloseConfirm.ConfirmCommand}"
+                                IsDangerConfirm="True"/>
+
+        <!-- 完整卸载流程对话框：在执行与结果展示期间保持打开。 -->
+        <views:UninstallDialog ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+
+        <!-- 未保存更改确认对话框 -->
+        <controls:ConfirmDialog IsOpen="{Binding Settings.IsUnsavedChangesVisible}"
+                                Classes="short-confirmation"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[unsavedChanges]}"
+                                Message="{Binding Shell.I18n[unsavedChangesMessage]}"
+                                CancelText="{Binding Shell.I18n[keepEditing]}"
+                                CancelCommand="{Binding WindowChrome.KeepEditingSettingsCommand}"
+                                ConfirmText="{Binding Shell.I18n[discardChanges]}"
+                                ConfirmCommand="{Binding WindowChrome.DiscardSettingsChangesCommand}"
+                                IsDangerConfirm="True"/>
+
+        <controls:ConfirmDialog IsOpen="{Binding ResourcePanel.DiscardChangesConfirm.IsVisible}"
+                                Classes="short-confirmation"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[unsavedChanges]}"
+                                Message="{Binding ResourcePanel.DiscardChangesConfirm.Message}"
+                                CancelText="{Binding Shell.I18n[keepEditing]}"
+                                CancelCommand="{Binding ResourcePanel.CancelDiscardChangesCommand}"
+                                ConfirmText="{Binding Shell.I18n[discardChanges]}"
+                                ConfirmCommand="{Binding ResourcePanel.DiscardChangesConfirm.ConfirmCommand}"
+                                IsDangerConfirm="True"/>
+
+        <views:SetupWizardOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexSetupWizard}"/>
+        <controls:ConfirmDialog x:Name="SetupWizardExitConfirmLayer"
+                                IsOpen="{Binding Dialogs.SetupWizardExitConfirm.IsVisible}"
+                                Classes="short-confirmation"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexSetupWizardConfirmation}"
+                                Title="{Binding Shell.I18n[setupWizardExitTitle]}"
+                                Message="{Binding Dialogs.SetupWizardExitConfirm.Message}"
+                                CancelText="{Binding Shell.I18n[cancel]}"
+                                CancelCommand="{Binding Dialogs.SetupWizardExitConfirm.CancelCommand}"
+                                ConfirmText="{Binding Shell.I18n[setupWizardExitConfirm]}"
+                                ConfirmCommand="{Binding Dialogs.SetupWizardExitConfirm.ConfirmCommand}"/>
+        <controls:ConfirmDialog IsOpen="{Binding Dialogs.SettingsResetConfirm.IsVisible}"
+                                Classes="short-confirmation"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[resetSettingsTitle]}"
+                                Message="{Binding Shell.I18n[resetSettingsDescription]}"
+                                CancelText="{Binding Shell.I18n[cancel]}"
+                                CancelCommand="{Binding Dialogs.SettingsResetConfirm.CancelCommand}"
+                                ConfirmText="{Binding Shell.I18n[resetSettingsConfirm]}"
+                                ConfirmCommand="{Binding Dialogs.SettingsResetConfirm.ConfirmCommand}"
+                                IsDangerConfirm="True"/>
+    </Grid>
+</UserControl>

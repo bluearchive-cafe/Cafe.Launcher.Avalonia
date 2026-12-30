@@ -1,0 +1,193 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             x:Class="Cafe.Launcher.UI.Views.SettingsGameSection"
+             x:Name="SettingsRoot"
+             Classes="settings-section"
+             x:DataType="vm:MainWindowViewModel">
+    <StackPanel>
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[settingsGroupGameFiles]}">
+            <controls:SettingRow ShowTopDivider="False"
+                                 Title="{Binding Shell.I18n[gamePath]}"
+                                 Description="{Binding Settings.GamePathDisplay}">
+                <controls:SettingRow.Action>
+                    <Button Classes="flat-action" Command="{Binding Settings.ChooseGamePathCommand}"
+                            AutomationProperties.Name="{Binding Shell.I18n[choose]}"
+                            IsEnabled="{Binding Shell.IsBusy, Converter={x:Static BoolConverters.Not}}">
+                        <controls:IconLabel IconKind="FolderOutline" Text="{Binding Shell.I18n[choose]}"/>
+                    </Button>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+
+            <controls:SettingSelect Title="{Binding Shell.I18n[launchCheck]}"
+                                    Description="{Binding Shell.I18n[launchCheckDescription]}"
+                                    AutomationName="{Binding Shell.I18n[launchCheck]}"
+                                    ItemsSource="{Binding Settings.Options.LaunchCheckMode}"
+                                    SelectedValue="{Binding Settings.Editor.Current.LaunchCheckMode, Mode=TwoWay}"/>
+
+            <controls:SettingSelect Title="{Binding Shell.I18n[gameWindowMode]}"
+                                    Description="{Binding Shell.I18n[gameWindowModeDescription]}"
+                                    AutomationName="{Binding Shell.I18n[gameWindowMode]}"
+                                    ItemsSource="{Binding Settings.Options.GameWindowMode}"
+                                    SelectedValue="{Binding Settings.Editor.Current.GameWindowMode, Mode=TwoWay}"/>
+
+            <controls:SettingSelect IsVisible="{Binding Settings.IsGameWindowedModeSelected}"
+                                    Title="{Binding Shell.I18n[gameWindowSizeSource]}"
+                                    Description="{Binding Shell.I18n[gameWindowSizeSourceDescription]}"
+                                    AutomationName="{Binding Shell.I18n[gameWindowSizeSource]}"
+                                    ItemsSource="{Binding Settings.Options.GameWindowSizeMode}"
+                                    SelectedValue="{Binding Settings.Editor.Current.GameWindowSizeMode, Mode=TwoWay}"/>
+
+            <controls:SettingRow Title="{Binding Shell.I18n[gameWindowSize]}"
+                                 Description="{Binding Shell.I18n[gameWindowSizeDescription]}"
+                                 IsVisible="{Binding Settings.IsGameWindowCustomSizeSelected}">
+                <controls:SettingRow.Action>
+                    <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
+                          MinWidth="{StaticResource Launcher.Component.Settings.Control.MinWidth}"
+                          VerticalAlignment="Center">
+                        <TextBox Classes="field-input"
+                                 Text="{Binding Settings.Editor.Current.GameWindowWidth, Mode=TwoWay}"
+                                 ToolTip.Tip="{Binding Shell.I18n[gameWindowWidth]}"
+                                 AutomationProperties.Name="{Binding Shell.I18n[gameWindowWidth]}"/>
+                        <TextBlock Grid.Column="1" Text="×" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="2" Classes="field-input"
+                                 Text="{Binding Settings.Editor.Current.GameWindowHeight, Mode=TwoWay}"
+                                 ToolTip.Tip="{Binding Shell.I18n[gameWindowHeight]}"
+                                 AutomationProperties.Name="{Binding Shell.I18n[gameWindowHeight]}"/>
+                    </Grid>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+        </controls:SettingsCardGroup>
+
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[activityTitle]}">
+            <controls:SettingSwitch ShowTopDivider="False"
+                                    Title="{Binding Shell.I18n[recordActivity]}"
+                                    Description="{Binding Shell.I18n[activityDescription]}"
+                                    AutomationName="{Binding Shell.I18n[recordActivity]}"
+                                    IsChecked="{Binding Settings.Editor.Current.RecordActivity, Mode=TwoWay}"/>
+            <Border Classes="settings-row-divider settings-card-divider"/>
+            <controls:SettingActionRow IconKind="ChartBoxOutline"
+                                       Title="{Binding Shell.I18n[showActivity]}"
+                                       Command="{Binding Tools.OpenReportPanelCommand}"
+                                       AutomationProperties.Name="{Binding Shell.I18n[showActivity]}"/>
+        </controls:SettingsCardGroup>
+
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[settingsCurrentInstallation]}"
+                                    Description="{Binding Shell.I18n[gameManagementDescription]}">
+            <controls:SettingRow Title="{Binding Shell.I18n[gameManagement]}" ShowTopDivider="False"
+                                 Description="{Binding Operations.GameManagementPath}">
+                <controls:SettingRow.Action>
+                    <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}" VerticalAlignment="Center" IsEnabled="{Binding !Settings.HasGamePathChanges}">
+                        <Button Classes="flat-action" Command="{Binding Operations.OpenGameFolderCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[gameOpenFolder]}">
+                            <controls:IconLabel IconKind="FolderOpen" Text="{Binding Shell.I18n[gameOpenFolder]}"/>
+                        </Button>
+                        <Button Classes="flat-action" Command="{Binding Operations.RequestRepairCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[repair]}"
+                                IsEnabled="{Binding Shell.IsBusy, Converter={x:Static BoolConverters.Not}}">
+                            <controls:IconLabel IconKind="Tools" Text="{Binding Shell.I18n[repair]}"/>
+                        </Button>
+                        <Button Classes="danger-action" Command="{Binding Operations.RequestUninstallCommand}"
+                                AutomationProperties.Name="{Binding Shell.I18n[uninstall]}"
+                                IsEnabled="{Binding Shell.IsBusy, Converter={x:Static BoolConverters.Not}}">
+                            <controls:IconLabel IconKind="TrashCanOutline" Text="{Binding Shell.I18n[uninstall]}"/>
+                        </Button>
+                    </WrapPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+            <controls:InlineBanner Severity="Warning"
+                                   IconKind="AlertCircleOutline"
+                                   Message="{Binding Shell.I18n[settingsGamePathPending]}"
+                                   IsVisible="{Binding Settings.HasGamePathChanges}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+        </controls:SettingsCardGroup>
+
+        <controls:SettingsCardGroup Header="{Binding Shell.I18n[settingsGroupGameRuntime]}"
+                                    IsVisible="{Binding Shell.IsLinuxPlatform}">
+            <controls:SettingSelect ShowTopDivider="False"
+                                    Title="{Binding Shell.I18n[gameRuntimeRunner]}"
+                                    Description="{Binding Shell.I18n[gameRuntimeRunnerDescription]}"
+                                    AutomationName="{Binding Shell.I18n[gameRuntimeRunner]}"
+                                    ItemsSource="{Binding Settings.Options.GameRuntimeRunner}"
+                                    SelectedValue="{Binding Settings.Editor.Current.GameRuntime.Runner, Mode=TwoWay}"/>
+
+            <controls:SettingRow Title="{Binding Shell.I18n[gameRuntimeRunnerPath]}"
+                                 Description="{Binding Shell.I18n[gameRuntimeRunnerPathDescription]}">
+                <controls:SettingRow.Action>
+                    <TextBox Classes="field-input"
+                             Width="{StaticResource Launcher.Component.Settings.Control.MinWidth}"
+                             Text="{Binding Settings.Editor.Current.GameRuntime.RunnerPath, Mode=TwoWay}"
+                             PlaceholderText="{Binding Shell.I18n[gameRuntimeRunnerPathPlaceholder]}"
+                             AutomationProperties.Name="{Binding Shell.I18n[gameRuntimeRunnerPath]}"
+                             IsEnabled="{Binding Settings.GameRuntime.IsRunnerPathEnabled}"/>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+
+            <controls:SettingRow Title="{Binding Shell.I18n[gameRuntimePrefixPath]}"
+                                 Description="{Binding Shell.I18n[gameRuntimePrefixPathDescription]}">
+                <controls:SettingRow.Action>
+                    <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
+                        <TextBox Classes="field-input"
+                                 Width="{StaticResource Launcher.Component.Settings.Control.MinWidth}"
+                                 Text="{Binding Settings.Editor.Current.GameRuntime.PrefixPath, Mode=TwoWay}"
+                                 PlaceholderText="{Binding Shell.I18n[gameRuntimePrefixPathPlaceholder]}"
+                                 AutomationProperties.Name="{Binding Shell.I18n[gameRuntimePrefixPath]}"/>
+                        <Button Classes="flat-action" Command="{Binding Settings.GameRuntime.ChoosePrefixPathCommand}"
+                                HorizontalAlignment="Right"
+                                AutomationProperties.Name="{Binding Shell.I18n[choose]}">
+                            <controls:IconLabel IconKind="FolderOutline" Text="{Binding Shell.I18n[choose]}"/>
+                        </Button>
+                    </StackPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+
+            <controls:SettingRow Title="{Binding Shell.I18n[gameRuntimeProtonPath]}"
+                                 Description="{Binding Shell.I18n[gameRuntimeProtonPathDescription]}">
+                <controls:SettingRow.Action>
+                    <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
+                        <TextBox Classes="field-input"
+                                 Width="{StaticResource Launcher.Component.Settings.Control.MinWidth}"
+                                 Text="{Binding Settings.Editor.Current.GameRuntime.ProtonPath, Mode=TwoWay}"
+                                 PlaceholderText="{Binding Shell.I18n[gameRuntimeProtonPathPlaceholder]}"
+                                 AutomationProperties.Name="{Binding Shell.I18n[gameRuntimeProtonPath]}"/>
+                        <Button Classes="flat-action" Command="{Binding Settings.GameRuntime.ChooseProtonPathCommand}"
+                                HorizontalAlignment="Right"
+                                AutomationProperties.Name="{Binding Shell.I18n[choose]}">
+                            <controls:IconLabel IconKind="FolderOutline" Text="{Binding Shell.I18n[choose]}"/>
+                        </Button>
+                    </StackPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+
+            <controls:SettingSelect IsVisible="{Binding Settings.GameRuntime.HasBuilds}"
+                                    Title="{Binding Shell.I18n[gameRuntimeInstalledProton]}"
+                                    AutomationName="{Binding Shell.I18n[gameRuntimeInstalledProton]}"
+                                    ItemsSource="{Binding Settings.GameRuntime.Builds}"
+                                    SelectedValue="{Binding Settings.GameRuntime.SelectedBuild, Mode=TwoWay}"/>
+
+            <controls:InlineBanner Severity="Warning"
+                                   IconKind="AlertCircleOutline"
+                                   Message="{Binding Shell.I18n[gameRuntimeProtonDiscoveryFailed]}"
+                                   IsVisible="{Binding Settings.GameRuntime.BuildDiscoveryFailed}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+
+            <controls:SettingSwitch x:Name="MangoHudSetting"
+                                    IsVisible="{Binding Shell.IsLinuxPlatform}"
+                                    Title="{Binding Shell.I18n[gameRuntimeMangoHud]}"
+                                    Description="{Binding Shell.I18n[gameRuntimeMangoHudDescription]}"
+                                    AutomationName="{Binding Shell.I18n[gameRuntimeMangoHud]}"
+                                    IsChecked="{Binding Settings.Editor.Current.GameRuntime.EnableMangoHud, Mode=TwoWay}"/>
+
+            <controls:SettingRow Title="{Binding Shell.I18n[gameRuntimeStatusTitle]}"
+                                 Description="{Binding Settings.GameRuntime.StatusSummary}">
+                <controls:SettingRow.Action>
+                    <Button Classes="flat-action" Command="{Binding Settings.GameRuntime.RefreshStatusCommand}"
+                            Content="{Binding Shell.I18n[refresh]}"
+                            AutomationProperties.Name="{Binding Shell.I18n[refresh]}"
+                            IsEnabled="{Binding Settings.GameRuntime.IsStatusRefreshing, Converter={x:Static BoolConverters.Not}}"/>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+        </controls:SettingsCardGroup>
+    </StackPanel>
+</UserControl>

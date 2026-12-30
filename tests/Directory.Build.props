@@ -1,0 +1,24 @@
+<Project>
+  <!-- MSBuild 默认只导入最近一个 Directory.Build.props，显式导入根 props 以保留
+       TargetFramework、锁文件与零警告等仓库级设置。 -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!--
+      CI 发布构建添加 RID（如 -r win-x64）时，引用自包含主程序会触发 NETSDK1151
+      （非自包含可执行文件引用自包含可执行文件）。测试宿主只需要主程序的托管程序集，
+      不需要其随附运行时，因此允许该不匹配。
+    -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Testing.Platform.MSBuild" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

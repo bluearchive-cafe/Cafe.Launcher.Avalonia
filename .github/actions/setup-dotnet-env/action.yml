@@ -1,0 +1,38 @@
+name: Setup .NET environment
+description: Configure shared CI environment variables, pinned .NET SDK, and NuGet package cache restore.
+
+outputs:
+  cache-primary-key:
+    description: Primary key computed by actions/cache/restore for saving the NuGet cache at job end.
+    value: ${{ steps.nuget-cache.outputs.cache-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    - name: Export shared .NET CI environment
+      shell: bash
+      run: |
+        {
+          echo "DOTNET_CLI_TELEMETRY_OPTOUT=1"
+          echo "TESTINGPLATFORM_TELEMETRY_OPTOUT=1"
+          echo "DOTNET_NOLOGO=1"
+          echo "AVALONIA_TELEMETRY_OPTOUT=1"
+          echo "ContinuousIntegrationBuild=true"
+          echo "RestoreLockedMode=true"
+        } >> "$GITHUB_ENV"
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        # 固定为 global.json 指定的 SDK 版本，确保自包含构建解析出可复现的运行时。
+        dotnet-version: 10.0.404
+
+    # NuGet 全局包缓存（~/.nuget/packages）仅以 Directory.Packages.props 为键，
+    # 避免因 lock 文件频繁变动撑爆 10 GB 缓存上限。
+    - name: Restore NuGet cache
+      id: nuget-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.nuget/packages
+        key: nuget-global-packages-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
+        restore-keys: nuget-global-packages-${{ runner.os }}-

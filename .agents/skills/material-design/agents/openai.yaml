@@ -1,0 +1,4 @@
+interface:
+  display_name: "Material Design System"
+  short_description: "Design and review version-aware Material interfaces."
+  default_prompt: "Use $material-design to review this UI for component choices, tokens, accessibility, and applicable states."

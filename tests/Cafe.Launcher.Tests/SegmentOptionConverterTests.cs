@@ -1,0 +1,36 @@
+using Avalonia.Data;
+using Cafe.Launcher.UI.Converters;
+
+namespace Cafe.Launcher.Tests;
+
+// 分段选项与单选 code 属性之间的双向转换测试（用于资源来源与外观小枚举等分组选项）。
+public sealed class SegmentOptionConverterTests
+{
+    private static readonly CultureInfo TestCulture = CultureInfo.InvariantCulture;
+
+    private readonly SegmentOptionConverter converter = new();
+
+    [Fact]
+    public void Convert_ReflectsWhetherTheValueMatchesTheSegment()
+    {
+        Assert.True(Assert.IsType<bool>(converter.Convert("custom", typeof(bool?), "custom", TestCulture)));
+        Assert.False(Assert.IsType<bool>(converter.Convert("auto", typeof(bool?), "custom", TestCulture)));
+        Assert.False(Assert.IsType<bool>(converter.Convert(null, typeof(bool?), "custom", TestCulture)));
+    }
+
+    [Fact]
+    public void ConvertBack_WhenChecked_ReturnsTheSegmentConstant()
+    {
+        Assert.Equal("custom", converter.ConvertBack(true, typeof(string), "custom", TestCulture));
+        Assert.Equal("auto", converter.ConvertBack(true, typeof(string), "auto", TestCulture));
+    }
+
+    [Fact]
+    public void ConvertBack_WhenUnchecked_LeavesTheSourceUntouched()
+    {
+        // 分组的反选不写回：来源属性只由「被勾选的那一段」驱动。
+        Assert.Same(BindingOperations.DoNothing, converter.ConvertBack(false, typeof(string), "custom", TestCulture));
+        Assert.Same(BindingOperations.DoNothing, converter.ConvertBack(null, typeof(string), "auto", TestCulture));
+    }
+}
+

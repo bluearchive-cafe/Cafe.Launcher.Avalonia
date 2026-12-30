@@ -1,0 +1,112 @@
+name: Bug 反馈
+description: 报告可复现的 Cafe Launcher 功能异常、崩溃、界面或跨平台兼容问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先查阅[常见问题与故障排查](https://docs.bluearchive.cafe/cafe-launcher/faq)。使用预发布版时，请同时核对对应版本的发布说明。
+        请尽量通过应用内**设置 → 高级 → 导出日志**生成诊断 ZIP 包（崩溃时可在数据目录 `diagnostics/crash-reports/` 找到快照）。
+        > **隐私提醒**：上传前请解压检查日志包和截图，移除个人路径、汉化 UID、Cookie 和代理凭据。涉及敏感信息泄露时，请按 [SECURITY.md](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/blob/main/SECURITY.md) 发送邮件至 [feedback@bluearchive.cafe](mailto:feedback@bluearchive.cafe) 私密报告。
+
+  - type: input
+    id: version
+    attributes:
+      label: Cafe Launcher 版本
+      description: 可在「设置 → 关于」中查看，建议同时附带构建配置与 Git 提交哈希。
+      placeholder: 例如：2.0.0-alpha.1 / abc1234 / Release
+    validations:
+      required: true
+
+  - type: dropdown
+    id: package
+    attributes:
+      label: 安装与分发方式
+      options:
+        - Windows 安装版（Inno Setup）
+        - Windows 便携版（ZIP）
+        - Linux AppImage
+        - Linux Debian / Ubuntu（.deb）
+        - Linux Fedora / openSUSE 等（.rpm）
+        - Linux 便携版（.tar.gz）
+        - Linux Arch（.pkg.tar.zst / PKGBUILD）
+        - 本地源码构建
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: 操作系统与桌面环境
+      description: 请填写系统版本和 CPU 架构；Linux 用户请同时注明发行版、桌面环境及显示协议（Wayland / X11）。
+      placeholder: 例如：Windows 11 24H2 x64 或 Ubuntu 24.04 x64 (GNOME / Wayland)
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 问题描述
+      description: 清晰说明发生了什么，以及该问题对实际使用的影响。
+      placeholder: 请避免仅填写“打不开”或只贴一行无上下文的报错。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从明确的初始状态出发，按顺序列出可稳定复现的操作步骤。
+      placeholder: |
+        1. 启动 Cafe Launcher……
+        2. 进入……
+        3. 点击……
+        4. 出现……
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+      placeholder: 说明你认为正常情况下应该发生什么。
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 请贴出完整错误信息；如果是偶发问题，请说明触发频率与条件。
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 相关环境与设置
+      description: |
+        按问题类型补充上下文：
+        - 网络/下载问题：下载源、代理模式、游戏目录所在磁盘与剩余空间
+        - 视频背景问题：显卡型号、驱动版本、是否使用自定义 libmpv
+        - Linux 启动问题：兼容运行时（Wine / Proton 版本与来源）
+      placeholder: 无额外环境信息时可填写“无”。
+
+  - type: textarea
+    id: attachments
+    attributes:
+      label: 诊断日志与截图
+      description: 可将导出的日志 ZIP、崩溃快照、截图或录屏直接拖入此处。请勿上传 Cookie、账号凭据或访问令牌。
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 Issue，确认没有重复的未解决问题。
+          required: true
+        - label: 我已查阅项目文档和故障排查指南。
+          required: true
+        - label: 我已确认附件与文本中不包含账号凭据、Cookie、令牌等敏感信息。
+          required: true
