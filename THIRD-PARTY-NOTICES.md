@@ -53,10 +53,13 @@ The archives carry this file and `LICENSE` next to the binaries.
 | Material.Icons | 3.0.2 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://github.com/SKProCH/Material.Icons/ |
 | Material.Icons.Avalonia | 3.0.2 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | https://github.com/AvaloniaUtils/Material.Icons.Avalonia/ |
 | MicroCom.Runtime | 0.11.7 | MIT ([text](https://licenses.nuget.org/MIT)) | UI, Cafe.Launcher | - |
+| Microsoft.DotNet.ILCompiler | 10.0.15 | MIT ([text](https://licenses.nuget.org/MIT)) | Updater | https://dot.net/ |
 | Microsoft.Extensions.DependencyInjection | 10.0.16 | MIT ([text](https://licenses.nuget.org/MIT)) | Core, UI, Cafe.Launcher | https://dot.net/ |
 | Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | MIT ([text](https://licenses.nuget.org/MIT)) | Core, UI, Cafe.Launcher | https://dot.net/ |
 | Microsoft.Extensions.Logging.Abstractions | 8.0.0 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://dot.net/ |
 | Microsoft.IO.RecyclableMemoryStream | 3.0.1 | MIT ([text](https://licenses.nuget.org/MIT)) | Cafe.Launcher | https://github.com/Microsoft/Microsoft.IO.RecyclableMemoryStream |
+| Microsoft.NET.ILLink.Tasks | 10.0.15 | MIT ([text](https://licenses.nuget.org/MIT)) | Updater | https://dot.net/ |
+| runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.15 | MIT ([text](https://licenses.nuget.org/MIT)) | Updater | https://dot.net/ |
 | Serilog | 4.4.2 | Apache-2.0 ([text](https://licenses.nuget.org/Apache-2.0)) | Core, UI, Cafe.Launcher | https://serilog.net/ |
 | Serilog.Sinks.Async | 2.2.0 | Apache-2.0 ([text](https://licenses.nuget.org/Apache-2.0)) | Core, UI, Cafe.Launcher | https://github.com/serilog/serilog/tree/main/src/Serilog.Sinks.Async |
 | Serilog.Sinks.File | 8.0.0 | Apache-2.0 ([text](https://licenses.nuget.org/Apache-2.0)) | Core, UI, Cafe.Launcher | https://github.com/serilog/serilog/tree/main/src/Serilog.Sinks.File |

@@ -1,8 +1,8 @@
 # Cafe Launcher
 
-[Simplified Chinese](README.md) | [English](README.en.md)
+[简体中文](README.md) | [English](README.en.md)
 
-A community-built desktop launcher for Blue Archive JP, built with .NET 10 and Avalonia. Adopt an existing game directory from the official launcher or install from scratch, then update, repair, launch, manage Chinese-localized resources, and customize the interface from one window.
+An open-source, community-maintained desktop launcher for Blue Archive (JP), built with .NET 10 and Avalonia 12. Adopt an existing game directory from the official launcher or install from scratch, then update, repair, launch, manage Chinese-localized resources, and customize the appearance from one window.
 
 [![Stars](https://img.shields.io/github/stars/bluearchive-cafe/Cafe.Launcher.Avalonia?style=flat-square&label=Stars)](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia)
 [![Stable](https://img.shields.io/github/v/release/bluearchive-cafe/Cafe.Launcher.Avalonia?style=flat-square&color=3fb950&label=Stable)](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/latest)
@@ -22,104 +22,112 @@ A community-built desktop launcher for Blue Archive JP, built with .NET 10 and A
 
 ## Highlights
 
-- **Compatible with the official directory**: Reuses the official launcher's `manifest.json` and `game-launcher-config.json` for installing, incremental updates, CRC64 repair, launching, terminating the game, and uninstalling without re-downloading the whole game.
-- **Dual download sources and transfer controls**: Supports both the Official download source and the Cafe download source, with up to 10 concurrent transfers, pause and resume, resumable downloads, speed limits, and three launch verification modes (local manifest, remote manifest, or none).
-- **Chinese-localized resources**: Enter an eight-uppercase-letter localization UID in the Resource Panel to toggle game text, main story Chinese voice, and images and videos.
-- **Customizable appearance**: Available in English, Simplified Chinese, Traditional Chinese, and Japanese, with themes, image and video backgrounds, wallpaper-derived colors, and live preview before saving or discarding.
-- **Local-first and verified updates**: Settings, download recovery records, and diagnostic logs stay on your device and are never uploaded automatically (only the Resource Panel submits the localization UID and resource switches to the BlueArchive.Cafe service). The launcher does not modify or inject code into the game process. Windows and Linux x64 (AppImage, DEB, RPM, Arch) support `SHA256SUMS`-verified in-app updates.
+- **Compatible with the official directory**: Reuses the official launcher's `manifest.json` and `game-launcher-config.json` for fresh installs, incremental updates, CRC64 integrity repair, launching/terminating the game, and uninstalling—switching launchers never requires re-downloading the game.
+- **Dual download sources & transfer controls**: Choose between the Official download source and the Cafe download source, with up to 10 concurrent connections, pause/resume, resumable downloads, speed limits, and three launch verification modes (local manifest, remote manifest, or none).
+- **Chinese-localized resource management**: Enter an 8-uppercase-letter localization UID in the Resource Panel to toggle game text, main story Chinese voice, and image/video packs.
+- **Material 3 UI & four languages**: Ships in Simplified Chinese, Traditional Chinese, English, and Japanese, with theme modes, image/folder/video backgrounds, and wallpaper-derived dynamic color—previewed live before saving or discarding.
+- **Play-time report & task automation**: Enable **Launch game on success** during install, update, or repair. Hover the clock icon next to **Start Game** for today's play time, or click it to open the standalone Game Report (lifetime total, 24h / 7d / 30d bar charts, hourly/daily breakdown, and the last 10 task records).
+- **Local-first & verified self-updates**: Settings, download recovery state, and diagnostic logs remain on your machine and are never uploaded automatically (only the Resource Panel submits your localization UID and resource toggles to the BlueArchive.Cafe service). The launcher never modifies or injects code into the game process. Windows and Linux x64 (AppImage, DEB, RPM, Arch) support `SHA256SUMS`-verified in-app updates.
 
 ## Platforms
 
-| Platform | Packages | Scope |
+| Platform | Packages | Support status |
 | --- | --- | --- |
-| Windows 10 1809+ / 11 (x64) | Installer, portable ZIP | **Supported**. Published as Native AOT (no separate .NET needed), including game launch, video backgrounds, and in-app updates |
-| Linux (x64) | DEB, RPM, Arch, AppImage, tar.gz | **Experimental**. Launches via separately installed UMU / Proton or Wine; AppImage, DEB, RPM, and Arch support in-app updates |
+| Windows 10 1809+ / 11 (x64) | Installer (`setup.exe`), portable `.zip` | **Supported**. Published as Native AOT (no separate .NET needed), with full game launch, video backgrounds, and in-app updates |
+| Linux (x64) | DEB, RPM, Arch, AppImage, tar.gz | **Experimental**. Launches via user-provided UMU / Proton or Wine; AppImage, DEB, RPM, and Arch support in-app updates |
 
-> Choose the latest stable release for everyday use; prereleases are testing builds. On Linux `tar.gz`, update manually from the release page.
+> Use the latest stable release for everyday play; prereleases are for testing. On Linux `tar.gz`, update manually from the Releases page.
 
 ## Quick start
 
-1. Download the latest stable package for your platform from [Releases](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases) (most Windows users should use `Cafe.Launcher_v<version>_setup.exe`; extract the entire portable ZIP before running `Cafe.Launcher.exe`).
-2. Complete the setup wizard for language, legal agreements, game path, download source, and proxy. Select an existing `BlueArchive_JP` directory to adopt it, or pick a base directory and confirm the final `YostarGames/BlueArchive_JP` path for a fresh install.
-3. Select **Start Game** once ready (switches to **Terminate Game** while starting or running). Update checks, repair, opening the game directory, and uninstall live in the adjacent menu.
+1. Download the latest stable package for your platform from [Releases](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases). Most Windows users should choose `Cafe.Launcher_v<version>_setup.exe`; extract the entire portable ZIP before running `Cafe.Launcher.exe`.
+2. Complete the first-run setup wizard (language, legal agreements, game directory, download source, and proxy):
+   - **Adopt an existing install**: Select your existing `BlueArchive_JP` folder.
+   - **Fresh install**: Choose a base directory and confirm the final `YostarGames/BlueArchive_JP` path.
+3. Click **Start Game** when ready (switches to **Terminate Game** while starting or running). Update checks, repair, opening the game folder, and uninstall are in the menu beside the primary button.
 
-During installation, updates or repairs, select **Launch game on success** for that task. Hover the clock icon next to **Start Game** to see today's play time, or click it to open the standalone game report with total play time, charts and the last 10 task results. Choose 24 hours, 7 days or 30 days and expand **Time breakdown** to see hourly or daily durations. Older records without timestamps count toward the lifetime total only. Manage recording under **Settings → Game**. Run connection checks under **Download & Network**. In **Advanced**, select a folder to import or export `Cafe.preferences.json`. With a wallpaper folder selected, right-click the title bar to switch wallpapers.
+Handy shortcuts:
+- **Play-time tracking**: Toggle play-time and task recording in **Settings → Game**; click the clock icon beside **Start Game** for the Game Report (legacy entries without timestamps count toward the lifetime total only).
+- **Connection checks & preferences backup**: Test download-source connectivity under **Settings → Download & Network**; import or export `Cafe.preferences.json` by folder under **Settings → Advanced**.
+- **Wallpaper cycling**: When using a wallpaper folder, right-click the title bar to advance to the next image.
 
-Full guides: [Installation and first run](https://docs.bluearchive.cafe/en/cafe-launcher/installation) | [Game operations](https://docs.bluearchive.cafe/en/cafe-launcher/operations) | [Settings reference](https://docs.bluearchive.cafe/en/cafe-launcher/settings) | [Resource Panel](https://docs.bluearchive.cafe/en/cafe-launcher/resource-panel) | [Uninstall and data](https://docs.bluearchive.cafe/en/cafe-launcher/uninstall)
+Full user guides: [Installation & first run](https://docs.bluearchive.cafe/en/cafe-launcher/installation) | [Game operations](https://docs.bluearchive.cafe/en/cafe-launcher/operations) | [Settings reference](https://docs.bluearchive.cafe/en/cafe-launcher/settings) | [Resource Panel](https://docs.bluearchive.cafe/en/cafe-launcher/resource-panel) | [Uninstall & data](https://docs.bluearchive.cafe/en/cafe-launcher/uninstall)
 
 ### Windows security warnings
 
-Windows packages are currently not Authenticode-signed and may trigger Microsoft Defender SmartScreen ("unknown publisher") or Windows 11 Smart App Control. These prompts come from signing and reputation policies and do not indicate malware:
+Windows packages are not currently Authenticode-signed and may trigger Microsoft Defender SmartScreen ("unknown publisher") or Windows 11 Smart App Control. These prompts come from signing and reputation policies and do not indicate malware:
 
-- Download only from [Releases](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases) and verify files against the same release's `SHA256SUMS`.
-- On SmartScreen, expand **More info** and choose **Run anyway**. For the portable ZIP, open **Properties** and check **Unblock** before extracting.
-- Smart App Control usually offers no override; turning it off reduces system protection and turning it back on normally requires resetting Windows. Bypassing prompts is your own decision, and the maintainers do not recommend disabling security features globally.
+- Download only from official [Releases](https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases) and verify packages against the release's `SHA256SUMS`.
+- On SmartScreen, select **More info** → **Run anyway**. For the portable ZIP, open **Properties** and check **Unblock** before extracting.
+- Smart App Control typically offers no override; disabling it reduces system protection and turning it back on usually requires resetting Windows. Bypassing prompts is your own decision; maintainers do not recommend disabling OS security globally.
 
-See [Windows security warnings](https://docs.bluearchive.cafe/en/cafe-launcher/installation#windows-security-warnings) for complete details.
+See [Installation: Windows security warnings](https://docs.bluearchive.cafe/en/cafe-launcher/installation#windows-security-warnings) for details.
 
 ## More details
 
 <details>
 <summary>Linux compatibility runtime</summary>
 
-Linux anti-cheat compatibility depends on your distribution, runner, Proton build, and drivers. Historical hardware testing covers Arch Linux + UMU 1.4.4 + UMU-Proton 10.0-4 on NTFS3, which does not guarantee other setups or future game versions. See [Compatibility runtime](https://docs.bluearchive.cafe/en/cafe-launcher/settings#compatibility-runtime-linux-only) for configuration, the optional MangoHud overlay, and troubleshooting.
+Anti-cheat compatibility on Linux depends on your distro, runner, Proton build, and GPU drivers. Historical hardware testing covers Arch Linux + UMU 1.4.4 + UMU-Proton 10.0-4 on NTFS3, which cannot guarantee other setups or future game updates. See [Compatibility runtime](https://docs.bluearchive.cafe/en/cafe-launcher/settings#compatibility-runtime-linux-only) for setup, optional MangoHud overlay, and troubleshooting.
 
 </details>
 
 <details>
 <summary>Wallpaper credits, video backgrounds, and appearance</summary>
 
-- **Bundled default wallpaper**: [《初めてのゲーム》](https://www.pixiv.net/artworks/142932674) by [めるき (Meruki)](https://www.pixiv.net/users/15737611). Copyright remains with the artist and is not covered by this project's MIT license.
-- **December 8 Easter egg wallpaper**: Midori & Momoi [birthday illustration](https://www.bilibili.com/opus/1279448041433071621) by Bilibili creator 与星bot, used with permission. Copyright remains with the artist and is not covered by this project's MIT license.
-- **Remote and custom media**: Remote backgrounds are fetched on demand from the official launcher configuration and cached locally (never bundled in releases). Custom images, videos, or folders stay local and are never uploaded.
-- **Video backgrounds**: Windows x64 and Linux portable builds bundle the video runtime; Linux system packages declare it via the package manager. Volume defaults to 0 (with an independent mute switch that retains your chosen volume). Playback pauses when minimized, hidden to tray, or when the window loses focus, and reduced motion pauses playback on the first frame. Accent colors are sampled from the cover or first frame. See [Background](https://docs.bluearchive.cafe/en/cafe-launcher/settings#background).
+- **Bundled default wallpaper**: [《初めてのゲーム》](https://www.pixiv.net/artworks/142932674) by [めるき (Meruki)](https://www.pixiv.net/users/15737611). Copyright remains with the artist and is excluded from this project's MIT license.
+- **December 8 Easter egg wallpaper**: Midori & Momoi [birthday illustration](https://www.bilibili.com/opus/1279448041433071621) by Bilibili creator 与星bot, used with permission. Copyright remains with the artist and is excluded from this project's MIT license.
+- **Remote & custom media**: Remote backgrounds are fetched on demand from the official configuration and cached locally (never bundled in releases). Custom images, videos, and folders stay strictly local.
+- **Video backgrounds**: Windows x64 and Linux portable builds bundle libmpv; Linux system packages declare it via the package manager. Volume defaults to 0 (with an independent mute switch preserving your volume). Playback pauses when minimized, hidden to tray, or unfocused; reduced motion pauses on the first frame. Accent colors are sampled from the cover or first frame. See [Background](https://docs.bluearchive.cafe/en/cafe-launcher/settings#background).
 
 </details>
 
 <details>
 <summary>User data directories and uninstall scope</summary>
 
-Launcher binaries, user data, and the game directory are independent. Uninstalling the launcher keeps the game; uninstalling the game inside the app deletes the entire game directory by default (including files outside the manifest), so review the confirmed scope first.
+Launcher binaries, user data, and the game directory are separate: uninstalling the launcher preserves the game; uninstalling the game inside the app deletes the entire game directory by default (including files outside the manifest), so review the confirmed scope carefully.
 
 | Platform | User data directory |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\Cafe Launcher` |
-| Linux | `$XDG_DATA_HOME/cafe-launcher` (`~/.local/share/cafe-launcher` without a valid absolute XDG path) |
+| Linux | `$XDG_DATA_HOME/cafe-launcher` (`~/.local/share/cafe-launcher` if XDG path is unset or relative) |
 
-Linux upgrades automatically attempt to migrate the legacy `Cafe Launcher` folder in the same data home while keeping existing files. Verify the active path under **Settings → Advanced → Open Data Directory** before cleaning up.
+Linux upgrades automatically attempt to migrate the legacy `Cafe Launcher` folder in the same data home while preserving existing files. Verify your active path via **Settings → Advanced → Open Data Directory** before manual cleanup.
 
 </details>
 
 <details>
 <summary>Sharing a game directory with the official launcher</summary>
 
-After switching download sources, repair as prompted so game files match the selected manifest; avoid operating both launchers on the same directory at once.
+If you switch launchers and change the download source, run **Repair** as prompted so local files match the selected manifest; avoid running both launchers against the same directory simultaneously.
 
 </details>
 
 ## Development
 
-Install the .NET SDK pinned in [global.json](global.json) and PowerShell 7, then run from the repository root:
+Install the .NET 10 SDK pinned in [global.json](global.json) and PowerShell 7, then run from the repository root:
 
 ```powershell
 pwsh ./build.ps1
 dotnet run --project ./src/Cafe.Launcher/Cafe.Launcher.csproj
 ```
 
-`build.ps1` builds the launcher host graph by default; pass `-IncludeUpdater` to also build the standalone updater, or run `pwsh ./dev.ps1 updater` to build it and run update tests. Debug launches use a separate single-instance suffix so they do not activate an installed production launcher, and the checked-in VS Code and launchSettings profiles preset an isolated dev instance. See the [Development guide](docs/DEVELOPMENT.md) (Chinese) for environment setup, debug data isolation, testing, and verification.
+- `build.ps1` builds the launcher host graph by default; pass `-IncludeUpdater` to include the standalone updater, or run `pwsh ./dev.ps1 updater` to build it and run updater unit tests.
+- Debug builds use an isolated single-instance suffix so they never activate an installed production launcher; VS Code and Visual Studio / Rider launch profiles preset isolated dev-instance variables.
+- See the [Development guide](docs/DEVELOPMENT.md) (Chinese) for full environment setup, data isolation, testing, packaging, and release workflows.
 
 <details>
 <summary>Repository documentation and related projects</summary>
 
 | Need | Entry point |
 | --- | --- |
-| Browse all docs by usage, development, design, or history | [Documentation map](docs/README.md) |
-| Environment, commands, validation, dependencies, release | [Development guide](docs/DEVELOPMENT.md) |
-| Assembly boundaries, coding, localization, DI, and tests | [Implementation conventions](PROJECT_CONVENTIONS.md) |
-| Behavior contracts and four-language terminology | [Domain contracts](CONTEXT.md), [terminology](UBIQUITOUS_LANGUAGE.md) |
-| Architecture decisions and audit ledger | [ADRs](docs/design/adr/README.md), [audit ledger](CODEBASE_AUDIT.md) |
-| Task entry point for coding agents | [AGENTS.md](AGENTS.md) |
-| Server release metadata, notices, and download mirrors | [Cafe.Launcher.Backend](https://github.com/bluearchive-cafe/Cafe.Launcher.Backend), [Cafe.Launcher.Downloads](https://github.com/bluearchive-cafe/Cafe.Launcher.Downloads) |
+| Browse all docs by role or task | [Documentation map](docs/README.md) |
+| Setup, commands, validation, dependencies, release | [Development guide](docs/DEVELOPMENT.md) |
+| Assembly boundaries, coding, localization, DI, tests | [Implementation conventions](PROJECT_CONVENTIONS.md) |
+| Behavior contracts & four-language terminology | [Domain contracts](CONTEXT.md), [terminology](UBIQUITOUS_LANGUAGE.md) |
+| Architecture decisions & current audit ledger | [ADRs](docs/design/adr/README.md), [audit ledger](CODEBASE_AUDIT.md) |
+| Task router for coding agents | [AGENTS.md](AGENTS.md) |
+| Release metadata proxy, notices, and download mirrors | [Cafe.Launcher.Backend](https://github.com/bluearchive-cafe/Cafe.Launcher.Backend), [Cafe.Launcher.Downloads](https://github.com/bluearchive-cafe/Cafe.Launcher.Downloads) |
 
 </details>
 

@@ -1,94 +1,94 @@
 # 界面术语与翻译 / Ubiquitous Language
 
-本表统一界面、发布说明和中英文用户文档中的概念与译名。先确定所指概念，再使用对应语言的规范名称；动态服务器文案保留原文。领域行为与状态约束见 [CONTEXT.md](CONTEXT.md)，资源键与生成命令见[开发规范 §6](PROJECT_CONVENTIONS.md#6-本地化)。
+本表统一界面文案、发布说明与中英文用户文档中的核心概念及四语言译名。编写或修改用户可见文案时，先定位概念，再采用规范译名；服务端动态返回的文案保持原文。行为约束见 [CONTEXT.md](CONTEXT.md)，本地化资源键与校验命令见[开发规范 §6](PROJECT_CONVENTIONS.md#6-本地化)。
 
-使用方法：
+使用步骤：
 
-1. 在「概念与定义」中确认所指概念，并避开列出的别名。
-2. 在「规范译名」中取对应语言的名称；未列出的内部概念不是用户可见术语。
-3. 改写文案后按「翻译规则」与「保留词」自查。
+1. 在「概念与定义」中确认准确概念并避开禁用别名。
+2. 在「四语言规范译名」中选用对应语言的标准名称；未收录的内部实现名词不得出现在用户文案中。
+3. 改动文案后按「翻译规则」与「保留词」自查，并运行 `pwsh ./dev.ps1 i18n` 与 `LocalizationTerminologyTests`。
 
 ## 概念与定义
 
 ### 启动器与游戏文件
 
-| Term | Definition | Aliases to avoid |
+| 概念 (English) | 定义 | 避免使用的别名 |
 | --- | --- | --- |
-| **Launcher** | The Cafe Launcher desktop application. | Client |
-| **Game installation** | The installed Blue Archive game and its tracked local state. | Game files |
-| **Manifest** | The file list and metadata used to validate, repair, update, or uninstall a game installation. | List, config |
-| **Launch verification** | The pre-launch integrity check configured by the user. | Launch check, validation |
-| **Repair** | The operation that compares the game installation with a manifest and restores missing or damaged files. | Fix, recovery |
+| **Launcher** | Cafe Launcher 桌面应用程序本身。 | Client / 客户端 |
+| **Game installation** | 已安装的 Blue Archive 游戏本体及其受跟踪的本地安装状态。 | Game files |
+| **Manifest** | 用于校验、修复、更新或卸载游戏的文件清单与元数据。 | List, config |
+| **Launch verification** | 启动游戏前按用户配置执行的文件完整性校验。 | Launch check, validation |
+| **Repair** | 将本地游戏与所选文件清单逐项比对（CRC64）并恢复缺失或损坏文件的操作。 | Fix, recovery |
 
-### Downloads and localized resources
+### 下载源与汉化资源
 
-| Term | Definition | Aliases to avoid |
+| 概念 (English) | 定义 | 避免使用的别名 |
 | --- | --- | --- |
-| **Download source** | The selected provider of game patch files and manifests. | Download line, CDN line |
-| **Official download source** | The download source operated for the official launcher. | Official line |
-| **Cafe download source** | The download source operated by BlueArchive.Cafe. | Cafe line |
-| **Resource Panel** | The launcher interface for managing localized game resources for a UID. | Resource Control Panel |
-| **Chinese-localized resources** | Game text, main-story Chinese voice, and image/video resources selected for a UID through the Resource Panel. | Localized resources, translation files |
-| **Localization UID** | The eight-uppercase-letter identifier used for Cafe resource preferences. It is distinct from the numeric in-game account UID. | Account ID, numeric UID |
-| **Resource preferences** | The resource selections stored on the Cafe service for a localization UID; checkbox changes remain pending until saved. | Local resource edits, local patch settings |
-| **Local or private network address** | An update or download target that resolves to the user's computer or local network; accepted only while the advanced network-compatibility option is on. | LAN address, loopback address |
+| **Download source** | 提供游戏清单与补丁文件的下载提供方。 | Download line, CDN line |
+| **Official download source** | 官方启动器对应的下载提供方。 | Official line |
+| **Cafe download source** | 蔚蓝咖啡厅（BlueArchive.Cafe）运营的下载提供方。 | Cafe line, Cafe CDN |
+| **Resource Panel** | 按汉化 UID 管理游戏汉化资源开关的启动器面板。 | Resource Control Panel |
+| **Chinese-localized resources** | 通过资源面板为指定 UID 配置的游戏文本、主线中配、图像视频三类汉化资源。 | Localized resources, translation files |
+| **Localization UID** | 用于保存蔚蓝咖啡厅资源偏好的 8 位大写字母标识，不同于游戏内数字账号 UID。 | Account ID, numeric UID |
+| **Resource preferences** | 存于蔚蓝咖啡厅服务端的汉化资源开关；勾选改动先留在草稿，保存后才提交。 | Local resource edits, local patch settings |
+| **Local or private network address** | 解析到本机或局域网/内网的更新或下载目标，仅在高级「网络兼容」选项开启时放行。 | LAN address, loopback address |
 
-### Launcher updates
+### 启动器自更新
 
-| Term | Definition | Aliases to avoid |
+| 概念 (English) | 定义 | 避免使用的别名 |
 | --- | --- | --- |
-| **Update channel** | The release track the launcher follows when checking for its own updates. | Update frequency, channel setting |
-| **Stable** | The update channel that follows releases published without a prerelease tag. | Production build |
-| **Beta** | The update channel that also follows prerelease builds. | Preview, nightly |
-| **Launcher self-update** | The Windows and Linux x64 flow that downloads the matching release package, verifies it against the release `SHA256SUMS`, and applies it after the launcher exits via an independent updater helper (Windows and Linux AppImage) or the system package manager in an interactive terminal (Linux DEB, RPM, Arch). | Auto update, in-app upgrade |
-| **Restart to Update** | The action that hands a verified package to the updater and exits the launcher. | Update now, apply update |
-| **View Update** | The action that opens the update notes. | Show changelog |
-| **Open Release Page** | The fallback action that opens the release page in the browser when no verifiable package is available. | Manual download |
-| **In-app update unavailable** | The state where this host cannot apply an update itself, always with the cause the verdict reported: an unsupported platform, an installation missing the required update tool (such as the updater helper, or the Linux package manager, terminal, and `sudo`), or a release with no verifiable package. The dialog names that cause before download and the primary action is **Open Release Page**. | Not supported, download manually, this device cannot |
+| **Update channel** | 启动器检查自身更新时跟随的发行轨道。 | Update frequency, channel setting |
+| **Stable** | 仅接收无测试预发布标签版本的更新通道。 | Production build |
+| **Beta** | 同时接收测试预发布版（`alpha`/`beta`/`rc`）的更新通道。 | Preview, nightly |
+| **Launcher self-update** | Windows 与 Linux x64 匹配发行包、核验 `SHA256SUMS` 并在退出后由独立更新助手（Windows / AppImage）或交互终端系统包管理器（DEB / RPM / Arch）应用的更新流程。 | Auto update, in-app upgrade |
+| **Restart to Update** | 将已校验安装包移交更新工具并退出当前启动器的操作。 | Update now, apply update |
+| **View Update** | 打开更新说明对话框的操作。 | Show changelog |
+| **Open Release Page** | 无法应用内更新时在浏览器打开 Releases 页面的兜底操作。 | Manual download |
+| **In-app update unavailable** | 当前宿主无法自动应用更新的状态，必须向用户说明具体原因（不受支持的平台、缺少更新助手或系统包管理器/`sudo`/终端、或发布缺少可校验安装包），主操作为「前往发布页」。 | Not supported, download manually |
 
-### Game tasks
+### 游戏任务
 
-| Term | Definition | Aliases to avoid |
+| 概念 (English) | 定义 | 避免使用的别名 |
 | --- | --- | --- |
-| **Operation panel** | The persistent main-window surface showing game state and the next available action. | Install panel, progress panel |
-| **Task dialog** | The modal surface for choosing and submitting installation preparation. | Task center, task history |
-| **Task progress card** | The compact non-modal surface above the primary game action, showing stage progress, transferred/total download size, speed, controls and the retained result without expandable details. | Task center, task history |
-| **Task result** | The completion, stop or failure outcome retained for the current launcher session. | History record |
+| **Operation panel** | 主窗口常驻操作区，展示当前游戏状态与下一步主操作。 | Install panel, progress panel |
+| **Task dialog** | 用于选择并提交首次安装准备参数的模态对话框。 | Task center, task history |
+| **Task progress card** | 主按钮上方的紧凑非模态悬浮卡片，展示阶段进度、已传输/总大小、速度、控制按钮与结果，不设展开明细。 | Task center, task history |
+| **Task result** | 仅在当前启动器会话内保留的完成、停止或失败结果。 | History record |
 
-### Appearance, status and general terms
+### 外观、状态与通用术语
 
-| Term | Definition | Aliases to avoid |
+| 概念 (English) | 定义 | 避免使用的别名 |
 | --- | --- | --- |
-| **Status panel** | The optional bottom status area showing game session, launch verification, network, download source and version. Its choices are Hidden and Compact. | Status bar, status row |
-| **Motion** | The launcher's animation behavior: Follow system, Full motion, or Reduced motion. It governs interface animation, automatic banner rotation and video background playback. | Animation setting, effects |
-| **Close behavior** | What the launcher's close button does: minimize to tray or exit. It does not define what the operating system's own close gesture does. | Window close setting, exit setting |
-| **After game launch** | What the launcher does once the game starts: keep the window open, minimize to tray, or exit the launcher. | Launch completed action, post-launch behavior |
-| **Game window mode** | How the game window starts when launched: follow game settings (default, appends nothing), fullscreen (appends fullscreen and borderless-window arguments in memory), windowed, or (Windows only) maximized and minimized. Maximized and minimized are applied through OS window operations after the game's Unity main window appears; game files and the game process are not changed. | Window mode dropdown, borderless launch |
-| **Follow game settings** | The default game window mode, which leaves the game's own window mode untouched by adding no launch arguments. | Default window mode |
-| **Windowed launch** | The windowed game window mode, which appends Unity windowed-mode arguments to the launch command only; game files and the shared installation configuration are not changed. | Window mode, borderless launch |
-| **Window size** | Width × height in pixels used when starting the game in a window. | Resolution, display size |
-| **Window size source** | Whether the windowed game window follows the launcher's client area captured at launch or uses a custom width and height. | Resolution source |
-| **Video background** | A custom video rendered behind launcher surfaces instead of a static wallpaper. | Animated wallpaper |
-| **Video background volume** | The persisted video volume from 0 to 100, defaulting to 0. | Media volume |
-| **Mute video background** | The independent mute switch that keeps the chosen volume for later. | Disable audio |
-| **Remote** | Content loaded over the network, such as a remote wallpaper or notice. | Online |
-| **Banner** | A promotional image or news banner; not an event or activity. | Event, activity |
-| **Fatal** | The log severity for fatal errors; the same translation applies to log filters and log-level settings. | Critical |
-| **Game starting** | The session-status state after launch is requested and before the game is confirmed running. | Launching |
-| **Game running** | The session-status state after the game process family is confirmed present. | Playing |
-| **Game exited** | The session-status state after the game process family is confirmed absent. | Closed |
-| **Terminate Game** | The explicit, user-confirmed action that force-terminates the tracked game host and running game process family. | Kill game, force quit |
-| **User Agreement and Privacy Policy** | The legal documents accepted in the setup wizard and re-presented when their version changes; the Chinese versions are authoritative. | Terms of service, EULA, privacy notice |
+| **Status panel** | 主窗口底部可选状态区域，展示游戏会话、启动校验、网络、下载源与版本；选项为「不显示」与「简略」。 | Status bar / 状态栏 |
+| **Motion** | 界面动态效果设置（跟随系统 / 完整动态效果 / 减少动态效果），统一控制界面动画、横幅自动轮播与视频背景播放。 | Animation setting, effects |
+| **Close behavior** | 启动器自绘关闭按钮的动作（最小化到托盘 / 退出），不改写系统级关闭手势。 | Window close setting, exit setting |
+| **After game launch** | 游戏启动成功后启动器的动作（保持窗口打开 / 最小化到托盘 / 退出启动器）。 | Launch completed action |
+| **Game window mode** | 启动游戏时的窗口形态：跟随游戏设置（默认，不附加参数）、全屏（内存附加无边框全屏参数）、窗口化，以及仅 Windows 提供的最大化与最小化（通过 OS 窗口操作施加，不修改游戏文件或进程）。 | Window mode dropdown, borderless launch |
+| **Follow game settings** | 默认游戏窗口模式，不附加任何窗口参数，保持游戏自身设置。 | Default window mode |
+| **Windowed launch** | 窗口化模式，仅向启动命令追加 Unity 窗口化参数，不改动共享安装配置。 | Window mode, borderless launch |
+| **Window size** | 窗口化启动时使用的宽高像素值。 | Resolution, display size |
+| **Window size source** | 窗口化尺寸取自启动瞬间启动器客户区大小或用户自定义宽高。 | Resolution source |
+| **Video background** | 替代静态壁纸渲染在界面底层循环播放的本地视频。 | Animated wallpaper |
+| **Video background volume** | 持久化的视频音量（0–100，默认 0）。 | Media volume |
+| **Mute video background** | 独立静音开关，开启后保留已调音量以便取消静音恢复。 | Disable audio |
+| **Remote** | 通过网络获取的内容（如远程壁纸、公告）。 | Online |
+| **Banner** | 首页轮播宣传图或新闻横幅，非游戏内「活动」。 | Event, activity / 活动 |
+| **Fatal** | 致命错误日志级别，日志筛选与日志级别设置使用同一译名。 | Critical |
+| **Game starting** | 已触发启动但尚未确认游戏进程家族现身的会话状态。 | Launching |
+| **Game running** | 已确认游戏进程家族存活的会话状态。 | Playing |
+| **Game exited** | 确认游戏进程家族退出的会话状态。 | Closed |
+| **Terminate Game** | 由用户主动确认的强杀操作，依次结束受跟踪宿主与游戏进程家族。 | Kill game, force quit |
+| **User Agreement and Privacy Policy** | 首次向导征询并在版本变更时重新提示的法律文档，以中文版本为准。 | Terms of service, EULA |
 
-### Proxy modes
+### 代理模式
 
-| Mode | Definition | Aliases to avoid |
+| 模式 (English) | 定义 | 避免使用的别名 |
 | --- | --- | --- |
-| **Automatic system proxy** | The launcher's default network behavior, backed by the runtime's system proxy selection. | 跟随系统 |
-| **Direct connection** | A connection that explicitly bypasses every proxy. | 直连、直接 |
-| **System proxy (prefer manual settings)** | The explicitly configured operating-system proxy, falling back to automatic system proxy detection when no explicit proxy exists. | 已配置的系统代理、設定済みシステムプロキシ |
+| **Automatic system proxy** | 启动器默认网络模式，交由运行时自动采用系统代理。 | 跟随系统 |
+| **Direct connection** | 显式绕过所有代理的直连模式。 | 直连、直接 |
+| **System proxy (prefer manual settings)** | 优先使用操作系统手动配置的代理，无显式配置时回退自动检测。 | 已配置的系统代理、設定済みシステムプロキシ |
 
-## 规范译名
+## 四语言规范译名
 
 | English | 简体中文 | 繁體中文 | 日本語 |
 | --- | --- | --- | --- |
@@ -173,28 +173,27 @@
 
 ## 翻译规则
 
-- Prefer the natural localized name; do not append the English source term mechanically.
-- A first explanation or dangerous confirmation may keep `Manifest` in parentheses after “文件清单”/“檔案清單”; short labels use only the localized name. Japanese uses “マニフェスト” without a repeated English term.
-- Automatic language selection uses the localized `languageAuto` value; never build it by appending a fixed English `(Auto)` suffix.
-- `banner`/`banners` mean **Banner**, not an event or activity. Chinese copy uses “横幅”/“橫幅”.
-- Log filters and log-level settings use the same **Fatal** translation within each language.
-- Download-source sentence copy uses the full term: “Cafe 下载源 / Cafe 下載來源 / Cafe ダウンロードソース / Cafe download source” and “官方下载源 / 官方下載來源 / 公式ダウンロードソース / Official download source”. Bare display names (“Cafe”, “官方”, “Official”, “公式”) are only for option labels, buttons, and status-bar values. Do not shorten to “Cafe 源 / Cafe 來源 / Cafe ソース” or call it a “Cafe CDN / CDN サーバー”; the setting selects a provider, not a network route.
-- The localized-resources term must say what the resources are localized to: zh-Hans “汉化资源”, zh-Hant “中文化資源”, ja “中国語化リソース”, en “Chinese-localized resources”. Do not use bare “本地化资源 / 本地化資源 / ローカライズリソース” in user-facing copy.
-- **Status panel** refers to the whole optional bottom area. Do not call it “状态栏”/“狀態列”/“ステータスバー”, and do not use those names for the session-status row inside it.
-- **Motion** is the setting; “动效”/“動效”/“モーション効果” are internal design terms (Fluent motion layer), not the user-facing setting name. “Reduce motion” copy follows the shipped “减少动态效果”/“減少動態效果”/“モーションを減らす”, not “无动画”.
-- Keep **Close behavior** and **After game launch** separate in every language. “Exit” in close behavior means exiting the launcher; “Exit launcher” after a game launch must name the launcher explicitly.
-- Do not use the middle dot (`·`) to separate ordinary interface copy. Use natural punctuation or separate layout fields; preserve proper names and externally supplied data.
+- 优先使用各语言自然译名，不机械在译名后追加英文原词。
+- 首次说明或危险确认中可在「文件清单 / 檔案清單」后以括号注出 `Manifest`，短标签仅用本地化名称；日语直接用「マニフェスト」。
+- 自动语言选项使用本地化 `languageAuto` 文案，不得硬拼英文 `(Auto)`。
+- `banner` 统一译为「横幅 / 橫幅 / バナー」，不译为「活动」。
+- 同一语言内日志筛选与日志级别设置使用相同的 **Fatal** 译名。
+- 句子文案指称下载源时必须用全称（`Cafe 下载源` / `官方下载源` 等），选项标签、按钮与状态面板值才可用短名（`Cafe` / `官方`）；禁止简称为「Cafe 源」或「Cafe CDN」。
+- 汉化资源必须明确「汉化」语义（简中「汉化资源」、繁中「中文化資源」、日语「中国語化リソース」、英文 `Chinese-localized resources`），禁止使用笼统的「本地化资源」。
+- **Status panel** 统一指底部可选区域，不称为「状态栏 / 狀態列 / ステータスバー」。
+- 面向用户的设置名为 **Motion**（「动态效果 / 動態效果 / モーション」），「动效」仅作内部设计术语；降低动画统一为「减少动态效果 / 減少動態效果 / モーションを減らす」，不用「无动画」。
+- 严格区分 **关闭窗口时** 与 **启动游戏后** 的「退出」含义，后者须明确指明退出「启动器」。
+- 普通界面文案禁止使用间隔号（`·`）拼接字段，改用自然标点或独立布局；专有名词与外部数据除外。
 
 ## 保留词与外部内容
 
-- Keep `UID`, `CDN`, `API`, `Cafe Launcher`, and file names exactly as supplied; do not translate, recase, or respell them.
-- Keep dynamic server-provided content unchanged. These rules apply only to launcher-owned interface copy.
+- `UID`、`CDN`、`API`、`Cafe Launcher` 及所有文件名原样保留，不翻译、不改大小写。
+- 服务端动态返回的公告、新闻与更新说明保留原文，本表仅约束启动器自有界面文案。
 
 ## 概念关系
 
-- A **game installation** has one local **manifest**; a **download source** supplies remote manifests and patch files.
-- **Launch verification** checks an installation before launch; **repair** restores it against the selected download source.
-- The **Resource Panel** manages **Chinese-localized resources** when the **Cafe download source** is selected. UID selection is saved locally; resource preferences are stored by the service and do not directly rewrite game files.
-- An **update channel** decides which launcher releases are offered. A **launcher self-update** installs one only after verifying it against the release checksum manifest; otherwise the state is **in-app update unavailable** and the exit is **Open Release Page**.
-- The stable channel (“稳定版”) and the 正式版 label on download badges name the same release track; keep each label where it ships.
-- The **status panel** shows game session status, launch verification, network, download source and version. The game **session status** (starting/running/exited) is separate from **launch verification**.
+- 一个**游戏安装**对应一份本地**文件清单**；所选**下载源**提供远端文件清单与补丁文件。
+- **启动校验**在启动前核验文件存在与大小；**修复**按所选下载源的清单执行 CRC64 还原。
+- 选择 **Cafe 下载源** 时，**资源面板**用于管理**汉化资源**；UID 配置存于本地，资源偏好存于蔚蓝咖啡厅服务端，不直接改写本地游戏文件。
+- **更新通道**决定可接收的版本轨道（稳定通道「稳定版」与下载徽章「正式版」同指正式发布轨）；**启动器自更新**仅在通过 `SHA256SUMS` 校验后应用，否则进入**无法应用内更新**并引导**前往发布页**。
+- **状态面板**整合展示游戏会话状态、启动校验、网络、下载源与版本；游戏**会话状态**与**启动校验**彼此独立。
