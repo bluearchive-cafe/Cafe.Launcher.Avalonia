@@ -10,7 +10,7 @@
 
 1. **壁纸优先**：主壳身份 = 动态壁纸画布 + 悬浮信息层（M3 表面语义）。壁纸区域文字以最小 scrim 保证可读（见 §7 豁免区）。
 2. **M3 语义、Fluent 底座**：Material Design 3 / M3 Expressive 为视觉与语义模型，Avalonia `FluentTheme` 为实现底座；**不引入 Material.Avalonia**。
-3. **全 token 化**：视图与样式 XAML 只允许引用 `Launcher.*` token，原始色值与裸尺寸仅允许出现在 `App.axaml`（由 `UiStyleContractTests` 锁定）。**唯一豁免（[ADR-020](adr/ADR-020-崩溃窗口独立Fluent设计系统.md)）**：隔离崩溃窗口 `Views/CrashReportWindow.axaml` 使用自带 `Crash.*` 令牌。
+3. **全 token 化**：视图与样式 XAML 只允许引用 `Launcher.*` token，原始色值与裸尺寸仅允许出现在 `App.axaml`（由 `UiStyleContractTests` 锁定）。**唯一豁免（[ADR-020](adr/ADR-062-启动器仅保留隔离崩溃报告.md#窗口资源)）**：隔离崩溃窗口 `Views/CrashReportWindow.axaml` 使用自带 `Crash.*` 令牌。
 4. **离线自包含**：壁纸取色与 M3 动态配色完全在本地完成，无远程依赖或遥测。
 5. **功能与阅读优先**：通过留白、字重、色调表面与分组建立层级，删减冗余说明，不使用中点作为普通 UI 分隔符。
 6. **契约守护**：AA 对比度、token 存在性、1 DIP 描边与覆盖层 Z 序由契约测试锁定。
@@ -82,7 +82,7 @@
 
 ### 2.6 动效
 
-本节为动效数值规范；三档模式与行为语义见 [CONTEXT.md「设计系统」](../../CONTEXT.md#设计系统)与 [ADR-016](adr/ADR-016-Fluent动效层.md)。
+本节为动效数值规范；三档模式与行为语义见 [CONTEXT.md「设计系统」](../../CONTEXT.md#设计系统)与 [ADR-016](adr/README.md#动效与任务反馈)。
 
 - **Fluent 表面与空间动效**：时长收敛为 83ms（即时反馈）/ 167ms（快速转换）/ 250ms（标准转换）/ 333ms（较大连续空间变化，如向导 333ms 顺序两段换页 ±14px，可中断）。使用减速/加速/点到点曲线，不用弹跳或缩放。
 - **M3 组件状态过渡**：交互组件在 `Grid.motion-shell.motion-enabled` 下采用标准 M3 曲线（`Standard` / `StandardDecelerate` / `StandardAccelerate`）与 100ms（状态层/描边/图标淡入）/ 200ms（开关滑移、箭头 180° 旋转、选中态、复选框填充），降动效时自动撤除并瞬时切换。
@@ -122,7 +122,7 @@
 ### 3.5 例外
 
 - **日志查看器列表**：维持 Fluent 基础模板，仅做 token 兼容。
-- **崩溃窗口（`Views/CrashReportWindow.axaml`）**：独立 Fluent 设计系统与 `Crash.*` 令牌，不引用 `Launcher.*`（[ADR-020](adr/ADR-020-崩溃窗口独立Fluent设计系统.md)），处于稳定冻结态。
+- **崩溃窗口（`Views/CrashReportWindow.axaml`）**：独立 Fluent 设计系统与 `Crash.*` 令牌，不引用 `Launcher.*`（[ADR-020](adr/ADR-062-启动器仅保留隔离崩溃报告.md#窗口资源)），处于稳定冻结态。
 
 ## 4. 表面规范
 
@@ -163,7 +163,7 @@
 
 ## 6. 动态配色设置项
 
-外观「主题颜色」提供 3 项动态配色设置（全部即时预览并遵循草稿事务，[ADR-009](adr/ADR-009-设置三项UI与算法落地.md)、[ADR-010](adr/ADR-010-中性色切换交互.md)）：
+外观「主题颜色」提供 3 项动态配色设置（全部即时预览并遵循草稿事务，[ADR-009、ADR-010](adr/README.md#配色与设置)）：
 
 | 设置项 | 选项 | 默认 | 说明 |
 |---|---|---|---|

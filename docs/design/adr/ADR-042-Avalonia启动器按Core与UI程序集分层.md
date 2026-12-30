@@ -1,32 +1,21 @@
-# ADR-042：Avalonia 启动器按 Core 与 UI 程序集分层
+# ADR-042：宿主、UI 与 Core 单向依赖
 
-- 状态：✅ 已接受（命名统一见 [ADR-043](ADR-043-程序集与命名空间同名.md)，设置快照归属见 [ADR-063](ADR-063-Core持有已保存设置快照与可选观察者.md)，下载引擎与快捷方式归位 Core 见 [ADR-064](ADR-064-下载引擎与快捷方式服务归位Core.md)）
-- 日期：2026-09-27
-- 相关：[ADR-025](ADR-025-数据根由组合根解析并注入.md)、[ADR-043](ADR-043-程序集与命名空间同名.md)、[ADR-063](ADR-063-Core持有已保存设置快照与可选观察者.md)、[ADR-064](ADR-064-下载引擎与快捷方式服务归位Core.md)
+2026-09-27 · 已接受
 
-## 背景
+安装、下载与游戏协议需要脱离桌面环境运行和测试。宿主负责进程与组合根，UI 负责 Avalonia、资源和交互，Core 提供领域结果，由 UI 本地化。主程序和独立更新器共享 `Updater.Core` 的协议。按功能逐个拆程序集会让聚合各功能的 Shell 引入循环依赖或大量转发接口。
 
-游戏协议、安装状态、下载、卸载与自更新逻辑不应因 Avalonia 控件、图片解码或本地化资源而绑定到桌面表现层；拆分为清晰的单向程序集边界可保证无表现依赖的可测试性与后续复用。
+2026-12-18 补充：宿主通过表现层会话管理 UI。容器先构造依赖，再按捕获的逆序释放，避免退出时服务早于使用方销毁。依赖方向与公开面见[开发规范 §2](../../../PROJECT_CONVENTIONS.md#2-程序集与命名边界)。
 
-## 决策
+## Core 的输入与职责
 
-1. **单向依赖图**：
-   ```text
-   Cafe.Launcher (WinExe) → Cafe.Launcher.UI → Cafe.Launcher.Core → Cafe.Launcher.Updater.Core
-   Cafe.Launcher (WinExe) → Cafe.Launcher.Core / Cafe.Launcher.Updater.Core
-   Cafe.Launcher.Updater  → Cafe.Launcher.Updater.Core
-   ```
-2. **Core 边界**：`Cafe.Launcher.Core` 不引用 Avalonia、MarkView、Material Icons 或 UI 资源；不反射入口程序集取版本（消费注入的 `LauncherBuildIdentity`），不自解析进程数据根（`AddLauncherCore` 强制传入 `LauncherDataRoot`）。用户可见文案以稳定 code 或领域结果交由 UI 本地化。
-3. **UI 边界**：`Cafe.Launcher.UI` 承载 Views、Controls、ViewModels、Features、主题、本地化与运行期资产；宿主仅通过生命周期门面 `LauncherPresentationSession` 调用表现层，无服务定位。
-4. **宿主边界**：`Cafe.Launcher` 仅保留入口、组合根、单实例转发、关闭延迟、崩溃报告进程拉起与图标流水线输入。
-5. **注册顺序与公开面**：组合根先 `AddLauncherCore` 再 `AddLauncherPresentationServices`。补充说明（2026-12-18）：宿主首先解析表现层会话，容器先创建其依赖，退出时按捕获可释放对象的逆序清理。生产程序集间不开放 `InternalsVisibleTo`；Core 与 UI 的顶层 public 类型均受显式声明集契约测试守护，优先收回 `internal` 并经接口登记。Core 命名空间收口为 `Cafe.Launcher.Core.*` 并采用显式 `using`。
+- **ADR-044（2026-09-28）**：对照两款官方启动器后，将游戏协议与安装布局归入 `YostarGameProfile`，发行源与自有服务归入 `LauncherProductProfile`。组合根显式注入两份档案，防止遗漏参数时用错游戏身份。单一产品暂不需要运行时切换或外部档案格式。
+- **ADR-064（2026-12-13）**：下载、修复和快捷方式移入 Core，清单、检查点等实现得以留在程序集内，卸载也无需回调 UI 清理快捷方式。UI 只提供本地化显示名，消费进度和结果。
 
-## 备选方案与取舍
+## 表现层接线
 
-- **按 `Features/*` 拆分多个程序集**：Shell 的下行聚合会形成循环依赖并迫使大量单实现浅接口。
-- **提前拆出独立协议库或进程间 IPC**：在出现第二个真实消费者前属于过度抽象，单进程桌面应用无需跨进程 IPC。
-- **Core 内反射入口程序集或自解析数据根**：在测试宿主与隔离崩溃进程下会静默误判版本或复制 ADR-025 解析点。
+- **ADR-023（2026-09-13）**：同一模态的可见性、栈序和 ESC 命令分散在多处，容易漏配。用声明式注册表统一装卸，保留 ADR-015 的显示语义，解除对接线写法的限制。
+- **ADR-053（2026-11-04）**：`ShellPresentationWiring` 集中维护跨功能订阅与模态注册，先解除模态注册，再逆序退订。生命周期协调者保留业务编排，测试沿用生产注册，避免手工装配与生产脱节。
 
-## 后果
+## 本地化资源
 
-- 新增后端能力默认落位 Core；源码扫描、本地化、覆盖率与第三方声明生成均以多工程根为范围并受契约测试守护。
+**ADR-055（2026-11-04）**：多条生成链会产生不同的键集。统一从中性 `.resx` 生成类型化键与资源目录，构建时检查各语言和引用，启动时再检查内嵌资源，防止语言回退掩盖缺项。流程见[开发规范 §6](../../../PROJECT_CONVENTIONS.md#6-本地化)。

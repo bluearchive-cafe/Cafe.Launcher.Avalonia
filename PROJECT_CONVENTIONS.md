@@ -100,7 +100,7 @@
 - 每个交互控件都必须有绑定到本地化字符串的 `AutomationProperties.Name`；契约测试全量扫描 `Views/` 与 `Controls/` 下的 XAML。
 - 控件使用语义化 `Classes`，不写内联 Style。样式归档：`Views/MainWindow.Styles.axaml` 作为总入口，在 `<Styles.Resources>` 中经 `ResourceInclude` 合并共享控件模板与主题 `Views/Styles/ControlThemes.axaml`（该入口再按控件族合并 `Views/Styles/ControlThemes/{ButtonThemes,ToggleThemes,RangeThemes,SelectionThemes}.axaml`），按固定层叠顺序先 `StyleInclude` 六个共享基础样式层（`TypographyChrome` → `ChoicesAndMenus` → `Buttons` → `ShellSurfaces` → `Motion` → `SharedComponents`），再 `StyleInclude` 十二个只服务单一覆盖层或功能、且类名已带组件限定的样式文件（`Diagnostics` → `RemoteContent` → `SetupWizard` → `Toast` → `DialogSurface` → `Segmented` → `ResourcePanel` → `GameTask` → `PlayTimeReport` → `Settings` → `Markdown` → `Uninstall`），末尾保留全局 `Control` 的 `FocusAdorner` 清空规则。同优先级选择器按包含顺序后者胜出，新增功能样式追加在功能层末尾；`MainWindow.axaml` 只留窗口外壳与内容网格。2–3 项互斥短选项的分段按钮组统一复用 `Controls/SegmentedGroup`（自带 `segmented` 胶囊边框、经 `StyleKeyOverride` 复用 `Border.segmented` 样式并自动生成分隔线），各选项的 `GroupName`、双值绑定与无障碍名称仍在调用处声明。
 - Avalonia 使用编译绑定与显式绑定，没有反射式 view locator。
-- 崩溃窗口独立使用 `Crash.*` 令牌，就近定义在自身资源中；隔离报告进程没有 `App.axaml`，见 [ADR-020](docs/design/adr/ADR-020-崩溃窗口独立Fluent设计系统.md)。该窗口与 `libmpv` 视频背景、自研 Material 3 动态取色均处于稳定冻结态，非真实缺陷不再追加新抽象、脚手架或复杂视觉测试。
+- 崩溃窗口独立使用 `Crash.*` 令牌，就近定义在自身资源中；隔离报告进程没有 `App.axaml`，见 [ADR-020](docs/design/adr/ADR-062-启动器仅保留隔离崩溃报告.md#窗口资源)。该窗口与 `libmpv` 视频背景、自研 Material 3 动态取色均处于稳定冻结态，非真实缺陷不再追加新抽象、脚手架或复杂视觉测试。
 
 ### 4.3 覆盖层与模态实现
 
@@ -141,7 +141,7 @@
 2. XAML 绑定 `{Binding Shell.I18n[newKey]}`；`Generate-LocalizationCatalog.ps1 -Check` 扫描全部生产 `.axaml`，未知键直接使普通构建失败。
 3. C# 使用生成的 `Constants/LocalizationKeys` 枚举，`T()`/`F()` 只接受类型化键；字符串仅用于 XAML 与测试资源源的适配。枚举数值不用于序列化或持久化。
 4. 四种语言都必须有文本（专有名词可回退英文，但不得留空）；译名以 [UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md) 为准。C# 用 `LocalizationService.T()`/`F()` 获取文案。
-5. 新增或重命名 key 后运行 `pwsh ./dev.ps1 i18n`（一键执行 `Generate-LocalizationCatalog.ps1` 与 `Test-LocalizationContract.ps1`），或在本地构建时传 `-p:UpdateLocalizationCatalog=true` 自动刷新生成产物。普通构建与 CI 默认以 `-Check` 只读校验，验证生成产物、四语键集、空值、重复键、格式占位符与 XAML 引用；启动时再验证全部内嵌资源集，避免卫星程序集损坏被英文回退掩盖（[ADR-055](docs/design/adr/ADR-055-本地化资源目录统一生成与提前校验.md)）。
+5. 新增或重命名 key 后运行 `pwsh ./dev.ps1 i18n`（一键执行 `Generate-LocalizationCatalog.ps1` 与 `Test-LocalizationContract.ps1`），或在本地构建时传 `-p:UpdateLocalizationCatalog=true` 自动刷新生成产物。普通构建与 CI 默认以 `-Check` 只读校验，验证生成产物、四语键集、空值、重复键、格式占位符与 XAML 引用；启动时再验证全部内嵌资源集，避免卫星程序集损坏被英文回退掩盖（[ADR-055](docs/design/adr/ADR-042-Avalonia启动器按Core与UI程序集分层.md#本地化资源)）。
 6. 测试直接用 `new LocalizationService()` 读内嵌资源；需要自定义资源表时传 `new LocalizationTestSource(...)`；不要写死预期中文。生成器拒绝错误输入的行为由 `LocalizationCatalogGeneratorTests` 覆盖，`ResxResourceContractTests` 只守嵌入资源的运行时集成。
 
 ## 7. DI 与生命周期
@@ -210,7 +210,7 @@
 
 ## 10. 网络与异步
 
-- 出站 HTTP 由 `HttpClientFactory` 提供代理感知租约。JSON 和远程资源流走 `RemoteHttpTransport`，游戏文件走批次级 `IDownloadTransport`，各自负责状态码、重试和缓冲策略（[ADR-022](docs/design/adr/ADR-022-下载会话接缝不升格.md)）。两条通道共用 `RemoteHttpRequestService` 的逐跳地址校验与重定向、`ResponseBodyReader` 的逐次读取超时与取消处理。不要另建 `HttpClient` 或长寿命 handler。
+- 出站 HTTP 由 `HttpClientFactory` 提供代理感知租约。JSON 和远程资源流走 `RemoteHttpTransport`，游戏文件走批次级 `IDownloadTransport`，各自负责状态码、重试和缓冲策略（[ADR-022](docs/design/adr/ADR-054-操作尝试统一准入与类型化呈现.md#下载会话与传输)）。两条通道共用 `RemoteHttpRequestService` 的逐跳地址校验与重定向、`ResponseBodyReader` 的逐次读取超时与取消处理。不要另建 `HttpClient` 或长寿命 handler。
 - `RemoteHttpTransport` 将响应和租约一起移交。JSON 在重试范围内完成正文读取与解析，流式请求仅重试到收到成功响应头，调用方负责释放返回的流。JSON、图片和更新文本通过 `RemoteBodyReader` 同时校验声明长度与实际缓冲字节数。
 - 本地 DNS 预校验的 `SocketException` 在 URL 校验边界转换为 `HttpRequestException`（`NameResolutionError`），保留原始异常且不缓存失败。调用方复用既有重试、备用端点与失败提示；取消仍原样传播。
 - 客户端偏好在租约取得时读取已保存设置，语义见 [CONTEXT.md「客户端偏好」](CONTEXT.md#设置与操作)。直连容忍 Clash/mihomo 的 Fake-IP 地址段，代理出口不容忍；直连请求失败时保留针对 Fake-IP 的诊断指引。
