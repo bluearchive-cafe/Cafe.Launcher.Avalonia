@@ -6,24 +6,12 @@ using Cafe.Launcher.Core.Services.Diagnostics;
 
 namespace Cafe.Launcher.Core.Services.GameRuntime;
 
-/// <summary>对已启动游戏请求的窗口操作；<see cref="None"/> 涵盖所有无需操作的模式。</summary>
-internal enum GameWindowStateTarget
-{
-    None,
-    Maximized,
-    Minimized
-}
-
 /// <summary>操作系统窗口接缝：在不触碰游戏进程的前提下查找并调整其顶层窗口状态。</summary>
 internal interface IGameWindowStateBackend
 {
     nint FindGameWindow(RunningGameQuery query);
 
-    void Maximize(nint window);
-
     void Minimize(nint window);
-
-    bool IsMaximized(nint window);
 
     bool IsMinimized(nint window);
 
@@ -31,16 +19,14 @@ internal interface IGameWindowStateBackend
 }
 
 /// <summary>
-/// 在游戏启动后轮询其主窗口，并请求操作系统将其最大化或最小化。
-/// 仅操作游戏进程所属窗口，不修改任何进程内存或文件。
+/// 等待游戏主窗口出现并在需要时最小化；仅操作游戏进程所属窗口，
+/// 不修改任何进程内存或文件。
 /// </summary>
 internal sealed class GameWindowStateService : IGameWindowStateService
 {
     internal static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
     internal static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
     internal static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(1500);
-    internal static readonly TimeSpan StateCheckInterval = TimeSpan.FromMilliseconds(400);
-    internal const int StateApplyAttempts = 6;
 
     private readonly IGameWindowStateBackend backend;
     private readonly Func<TimeSpan, CancellationToken, Task> delayAsync;
@@ -73,13 +59,7 @@ internal sealed class GameWindowStateService : IGameWindowStateService
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var target = windowMode switch
-        {
-            GameWindowModes.Maximized => GameWindowStateTarget.Maximized,
-            GameWindowModes.Minimized => GameWindowStateTarget.Minimized,
-            _ => GameWindowStateTarget.None
-        };
-        if (target == GameWindowStateTarget.None
+        if (windowMode != GameWindowModes.Minimized
             || !isWindowsPlatform()
             || query.KnownExeNames is null
             || query.KnownExeNames.Count == 0)
@@ -97,7 +77,17 @@ internal sealed class GameWindowStateService : IGameWindowStateService
             {
                 await LogInfoAsync($"Found game window 0x{window.ToInt64():X} ({backend.DescribeWindow(window)}); waiting to apply {windowMode}.");
                 await delayAsync(SettleDelay, cancellationToken).ConfigureAwait(false);
-                await ApplyWithRetriesAsync(target, window, query, windowMode, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                window = backend.FindGameWindow(query);
+                if (window == 0)
+                {
+                    continue;
+                }
+
+                if (!backend.IsMinimized(window))
+                {
+                    backend.Minimize(window);
+                }
                 return;
             }
 
@@ -107,56 +97,7 @@ internal sealed class GameWindowStateService : IGameWindowStateService
             }
         }
 
-        await LogWarningAsync($"No game window appeared within {WaitTimeout.TotalSeconds:0} seconds while applying {windowMode}.");
-    }
-
-    private async Task ApplyWithRetriesAsync(
-        GameWindowStateTarget target,
-        nint initialWindow,
-        RunningGameQuery query,
-        string windowMode,
-        CancellationToken cancellationToken)
-    {
-        var window = initialWindow;
-        for (var attempt = 0; attempt < StateApplyAttempts; attempt++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var refreshed = backend.FindGameWindow(query);
-            if (refreshed != 0)
-            {
-                window = refreshed;
-            }
-
-            var inState = target == GameWindowStateTarget.Maximized
-                ? backend.IsMaximized(window)
-                : backend.IsMinimized(window);
-            if (!inState)
-            {
-                if (target == GameWindowStateTarget.Maximized)
-                {
-                    backend.Maximize(window);
-                    inState = backend.IsMaximized(window);
-                }
-                else
-                {
-                    backend.Minimize(window);
-                    inState = backend.IsMinimized(window);
-                }
-            }
-
-            if (inState)
-            {
-                await LogInfoAsync($"Applied {windowMode} to game window 0x{window.ToInt64():X}.");
-                return;
-            }
-
-            if (attempt + 1 < StateApplyAttempts)
-            {
-                await delayAsync(StateCheckInterval, cancellationToken).ConfigureAwait(false);
-            }
-        }
-
-        await LogWarningAsync($"Game window did not enter the {windowMode} state.");
+        await LogWarningAsync($"No eligible game window appeared within {WaitTimeout.TotalSeconds:0} seconds while applying {windowMode}.");
     }
 
     private Task LogDebugAsync(string message) =>

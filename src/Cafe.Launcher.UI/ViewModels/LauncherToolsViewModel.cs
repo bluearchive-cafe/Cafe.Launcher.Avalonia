@@ -25,10 +25,12 @@ namespace Cafe.Launcher.UI.ViewModels;
 /// <summary>设置页中的本地活动统计、网络连通性诊断与便携配置导入导出 ViewModel。</summary>
 internal sealed partial class LauncherToolsViewModel : ObservableObject, IDisposable, IModalContentViewModel, ILanguageAwarePresentation
 {
+    public EventCalendarViewModel Calendar { get; }
     private readonly GameOperationsViewModel operations;
     private readonly IGameSessionMonitor monitor;
     private readonly IActivityStore activityStore;
     private readonly PresentationEnvironment environment;
+    private readonly IMaintenanceNotificationCoordinator notificationCoordinator;
     private readonly LocalizationService text;
     private readonly SettingsEditor editor;
     private readonly SettingsViewModel settings;
@@ -117,6 +119,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     /// <inheritdoc cref="ILanguageAwarePresentation.RefreshLocalizedText"/>
     public void RefreshLocalizedText()
     {
+        Calendar.Tick();
         RefreshPlayTime();
         ToolTipText = text.T(LocalizationKeys.PlayTimeTodayTooltip);
         OnPropertyChanged(nameof(ToolTipText));
@@ -133,9 +136,10 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
 
     /// <summary>初始化本地活动、网络诊断与便携偏好呈现模型并订阅会话与任务事件。</summary>
     public LauncherToolsViewModel(GameOperationsViewModel operations, IGameSessionMonitor monitor,
-        IActivityStore activityStore, PresentationEnvironment environment, LocalizationService text,
+        IActivityStore activityStore, PresentationEnvironment environment, LauncherDataRoot root, LocalizationService text,
         SettingsEditor editor, SettingsViewModel settings, IFilePickerService picker, IRemoteHttpTransport transport,
-        LauncherProductProfile product, YostarGameProfile game, LauncherBuildIdentity build)
+        LauncherProductProfile product, YostarGameProfile game, LauncherBuildIdentity build,
+        IMaintenanceNotificationCoordinator notificationCoordinator)
     {
         this.operations = operations;
         this.monitor = monitor;
@@ -146,6 +150,10 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         this.settings = settings;
         this.picker = picker;
         this.transport = transport;
+        var calendarService = new EventCalendarService(transport, root);
+        this.notificationCoordinator = notificationCoordinator;
+        Calendar = new EventCalendarViewModel(calendarService, text, TimeProvider.System, environment.OpenExternalUrl,
+            window => this.notificationCoordinator.RequestSync(window, editor.GetSavedSnapshot().MaintenanceNotifications));
         this.product = product;
         this.game = game;
         userAgent = build.UserAgent;
@@ -153,6 +161,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         recording = editor.GetSavedSnapshot().RecordActivity;
         editor.PropertyChanged += SettingsChanged;
         settings.PropertyChanged += SettingsViewModelChanged;
+        if (editor.HasSnapshot) this.notificationCoordinator.RequestSync(editor.GetSavedSnapshot());
         UpdatePlayTimeVisibility();
         monitor.StateChanged += SessionChanged;
         operations.TaskFinished += RecordTask;
@@ -180,6 +189,11 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
 
     private void SettingsChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if ((args.PropertyName == nameof(SettingsEditor.Current) || args.PropertyName == nameof(SettingsEditor.HasSnapshot))
+            && editor.HasSnapshot)
+        {
+            this.notificationCoordinator.RequestSync(editor.GetSavedSnapshot());
+        }
         if (args.PropertyName != nameof(SettingsEditor.Current)) return;
         lock (gate)
         {
@@ -441,6 +455,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         settings.PropertyChanged -= SettingsViewModelChanged;
         monitor.StateChanged -= SessionChanged;
         operations.TaskFinished -= RecordTask;
+        Calendar.Close();
         DiagnoseCommand.Cancel();
     }
 }

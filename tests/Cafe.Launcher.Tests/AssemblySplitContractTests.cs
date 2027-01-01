@@ -220,6 +220,8 @@ public sealed class AssemblySplitContractTests
             "LocalizationFailureEventArgs", "LanguageFontFamilyService", "SystemCultureSnapshot",
             "ErrorHandlingOptions",
             "LanguageOption", "ModalKind", "SelectableOption",
+            // Host process calls the headless notification entry before Avalonia starts.
+            "MaintenanceNotificationHost",
             "ToastDuration", "ToastSeverity"
         ];
         var actual = FindDeclaredNames(

@@ -98,6 +98,9 @@ public partial class MainWindowViewModelTests
             case ModalKind.LogExport:
                 viewModel.LogExport.OpenCommand.Execute(null);
                 break;
+            case ModalKind.EventCalendar:
+                viewModel.Tools.Calendar.OpenCommand.Execute(null);
+                break;
             case ModalKind.PlayTimeReport:
                 viewModel.Tools.OpenReportPanelCommand.Execute(null);
                 break;

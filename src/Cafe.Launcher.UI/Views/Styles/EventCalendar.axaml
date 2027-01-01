@@ -1,0 +1,109 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+  <!-- Android / Material 3 日历样式：无方格边框，日期以圆形承载；
+       事件日使用主色浅底与圆点，今日为圆环；悬停日期显示当天活动数量。 -->
+  <Style Selector="Border.event-calendar-card">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Card.Background}"/>
+    <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Lg}"/>
+    <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-maintenance">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Border}"/>
+    <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
+    <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Sm}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-maintenance materialIcons|MaterialIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-maintenance.is-active">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Warning.Background}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Warning}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-maintenance.is-active materialIcons|MaterialIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
+  </Style>
+  <Style Selector="TextBlock.event-calendar-month-title">
+    <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style Selector="Button.event-calendar-today">
+    <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+    <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+    <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
+    <Setter Property="Padding" Value="{StaticResource Launcher.Component.Action.Compact.Padding}"/>
+    <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Chip}"/>
+    <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.event-calendar-today:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+  </Style>
+  <Style Selector="Button.event-calendar-today:pressed">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+  </Style>
+  <Style Selector="Button.event-calendar-today:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-day">
+    <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+    <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.EventCalendar.Day.MinHeight}"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="Border.event-calendar-day:pointerover Border.event-calendar-day-circle">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-day-circle">
+    <Setter Property="Width" Value="{StaticResource Launcher.Component.EventCalendar.Day.Circle.Size}"/>
+    <Setter Property="Height" Value="{StaticResource Launcher.Component.EventCalendar.Day.Circle.Size}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+    <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+    <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="TextBlock.event-calendar-day-number">
+    <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.event-calendar-day.is-outside TextBlock.event-calendar-day-number">
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-day.has-events TextBlock.event-calendar-day-number">
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-day.has-events Border.event-calendar-day-circle">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-day.has-events:pointerover Border.event-calendar-day-circle">
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary.Border}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-day.is-today Border.event-calendar-day-circle">
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Primary}"/>
+  </Style>
+  <Style Selector="Border.event-calendar-event-dot">
+    <Setter Property="Width" Value="{StaticResource Launcher.Component.EventCalendar.EventDot.Size}"/>
+    <Setter Property="Height" Value="{StaticResource Launcher.Component.EventCalendar.EventDot.Size}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="TextBlock.event-calendar-weekday">
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+  </Style>
+</Styles>

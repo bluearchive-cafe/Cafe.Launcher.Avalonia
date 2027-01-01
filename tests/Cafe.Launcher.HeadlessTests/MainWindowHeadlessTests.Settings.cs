@@ -161,7 +161,7 @@ public sealed partial class MainWindowHeadlessTests
 
         context.ViewModel.WindowChrome.DiscardSettingsChangesCommand.Execute(null);
         context.Flush();
-        Assert.Equal(GameWindowModes.Default, settings.Editor.Current.GameWindowMode);
+        Assert.Equal(GameWindowModes.Windowed, settings.Editor.Current.GameWindowMode);
         Assert.Equal(("1280", "720"), (settings.Editor.Current.GameWindowWidth, settings.Editor.Current.GameWindowHeight));
         Assert.False(settings.IsSettingsDirty);
         Assert.False(sizeSourceSelect.IsEffectivelyVisible);
@@ -191,6 +191,24 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
         Assert.True(context.ViewModel.WindowChrome.IsSettingsVisible);
         Assert.True(context.ViewModel.Settings.IsUnsavedChangesVisible);
+    }
+
+    [AvaloniaFact]
+    public void General_MaintenanceNotificationsSwitchUpdatesTheDraft()
+    {
+        using var context = CreateContext();
+        OpenSettings(context, SettingsCategoryCodes.General);
+        var settings = context.ViewModel.Settings;
+        var section = context.Single<SettingsGeneralSection>();
+        var toggle = section.GetVisualDescendants().OfType<SettingSwitch>()
+            .Single(s => s.AutomationName == context.ViewModel.Shell.I18n[LocalizationKeys.MaintenanceNotifications]);
+
+        Assert.True(toggle.IsChecked);
+        Assert.False(settings.IsSettingsDirty);
+        toggle.IsChecked = false;
+        context.Flush();
+        Assert.False(settings.Editor.Current.MaintenanceNotifications);
+        Assert.True(settings.IsSettingsDirty);
     }
 
     private static ListBox GetSettingsNavigation(MainWindow window) =>

@@ -8,8 +8,8 @@ public sealed class GameWindowStateServiceTests
     private static readonly RunningGameQuery Query = new(["BlueArchive"]);
 
     [Theory]
-    [InlineData(GameWindowModes.Fullscreen)]
     [InlineData(GameWindowModes.Windowed)]
+    [InlineData("maximized")]
     public async Task ApplyAsync_WithNonPostLaunchMode_DoesNotFindOrChangeWindow(string mode)
     {
         var backend = new FakeBackend();
@@ -27,18 +27,17 @@ public sealed class GameWindowStateServiceTests
         var backend = new FakeBackend { Windows = [42] };
         var service = new GameWindowStateService(backend, (_, _) => Task.CompletedTask, () => false);
 
-        await service.ApplyAsync(GameWindowModes.Maximized, Query);
+        await service.ApplyAsync(GameWindowModes.Minimized, Query);
 
         Assert.Equal(0, backend.FindCalls);
         Assert.Empty(backend.Actions);
     }
 
     [Theory]
-    [InlineData(GameWindowModes.Maximized, "maximize")]
     [InlineData(GameWindowModes.Minimized, "minimize")]
     public async Task ApplyAsync_WhenWindowAppearsAfterPolling_AppliesRequestedStateOnce(string mode, string expected)
     {
-        var backend = new FakeBackend { Windows = [0, 0, 42] };
+        var backend = new FakeBackend { Windows = [0, 0, 42, 42] };
         var delays = 0;
         var service = new GameWindowStateService(backend, (_, _) =>
         {
@@ -66,7 +65,7 @@ public sealed class GameWindowStateServiceTests
         var expectedAttempts = (int)Math.Ceiling(
             GameWindowStateService.WaitTimeout.TotalMilliseconds / GameWindowStateService.PollInterval.TotalMilliseconds);
 
-        await service.ApplyAsync(GameWindowModes.Maximized, Query);
+        await service.ApplyAsync(GameWindowModes.Minimized, Query);
 
         Assert.Equal(expectedAttempts, backend.FindCalls);
         Assert.Equal(expectedAttempts - 1, delays);
@@ -79,7 +78,7 @@ public sealed class GameWindowStateServiceTests
         var backend = new FakeBackend { Windows = [42] };
         var service = Create(backend);
 
-        await service.ApplyAsync(GameWindowModes.Maximized, new RunningGameQuery([]));
+        await service.ApplyAsync(GameWindowModes.Minimized, new RunningGameQuery([]));
 
         Assert.Equal(0, backend.FindCalls);
         Assert.Empty(backend.Actions);
@@ -127,27 +126,17 @@ public sealed class GameWindowStateServiceTests
             return next < Windows.Length ? Windows[next++] : 0;
         }
 
-        public void Maximize(nint window)
-        {
-            Actions.Add("maximize:" + window);
-            maximized = true;
-            minimized = false;
-        }
-
         public void Minimize(nint window)
         {
             Actions.Add("minimize:" + window);
             minimized = true;
-            maximized = false;
         }
 
-        public bool IsMaximized(nint window) => maximized;
 
         public bool IsMinimized(nint window) => minimized;
 
         public string DescribeWindow(nint window) => "fake-window";
 
-        private bool maximized;
         private bool minimized;
     }
 }

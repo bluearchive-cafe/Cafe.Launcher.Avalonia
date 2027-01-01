@@ -62,7 +62,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
         Assert.Empty(s.ThemeColorPalette);
         Assert.Equal(((int?)null, (int?)null, (double?)null, (double?)null), (s.WindowPositionX, s.WindowPositionY, s.WindowWidth, s.WindowHeight));
         Assert.Equal(
-            (GameWindowModes.Default, GameWindowSizeModes.Custom, "1280", "720"),
+            (GameWindowModes.Windowed, GameWindowSizeModes.Custom, "1280", "720"),
             (s.GameWindowMode, s.GameWindowSizeMode, s.GameWindowWidth, s.GameWindowHeight));
     }
 
@@ -104,7 +104,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
 
         var partial = await ReadFromGameJsonAsync("""{"schemaVersion":1,"gamePath":"D:\\Games"}""");
         Assert.Equal(
-            (GameWindowModes.Default, GameWindowSizeModes.Custom, "1280", "720"),
+            (GameWindowModes.Windowed, GameWindowSizeModes.Custom, "1280", "720"),
             (partial.GameWindowMode, partial.GameWindowSizeMode, partial.GameWindowWidth, partial.GameWindowHeight));
 
         var invalidTypes = await ReadFromGameJsonAsync(
@@ -115,24 +115,32 @@ public sealed class LauncherSettingsServiceTests : IDisposable
 
         var invalidModes = await ReadFromGameJsonAsync("""{"schemaVersion":1,"window":{"mode":"bogus","sizeMode":"bogus"}}""");
         Assert.Equal(
-            (GameWindowModes.Default, GameWindowSizeModes.Custom),
+            (GameWindowModes.Windowed, GameWindowSizeModes.Custom),
             (invalidModes.GameWindowMode, invalidModes.GameWindowSizeMode));
     }
 
     [Fact]
-    public async Task GameWindowPostLaunchModes_FallBackToDefaultOutsideWindows()
+    public async Task MaintenanceNotifications_RoundTripsAndDefaultsTrue()
+    {
+        Assert.True((await ReadFreshAsync()).MaintenanceNotifications);
+        var saved = await SaveAndReadAsync(new LauncherSettings { MaintenanceNotifications = false });
+        Assert.False(saved.MaintenanceNotifications);
+    }
+
+    [Fact]
+    public async Task InvalidWindowModesAndMinimizedOutsideWindows_FallBackToWindowed()
     {
         Assert.Equal(
-            GameWindowModes.Default,
+            GameWindowModes.Windowed,
             (await ReadFromGameJsonAsync("""{"schemaVersion":1,"window":{"mode":"minimized"}}""", isWindowsPlatform: () => false)).GameWindowMode);
 
         using var nonWindows = CreateService(isLinuxPlatform: () => true, isWindowsPlatform: () => false);
-        foreach (var mode in new[] { GameWindowModes.Maximized, GameWindowModes.Minimized })
+        foreach (var mode in new[] { "maximized", "fullscreen", GameWindowModes.Minimized })
         {
             var settings = await nonWindows.ReadAsync();
             settings.GameWindowMode = mode;
             var saved = await nonWindows.SaveAsync(settings);
-            Assert.Equal(GameWindowModes.Default, saved.GameWindowMode);
+            Assert.Equal(GameWindowModes.Windowed, saved.GameWindowMode);
         }
 
         var kept = await nonWindows.SaveAsync(new LauncherSettings { GameWindowMode = GameWindowModes.Windowed });
@@ -224,6 +232,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
             CloseBehavior = CloseBehaviors.Exit, Language = LauncherLanguages.Japanese, ThemeMode = ThemeModes.Dark, ThemeColorMode = ThemeColorModes.Custom,
             CustomThemeColor = "#FF336699", ThemeColorPalette = ["#FF112233", "#FF445566"], SelectedThemeColorPaletteIndex = 1,
             DownloadSpeedLimit = DownloadSpeedLimits.Speed10MBs, EnableStartupUpdateCheck = false, ShowRemoteContentCard = false,
+            MaintenanceNotifications = false,
             RememberWindowPositionAndSize = true, WindowPositionX = 120, WindowPositionY = 240, WindowWidth = 1400, WindowHeight = 820,
             PatchUrlGroup = PatchUrlGroups.Cafe, CustomBackgroundPath = tempDir, BackgroundSource = BackgroundSources.Remote,
             BackgroundFit = BackgroundFits.Fill, BackgroundFillColor = "#FF112233", ResourcePanelUid = "UID123"
@@ -233,6 +242,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
         {
             var root = globalDoc.RootElement;
             Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
+            Assert.False(root.GetProperty("general").GetProperty("maintenanceNotifications").GetBoolean());
             HashSet<string> expectedGlobalTop = new(StringComparer.Ordinal)
             {
                 "schemaVersion", "general", "appearance", "background", "window", "network", "updates"

@@ -38,6 +38,7 @@ internal partial class MainWindow : Window
     private void RefreshPlayTime(object? sender, EventArgs args)
     {
         configuredViewModel?.RefreshPlayTimeIfVisible();
+        configuredViewModel?.Tools.Calendar.Tick();
     }
 
     private void OnPlayTimeButtonPointerEnter(object? sender, Avalonia.Input.PointerEventArgs args)

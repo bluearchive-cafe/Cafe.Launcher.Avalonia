@@ -211,7 +211,7 @@ internal sealed class ShellPresentationWiring : IDisposable
     {
         // 导航通过普通浮层各自的关闭命令将其收起；草稿确认、执行中的卸载或其他待决策弹窗保持原位，等待用户处理。
         while (family.ModalHost.Top is { } top && top.Kind is ModalKind.Settings or ModalKind.ResourcePanel
-            or ModalKind.LogViewer or ModalKind.LogExport or ModalKind.PlayTimeReport)
+            or ModalKind.LogViewer or ModalKind.LogExport or ModalKind.PlayTimeReport or ModalKind.EventCalendar)
         {
             if (!modalRegistrar.TryDispatchEscape(top.Kind) || ReferenceEquals(top, family.ModalHost.Top)) break;
         }

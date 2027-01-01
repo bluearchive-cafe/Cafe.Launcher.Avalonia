@@ -25,6 +25,7 @@
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Settings.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Markdown.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Uninstall.axaml"/>
+    <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/EventCalendar.axaml"/>
 
     <!-- ==================================================================
          焦点视觉策略：默认不显示，键盘导航时显示

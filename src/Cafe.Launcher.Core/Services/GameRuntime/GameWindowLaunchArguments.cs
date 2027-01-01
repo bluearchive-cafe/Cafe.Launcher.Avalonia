@@ -7,7 +7,7 @@ namespace Cafe.Launcher.Core.Services.GameRuntime;
 
 /// <summary>
 /// 启动器拉起游戏时在内存中附加的 Unity 独立窗口模式参数。
-/// 游戏自身的启动配置文件不会被改写（官方兼容哈希覆盖配置参数），
+/// 窗口化启动前还会由 <see cref="GameDeviceOption"/> 更新游戏自己的 DeviceOption 窗口配置；
 /// 附加参数仅作用于本次启动的进程命令行。
 /// </summary>
 internal static class GameWindowLaunchArguments
@@ -21,15 +21,11 @@ internal static class GameWindowLaunchArguments
     internal const string ScreenFullscreenArgument = "-screen-fullscreen";
     internal const string ScreenWidthArgument = "-screen-width";
     internal const string ScreenHeightArgument = "-screen-height";
-    internal const string WindowModeArgument = "-window-mode";
-    internal const string BorderlessWindowMode = "borderless";
 
     /// <summary>
     /// 在已配置的启动参数后附加内存中的窗口模式开关。
-    /// 全屏模式附加 <c>-screen-fullscreen 1</c> 与 <c>-window-mode borderless</c>，以覆盖游戏自带窗口状态
-    /// 并避免独占全屏（可能拦截 Windows 键）；窗口模式附加 <c>-screen-fullscreen 0</c> 与宽高；
-    /// 最大化与最小化模式（仅 Windows）附加 <c>-screen-fullscreen 0</c>。
-    /// 跟随游戏、未知模式或非 Windows 下的启动后窗口状态模式均原样返回配置参数。
+    /// 窗口模式附加 <c>-screen-fullscreen 0</c> 与宽高；最小化模式（仅 Windows）附加
+    /// <c>-screen-fullscreen 0</c>。其他模式原样返回配置参数。
     /// </summary>
     internal static IReadOnlyList<string> Build(
         IReadOnlyList<string> configuredArguments,
@@ -40,13 +36,7 @@ internal static class GameWindowLaunchArguments
     {
         var onWindows = isWindowsPlatform ?? OperatingSystem.IsWindows();
         var mode = settings.GameWindowMode;
-        var appendsArguments = mode switch
-        {
-            GameWindowModes.Fullscreen or GameWindowModes.Windowed => true,
-            GameWindowModes.Maximized or GameWindowModes.Minimized => onWindows,
-            _ => false
-        };
-        if (!appendsArguments)
+        if (mode != GameWindowModes.Windowed && !(onWindows && mode == GameWindowModes.Minimized))
         {
             return configuredArguments;
         }
@@ -54,15 +44,8 @@ internal static class GameWindowLaunchArguments
         var arguments = new List<string>(configuredArguments.Count + 8);
         arguments.AddRange(configuredArguments);
         arguments.Add(ScreenFullscreenArgument);
-        arguments.Add(settings.GameWindowMode == GameWindowModes.Fullscreen ? "1" : "0");
-        if (settings.GameWindowMode == GameWindowModes.Fullscreen)
-        {
-            // Unity 文档标注 -window-mode 仅支持 Windows；Windows 游戏构建在 Wine/UMU 下同样生效，
-            // 其他平台会直接忽略未知参数。
-            arguments.Add(WindowModeArgument);
-            arguments.Add(BorderlessWindowMode);
-        }
-        if (settings.GameWindowMode == GameWindowModes.Windowed)
+        arguments.Add("0");
+        if (mode == GameWindowModes.Windowed)
         {
             var (width, height) = ResolveWindowedSize(settings, launcherClientWidth, launcherClientHeight);
             arguments.Add(ScreenWidthArgument);

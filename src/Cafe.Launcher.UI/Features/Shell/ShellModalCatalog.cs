@@ -50,6 +50,13 @@ internal static class ShellModalCatalog
                 family.LogViewer,
                 family.LogViewer.CloseCommand),
             new ModalRegistration(
+                ModalKind.EventCalendar,
+                family.Tools.Calendar,
+                nameof(EventCalendarViewModel.IsVisible),
+                () => family.Tools.Calendar.IsVisible,
+                family.Tools.Calendar,
+                family.Tools.Calendar.CloseCommand),
+            new ModalRegistration(
                 ModalKind.PlayTimeReport,
                 family.Tools,
                 nameof(LauncherToolsViewModel.IsReportPanelVisible),

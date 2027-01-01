@@ -10,7 +10,6 @@ namespace Cafe.Launcher.Core.Services.GameRuntime;
 /// <summary>Windows 平台的游戏顶层窗口查找与显示状态控制后端。</summary>
 internal sealed class WindowsGameWindowStateBackend : IGameWindowStateBackend
 {
-    private const int SwMaximize = 3;
     private const int SwShowMinNoActive = 7;
     private const string UnityWindowClass = "UnityWndClass";
 
@@ -62,14 +61,6 @@ internal sealed class WindowsGameWindowStateBackend : IGameWindowStateBackend
         return bestWindow;
     }
 
-    public void Maximize(nint window)
-    {
-        if (window != 0 && !IsZoomed(window))
-        {
-            ShowWindow(window, SwMaximize);
-        }
-    }
-
     public void Minimize(nint window)
     {
         if (window != 0 && !IsIconic(window))
@@ -77,8 +68,6 @@ internal sealed class WindowsGameWindowStateBackend : IGameWindowStateBackend
             ShowWindow(window, SwShowMinNoActive);
         }
     }
-
-    public bool IsMaximized(nint window) => window != 0 && IsZoomed(window);
 
     public bool IsMinimized(nint window) => window != 0 && IsIconic(window);
 
@@ -181,11 +170,6 @@ internal sealed class WindowsGameWindowStateBackend : IGameWindowStateBackend
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetClientRect(nint window, out Rect rect);
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsZoomed(nint window);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

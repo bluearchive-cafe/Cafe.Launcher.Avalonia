@@ -8,6 +8,7 @@ public enum ModalKind
     LogViewer,
     LogExport,
     PlayTimeReport,
+    EventCalendar,
     Notice,
     Sponsor,
     Update,

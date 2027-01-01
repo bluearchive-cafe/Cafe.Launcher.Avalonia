@@ -36,6 +36,7 @@ internal sealed partial class ModalHostViewModel : ObservableObject
 
     /// <summary>获取游玩时长报告面板是否为当前活动交互层。</summary>
     public bool IsPlayTimeReportInteractive => Top?.Kind == ModalKind.PlayTimeReport;
+    public bool IsEventCalendarInteractive => Top?.Kind == ModalKind.EventCalendar;
 
     /// <summary>获取首次启动向导是否为当前活动交互层。</summary>
     public bool IsSetupWizardInteractive => Top?.Kind == ModalKind.SetupWizard;
@@ -77,6 +78,7 @@ internal sealed partial class ModalHostViewModel : ObservableObject
         OnPropertyChanged(nameof(IsLogViewerInteractive));
         OnPropertyChanged(nameof(IsLogExportInteractive));
         OnPropertyChanged(nameof(IsPlayTimeReportInteractive));
+        OnPropertyChanged(nameof(IsEventCalendarInteractive));
         OnPropertyChanged(nameof(IsSetupWizardInteractive));
     }
 }

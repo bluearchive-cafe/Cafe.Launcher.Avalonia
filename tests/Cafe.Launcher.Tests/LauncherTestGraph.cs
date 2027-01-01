@@ -12,6 +12,7 @@ using Cafe.Launcher.UI.Features.Settings;
 using Cafe.Launcher.UI.Features.SetupWizard;
 using Cafe.Launcher.UI.Features.Shell;
 using Cafe.Launcher.UI.Services.Diagnostics;
+using Cafe.Launcher.UI.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cafe.Launcher.Tests;
@@ -69,6 +70,7 @@ internal sealed class LauncherTestGraph : IDisposable
         var services = new ServiceCollection();
         services.AddLauncherServices(
             launcherDataRoot: dataRoot);
+        services.AddSingleton<IMaintenanceNotificationCoordinator, NoOpMaintenanceNotificationCoordinator>();
         // 故障注入用于验证缺失的生产 ViewModel 不会被此测试夹具掩盖。
         alterProductionRegistrations?.Invoke(services);
 
@@ -182,6 +184,12 @@ internal sealed class LauncherTestGraph : IDisposable
             "stub transport answered NotFound",
             null,
             HttpStatusCode.NotFound));
+
+    private sealed class NoOpMaintenanceNotificationCoordinator : IMaintenanceNotificationCoordinator
+    {
+        public void RequestSync(LauncherSettings settings) { }
+        public void RequestSync(MaintenanceWindow? window, bool enabled) { }
+    }
 
     public void Dispose()
     {

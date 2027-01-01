@@ -176,6 +176,14 @@ public static class LauncherPresentationServiceRegistrations
         services.AddSingleton<ShellSelfUpdateFlow>();
         services.AddSingleton<ShellSettingsCoordinator>();
         services.AddSingleton<ShellLifecycle>();
+        services.AddSingleton(sp => new MaintenanceNotificationScheduler(
+            sp.GetRequiredService<LauncherDataRoot>(),
+            sp.GetRequiredService<LocalizationService>(),
+            TimeProvider.System));
+        services.AddSingleton<IMaintenanceNotificationCoordinator>(sp => new MaintenanceNotificationCoordinator(
+            new EventCalendarService(sp.GetRequiredService<IRemoteHttpTransport>(), sp.GetRequiredService<LauncherDataRoot>()),
+            sp.GetRequiredService<MaintenanceNotificationScheduler>(),
+            TimeProvider.System));
         services.AddSingleton<LauncherToolsViewModel>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<SystemTrayActions>();

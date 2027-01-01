@@ -594,11 +594,11 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
             settings.GameWindowWidth, GameWindowLaunchArguments.MinWidth, GameWindowLaunchArguments.MaxWidth, GameWindowLaunchArguments.DefaultWidth);
         settings.GameWindowHeight = GameWindowLaunchArguments.NormalizeDimension(
             settings.GameWindowHeight, GameWindowLaunchArguments.MinHeight, GameWindowLaunchArguments.MaxHeight, GameWindowLaunchArguments.DefaultHeight);
-        // 最大化/最小化依赖 Windows 窗口 API；其他平台回退到跟随游戏设置，避免只追加窗口化参数却不调整窗口。
+        // 最小化依赖 Windows 窗口 API，其他平台回退到窗口化。
         if (!isWindowsPlatform()
-            && settings.GameWindowMode is GameWindowModes.Maximized or GameWindowModes.Minimized)
+            && settings.GameWindowMode is GameWindowModes.Minimized)
         {
-            settings.GameWindowMode = GameWindowModes.Default;
+            settings.GameWindowMode = GameWindowModes.Windowed;
         }
         // Linux 不支持原生运行；若持久化文件里残留 "native"（旧配置或手工编辑），
         // 会导致运行器下拉框无匹配项，因此统一规范化为 Auto。
@@ -677,8 +677,8 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
             v => v is LaunchCheckModes.LocalManifest or LaunchCheckModes.RemoteManifest or LaunchCheckModes.None,
             LaunchCheckModes.LocalManifest),
         (s => s.GameWindowMode, (s, v) => s.GameWindowMode = v,
-            v => v is GameWindowModes.Default or GameWindowModes.Fullscreen or GameWindowModes.Maximized or GameWindowModes.Windowed or GameWindowModes.Minimized,
-            GameWindowModes.Default),
+            v => v is GameWindowModes.Windowed or GameWindowModes.Minimized,
+            GameWindowModes.Windowed),
         (s => s.GameWindowSizeMode, (s, v) => s.GameWindowSizeMode = v,
             v => v is GameWindowSizeModes.Custom or GameWindowSizeModes.FollowLauncher,
             GameWindowSizeModes.Custom),

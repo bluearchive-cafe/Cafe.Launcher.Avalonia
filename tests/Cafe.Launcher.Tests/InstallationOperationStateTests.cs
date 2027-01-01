@@ -154,39 +154,6 @@ public sealed class InstallationOperationStateTests : IDisposable
     }
 
     [Fact]
-    public async Task StartAsync_WhenFollowGameMode_DoesNotAppendWindowArguments()
-    {
-        var gamePath = CreateGameDir(createExe: true);
-        var snapshot = ReadySnapshot(gamePath);
-        snapshot.LocalGame.GameConfig!.Params = ["BlueArchive.exe"];
-        snapshot.Settings.GameWindowMode = GameWindowModes.Default;
-        var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);
-
-        Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
-        Assert.Equal(["BlueArchive.exe"], launchedRequest!.Arguments);
-    }
-
-    [Fact]
-    public async Task StartAsync_WhenFullscreenMode_AppendsBorderlessFullscreenSwitchWithoutMutatingConfiguredArguments()
-    {
-        var gamePath = CreateGameDir(createExe: true);
-        var snapshot = ReadySnapshot(gamePath);
-        snapshot.LocalGame.GameConfig!.Params = ["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0"];
-        snapshot.Settings.GameWindowMode = GameWindowModes.Fullscreen;
-        snapshot.Settings.GameWindowWidth = "1600";
-        snapshot.Settings.GameWindowHeight = "900";
-        var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);
-
-        Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
-        Assert.Equal(
-            ["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0", "-screen-fullscreen", "1", "-window-mode", "borderless"],
-            launchedRequest!.Arguments);
-        Assert.Equal(
-            ["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0"],
-            snapshot.LocalGame.GameConfig.Params);
-    }
-
-    [Fact]
     public async Task StartAsync_WhenWindowedWithCustomSize_AppendsWindowArgumentsOnlyToInMemoryRequest()
     {
         var gamePath = CreateGameDir(createExe: true);
@@ -226,7 +193,6 @@ public sealed class InstallationOperationStateTests : IDisposable
     }
 
     [Theory]
-    [InlineData(GameWindowModes.Maximized)]
     [InlineData(GameWindowModes.Minimized)]
     public async Task StartAsync_WhenModeNeedsPostLaunchWindowAction_AppendsOnlyWindowedSwitch(string mode)
     {

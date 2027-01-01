@@ -68,6 +68,11 @@
                                     Description="{Binding Shell.I18n[remoteContentCardDescription]}"
                                     AutomationName="{Binding Shell.I18n[remoteContentCard]}"
                                     IsChecked="{Binding Settings.Editor.Current.ShowRemoteContentCard, Mode=TwoWay}"/>
+
+            <controls:SettingSwitch Title="{Binding Shell.I18n[maintenanceNotifications]}"
+                                    Description="{Binding Shell.I18n[maintenanceNotificationsDescription]}"
+                                    AutomationName="{Binding Shell.I18n[maintenanceNotifications]}"
+                                    IsChecked="{Binding Settings.Editor.Current.MaintenanceNotifications, Mode=TwoWay}"/>
         </controls:SettingsCardGroup>
 
         <controls:SettingsCardGroup Header="{Binding Shell.I18n[settingsGroupUpdates]}">

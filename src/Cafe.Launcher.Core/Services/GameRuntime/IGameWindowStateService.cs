@@ -11,8 +11,8 @@ namespace Cafe.Launcher.Core.Services.GameRuntime;
 public interface IGameWindowStateService
 {
     /// <summary>
-    /// 短暂等待匹配 <paramref name="query"/> 的游戏主窗口出现，并按 <paramref name="windowMode"/>
-    /// 应用最大化或最小化状态；其他模式不执行操作。
+    /// 短暂等待匹配 <paramref name="query"/> 的游戏主窗口出现，并在 <paramref name="windowMode"/>
+    /// 为最小化时将其最小化；其他模式不执行操作。
     /// </summary>
     Task ApplyAsync(string windowMode, RunningGameQuery query, CancellationToken cancellationToken = default);
 }

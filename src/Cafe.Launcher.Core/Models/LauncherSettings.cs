@@ -16,12 +16,11 @@ public sealed class LauncherSettings : SettingsModel
     public string LaunchCheckMode { get; set => SetProperty(ref field, value); } = LaunchCheckModes.LocalManifest;
 
     /// <summary>
-    /// 游戏启动时的窗口模式：跟随游戏默认、全屏、最大化、窗口化或最小化。
-    /// 非默认模式仅在内存中追加窗口参数，不改写官方原始启动参数。
-    /// 最大化与最小化仅在 Windows 上生效。
+    /// 游戏启动时默认窗口化；Windows 还支持启动后将游戏最小化。
+    /// 游戏锁定纵横比，最大化/全屏模式不可用。
     /// </summary>
     [JsonPropertyName("gameWindowMode")]
-    public string GameWindowMode { get; set => SetProperty(ref field, value); } = GameWindowModes.Default;
+    public string GameWindowMode { get; set => SetProperty(ref field, value); } = GameWindowModes.Windowed;
 
     /// <summary>窗口化启动时游戏窗口尺寸的来源：自定义尺寸或跟随启动器客户区。</summary>
     [JsonPropertyName("gameWindowSizeMode")]
@@ -95,6 +94,10 @@ public sealed class LauncherSettings : SettingsModel
 
     [JsonPropertyName("enableStartupUpdateCheck")]
     public bool EnableStartupUpdateCheck { get; set => SetProperty(ref field, value); } = true;
+
+    /// <summary>Whether maintenance notifications are scheduled even when the launcher is closed.</summary>
+    [JsonPropertyName("maintenanceNotifications")]
+    public bool MaintenanceNotifications { get; set => SetProperty(ref field, value); } = true;
 
     [JsonPropertyName("showRemoteContentCard")]
     public bool ShowRemoteContentCard { get; set => SetProperty(ref field, value); } = true;
@@ -211,6 +214,7 @@ public sealed class LauncherSettings : SettingsModel
         AllowBlockedNetworkAddresses = other.AllowBlockedNetworkAddresses;
         RecordActivity = other.RecordActivity;
         EnableStartupUpdateCheck = other.EnableStartupUpdateCheck;
+        MaintenanceNotifications = other.MaintenanceNotifications;
         ShowRemoteContentCard = other.ShowRemoteContentCard;
         RememberWindowPositionAndSize = other.RememberWindowPositionAndSize;
         WindowPositionX = other.WindowPositionX;
@@ -268,6 +272,7 @@ public sealed class LauncherSettings : SettingsModel
         (nameof(AllowBlockedNetworkAddresses), settings => settings.AllowBlockedNetworkAddresses),
         (nameof(RecordActivity), settings => settings.RecordActivity),
         (nameof(EnableStartupUpdateCheck), settings => settings.EnableStartupUpdateCheck),
+        (nameof(MaintenanceNotifications), settings => settings.MaintenanceNotifications),
         (nameof(ShowRemoteContentCard), settings => settings.ShowRemoteContentCard),
         (nameof(RememberWindowPositionAndSize), settings => settings.RememberWindowPositionAndSize),
         (nameof(WindowPositionX), settings => settings.WindowPositionX),

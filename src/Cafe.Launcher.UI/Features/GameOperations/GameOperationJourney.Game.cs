@@ -67,13 +67,13 @@ internal sealed partial class GameOperationJourney
     }
 
     /// <summary>
-    /// 最大化/最小化模式需等待游戏窗口创建后才能由操作系统应用窗口状态，
+    /// 最小化模式需等待游戏窗口创建后才能由操作系统应用窗口状态，
     /// 因此在后台异步监视，避免阻塞启动流程和 Toast 提示。
     /// </summary>
     private void StartGameWindowStateAction(LauncherStatusSnapshot snapshot, GameLaunchResult.RuntimeCompleted started)
     {
         if (gameWindowStateService is not { } service
-            || snapshot.Settings.GameWindowMode is not (GameWindowModes.Maximized or GameWindowModes.Minimized)
+            || snapshot.Settings.GameWindowMode != GameWindowModes.Minimized
             || windowStateCancellation.IsCancellationRequested)
         {
             return;

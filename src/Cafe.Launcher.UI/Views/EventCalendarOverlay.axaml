@@ -1,0 +1,130 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
+             xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="Cafe.Launcher.UI.Views.EventCalendarOverlay"
+             x:DataType="vm:MainWindowViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="CalendarEventTemplate" x:DataType="vm:CalendarRow">
+            <Border Classes="dialog-card event-calendar-card" Margin="{StaticResource Launcher.Spacing.Thickness.Xs}">
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <TextBlock Text="{Binding Category}" Classes="caption" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Countdown}" Classes="group-title"/>
+                    </Grid>
+                    <TextBlock Text="{Binding Title}" Classes="group-title" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Period}" Classes="caption" TextWrapping="Wrap"/>
+                    <ProgressBar IsVisible="{Binding Active}" Value="{Binding Progress, Mode=OneWay}"
+                                 Height="{StaticResource Launcher.Component.Progress.Bar.Height}"
+                                 AutomationProperties.Name="{Binding Title}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid Classes="dialog-overlay motion-overlay"
+          IsEnabled="{Binding ModalHost.IsEventCalendarInteractive}"
+          Classes.motion-enabled="{Binding IsMotionEnabled}"
+          controls:MotionVisibility.IsOpen="{Binding Tools.Calendar.IsVisible}"
+          controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
+        <controls:DialogSurface Form="Panel" Classes="motion-surface"
+            HorizontalAlignment="Stretch" VerticalAlignment="Center"
+            Margin="{StaticResource Launcher.Spacing.Thickness.Xxl}"
+            MaxWidth="{StaticResource Launcher.Layout.ResourcePanel.Width}"
+            MaxHeight="{StaticResource Launcher.Layout.ResourcePanel.Height}"
+            Title="{Binding Shell.I18n[eventCalendar]}"
+            CloseCommand="{Binding Tools.Calendar.CloseCommand}"
+            CloseAutomationName="{Binding Shell.I18n[close]}"
+            CloseToolTip="{Binding Shell.I18n[close]}">
+            <controls:DialogSurface.Content>
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                                <TextBlock Text="{Binding Shell.I18n[eventCalendarSource]}" Classes="group-title" VerticalAlignment="Center"/>
+                                <HyperlinkButton Classes="inline-link" Command="{Binding Tools.Calendar.OpenSraCommand}"
+                                                 Content="{Binding Shell.I18n[eventCalendarOpenSra]}"
+                                                 AutomationProperties.Name="{Binding Shell.I18n[eventCalendarOpenSra]}"
+                                                 ToolTip.Tip="{Binding Shell.I18n[eventCalendarOpenSra]}"/>
+                            </StackPanel>
+                            <TextBlock Classes="caption" Text="{Binding Tools.Calendar.Status}" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="flat-action dialog-action"
+                                Command="{Binding Tools.Calendar.RefreshCommand}" IsEnabled="{Binding !Tools.Calendar.IsLoading}"
+                                Content="{Binding Shell.I18n[refresh]}" AutomationProperties.Name="{Binding Shell.I18n[refresh]}"/>
+                    </Grid>
+                    <Border Classes="event-calendar-maintenance"
+                            Classes.is-active="{Binding Tools.Calendar.IsMaintenanceActive}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                            <materialIcons:MaterialIcon Kind="Tools" Width="{StaticResource Launcher.Icon.Md}"
+                                                        Height="{StaticResource Launcher.Icon.Md}" VerticalAlignment="Center"/>
+                            <WrapPanel Grid.Column="1" ItemSpacing="{StaticResource Launcher.Spacing.Sm}"
+                                       LineSpacing="{StaticResource Launcher.Spacing.None}">
+                                <TextBlock Text="{Binding Tools.Calendar.MaintenanceTitle}" Classes="group-title"/>
+                                <TextBlock Text="{Binding Tools.Calendar.MaintenanceCountdown}" Classes="caption" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Shell.I18n[eventCalendarMaintenanceSource]}" Classes="caption" VerticalAlignment="Center"/>
+                            </WrapPanel>
+                        </Grid>
+                    </Border>
+                    <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Xs}">
+                            <TextBlock Text="{Binding Tools.Calendar.MonthLabel}" Classes="group-title event-calendar-month-title"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <Button Grid.Column="1" Classes="event-calendar-today" Command="{Binding Tools.Calendar.TodayCommand}"
+                                    Content="{Binding Shell.I18n[eventCalendarToday]}"
+                                    AutomationProperties.Name="{Binding Shell.I18n[eventCalendarToday]}"/>
+                            <Button Grid.Column="2" Classes="flat-action icon-only" Command="{Binding Tools.Calendar.PreviousMonthCommand}"
+                                    AutomationProperties.Name="{Binding Shell.I18n[eventCalendarPreviousMonth]}"
+                                    ToolTip.Tip="{Binding Shell.I18n[eventCalendarPreviousMonth]}">
+                                <materialIcons:MaterialIcon Kind="ChevronLeft" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                            </Button>
+                            <Button Grid.Column="3" Classes="flat-action icon-only" Command="{Binding Tools.Calendar.NextMonthCommand}"
+                                    AutomationProperties.Name="{Binding Shell.I18n[eventCalendarNextMonth]}"
+                                    ToolTip.Tip="{Binding Shell.I18n[eventCalendarNextMonth]}">
+                                <materialIcons:MaterialIcon Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                            </Button>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Tools.Calendar.Weekdays}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}" Classes="caption event-calendar-weekday"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Tools.Calendar.Days}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CalendarDay">
+                                    <Border Classes="event-calendar-day"
+                                            Classes.has-events="{Binding HasEvents}"
+                                            Classes.is-today="{Binding IsToday}"
+                                            Classes.is-outside="{Binding !IsInMonth}"
+                                            ToolTip.Tip="{Binding Tooltip}"
+                                            AutomationProperties.Name="{Binding AutomationName}">
+                                        <Grid RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Launcher.Spacing.None}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Border Classes="event-calendar-day-circle">
+                                                <TextBlock Text="{Binding DayLabel}" Classes="event-calendar-day-number"/>
+                                            </Border>
+                                            <Border Grid.Row="1" Classes="event-calendar-event-dot" IsVisible="{Binding HasEvents}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <StackPanel Spacing="{StaticResource Launcher.Spacing.None}">
+                        <TextBlock IsVisible="{Binding Tools.Calendar.IsEmpty}" Text="{Binding Shell.I18n[eventCalendarEmpty]}" TextWrapping="Wrap"/>
+                        <ItemsControl ItemsSource="{Binding Tools.Calendar.Rows}" ItemTemplate="{StaticResource CalendarEventTemplate}"/>
+                    </StackPanel>
+                </StackPanel>
+            </controls:DialogSurface.Content>
+        </controls:DialogSurface>
+    </Grid>
+</UserControl>

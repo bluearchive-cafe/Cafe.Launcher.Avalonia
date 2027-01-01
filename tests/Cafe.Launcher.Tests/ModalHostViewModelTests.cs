@@ -135,6 +135,7 @@ public sealed class ModalHostViewModelTests
         [ModalKind.ResourcePanel] = nameof(ModalHostViewModel.IsResourcePanelInteractive),
         [ModalKind.LogViewer] = nameof(ModalHostViewModel.IsLogViewerInteractive),
         [ModalKind.LogExport] = nameof(ModalHostViewModel.IsLogExportInteractive),
+        [ModalKind.EventCalendar] = nameof(ModalHostViewModel.IsEventCalendarInteractive),
         [ModalKind.PlayTimeReport] = nameof(ModalHostViewModel.IsPlayTimeReportInteractive),
         [ModalKind.SetupWizard] = nameof(ModalHostViewModel.IsSetupWizardInteractive),
     };

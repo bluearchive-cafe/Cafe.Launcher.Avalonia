@@ -136,7 +136,6 @@ public sealed class GameOperationJourneyTests
     }
 
     [Theory]
-    [InlineData(GameWindowModes.Maximized)]
     [InlineData(GameWindowModes.Minimized)]
     public async Task StartGameAsync_WhenWindowStateMode_AppliesStateWithKnownGameProcesses(string mode)
     {
@@ -155,9 +154,8 @@ public sealed class GameOperationJourneyTests
     }
 
     [Theory]
-    [InlineData(GameWindowModes.Default)]
-    [InlineData(GameWindowModes.Fullscreen)]
     [InlineData(GameWindowModes.Windowed)]
+    [InlineData("maximized")]
     public async Task StartGameAsync_WhenModeNeedsNoWindowStateAction_DoesNotCallWindowStateService(string mode)
     {
         using var windowStates = new RecordingGameWindowStateService();
@@ -768,7 +766,7 @@ public sealed class GameOperationJourneyTests
         var ctx = CreateContext(windowStates);
         ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch("native", ["BlueArchive"]);
         var snapshot = CreateSnapshot(gamePath: "game-path");
-        snapshot.Settings.GameWindowMode = GameWindowModes.Maximized;
+        snapshot.Settings.GameWindowMode = GameWindowModes.Minimized;
 
         await ctx.Journey.StartGameAsync(snapshot);
         Assert.True(windowStates.Started.Wait(TimeSpan.FromSeconds(5)));
@@ -785,7 +783,7 @@ public sealed class GameOperationJourneyTests
         var ctx = CreateContext(windowStates);
         ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch("native", ["BlueArchive"]);
         var snapshot = CreateSnapshot(gamePath: "game-path");
-        snapshot.Settings.GameWindowMode = GameWindowModes.Maximized;
+        snapshot.Settings.GameWindowMode = GameWindowModes.Minimized;
 
         await ctx.Journey.StartGameAsync(snapshot);
         Assert.True(windowStates.Started.Wait(TimeSpan.FromSeconds(5)));

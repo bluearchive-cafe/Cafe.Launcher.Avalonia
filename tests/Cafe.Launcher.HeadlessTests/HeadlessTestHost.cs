@@ -1,4 +1,7 @@
 using Cafe.Launcher.Composition;
+using Cafe.Launcher.UI.Features.Settings;
+using Cafe.Launcher.UI.Services;
+using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
 
 namespace Cafe.Launcher.HeadlessTests;
@@ -23,6 +26,8 @@ internal static class HeadlessTestHost
     {
         var services = new ServiceCollection();
         services.AddLauncherServices(launcherDataRoot: directory.DataRoot);
+        services.AddSingleton<IMaintenanceNotificationCoordinator, NoOpMaintenanceNotificationCoordinator>();
+        // Golden screenshots use the standard product name throughout the year.
         services.AddSingleton(new PresentationEnvironment
         {
             GetLocalNow = static () => DefaultLocalNow,
@@ -69,5 +74,11 @@ internal static class HeadlessTestHost
     {
         await Dispatcher.UIThread.InvokeAsync(static () => { });
         await Task.Delay(TestWait.PollInterval);
+    }
+
+    private sealed class NoOpMaintenanceNotificationCoordinator : IMaintenanceNotificationCoordinator
+    {
+        public void RequestSync(LauncherSettings settings) { }
+        public void RequestSync(MaintenanceWindow? window, bool enabled) { }
     }
 }

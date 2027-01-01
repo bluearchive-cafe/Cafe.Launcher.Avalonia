@@ -32,4 +32,7 @@ public static class LauncherConstants
 
     /// <summary>第二实例转发「直接启动游戏」的 CLI 参数（宿主与快捷方式生成共用一处字面量）。</summary>
     public const string LaunchGameArgument = "--launch-game";
+
+    /// <summary>无界面维护通知模式；后接通知载荷 JSON 路径。</summary>
+    public const string MaintenanceNotifyArgument = "--maintenance-notify";
 }

@@ -55,13 +55,10 @@ internal sealed class SettingsOptionsViewModel(LocalizationService localizer, bo
     {
         var modes = new ObservableCollection<SettingOption>
         {
-            new() { Code = GameWindowModes.Default, DisplayNameKey = LocalizationKeys.GameWindowModeDefault },
-            new() { Code = GameWindowModes.Fullscreen, DisplayNameKey = LocalizationKeys.GameWindowModeFullscreen },
             new() { Code = GameWindowModes.Windowed, DisplayNameKey = LocalizationKeys.GameWindowModeWindowed }
         };
         if (isWindows)
         {
-            modes.Add(new() { Code = GameWindowModes.Maximized, DisplayNameKey = LocalizationKeys.GameWindowModeMaximized });
             modes.Add(new() { Code = GameWindowModes.Minimized, DisplayNameKey = LocalizationKeys.GameWindowModeMinimized });
         }
         return modes;

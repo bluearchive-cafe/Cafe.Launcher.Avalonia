@@ -15,6 +15,7 @@ using Cafe.Launcher.Core.Constants;
 using Cafe.Launcher.Core.Services.Diagnostics;
 using Cafe.Launcher.Services.Diagnostics;
 using Cafe.Launcher.UI.Services.Diagnostics;
+using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.Core.Services;
 
 namespace Cafe.Launcher;
@@ -115,6 +116,11 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (MaintenanceNotificationHost.TryRun(args))
+        {
+            return;
+        }
+
         if (TryGetCrashReportPath(args, out var crashReportPath))
         {
             CrashReportPath = crashReportPath;

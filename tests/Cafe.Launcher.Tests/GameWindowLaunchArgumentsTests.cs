@@ -6,21 +6,6 @@ namespace Cafe.Launcher.Tests;
 public sealed class GameWindowLaunchArgumentsTests
 {
     [Fact]
-    public void Build_WhenFullscreen_AppendsBorderlessFullscreenSwitchToOverrideConfiguredWindowArguments()
-    {
-        var configured = new[] { "BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0" };
-
-        var arguments = GameWindowLaunchArguments.Build(
-            configured,
-            new LauncherSettings { GameWindowMode = GameWindowModes.Fullscreen });
-
-        Assert.Equal(
-            ["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0", "-screen-fullscreen", "1", "-window-mode", "borderless"],
-            arguments);
-        Assert.Equal(["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0"], configured);
-    }
-
-    [Fact]
     public void Build_WhenModeUnknown_ReturnsConfiguredArgumentsUnchanged()
     {
         var configured = new[] { "BlueArchive.exe", "-op", "full" };
@@ -31,11 +16,8 @@ public sealed class GameWindowLaunchArgumentsTests
     }
 
     [Theory]
-    [InlineData(GameWindowModes.Default, true)]
-    [InlineData(GameWindowModes.Default, false)]
-    [InlineData(GameWindowModes.Maximized, false)]
     [InlineData(GameWindowModes.Minimized, false)]
-    public void Build_ForDefaultOrNonWindowsPostLaunchMode_ReturnsConfiguredArgumentsUnchanged(string mode, bool isWindows)
+    public void Build_WhenNoSwitchNeeded_ReturnsConfiguredArgumentsUnchanged(string mode, bool isWindows)
     {
         var configured = new[] { "BlueArchive.exe", "-op", "full" };
 
@@ -43,7 +25,6 @@ public sealed class GameWindowLaunchArgumentsTests
     }
 
     [Theory]
-    [InlineData(GameWindowModes.Maximized)]
     [InlineData(GameWindowModes.Minimized)]
     public void Build_ForWindowsPostLaunchMode_AppendsWindowedSwitchOnly(string mode)
     {
@@ -115,27 +96,6 @@ public sealed class GameWindowLaunchArgumentsTests
         Assert.Equal(
             ["BlueArchive.exe", "-screen-fullscreen", "0", "-screen-width", expectedWidth, "-screen-height", expectedHeight],
             arguments);
-    }
-
-    [Theory]
-    [InlineData(GameWindowModes.Maximized)]
-    [InlineData(GameWindowModes.Minimized)]
-    public void Build_WhenMaximizedOrMinimized_AppendsWindowedSwitchForPostLaunchWindowAction(string mode)
-    {
-        var settings = new LauncherSettings
-        {
-            GameWindowMode = mode,
-            GameWindowWidth = "1600",
-            GameWindowHeight = "900"
-        };
-
-        var windowsArguments = GameWindowLaunchArguments.Build(
-            ["BlueArchive.exe"], settings, 1920, 1080, isWindowsPlatform: true);
-        var nonWindowsArguments = GameWindowLaunchArguments.Build(
-            ["BlueArchive.exe"], settings, 1920, 1080, isWindowsPlatform: false);
-
-        Assert.Equal(["BlueArchive.exe", "-screen-fullscreen", "0"], windowsArguments);
-        Assert.Equal(["BlueArchive.exe"], nonWindowsArguments);
     }
 
     [Theory]

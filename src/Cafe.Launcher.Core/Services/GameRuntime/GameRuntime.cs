@@ -128,6 +128,13 @@ internal sealed class GameRuntime : IGameRuntime
             GameProcess process;
             try
             {
+                if (OperatingSystem.IsWindows() && runner.EnvironmentStyle == GameRuntimeEnvironmentStyle.Native)
+                {
+                    await GameDeviceOption.ApplyAsync(
+                        GameDeviceOption.UserPath, request.WindowMode, request.WindowSize, cancellationToken).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 process = Start(runner, request, runnerConfiguration);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)

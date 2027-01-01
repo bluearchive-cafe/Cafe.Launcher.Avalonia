@@ -32,6 +32,7 @@ internal sealed class GlobalSettingsDocument
             AfterLaunchBehavior = settings.AfterLaunchBehavior,
             StatusDetailMode = settings.StatusDetailMode,
             ShowRemoteContentCard = settings.ShowRemoteContentCard,
+            MaintenanceNotifications = settings.MaintenanceNotifications,
             RecordActivity = settings.RecordActivity,
             LogLevel = settings.LogLevel,
             AcceptedAgreementVersion = settings.AcceptedAgreementVersion
@@ -89,6 +90,7 @@ internal sealed class GlobalSettingsDocument
             if (general.AfterLaunchBehavior is not null) target.AfterLaunchBehavior = general.AfterLaunchBehavior;
             if (general.StatusDetailMode is not null) target.StatusDetailMode = general.StatusDetailMode;
             if (general.ShowRemoteContentCard is { } showRemote) target.ShowRemoteContentCard = showRemote;
+            if (general.MaintenanceNotifications is { } maintenanceNotifications) target.MaintenanceNotifications = maintenanceNotifications;
             if (general.RecordActivity is { } recordActivity) target.RecordActivity = recordActivity;
             if (general.LogLevel is not null) target.LogLevel = general.LogLevel;
             if (general.AcceptedAgreementVersion is not null) target.AcceptedAgreementVersion = general.AcceptedAgreementVersion;
@@ -150,6 +152,7 @@ internal sealed class GeneralSettingsSection
     public string? AfterLaunchBehavior { get; set; }
     public string? StatusDetailMode { get; set; }
     public bool? ShowRemoteContentCard { get; set; }
+    public bool? MaintenanceNotifications { get; set; }
     public bool? RecordActivity { get; set; }
     public string? LogLevel { get; set; }
     public string? AcceptedAgreementVersion { get; set; }
