@@ -97,8 +97,8 @@ public sealed class DialogActionButtonContractTests
         // - 向导「上一步」使用 wizard-action tonal 样式、复核页「修改」使用 wizard-summary-edit 文本钮、
         //   头带「跳过」使用 wizard-skip 文本钮，均不计入本契约；向导「下一步/完成」仍计入。
         // - 更新说明失败时的「前往发布页」是页内恢复操作，独立于对话框底部动作。
-        // 错误详情的三个操作同样采用对话框按钮规格。
-        Assert.Equal(26, actionButtons.Length);
+        // 日志导出结果页的两个操作和错误详情的三个操作同样采用对话框按钮规格。
+        Assert.Equal(28, actionButtons.Length);
         var recovery = Assert.Single(documents[0].Descendants(), element =>
             element.Attribute("Command")?.Value == "{Binding Dialogs.LauncherUpdate.OpenReleasePageCommand}");
         Assert.Equal("InlineMessage.Actions", recovery.Parent?.Name.LocalName);

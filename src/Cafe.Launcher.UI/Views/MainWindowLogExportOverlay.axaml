@@ -19,15 +19,27 @@
             VerticalAlignment="Center"
             MaxWidth="{StaticResource Launcher.Layout.LogExport.Width}"
             MaxHeight="{StaticResource Launcher.Layout.LogExport.MaxHeight}"
-            Title="{Binding Shell.I18n[logExportTitle]}"
+            Title="{Binding LogExport.Title}"
             CloseCommand="{Binding LogExport.CloseCommand}"
             CloseAutomationName="{Binding Shell.I18n[close]}"
             CloseToolTip="{Binding Shell.I18n[close]}">
             <controls:DialogSurface.Content>
-                <StackPanel>
-                    <controls:InlineMessage Severity="Error" RevealOnShow="True" Classes="log-export-warning"
-                                             Message="{Binding LogExport.Error}"
-                                             IsVisible="{Binding LogExport.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
+                    <controls:InlineMessage Severity="Error" RevealOnShow="True" Message="{Binding LogExport.Error}"
+                                            IsVisible="{Binding LogExport.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <StackPanel IsVisible="{Binding LogExport.HasResult}" Spacing="{StaticResource Launcher.Spacing.Md}">
+                        <controls:InlineMessage Severity="Success" Message="{Binding Shell.I18n[logExportSucceeded]}"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                            <SelectableTextBlock Text="{Binding LogExport.ExportedPath}" Classes="technical-text" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Classes="icon-button" Click="OnCopyPath" ToolTip.Tip="{Binding Shell.I18n[copyPath]}"
+                                    AutomationProperties.Name="{Binding Shell.I18n[copyPath]}">
+                                <materialIcons:MaterialIcon Kind="{Binding LogExport.Copy.Icon}" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                            </Button>
+                        </Grid>
+                        <controls:InlineMessage Severity="Error" Message="{Binding Shell.I18n[copyFailed]}" IsVisible="{Binding LogExport.Copy.Failed}"/>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding !LogExport.HasResult}" IsEnabled="{Binding !LogExport.IsExporting}"
+                                Spacing="{StaticResource Launcher.Spacing.Md}">
                     <StackPanel Classes="settings-group">
                         <TextBlock Text="{Binding Shell.I18n[logExportRangeGroup]}" Classes="group-title"/>
 
@@ -41,8 +53,7 @@
 
                     <!-- 范围提示紧随范围组：它说的是所选范围里有没有日志，而不是内容清单。 -->
                     <controls:InlineMessage Severity="Warning"
-                                             Classes="log-export-warning"
-                                             Message="{Binding Shell.I18n[logExportRangeEmpty]}"
+                                           Message="{Binding Shell.I18n[logExportRangeEmpty]}"
                                            IsVisible="{Binding LogExport.IsEmptyRangeWarningVisible}"
                                            AutomationProperties.LiveSetting="Polite"/>
 
@@ -74,21 +85,27 @@
                     </StackPanel>
 
                     <controls:InlineMessage Severity="Warning"
-                                             Classes="log-export-warning"
-                                             Message="{Binding Shell.I18n[logExportUserDataWarning]}"
+                                           Message="{Binding Shell.I18n[logExportUserDataWarning]}"
                                            IsVisible="{Binding LogExport.IsUserDataWarningVisible}"
                                            AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
                 </StackPanel>
             </controls:DialogSurface.Content>
             <controls:DialogSurface.Footer>
                 <!-- 按钮顺序：主动作（导出）在最左，安全动作（取消）在最右。 -->
                 <StackPanel Classes="confirm-actions">
-                    <Button Classes="primary-action dialog-action"
+                    <Button Classes="flat-action dialog-action" IsVisible="{Binding LogExport.HasResult}"
+                            Command="{Binding LogExport.OpenDirectoryCommand}" AutomationProperties.Name="{Binding Shell.I18n[openDirectory]}">
+                        <controls:IconLabel IconKind="FolderOpenOutline" Text="{Binding Shell.I18n[openDirectory]}"/>
+                    </Button>
+                    <Button Classes="primary-action dialog-action" IsVisible="{Binding LogExport.HasResult}"
+                            Command="{Binding LogExport.CloseCommand}" AutomationProperties.Name="{Binding Shell.I18n[done]}" Content="{Binding Shell.I18n[done]}"/>
+                    <Button Classes="primary-action dialog-action" IsVisible="{Binding !LogExport.HasResult}"
                             Command="{Binding LogExport.ExportCommand}"
                             AutomationProperties.Name="{Binding Shell.I18n[logExportConfirm]}">
                         <controls:IconLabel IconKind="ExitToApp" Text="{Binding Shell.I18n[logExportConfirm]}"/>
                     </Button>
-                    <Button Classes="flat-action dialog-action"
+                    <Button Classes="flat-action dialog-action" IsVisible="{Binding !LogExport.HasResult}"
                             Command="{Binding LogExport.CloseCommand}"
                             AutomationProperties.Name="{Binding Shell.I18n[cancel]}">
                         <controls:IconLabel IconKind="CloseCircleOutline" Text="{Binding Shell.I18n[cancel]}"/>

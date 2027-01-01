@@ -39,9 +39,6 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     private bool isVisible;
 
     [ObservableProperty]
-    private string? error;
-
-    [ObservableProperty]
     private string selectedRangeCode = LogExportRangePreset.All.ToString();
 
     [ObservableProperty]
@@ -113,13 +110,21 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     }
 
     /// <summary>获取当前是否可以发起新的导出。</summary>
-    public bool CanExport => !IsExporting;
+    public bool CanExport => !IsExporting && !HasResult;
+    public CopyFeedback Copy { get; } = new();
+    [ObservableProperty] private string? error;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasResult), nameof(CanExport), nameof(Title))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
+    private string? exportedPath;
+    public bool HasResult => ExportedPath is not null;
+    public string Title => localizer.T(HasResult ? LocalizationKeys.LogExportComplete : LocalizationKeys.LogExportTitle);
 
     /// <summary>在界面语言切换后刷新选项的显示名称。</summary>
     public void RefreshLocalizedText() => RefreshDisplayNames();
 
     private void RefreshDisplayNames()
     {
+        OnPropertyChanged(nameof(Title));
         foreach (var option in RangeOptions)
         {
             option.DisplayName = option.Code switch
@@ -138,7 +143,8 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     private void Open()
     {
         rangeProbeRefresh.Cancel();
-        Error = null;
+        Copy.Reset();
+        Error = ExportedPath = null;
         SelectedRangeCode = LogExportRangePreset.All.ToString();
         IncludeCrashReports = false;
         IncludeUserData = false;
@@ -194,11 +200,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
         catch (Exception exception)
         {
             // 该提示仅供参考：探测失败时隐藏提示，不阻断导出流程。
-            if (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-
+            if (cancellationToken.IsCancellationRequested) return;
             IsEmptyRangeWarningVisible = false;
             await diagnostics.WarningAsync(
                 LogExportService.LogTitle,
@@ -218,22 +220,19 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
         exportCancellationTokenSource = exportCts;
         var cancellationToken = exportCts.Token;
         IsExporting = true;
-        // 声明在 try 之外，以便失败诊断日志记录目标导出目录。
-        string? destination = null;
         try
         {
             Directory.CreateDirectory(exportService.DefaultExportDirectory);
-            destination = await filePickerService.PickFolderAsync(
+            var destination = await filePickerService.PickFolderAsync(
                 localizer.T(LocalizationKeys.LogExportFolderPickerTitle),
                 exportService.DefaultExportDirectory);
+            cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(destination))
             {
                 return;
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            await exportService.ExportAsync(destination, options, cancellationToken);
-            IsVisible = false;
+            ExportedPath = await exportService.ExportAsync(destination, options, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -242,13 +241,14 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
         }
         catch (Exception exception)
         {
-            Error = localizer.T(LocalizationKeys.LogExportFailed);
-            await ErrorDiagnostics.RecordAsync(
-                diagnostics,
-                LogExportService.LogTitle,
-                "Exporting to the selected folder failed.",
-                exception);
-            return;
+            Error = localizer.T(exception switch
+            {
+                UnauthorizedAccessException => LocalizationKeys.LogExportAccessDenied,
+                ArgumentException or DirectoryNotFoundException or PathTooLongException => LocalizationKeys.LogExportPathInvalid,
+                _ => LocalizationKeys.LogExportFailed
+            });
+            await ErrorDiagnostics.RecordAsync(diagnostics, LogExportService.LogTitle,
+                "Exporting to the selected folder failed.", exception);
         }
         finally
         {
@@ -260,26 +260,22 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
 
             exportCts.Dispose();
         }
-
-        await TryOpenDestinationAsync(destination);
     }
 
-    /// <summary>
-    /// 打开存放新导出压缩包的目录。打开目录失败不应将已完成的导出误报为失败，仅记录诊断日志后忽略。
-    /// </summary>
-    private async Task TryOpenDestinationAsync(string destination)
+    [RelayCommand]
+    private async Task OpenDirectoryAsync()
     {
+        if (ExportedPath is null || Path.GetDirectoryName(ExportedPath) is not { } destination) return;
+        Error = null;
         try
         {
             openDirectory(destination);
         }
         catch (Exception exception)
         {
-            await ErrorDiagnostics.RecordAsync(
-                diagnostics,
-                LogExportService.LogTitle,
-                "Opening the export folder failed.",
-                exception);
+            Error = localizer.T(LocalizationKeys.OpenDirectoryFailed);
+            await ErrorDiagnostics.RecordAsync(diagnostics, LogExportService.LogTitle,
+                "Opening the export folder failed.", exception);
         }
     }
 

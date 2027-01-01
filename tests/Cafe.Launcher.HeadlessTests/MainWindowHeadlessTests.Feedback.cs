@@ -224,6 +224,58 @@ public sealed partial class MainWindowHeadlessTests
         AssertHit(context, opener);
     }
 
+    [AvaloniaFact]
+    public void Feedback_ExportFailureIsVisibleAfterScrollingToOptions_AndPreservesTheForm()
+    {
+        using var context = CreateContext();
+        context.ShowAndFlush();
+        FitCompactDesktop(context);
+        var export = context.ViewModel.LogExport;
+        export.OpenCommand.Execute(null);
+        export.IncludeUserData = true;
+        context.Flush();
+        var panel = context.Single<MainWindowLogExportOverlay>();
+        var scroll = panel.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "PART_ScrollViewer");
+        scroll.ScrollToEnd();
+        context.Flush();
+        Assert.True(scroll.Offset.Y > 0);
+        export.Error = context.ViewModel.Shell.I18n[LocalizationKeys.LogExportAccessDenied];
+        context.Flush();
+        var issue = panel.GetVisualDescendants().OfType<InlineMessage>().Single(m => m.Message == export.Error);
+        Assert.True(WindowBounds(context, scroll).Contains(WindowBounds(context, issue)));
+        Assert.True(export.IncludeUserData);
+        AssertHit(context, context.ByCommand(export.ExportCommand));
+    }
+
+    [AvaloniaFact]
+    public async Task Feedback_ExportResultKeepsLongPathAndButtonsReachableUntilDone()
+    {
+        using var context = CreateContext();
+        context.ShowAndFlush();
+        FitCompactDesktop(context);
+        var export = context.ViewModel.LogExport;
+        export.OpenCommand.Execute(null);
+        context.Flush();
+        var path = Path.Combine(context.Directory.Path, new string('x', 140), "diagnostics.zip");
+        export.ExportedPath = path;
+        context.Flush();
+        var result = context.Single<SelectableTextBlock>(t => t.IsEffectivelyVisible && t.Text == path);
+        Assert.True(result.TextLayout.TextLines.Count > 1);
+        var copy = context.Single<Button>(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == context.ViewModel.Shell.I18n[LocalizationKeys.CopyPath]);
+        AssertHit(context, copy);
+        ClickLaunchPart(context, copy);
+        await HeadlessTestHost.WaitUntilAsync(() => export.Copy.Copied, TimeSpan.FromSeconds(1));
+        Assert.Equal(MaterialIconKind.Check, export.Copy.Icon);
+        AssertHit(context, context.ByCommand(export.OpenDirectoryCommand));
+        var done = context.ByAutomationName<Button>(context.ViewModel.Shell.I18n[LocalizationKeys.Done]);
+        AssertHit(context, done);
+        await HeadlessTestHost.WaitUntilAsync(() => !export.Copy.Copied, TimeSpan.FromSeconds(4));
+        Assert.Equal(MaterialIconKind.ContentCopy, export.Copy.Icon);
+        Assert.Null(context.ViewModel.Snackbars.Current);
+        ClickLaunchPart(context, done);
+        Assert.False(export.IsVisible);
+    }
+
     [AvaloniaTheory]
     [InlineData(false, LauncherLanguages.English)]
     [InlineData(true, LauncherLanguages.SimplifiedChinese)]

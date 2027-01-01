@@ -51,7 +51,7 @@ public sealed class LogExportDialogViewModelTests : IDisposable
         await viewModel.ExportCommand.ExecuteAsync(null);
 
         Assert.True(viewModel.IsVisible);
-        Assert.Null(viewModel.Error);
+        Assert.Null(viewModel.ExportedPath);
     }
 
     [Fact]
@@ -70,12 +70,12 @@ public sealed class LogExportDialogViewModelTests : IDisposable
 
         Assert.False(viewModel.IsVisible);
         Assert.False(viewModel.IsExporting);
-        Assert.Null(viewModel.Error);
+        Assert.Null(viewModel.ExportedPath);
         Assert.False(Directory.Exists(Path.Combine(tempDir, "cancelled-selected")));
     }
 
     [Fact]
-    public async Task ExportCommand_WhenExportSucceeds_ClosesDialogAndOpensDirectory()
+    public async Task ExportCommand_WhenExportSucceeds_KeepsResultUntilDoneAndOnlyOpensOnRequest()
     {
         await logger.LogAsync(LogEntrySeverity.Info, "Launcher started");
         logger.Dispose(); // 导出前将异步 sink 的缓冲刷盘
@@ -88,9 +88,17 @@ public sealed class LogExportDialogViewModelTests : IDisposable
 
         await viewModel.ExportCommand.ExecuteAsync(null);
 
-        Assert.False(viewModel.IsVisible);
+        Assert.True(viewModel.IsVisible);
+        Assert.True(viewModel.HasResult);
+        Assert.True(File.Exists(viewModel.ExportedPath));
+        Assert.Null(openedDirectory);
         Assert.Null(viewModel.Error);
+        await viewModel.OpenDirectoryCommand.ExecuteAsync(null);
         Assert.Equal(exportDirectory, openedDirectory);
+        viewModel.CloseCommand.Execute(null);
+        Assert.False(viewModel.IsVisible);
+        viewModel.OpenCommand.Execute(null);
+        Assert.False(viewModel.HasResult);
         Assert.Single(Directory.GetFiles(exportDirectory, "*.zip"));
     }
 
@@ -121,7 +129,7 @@ public sealed class LogExportDialogViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task ExportCommand_WhenOpeningTheFolderFails_StillSucceedsWithoutLeakingDetails()
+    public async Task ExportCommand_WhenOpeningTheFolderFails_StillReportsSuccess()
     {
         await logger.LogAsync(LogEntrySeverity.Info, "Launcher started");
         var viewModel = CreateViewModel(
@@ -132,8 +140,12 @@ public sealed class LogExportDialogViewModelTests : IDisposable
         await viewModel.ExportCommand.ExecuteAsync(null);
 
         // 压缩包已成功生成，打开目录失败不应将已完成的导出判为失败。
-        Assert.False(viewModel.IsVisible);
+        Assert.True(viewModel.IsVisible);
+        Assert.True(viewModel.HasResult);
+        Assert.True(File.Exists(viewModel.ExportedPath));
         Assert.Null(viewModel.Error);
+        await viewModel.OpenDirectoryCommand.ExecuteAsync(null);
+        Assert.NotNull(viewModel.Error);
         logger.Dispose(); // 读取前释放 Serilog 文件句柄
         var diagnostics = File.ReadAllText(logger.LogFilePath);
         Assert.Contains("[LogExport]", diagnostics, StringComparison.Ordinal);
@@ -143,17 +155,19 @@ public sealed class LogExportDialogViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task ExportCommand_WhenExportFails_ShowsInlineErrorAndWritesDiagnostic()
+    public async Task ExportCommand_WhenExportFails_ShowsErrorAndWritesDiagnostic()
     {
-        var viewModel = CreateViewModel(exportDirectory: "\0");
+        var viewModel = CreateViewModel(
+            exportDirectory: "\0");
         viewModel.OpenCommand.Execute(null);
         viewModel.IncludeCrashReports = true;
 
         await viewModel.ExportCommand.ExecuteAsync(null);
 
         Assert.True(viewModel.IsVisible);
+        Assert.False(viewModel.HasResult);
         Assert.True(viewModel.IncludeCrashReports);
-        Assert.False(string.IsNullOrWhiteSpace(viewModel.Error));
+        Assert.NotNull(viewModel.Error);
         Assert.DoesNotContain("ArgumentException", viewModel.Error, StringComparison.Ordinal);
         logger.Dispose(); // 读取前释放 Serilog 文件句柄
         var diagnostics = File.ReadAllText(logger.LogFilePath);
