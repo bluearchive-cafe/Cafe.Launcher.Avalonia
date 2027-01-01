@@ -77,41 +77,19 @@ public sealed class MaintenanceNotificationSchedulerTests
     }
 
     [Fact]
-    public async Task MacOS_WritesLaunchAgentsAndUnloadsThem()
+    public async Task UnsupportedPlatform_DoesNotScheduleAnything()
     {
         using var dir = TestDirectory.Create();
         var runner = new RecordingRunner();
         var scheduler = new MaintenanceNotificationScheduler(dir.DataRoot, new LocalizationService(),
             new Clock(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero)), runner,
-            MaintenanceNotificationPlatform.MacOS, "/Applications/Cafe Launcher.app/Contents/MacOS/Cafe.Launcher",
-            dir.Sub("home"), getUid: () => 501);
+            MaintenanceNotificationPlatform.Unsupported, "/opt/cafe/Cafe.Launcher", dir.Sub("home"));
 
         await scheduler.SyncAsync(Window, true, CancellationToken.None);
 
-        var dayPlist = Path.Combine(dir.Path, "home", "Library", "LaunchAgents",
-            "com.cafe.launcher.maintenance.1d.plist");
-        var hourPlist = Path.Combine(dir.Path, "home", "Library", "LaunchAgents",
-            "com.cafe.launcher.maintenance.1h.plist");
-        Assert.True(File.Exists(dayPlist));
-        Assert.True(File.Exists(hourPlist));
-        var plist = await File.ReadAllTextAsync(dayPlist);
-        Assert.Contains("StartCalendarInterval", plist, StringComparison.Ordinal);
-        Assert.Contains("--maintenance-notify", plist, StringComparison.Ordinal);
-        Assert.Contains("maintenance-notify-1d.json", plist, StringComparison.Ordinal);
-        var payload = JsonSerializer.Deserialize(File.ReadAllText(Path.Combine(dir.Path, "maintenance-notify-1d.json")),
-            MaintenanceNotificationJsonContext.Default.MaintenanceNotificationPayload)!;
-        Assert.Equal(dayPlist, payload.CleanupPath);
-        Assert.Equal(MaintenanceNotificationHost.CleanupLaunchAgent, payload.CleanupKind);
-        Assert.Contains(runner.Commands, command => command.FileName == "/bin/launchctl"
-            && command.Arguments.Contains("bootstrap") && command.Arguments.Contains("gui/501")
-            && command.Arguments.Contains(dayPlist));
-
-        await scheduler.SyncAsync(Window, false, CancellationToken.None);
-
-        Assert.False(File.Exists(dayPlist));
-        Assert.False(File.Exists(hourPlist));
-        Assert.Contains(runner.Commands, command => command.FileName == "/bin/launchctl"
-            && command.Arguments.Contains("bootout") && command.Arguments.Contains(dayPlist));
+        Assert.Empty(runner.Commands);
+        Assert.False(File.Exists(Path.Combine(dir.Path, "maintenance-notify-1d.json")));
+        Assert.False(File.Exists(Path.Combine(dir.Path, "maintenance-notify-1h.json")));
     }
 
     [Fact]

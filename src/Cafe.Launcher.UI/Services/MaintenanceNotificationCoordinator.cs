@@ -101,5 +101,5 @@ internal sealed class MaintenanceNotificationCoordinator : IMaintenanceNotificat
     }
 
     private static bool IsSupported() =>
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux();
+        OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
 }

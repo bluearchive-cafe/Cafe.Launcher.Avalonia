@@ -4,8 +4,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Security;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,8 +17,8 @@ namespace Cafe.Launcher.UI.Services;
 internal enum MaintenanceNotificationPlatform
 {
     Windows,
-    MacOS,
     Linux,
+    Unsupported,
 }
 
 internal sealed record ProcessCommandResult(int ExitCode, string StandardOutput, string StandardError)
@@ -75,13 +73,11 @@ internal sealed class MaintenanceNotificationScheduler
     private readonly string executablePath;
     private readonly string homeDirectory;
     private readonly string systemdUserDirectory;
-    private readonly Func<uint> getUid;
     private readonly SemaphoreSlim gate = new(1, 1);
 
     public MaintenanceNotificationScheduler(LauncherDataRoot root, LocalizationService text, TimeProvider clock,
         IProcessCommandRunner? runner = null, MaintenanceNotificationPlatform? platform = null,
-        string? executablePath = null, string? homeDirectory = null, string? systemdUserDirectory = null,
-        Func<uint>? getUid = null)
+        string? executablePath = null, string? homeDirectory = null, string? systemdUserDirectory = null)
     {
         this.root = root;
         this.text = text;
@@ -91,19 +87,24 @@ internal sealed class MaintenanceNotificationScheduler
         this.executablePath = executablePath ?? Environment.ProcessPath ?? "";
         this.homeDirectory = homeDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         this.systemdUserDirectory = systemdUserDirectory ?? ResolveSystemdUserDirectory(this.homeDirectory);
-        this.getUid = getUid ?? NativeGetUid;
     }
 
     internal static MaintenanceNotificationPlatform DetectPlatform() =>
         OperatingSystem.IsWindows() ? MaintenanceNotificationPlatform.Windows
-        : OperatingSystem.IsMacOS() ? MaintenanceNotificationPlatform.MacOS
-        : MaintenanceNotificationPlatform.Linux;
+        : OperatingSystem.IsLinux() ? MaintenanceNotificationPlatform.Linux
+        : MaintenanceNotificationPlatform.Unsupported;
 
     internal async Task SyncAsync(MaintenanceWindow? window, bool enabled, CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (platform == MaintenanceNotificationPlatform.Unsupported)
+            {
+                DeletePayloads();
+                return;
+            }
+
             var now = clock.GetUtcNow();
             await RemoveAllAsync(cancellationToken).ConfigureAwait(false);
             DeletePayloads();
@@ -118,9 +119,7 @@ internal sealed class MaintenanceNotificationScheduler
                 var payload = new MaintenanceNotificationPayload(
                     text.T(LocalizationKeys.MaintenanceNotificationTitle),
                     text.F(messageKey, window.Start.ToOffset(BeijingOffset).ToString("MM/dd HH:mm", CultureInfo.CurrentCulture)),
-                    executablePath,
-                    platform == MaintenanceNotificationPlatform.MacOS ? LaunchAgentPath(suffix) : null,
-                    platform == MaintenanceNotificationPlatform.MacOS ? MaintenanceNotificationHost.CleanupLaunchAgent : null);
+                    executablePath);
                 await File.WriteAllTextAsync(payloadPath,
                     JsonSerializer.Serialize(payload, MaintenanceNotificationJsonContext.Default.MaintenanceNotificationPayload),
                     cancellationToken).ConfigureAwait(false);
@@ -142,9 +141,6 @@ internal sealed class MaintenanceNotificationScheduler
                 case MaintenanceNotificationPlatform.Windows:
                     await RemoveWindowsTaskAsync(suffix, cancellationToken).ConfigureAwait(false);
                     break;
-                case MaintenanceNotificationPlatform.MacOS:
-                    await RemoveMacAgentAsync(suffix, cancellationToken).ConfigureAwait(false);
-                    break;
                 case MaintenanceNotificationPlatform.Linux:
                     await RemoveLinuxTimerAsync(suffix, cancellationToken).ConfigureAwait(false);
                     break;
@@ -161,9 +157,6 @@ internal sealed class MaintenanceNotificationScheduler
         {
             case MaintenanceNotificationPlatform.Windows:
                 await RegisterWindowsTaskAsync(at, payloadPath, suffix, cancellationToken).ConfigureAwait(false);
-                break;
-            case MaintenanceNotificationPlatform.MacOS:
-                await RegisterMacAgentAsync(at, payloadPath, suffix, cancellationToken).ConfigureAwait(false);
                 break;
             case MaintenanceNotificationPlatform.Linux:
                 await RegisterLinuxTimerAsync(at, payloadPath, suffix, cancellationToken).ConfigureAwait(false);
@@ -202,31 +195,6 @@ internal sealed class MaintenanceNotificationScheduler
         await runner.RunAsync(start, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task RegisterMacAgentAsync(DateTimeOffset at, string payloadPath, string suffix, CancellationToken cancellationToken)
-    {
-        var plistPath = LaunchAgentPath(suffix);
-        Directory.CreateDirectory(Path.GetDirectoryName(plistPath)!);
-        var label = LaunchAgentLabel(suffix);
-        await File.WriteAllTextAsync(plistPath, BuildPlist(at, payloadPath, label), cancellationToken).ConfigureAwait(false);
-        var result = await RunLaunchctlAsync(cancellationToken, "bootstrap", $"gui/{getUid()}", plistPath).ConfigureAwait(false);
-        if (!result.Succeeded)
-            result = await RunLaunchctlAsync(cancellationToken, "load", "-w", plistPath).ConfigureAwait(false);
-        if (!result.Succeeded)
-            LauncherLog.LogSync("MaintenanceNotify", $"launchctl load failed ({result.ExitCode}).");
-    }
-
-    private async Task RemoveMacAgentAsync(string suffix, CancellationToken cancellationToken)
-    {
-        var plistPath = LaunchAgentPath(suffix);
-        await RunLaunchctlAsync(cancellationToken, "bootout", $"gui/{getUid()}", plistPath).ConfigureAwait(false);
-        await RunLaunchctlAsync(cancellationToken, "unload", "-w", plistPath).ConfigureAwait(false);
-        try
-        {
-            if (File.Exists(plistPath)) File.Delete(plistPath);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
-
     private async Task RegisterLinuxTimerAsync(DateTimeOffset at, string payloadPath, string suffix, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(systemdUserDirectory);
@@ -263,42 +231,6 @@ internal sealed class MaintenanceNotificationScheduler
         return await runner.RunAsync(start, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<ProcessCommandResult> RunLaunchctlAsync(CancellationToken cancellationToken, params string[] arguments)
-    {
-        var start = NewProcess("/bin/launchctl");
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        return await runner.RunAsync(start, cancellationToken).ConfigureAwait(false);
-    }
-
-    private string BuildPlist(DateTimeOffset at, string payloadPath, string label)
-    {
-        var local = at.ToLocalTime();
-        return $"""
-            <?xml version="1.0" encoding="UTF-8"?>
-            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-            <plist version="1.0">
-            <dict>
-              <key>Label</key>
-              <string>{EscapeXml(label)}</string>
-              <key>ProgramArguments</key>
-              <array>
-                <string>{EscapeXml(executablePath)}</string>
-                <string>{EscapeXml(LauncherConstants.MaintenanceNotifyArgument)}</string>
-                <string>{EscapeXml(payloadPath)}</string>
-              </array>
-              <key>StartCalendarInterval</key>
-              <dict>
-                <key>Month</key><integer>{local.Month}</integer>
-                <key>Day</key><integer>{local.Day}</integer>
-                <key>Hour</key><integer>{local.Hour}</integer>
-                <key>Minute</key><integer>{local.Minute}</integer>
-              </dict>
-              <key>RunAtLoad</key><false/>
-            </dict>
-            </plist>
-            """;
-    }
-
     private string BuildSystemdService(string payloadPath, string suffix)
     {
         var name = SystemdUnitName(suffix);
@@ -327,8 +259,6 @@ internal sealed class MaintenanceNotificationScheduler
     }
 
     private string WindowsTaskName(string suffix) => $"CafeLauncher-Maintenance-{suffix}";
-    private string LaunchAgentLabel(string suffix) => $"com.cafe.launcher.maintenance.{suffix}";
-    private string LaunchAgentPath(string suffix) => Path.Combine(homeDirectory, "Library", "LaunchAgents", $"{LaunchAgentLabel(suffix)}.plist");
     private string SystemdUnitName(string suffix) => $"cafe-launcher-maintenance-{suffix}";
     private string PayloadPath(string suffix) => Path.Combine(root.Root, $"maintenance-notify-{suffix}.json");
 
@@ -368,9 +298,4 @@ internal sealed class MaintenanceNotificationScheduler
         return $"\"{escaped}\"";
     }
 
-    private static string EscapeXml(string value) => SecurityElement.Escape(value) ?? "";
-
-    // Classic DllImport keeps AllowUnsafeBlocks=false; getuid is only called on Unix.
-    [DllImport("libc", EntryPoint = "getuid")]
-    private static extern uint NativeGetUid();
 }

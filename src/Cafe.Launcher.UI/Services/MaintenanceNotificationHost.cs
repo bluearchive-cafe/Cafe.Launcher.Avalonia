@@ -8,8 +8,7 @@ using Cafe.Launcher.Core.Constants;
 
 namespace Cafe.Launcher.UI.Services;
 
-internal sealed record MaintenanceNotificationPayload(string Title, string Message, string? Icon = null,
-    string? CleanupPath = null, string? CleanupKind = null);
+internal sealed record MaintenanceNotificationPayload(string Title, string Message, string? Icon = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(MaintenanceNotificationPayload))]
@@ -22,8 +21,6 @@ internal sealed partial class MaintenanceNotificationJsonContext : JsonSerialize
 /// </summary>
 public static class MaintenanceNotificationHost
 {
-    internal const string CleanupLaunchAgent = "launchagent";
-
     private const string WindowsScript = """
         Add-Type -AssemblyName System.Windows.Forms
         Add-Type -AssemblyName System.Drawing
@@ -65,10 +62,7 @@ public static class MaintenanceNotificationHost
             if (payload is null || string.IsNullOrWhiteSpace(payload.Title) || string.IsNullOrWhiteSpace(payload.Message))
                 return 1;
             var shown = OperatingSystem.IsWindows() ? ShowWindows(payload)
-                : OperatingSystem.IsMacOS() ? ShowMac(payload)
-                : OperatingSystem.IsLinux() ? ShowLinux(payload)
-                : false;
-            Cleanup(payload);
+                : OperatingSystem.IsLinux() && ShowLinux(payload);
             return shown ? 0 : 1;
         }
         catch (Exception ex)
@@ -99,20 +93,6 @@ public static class MaintenanceNotificationHost
         return false;
     }
 
-    private static bool ShowMac(MaintenanceNotificationPayload payload)
-    {
-        var start = CreateStartInfo("/usr/bin/osascript");
-        start.ArgumentList.Add("-e");
-        start.ArgumentList.Add("on run argv");
-        start.ArgumentList.Add("-e");
-        start.ArgumentList.Add("display notification (item 1 of argv) with title (item 2 of argv)");
-        start.ArgumentList.Add("-e");
-        start.ArgumentList.Add("end run");
-        start.ArgumentList.Add(payload.Message);
-        start.ArgumentList.Add(payload.Title);
-        return TryRunProcess(start, 15000);
-    }
-
     private static bool ShowLinux(MaintenanceNotificationPayload payload)
     {
         var notify = CreateStartInfo("notify-send");
@@ -134,26 +114,6 @@ public static class MaintenanceNotificationHost
         kdialog.ArgumentList.Add(payload.Message);
         kdialog.ArgumentList.Add("10");
         return TryRunProcess(kdialog, 15000);
-    }
-
-    private static void Cleanup(MaintenanceNotificationPayload payload)
-    {
-        if (!OperatingSystem.IsMacOS() || payload.CleanupKind != CleanupLaunchAgent
-            || string.IsNullOrWhiteSpace(payload.CleanupPath))
-            return;
-        try
-        {
-            if (File.Exists(payload.CleanupPath)) File.Delete(payload.CleanupPath);
-            var start = CreateStartInfo("/bin/launchctl");
-            start.ArgumentList.Add("unload");
-            start.ArgumentList.Add("-w");
-            start.ArgumentList.Add(payload.CleanupPath);
-            TryRunProcess(start, 10000);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Maintenance notification cleanup failed: {ex}");
-        }
     }
 
     private static ProcessStartInfo CreateStartInfo(string fileName) => new()
