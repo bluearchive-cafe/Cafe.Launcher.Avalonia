@@ -1,6 +1,6 @@
 # ADR-0003：不可恢复崩溃仅由隔离进程报告
 
-不可恢复异常可能发生在主窗口尚未创建、主题资源损坏或 UI 调度器已不可用之时，在故障进程内直接弹出错误窗口并不可靠。因此宿主 [Program.cs](../../../src/Cafe.Launcher/Program.cs) 统一通过 `--crash-report` 模式拉起同一可执行文件的独立报告进程，绕过单实例锁与完整 DI 容器；原故障进程由 [FatalCrashService](../../../src/Cafe.Launcher.UI/Services/Diagnostics/FatalCrashService.cs) 写入快照后以非零状态退出。可恢复异常走本地诊断与 Toast，不触发崩溃报告窗。
+不可恢复异常可能发生在主窗口尚未创建、主题资源损坏或 UI 调度器已不可用之时，在故障进程内直接弹出错误窗口并不可靠。因此宿主 [Program.cs](../../../src/Cafe.Launcher/Program.cs) 统一通过 `--crash-report` 模式拉起同一可执行文件的独立报告进程，绕过单实例锁与完整 DI 容器；原故障进程由 [FatalCrashService](../../../src/Cafe.Launcher.UI/Services/Diagnostics/FatalCrashService.cs) 写入快照后以非零状态退出。可恢复异常由主应用记录本地诊断，相关功能按[消息反馈规范](../design-system.md#消息反馈)在页内、任务卡或用户主动打开的详情中呈现。
 
 ## 快照与降级边界
 

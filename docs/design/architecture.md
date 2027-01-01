@@ -106,6 +106,8 @@ flowchart LR
 ### 表现层与双主题策略
 
 - **MVVM 与编译绑定**：`Cafe.Launcher.UI` 与宿主均启用 `AvaloniaUseCompiledBindingsByDefault=true`，基于 `CommunityToolkit.Mvvm` 组织状态与命令。
+- **[消息反馈](design-system.md#消息反馈)**：各功能持有页内错误和任务结果，决定何时展示与清除。[LauncherUpdatePresenter](../../src/Cafe.Launcher.UI/Services/LauncherUpdatePresenter.cs) 在会话内协调版本标记、关于页与更新对话框，按请求顺序和已保存的通道过滤过期结果。[SnackbarService](../../src/Cafe.Launcher.UI/Services/SnackbarService.cs) 只负责提交和撤销临时消息，[SnackbarHostViewModel](../../src/Cafe.Launcher.UI/ViewModels/SnackbarHostViewModel.cs) 在 UI 线程管理排队、计时与交互。任务结果入口通过 `ShellPresentationWiring` 请求各层自行关闭，`ShellModalCatalog` 统一注册确认与详情。
+- **诊断边界**：[ErrorDiagnostics](../../src/Cafe.Launcher.UI/Services/ErrorDiagnostics.cs) 从异常链提取异常类型、错误码、HTTP 状态码和套接字错误等字段。本地记录使用固定操作描述，技术详情与复制内容只拼接允许的字段。避免将原始异常、进程输出、凭据、Cookie 或 URL 查询串带入消息、日志和剪贴板。
 - **Material 3 与 Fluent 边界**：主界面使用 `Shirasagi0012.MaterialColorUtilities` 生成动态配色。[独立崩溃报告窗口](design-system.md#独立崩溃报告窗口)运行在独立 `--crash-report` 进程中并单独加载 Fluent 资源，减少对主应用初始化的依赖（见 [ADR-0003](adr/0003-isolated-crash-reporting.md)）。
 - **视频背景安全边界**：仅播放本地媒体文件，显式禁用播放列表、外部媒体引用与网络协议（[VideoBackgroundRuntimeTests.cs](../../tests/Cafe.Launcher.Tests/VideoBackgroundRuntimeTests.cs)）。
 
