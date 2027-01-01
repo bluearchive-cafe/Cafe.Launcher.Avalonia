@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.Core.Models;
@@ -33,23 +34,27 @@ internal sealed record SettingsFeatureChildren(
 /// <summary>设置页消费的表现层通用服务聚合。</summary>
 internal sealed record SettingsPresentationServices(
     LocalizationService Localizer,
-    ToastService ToastService,
+    SnackbarService SnackbarService,
     DialogsViewModel Dialogs,
-    IErrorHandlingService ErrorHandling,
+    IErrorDiagnostics ErrorHandling,
     IFilePickerService FilePickerService);
 
 internal partial class SettingsViewModel : ObservableObject, IDisposable, IModalContentViewModel, ILanguageAwarePresentation
 {
     private readonly ISavedSettingsWriter savedSettingsWriter;
     private readonly LocalizationService localizer;
-    private readonly ToastService toastService;
+    private readonly SnackbarService snackbarService;
     private readonly ILauncherUpdateService launcherUpdateService;
     private readonly LauncherUpdatePresenter updatePresenter;
+    [ObservableProperty] private string? saveError;
+    [ObservableProperty] private string? gamePathError;
+    [ObservableProperty] private string? previewError;
+    [ObservableProperty] private bool backgroundPickerFailed;
     private readonly DialogsViewModel dialogs;
     private readonly SettingsEditor editor;
     private readonly UnifiedLogger unifiedLogger;
     private readonly IGameInstallationPath gameInstallationPath;
-    private readonly IErrorHandlingService errorHandling;
+    private readonly IErrorDiagnostics errorHandling;
     private readonly IFilePickerService filePickerService;
     private readonly LatestRefresh appearancePreviewRefresh = new();
     private bool disposed;
@@ -85,7 +90,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     {
         savedSettingsWriter = core.SavedSettingsWriter;
         localizer = presentation.Localizer;
-        toastService = presentation.ToastService;
+        snackbarService = presentation.SnackbarService;
         launcherUpdateService = core.LauncherUpdateService;
         updatePresenter = core.UpdatePresenter;
         dialogs = presentation.Dialogs;
@@ -114,6 +119,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         if (e.PropertyName == nameof(SettingsEditor.Current))
         {
             // Current 实例会被整体替换（保存后草稿换成归一化值），展示值须随之重算。
+            SaveError = GamePathError = null;
             OnPropertyChanged(nameof(GamePathDisplay));
             OnPropertyChanged(nameof(HasGamePathChanges));
             OnPropertyChanged(nameof(IsGameWindowedModeSelected));
@@ -125,6 +131,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     {
         if (e.PropertyName == nameof(LauncherSettings.GamePath))
         {
+            GamePathError = null;
             OnPropertyChanged(nameof(GamePathDisplay));
             OnPropertyChanged(nameof(HasGamePathChanges));
         }
@@ -137,6 +144,8 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
 
         if (AppearancePreview.ForChange(e.PropertyName) is { } preview)
         {
+            if (e.PropertyName is nameof(LauncherSettings.CustomBackgroundPath) or nameof(LauncherSettings.BackgroundSource))
+                BackgroundPickerFailed = false;
             RequestAppearancePreview(preview);
         }
     }
@@ -217,6 +226,8 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     public void LoadFromSnapshot(LauncherSettings settings)
     {
         editor.ApplySnapshot(settings);
+        BackgroundPickerFailed = false;
+        PreviewError = null;
         Appearance.Open(settings);
         GameRuntime.RefreshStatus();
     }
@@ -292,8 +303,8 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync("Settings save failed.", exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.SettingsSaveFailed, exception.Message) });
+            SaveError = localizer.T(LocalizationKeys.SettingsSaveFailed);
+            await errorHandling.RecordAsync("Settings save failed.", exception);
             return;
         }
         finally
@@ -315,7 +326,8 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         var followThrough = SavedSettingsFollowThrough;
         var handoff = followThrough?.Apply(settings);
 
-        toastService.ShowSuccess(localizer.T(LocalizationKeys.SettingsSaved));
+        SaveError = null;
+        snackbarService.Show(localizer.T(LocalizationKeys.SettingsSaved), MessageSeverity.Success, key: "settings");
         GameRuntime.RefreshStatus();
 
         if (followThrough is null || handoff is null)
@@ -330,19 +342,27 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         catch (Exception exception)
         {
             // 只留诊断：值已落盘，再弹「保存失败」会与已显示的成功提示自相矛盾。
-            await errorHandling.HandleErrorAsync(
+            await errorHandling.RecordAsync(
                 "Settings follow-through failed.",
-                exception,
-                new ErrorHandlingOptions { ShowToast = false });
+                exception);
         }
     }
 
     [RelayCommand]
     private async Task ChooseGamePathAsync()
     {
-        if (await PickInstallationDraftAsync(editor.Current.GamePath) is { } path)
+        try
         {
-            editor.Current.GamePath = path;
+            if (await PickInstallationDraftAsync(editor.Current.GamePath) is { } path)
+            {
+                editor.Current.GamePath = path;
+                GamePathError = null;
+            }
+        }
+        catch (Exception exception)
+        {
+            GamePathError = localizer.T(LocalizationKeys.GamePathUpdateFailed);
+            await errorHandling.RecordAsync("Game path selection failed.", exception);
         }
     }
 
@@ -350,7 +370,19 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     public async Task<string?> PickInstallationDraftAsync(string startPath)
     {
         var picked = await filePickerService.PickFolderAsync(localizer.T(LocalizationKeys.ChooseInstallFolder), startPath);
-        return string.IsNullOrWhiteSpace(picked) ? null : gameInstallationPath.NormalizeGamePath(picked);
+        return string.IsNullOrWhiteSpace(picked) ? null : NormalizeInstallationFolder(picked);
+    }
+
+    private string NormalizeInstallationFolder(string path)
+    {
+        // 先检查输入本身。归一化会补齐游戏子目录，不能把文件或相对路径伪装成可用目录。
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)
+            || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || File.Exists(path))
+            throw new ArgumentException("Invalid installation folder.", nameof(path));
+
+        var normalized = gameInstallationPath.NormalizeGamePath(path);
+        if (File.Exists(normalized)) throw new IOException("Installation folder conflicts with a file.");
+        return normalized;
     }
 
     /// <summary>通过已保存设置的跟随流程提交显式安装或定位路径操作。</summary>
@@ -358,39 +390,44 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     {
         try
         {
-            var saved = await savedSettingsWriter.UpdateAsync(settings => settings.GamePath = gameInstallationPath.NormalizeGamePath(path));
+            var folder = NormalizeInstallationFolder(path);
+            var saved = await savedSettingsWriter.UpdateAsync(settings => settings.GamePath = folder);
             if (SavedSettingsFollowThrough is { } followThrough)
                 await followThrough.CompleteAsync(followThrough.Apply(saved));
             return true;
         }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync("Settings game path update failed.", exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.GamePathUpdateFailed, exception.Message) });
+            await errorHandling.RecordAsync("Settings game path update failed.", exception);
             return false;
         }
     }
 
     [RelayCommand]
-    private async Task ChooseBackgroundFileAsync()
-    {
-        var pickedPath = await filePickerService.PickBackgroundFileAsync(
-            localizer.T(LocalizationKeys.ChooseBackgroundFileTitle),
-            localizer.T(LocalizationKeys.BackgroundFileTypes));
-        if (string.IsNullOrWhiteSpace(pickedPath))
-            return;
-
-        editor.Current.CustomBackgroundPath = pickedPath;
-        editor.Current.BackgroundSource = BackgroundSources.Custom;
-    }
+    private Task ChooseBackgroundFileAsync() => ChooseBackgroundAsync(folder: false);
 
     [RelayCommand]
-    private async Task ChooseBackgroundFolderAsync()
+    private Task ChooseBackgroundFolderAsync() => ChooseBackgroundAsync(folder: true);
+
+    private async Task ChooseBackgroundAsync(bool folder)
     {
-        var pickedPath = await filePickerService.PickFolderAsync(
-            localizer.T(LocalizationKeys.ChooseBackgroundFolderTitle));
-        if (string.IsNullOrWhiteSpace(pickedPath))
+        string? pickedPath;
+        try
+        {
+            pickedPath = folder
+                ? await filePickerService.PickFolderAsync(localizer.T(LocalizationKeys.ChooseBackgroundFolderTitle))
+                : await filePickerService.PickBackgroundFileAsync(localizer.T(LocalizationKeys.ChooseBackgroundFileTitle),
+                    localizer.T(LocalizationKeys.BackgroundFileTypes));
+            BackgroundPickerFailed = false;
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception exception)
+        {
+            BackgroundPickerFailed = true;
+            await errorHandling.RecordAsync("Background selection failed.", exception);
             return;
+        }
+        if (string.IsNullOrWhiteSpace(pickedPath)) return;
 
         editor.Current.CustomBackgroundPath = pickedPath;
         editor.Current.BackgroundSource = BackgroundSources.Custom;
@@ -406,6 +443,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     public async Task DiscardChangesAsync()
     {
         IsUnsavedChangesVisible = false;
+        BackgroundPickerFailed = false;
         CancelAppearancePreview();
         editor.Discard();
         GameRuntime.RefreshStatus();
@@ -441,14 +479,15 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         try
         {
             await PreviewAppearanceAsync(editor.GetSnapshot(), preview, cancellationToken);
+            if (!cancellationToken.IsCancellationRequested) PreviewError = null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync("Settings appearance preview failed.", exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.AppearancePreviewFailed, exception.Message) });
+            if (!cancellationToken.IsCancellationRequested) PreviewError = localizer.T(LocalizationKeys.AppearancePreviewFailed);
+            await errorHandling.RecordAsync("Settings appearance preview failed.", exception);
         }
     }
 
@@ -458,6 +497,11 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         OnPropertyChanged(nameof(SaveButtonText));
         OnPropertyChanged(nameof(SaveStatusText));
         SaveSettingsCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnSaveErrorChanged(string? value)
+    {
+        if (value is not null) snackbarService.Withdraw("settings");
     }
 
     internal void ApplyLogLevel(string logLevelCode)
@@ -479,7 +523,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         {
             // 日志级别应用为尽力而为操作，绝不能中断设置流程。
             System.Diagnostics.Debug.WriteLine(
-                $"Settings: failed to apply log level: {ex.Message}");
+                $"Settings: failed to apply log level: {ErrorDiagnostics.Describe(ex)}");
         }
     }
 

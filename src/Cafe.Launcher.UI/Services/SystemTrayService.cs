@@ -92,7 +92,7 @@ internal sealed class SystemTrayService : IDisposable
         }
         catch (Exception ex)
         {
-            _ = diagnostics?.WarningAsync("SystemTray", $"initialization failed: {ex.Message}");
+            _ = diagnostics?.WarningAsync("SystemTray", $"initialization failed: {ErrorDiagnostics.Describe(ex)}");
             Dispose();
             return false;
         }

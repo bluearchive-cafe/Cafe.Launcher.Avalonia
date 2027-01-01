@@ -252,6 +252,7 @@
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                         <TextBox Classes="field-input"
                                                  Text="{Binding Dialogs.SetupWizard.GamePath, Mode=TwoWay}"
+                                                 AutomationProperties.HelpText="{Binding Dialogs.SetupWizard.GamePathPresentation.Description}"
                                                  AutomationProperties.Name="{Binding Shell.I18n[setupWizardGamePath]}"/>
                                         <Button Grid.Column="1"
                                                 Classes="flat-action dialog-action"
@@ -261,58 +262,11 @@
                                         </Button>
                                     </Grid>
                                 </StackPanel>
-                                <!-- M3 状态行：图标 + 文本共同表达状态，色彩不作唯一信号。 -->
-                                <Grid Classes="wizard-status-row"
-                                      ColumnDefinitions="Auto,*"
-                                      ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
-                                      IsVisible="{Binding Dialogs.SetupWizard.IsGamePathEmpty, Converter={x:Static BoolConverters.Not}}">
-                                    <materialIcons:MaterialIcon Kind="Sync"
-                                                               Width="{StaticResource Launcher.Icon.Sm}"
-                                                               Height="{StaticResource Launcher.Icon.Sm}"
-                                                               VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource Launcher.Color.Primary}"
-                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathChecking}"/>
-                                    <materialIcons:MaterialIcon Kind="CheckCircle"
-                                                               Width="{StaticResource Launcher.Icon.Sm}"
-                                                               Height="{StaticResource Launcher.Icon.Sm}"
-                                                               VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource Launcher.Color.Success}"
-                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathReady}"/>
-                                    <materialIcons:MaterialIcon Kind="AlertCircle"
-                                                               Width="{StaticResource Launcher.Icon.Sm}"
-                                                               Height="{StaticResource Launcher.Icon.Sm}"
-                                                               VerticalAlignment="Center"
-                                                               Foreground="{StaticResource Launcher.Color.Danger}"
-                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathCorruptedInstallation}"/>
-                                    <materialIcons:MaterialIcon Kind="AlertCircle"
-                                                               Width="{StaticResource Launcher.Icon.Sm}"
-                                                               Height="{StaticResource Launcher.Icon.Sm}"
-                                                               VerticalAlignment="Center"
-                                                               Foreground="{StaticResource Launcher.Color.Danger}"
-                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathInaccessible}"/>
-                                    <materialIcons:MaterialIcon Kind="Lock"
-                                                               Width="{StaticResource Launcher.Icon.Sm}"
-                                                               Height="{StaticResource Launcher.Icon.Sm}"
-                                                               VerticalAlignment="Center"
-                                                               Foreground="{StaticResource Launcher.Color.Danger}"
-                                                               IsVisible="{Binding Dialogs.SetupWizard.IsGamePathNotWritable}"/>
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding Dialogs.SetupWizard.GamePathStatusText}"
-                                               AutomationProperties.Name="{Binding Dialogs.SetupWizard.GamePathStatusText}"
-                                               Classes="caption wizard-game-path-status"
-                                               Classes.checking="{Binding Dialogs.SetupWizard.IsGamePathChecking}"
-                                               Classes.ready="{Binding Dialogs.SetupWizard.IsGamePathReady}"
-                                               Classes.corrupted="{Binding Dialogs.SetupWizard.IsGamePathCorruptedInstallation}"
-                                               Classes.inaccessible="{Binding Dialogs.SetupWizard.IsGamePathInaccessible}"
-                                               Classes.notwritable="{Binding Dialogs.SetupWizard.IsGamePathNotWritable}"
-                                               VerticalAlignment="Center"
-                                               TextWrapping="Wrap"/>
-                                </Grid>
-                                <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathEmpty]}"
-                                           Classes="caption"
-                                           Foreground="{DynamicResource Launcher.Color.Danger.OnSoft}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding Dialogs.SetupWizard.IsGamePathEmpty}"/>
+                                <controls:InlineMessage x:Name="WizardPathStatus" Severity="{Binding Dialogs.SetupWizard.GamePathSeverity}"
+                                                        Message="{Binding Dialogs.SetupWizard.GamePathPresentation.Description}"
+                                                        IsVisible="{Binding !Dialogs.SetupWizard.PathPickerFailed}"/>
+                                <controls:InlineMessage Severity="Error" Message="{Binding Shell.I18n[gamePathUpdateFailed]}"
+                                                        IsVisible="{Binding Dialogs.SetupWizard.PathPickerFailed}"/>
                                 <TextBlock Text="{Binding Shell.I18n[setupWizardGamePathRecheckHint]}"
                                            Classes="wizard-step-hint"/>
                             </StackPanel>
@@ -433,8 +387,10 @@
 
                 <Border Grid.Row="3" Classes="wizard-divider"/>
                 <!-- 全幅动作带：上一步 tonal 底色在左，下一步/完成 filled 主按钮在右。 -->
-                <Border Grid.Row="4" Classes="wizard-footer">
+                <Border Grid.Row="4" x:Name="WizardFooter" Classes="wizard-footer">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                    <controls:InlineMessage Grid.Column="1" Severity="Error" Message="{Binding Dialogs.SetupWizard.SaveError}"
+                                            IsVisible="{Binding Dialogs.SetupWizard.SaveError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     <Button x:Name="PreviousButton"
                             Classes="wizard-action dialog-action"
                             IsVisible="False"

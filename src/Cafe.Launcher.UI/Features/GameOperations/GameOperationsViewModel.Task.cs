@@ -19,6 +19,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     [ObservableProperty] private bool launchWhenFinished;
     public event Action<bool, GameOperationResult>? TaskFinished;
 
+    private readonly TaskResultReminder taskReminder;
     private GameOperationResult? taskResult;
     private GameOperationKind taskKind;
     private string taskPath = "";
@@ -53,6 +54,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     [ObservableProperty] private bool isTaskStopping;
     [ObservableProperty] private bool isInstallPathBusy;
     [ObservableProperty] private string installPathDraft = "";
+    [ObservableProperty] private string? installPathError;
 
     /// <summary>由主壳层注入的目录选择回调，避免游戏操作与设置界面耦合。</summary>
     public Func<string, Task<string?>>? PickInstallPathAsync { get; set; }
@@ -110,6 +112,12 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         activityTracker.CurrentProgress,
         ProgressIconKind);
     public string TaskMessage => taskResult?.Message ?? "";
+    public Features.Diagnostics.ErrorDetails? TaskError => IsTaskFailed && taskResult is { } result
+        ? new(TaskTitle, TaskMessage, localizer.T(result.ErrorCode is GameOperationErrorCode.Network
+            or GameOperationErrorCode.CdnConfiguration or GameOperationErrorCode.RemoteConfiguration
+                ? LocalizationKeys.GameNetworkAdvice : LocalizationKeys.GameOperationAdvice),
+            $"{taskKind}: {result.ErrorCode}\nAffected: {result.AffectedFileCount}\nFailed: {result.FailedFileCount}")
+        : null;
     public string TaskPath => IsInstallPreparing ? InstallPathDraft : taskPath;
     public string TaskCloseText => localizer.T(IsTaskExecuting ? LocalizationKeys.TaskHide : LocalizationKeys.Close);
 
@@ -196,8 +204,12 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         var wasPreparing = IsInstallPreparing;
         IsTaskDialogVisible = false;
         IsInstallPreparing = false;
-        if (!wasPreparing && !IsTaskExecuting) taskResult = null;
-        if (!wasPreparing && !IsTaskExecuting) pendingTaskNotification = false;
+        if (!wasPreparing && !IsTaskExecuting)
+        {
+            taskResult = null;
+            taskReminder.Clear();
+        }
+        InstallPathError = null;
         RefreshTaskPresentation();
     }
 
@@ -213,6 +225,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
             var picked = await PickInstallPathAsync(InstallPathDraft);
             if (!string.IsNullOrWhiteSpace(picked)) InstallPathDraft = picked;
         }
+        catch (Exception) { InstallPathError = localizer.T(LocalizationKeys.GamePathUpdateFailed); }
         finally { IsInstallPathBusy = false; }
     }
 
@@ -231,11 +244,18 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
             if (!install)
             {
                 if (PickInstallPathAsync is not { } picker) return;
-                var picked = await picker(InstallPathDraft);
+                string? picked;
+                try { picked = await picker(InstallPathDraft); }
+                catch (Exception) { InstallPathError = localizer.T(LocalizationKeys.GamePathUpdateFailed); return; }
                 if (string.IsNullOrWhiteSpace(picked)) return;
                 InstallPathDraft = picked;
             }
-            if (!await CommitInstallPathAsync(InstallPathDraft)) return;
+            if (!await CommitInstallPathAsync(InstallPathDraft))
+            {
+                InstallPathError = localizer.T(LocalizationKeys.GamePathUpdateFailed);
+                return;
+            }
+            InstallPathError = null;
             if (currentSnapshot is null) return;
             IsInstallPathBusy = false;
             if (install)
@@ -260,7 +280,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         if (!GamePathValidator.PathComparer.Equals(Path.TrimEndingDirectorySeparator(taskPath),
                 Path.TrimEndingDirectorySeparator(currentSnapshot.LocalGame.GamePath)))
         {
-            toastService.ShowWarning(localizer.T(LocalizationKeys.OperationUnavailableForCurrentState));
+            snackbarService.Show(localizer.T(LocalizationKeys.OperationUnavailableForCurrentState), MessageSeverity.Warning);
             return;
         }
         if (taskKind == GameOperationKind.Repair) await RepairAsync();
@@ -271,8 +291,8 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     private async Task LaunchTaskResultAsync()
     {
         if (!CanLaunchTaskResult) return;
-        CloseTask();
         await StartGameAsync();
+        if (OperationError is null && !dialogs.RepairConfirm.IsVisible) CloseTask();
     }
 
     [RelayCommand]
@@ -297,7 +317,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
             IsTaskStopping = false;
             IsInstallPreparing = false;
             IsTaskDialogVisible = false;
-            pendingTaskNotification = false;
+            taskReminder.Clear();
             IsTaskExecuting = true;
             StartTaskActivity();
         }
@@ -321,6 +341,8 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         {
             if (IsTaskStopping) LaunchWhenFinished = false;
             taskResult = result;
+            if (result.Success && issueKind is GameIssueKind.Launch or GameIssueKind.Folder or GameIssueKind.UpdateCheck)
+                OperationError = null;
             IsTaskExecuting = false;
             IsTaskStopping = false;
             CanPauseOperation = false;
@@ -334,10 +356,8 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
                 RefreshTaskPresentation();
             }
         }
+        taskReminder.Report(result);
         TaskFinished?.Invoke(taskKind == GameOperationKind.Repair, result);
-        if (isTaskWindowPresenting && isTaskSurfaceUnobscured) return;
-        if (!isTaskWindowPresenting) { pendingTaskNotification = true; return; }
-        ShowTaskResultNotification();
     }
 
     async Task IGameOperationJourneyHost.FollowUpTaskAsync()
@@ -348,24 +368,6 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
             && !string.IsNullOrWhiteSpace(taskPath)
             && GamePathValidator.PathComparer.Equals(taskPath, currentSnapshot?.LocalGame.GamePath))
             await LaunchTaskResultAsync();
-    }
-
-    private void ShowTaskResultNotification()
-    {
-        if (taskResult is not { } result) return;
-        var version = taskVersion;
-        toastService.Show(new ToastOptions
-        {
-            Title = TaskTitle,
-            Message = result.Message,
-            Severity = result.Success ? ToastSeverity.Success
-                : result.ErrorCode == GameOperationErrorCode.Stopped ? ToastSeverity.Warning : ToastSeverity.Error,
-            PrimaryAction = new ToastAction(localizer.T(LocalizationKeys.TaskViewResult), _ =>
-            {
-                if (version == taskVersion && HasTaskResult) ShowTask();
-                return Task.FromResult(ToastActionResult.Success());
-            })
-        });
     }
 
     private void OnShellTaskStateChanged(object? sender, PropertyChangedEventArgs e)
@@ -380,7 +382,11 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         if (!value) installSizeCancellation?.Cancel();
         RefreshTaskPresentation();
     }
-    partial void OnInstallPathDraftChanged(string value) => RefreshTaskPresentation();
+    partial void OnInstallPathDraftChanged(string value)
+    {
+        InstallPathError = string.IsNullOrWhiteSpace(value) ? localizer.T(LocalizationKeys.GamePathUpdateFailed) : null;
+        RefreshTaskPresentation();
+    }
     partial void OnIsInstallPathBusyChanged(bool value)
     {
         CloseTaskCommand.NotifyCanExecuteChanged();
@@ -418,6 +424,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
         new(nameof(TaskTitle)),
         new(nameof(TaskIcon)),
         new(nameof(TaskMessage)),
+        new(nameof(TaskError)),
         new(nameof(TaskPath)),
         new(nameof(InstallDownloadSizeText)),
         new(nameof(InstallRequiredSizeText)),

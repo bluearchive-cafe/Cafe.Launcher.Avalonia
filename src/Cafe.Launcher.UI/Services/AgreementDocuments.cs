@@ -45,10 +45,10 @@ internal static class AgreementDocuments
             or ArgumentException
             or InvalidOperationException)
         {
-            // 标题由调用方本地化；错误串进入回退正文，便于诊断。
+            // 标题由调用方本地化；回退正文只显示安全的诊断字段。
             // InvalidOperationException 覆盖 Avalonia 未初始化（无 IAssetLoader）的宿主，
             // 资源基座缺失与资源文件缺失一样只能降级，不能让向导启动失败。
-            return new Content(string.Empty, exception.Message);
+            return new Content(string.Empty, ErrorDiagnostics.Describe(exception));
         }
     }
 

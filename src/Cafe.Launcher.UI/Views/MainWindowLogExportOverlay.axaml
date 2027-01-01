@@ -25,6 +25,9 @@
             CloseToolTip="{Binding Shell.I18n[close]}">
             <controls:DialogSurface.Content>
                 <StackPanel>
+                    <controls:InlineMessage Severity="Error" RevealOnShow="True" Classes="log-export-warning"
+                                             Message="{Binding LogExport.Error}"
+                                             IsVisible="{Binding LogExport.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     <StackPanel Classes="settings-group">
                         <TextBlock Text="{Binding Shell.I18n[logExportRangeGroup]}" Classes="group-title"/>
 
@@ -37,9 +40,9 @@
                     </StackPanel>
 
                     <!-- 范围提示紧随范围组：它说的是所选范围里有没有日志，而不是内容清单。 -->
-                    <controls:InlineBanner Severity="Warning"
-                                           Classes="log-export-warning"
-                                           Message="{Binding Shell.I18n[logExportRangeEmpty]}"
+                    <controls:InlineMessage Severity="Warning"
+                                             Classes="log-export-warning"
+                                             Message="{Binding Shell.I18n[logExportRangeEmpty]}"
                                            IsVisible="{Binding LogExport.IsEmptyRangeWarningVisible}"
                                            AutomationProperties.LiveSetting="Polite"/>
 
@@ -70,9 +73,9 @@
                                                   IsChecked="{Binding LogExport.IncludeUserData, Mode=TwoWay}"/>
                     </StackPanel>
 
-                    <controls:InlineBanner Severity="Warning"
-                                           Classes="log-export-warning"
-                                           Message="{Binding Shell.I18n[logExportUserDataWarning]}"
+                    <controls:InlineMessage Severity="Warning"
+                                             Classes="log-export-warning"
+                                             Message="{Binding Shell.I18n[logExportUserDataWarning]}"
                                            IsVisible="{Binding LogExport.IsUserDataWarningVisible}"
                                            AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>

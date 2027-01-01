@@ -20,7 +20,7 @@ namespace Cafe.Launcher.UI.ViewModels;
 internal partial class ShellViewModel : ObservableObject, IDisposable
 {
     private readonly LocalizationService localizer;
-    private readonly ToastService toastService;
+    private readonly SnackbarService snackbarService;
     private readonly DiskSpaceService diskSpace;
     private readonly PresentationEnvironment environment;
     private readonly string defaultProductName;
@@ -123,6 +123,9 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
     private FontFamily fontFamily =
         LanguageFontFamilyService.GetForEffectiveLanguage(LauncherLanguages.English);
 
+    [ObservableProperty] private Features.Diagnostics.ErrorDetails? startupError;
+    [ObservableProperty] private string? preferenceError;
+
     public LocalizedTextCatalog I18n { get; }
 
     [ObservableProperty]
@@ -137,20 +140,20 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>初始化壳层状态栏与关于页呈现模型。</summary>
     /// <param name="productProfile">产品档案，提供窗口标题、托盘、关于页产品名及站点链接。</param>
     /// <param name="localizer">本地化文案服务。</param>
-    /// <param name="toastService">Toast 提示服务。</param>
+    /// <param name="snackbarService">Snackbar 提示服务。</param>
     /// <param name="environment">呈现环境抽象，提供本地时间、日期监控延时与 UI 线程派发。</param>
     /// <param name="diskSpace">磁盘空间检测服务。</param>
     /// <param name="buildIdentity">宿主注入的构建标识（版本、提交、构建时间与配置）。</param>
     public ShellViewModel(
         LauncherProductProfile productProfile,
         LocalizationService localizer,
-        ToastService toastService,
+        SnackbarService snackbarService,
         PresentationEnvironment environment,
         DiskSpaceService diskSpace,
         LauncherBuildIdentity? buildIdentity = null)
     {
         this.localizer = localizer;
-        this.toastService = toastService;
+        this.snackbarService = snackbarService;
         this.environment = environment;
         this.diskSpace = diskSpace;
         defaultProductName = productProfile.ProductName;
@@ -289,7 +292,7 @@ internal partial class ShellViewModel : ObservableObject, IDisposable
 
         ResetDecemberEighthTapState();
         HasTriggeredDecemberEighthEasterEgg = true;
-        toastService.Show(localizer.T(LocalizationKeys.AboutDecemberEighthEasterEgg));
+        snackbarService.Show(localizer.T(LocalizationKeys.AboutDecemberEighthEasterEgg));
     }
 
     private void ResetDecemberEighthTapState()

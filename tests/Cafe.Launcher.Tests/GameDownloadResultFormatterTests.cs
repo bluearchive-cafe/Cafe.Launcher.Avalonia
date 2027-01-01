@@ -77,11 +77,11 @@ public sealed class GameDownloadResultFormatterTests
         Check(new GameDownloadResult.AccessDenied(operation, "game", 4), GameOperationErrorCode.System,
             localizer.F(LocalizationKeys.FileAccessDenied, "game"), affected: 4);
         Check(new GameDownloadResult.FileOperationFailed(operation, "locked"), GameOperationErrorCode.System,
-            localizer.F(LocalizationKeys.FileOperationFailed, "locked"));
-        Check(new GameDownloadResult.NetworkFailed(operation, "offline"), GameOperationErrorCode.Network,
-            localizer.F(LocalizationKeys.NetworkErrorDetail, "offline"));
-        Check(new GameDownloadResult.UnexpectedFailure(operation, "unexpected"), GameOperationErrorCode.System,
-            localizer.F(LocalizationKeys.UnexpectedError, "unexpected"));
+            localizer.T(LocalizationKeys.GameTaskSystemFailure));
+        Check(new GameDownloadResult.NetworkFailed(operation, "https://example.org/?token=private"), GameOperationErrorCode.Network,
+            localizer.T(LocalizationKeys.ErrorNetworkUnavailable));
+        Check(new GameDownloadResult.UnexpectedFailure(operation, "Cookie: private"), GameOperationErrorCode.System,
+            localizer.T(LocalizationKeys.GameTaskUnexpectedFailure));
         Check(new GameDownloadResult.VerificationFailed(operation, 5, 2), GameOperationErrorCode.Network,
             localizer.F(LocalizationKeys.VerificationFailed, 2), affected: 5, failed: 2);
     }

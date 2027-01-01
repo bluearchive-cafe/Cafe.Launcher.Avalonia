@@ -8,7 +8,7 @@
              x:Class="Cafe.Launcher.UI.Views.MainWindowSettingsOverlay"
              x:Name="SettingsRoot"
              x:DataType="vm:MainWindowViewModel">
-    <Grid Classes="settings-overlay motion-overlay"
+    <Grid x:Name="SettingsLayer" Classes="settings-overlay motion-overlay"
           IsEnabled="{Binding ModalHost.IsSettingsInteractive}"
           Classes.motion-enabled="{Binding IsMotionEnabled}"
           controls:MotionVisibility.IsOpen="{Binding WindowChrome.IsSettingsVisible}"
@@ -132,6 +132,8 @@
                         <Border Grid.Row="1" Classes="settings-content-actions">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                 <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                                    <controls:InlineMessage Severity="Error" Message="{Binding Settings.SaveError}"
+                                                            IsVisible="{Binding Settings.SaveError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                     <TextBlock x:Name="SettingsSaveStatus"
                                                Text="{Binding Settings.SaveStatusText}"
                                                Classes="caption" TextWrapping="Wrap"

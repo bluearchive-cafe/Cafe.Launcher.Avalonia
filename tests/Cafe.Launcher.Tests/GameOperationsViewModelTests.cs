@@ -198,7 +198,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     {
         var ctx = CreateContext();
         var minimized = false;
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.Backend.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
         ctx.ViewModel.MinimizeRequested += () => minimized = true;
@@ -208,7 +208,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         Assert.True(minimized);
         Assert.False(ctx.Shell.IsBusy);
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.ManifestValidationPassed), ctx.Shell.LaunchCheckValueText);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Success);
+        Assert.Contains(notifications, t => t.Severity == MessageSeverity.Success);
     }
 
     [Fact]
@@ -333,11 +333,11 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     [Theory]
     [InlineData(LauncherRuntimeState.UpdateAvailable, "1.73.0", LocalizationKeys.GameCheckUpdateAvailable)]
     [InlineData(LauncherRuntimeState.Ready, "1.72.0", LocalizationKeys.GameCheckUpdateUpToDate)]
-    public async Task CheckForGameUpdateCommand_RefreshesAndReportsVersionToast(
+    public async Task CheckForGameUpdateCommand_RefreshesAndReportsVersionSnackbar(
         LauncherRuntimeState refreshedState, string latestVersion, LocalizationKeys expectedKey)
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
         GameOperationsRefreshMode? mode = null;
         ctx.ViewModel.RefreshRequested += m =>
@@ -359,34 +359,39 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Theory]
-    [InlineData(nameof(GameShortcutStatus.Created), null, LocalizationKeys.GameShortcutCreated, null)]
-    [InlineData(nameof(GameShortcutStatus.UnsupportedPlatform), null, LocalizationKeys.GameShortcutUnsupported, null)]
-    [InlineData(nameof(GameShortcutStatus.GameNotResolved), null, LocalizationKeys.GameShortcutTargetMissing, null)]
-    [InlineData(nameof(GameShortcutStatus.Failed), "access denied", null, "access denied")]
-    public async Task CreateGameShortcutCommand_ShowsExpectedToastForStatus(
-        string statusName, string? detail, LocalizationKeys? expectedKey, string? expectedSubstring)
+    [InlineData(nameof(GameShortcutStatus.Created), LocalizationKeys.GameShortcutCreated, false)]
+    [InlineData(nameof(GameShortcutStatus.UnsupportedPlatform), LocalizationKeys.GameShortcutUnsupported, false)]
+    [InlineData(nameof(GameShortcutStatus.GameNotResolved), LocalizationKeys.GameShortcutTargetMissing, true)]
+    [InlineData(nameof(GameShortcutStatus.Failed), LocalizationKeys.GameShortcutFailed, true)]
+    public async Task CreateGameShortcutCommand_KeepsFailuresNearLaunchControls(
+        string statusName, LocalizationKeys expectedKey, bool persistent)
     {
         var status = Enum.Parse<GameShortcutStatus>(statusName);
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         if (status != GameShortcutStatus.Created)
-            ctx.ShortcutService.CreationResult = new GameShortcutResult(status, detail ?? "");
+            ctx.ShortcutService.CreationResult = new GameShortcutResult(status, "access denied");
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
 
         await ctx.ViewModel.CreateGameShortcutCommand.ExecuteAsync(null);
 
         Assert.NotNull(ctx.ShortcutService.LastSnapshot);
-        var raised = Assert.Single(notifications);
-        if (expectedKey.HasValue) Assert.Equal(ctx.Localizer.T(expectedKey.Value), raised.Message);
-        if (expectedSubstring is not null) Assert.Contains(expectedSubstring, raised.Message, StringComparison.Ordinal);
+        if (persistent)
+        {
+            Assert.Empty(notifications);
+            Assert.NotNull(ctx.ViewModel.OperationError);
+            Assert.Equal(ctx.Localizer.T(expectedKey), ctx.ViewModel.OperationError.Reason);
+            Assert.DoesNotContain("access denied", ctx.ViewModel.OperationError.TechnicalDetails, StringComparison.Ordinal);
+        }
+        else Assert.Equal(ctx.Localizer.T(expectedKey), Assert.Single(notifications).Message);
         Assert.False(ctx.Shell.IsBusy);
     }
 
     [Fact]
-    public void OpenGameFolderCommand_WhenFolderMissing_ShowsWarningToast()
+    public void OpenGameFolderCommand_WhenFolderMissing_ShowsPersistentIssueUntilResolved()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ShortcutService.OpenDirectory = _ => false;
         var snapshot = ReadySnapshot(@"C:\games\missing");
         ctx.ViewModel.ApplySnapshot(snapshot);
@@ -394,14 +399,18 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         ctx.ViewModel.OpenGameFolderCommand.Execute(null);
 
         Assert.Equal(snapshot, ctx.ShortcutService.LastSnapshot);
-        Assert.Equal(ctx.Localizer.T(LocalizationKeys.GameFolderMissing), Assert.Single(notifications).Message);
+        Assert.Empty(notifications);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.GameFolderMissing), ctx.ViewModel.OperationError?.Reason);
+        ctx.ShortcutService.OpenDirectory = _ => true;
+        ctx.ViewModel.OpenGameFolderCommand.Execute(null);
+        Assert.Null(ctx.ViewModel.OperationError);
     }
 
     [Fact]
     public async Task InstallOrUpdateCommand_WhenBackendFails_RetainsActionableResult()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline");
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
@@ -412,16 +421,18 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         Assert.True(ctx.ViewModel.IsTaskCardVisible);
         Assert.True(ctx.ViewModel.IsTaskFailed);
         Assert.True(ctx.ViewModel.CanRetryTask);
-        Assert.Equal(ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "offline"), ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ErrorNetworkUnavailable), ctx.ViewModel.TaskMessage);
+        Assert.Contains("Network", ctx.ViewModel.TaskError!.TechnicalDetails, StringComparison.Ordinal);
+        Assert.DoesNotContain("offline", ctx.ViewModel.TaskError.TechnicalDetails, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RetryAction_ReflectsSecondAttemptOutcomeWithoutToast(bool secondSuccess)
+    public async Task RetryAction_ReflectsSecondAttemptOutcomeWithoutSnackbar(bool secondSuccess)
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "first failure");
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
@@ -433,7 +444,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
 
         Assert.Equal(!secondSuccess, ctx.ViewModel.IsTaskFailed);
         Assert.Equal(secondSuccess ? ctx.Localizer.T(LocalizationKeys.InstallUpdateCompleted)
-            : ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "second failure"), ctx.ViewModel.TaskMessage);
+            : ctx.Localizer.T(LocalizationKeys.ErrorNetworkUnavailable), ctx.ViewModel.TaskMessage);
         if (!secondSuccess) Assert.Empty(notifications);
         Assert.Equal(2, ctx.Backend.InstallCallCount);
     }
@@ -468,7 +479,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     public async Task RepairAsync_WhenStateNoLongerAllowsRepair_ReportsInsteadOfSilence()
     {
         var ctx = CreateContext();
-        var raised = SubscribeToasts(ctx);
+        var raised = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.Corrupted));
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
@@ -476,7 +487,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
 
         Assert.Equal(0, ctx.Backend.RepairCallCount);
         Assert.Equal(GameOperationPanelMode.Install, ctx.ViewModel.PanelMode);
-        AssertUnavailableWarningToast(ctx, raised);
+        AssertUnavailableWarningSnackbar(ctx, raised);
     }
 
     [Fact]
@@ -741,7 +752,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         const string prefix = @"D:\custom-prefix";
         ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
         ctx.Backend.UninstallResult = new GameUninstallResult.Completed(new(12, 2048, leftovers), prefix);
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
 
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
         await ctx.ViewModel.ConfirmUninstallAsync();
@@ -952,12 +963,13 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     public async Task StartGameCommand_WhenLaunchIsBlocked_ShowsWarning()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
         ctx.Backend.LaunchResult = new GameLaunchResult.TargetUnavailable(GameLaunchTargetStatus.ExecutableNameEmpty, "");
 
         await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Warning);
+        Assert.Empty(notifications);
+        Assert.NotNull(ctx.ViewModel.OperationError);
     }
 
     [Fact]
@@ -966,7 +978,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         using var logDirectory = TestDirectory.Create();
         using var logger = new UnifiedLogger(logDirectory);
         var ctx = CreateContext(new LocalDiagnostics(logger));
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
         var launch = StubGameOperationExecutor.SuccessfulLaunch();
         ctx.Backend.LaunchResult = launch with
@@ -986,26 +998,27 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
 
         var log = File.ReadAllText(logger.LogFilePath);
         Assert.Contains("[WRN] [GameLaunch]", log, StringComparison.Ordinal);
-        Assert.Contains("umu-run was not found on PATH.", log, StringComparison.Ordinal);
-        var notification = Assert.Single(notifications);
+        Assert.Contains("NotFound", log, StringComparison.Ordinal);
+        Assert.Empty(notifications);
+        var notification = Assert.IsType<UI.Features.Diagnostics.ErrorDetails>(ctx.ViewModel.OperationError);
         var message = ctx.Localizer.F(LocalizationKeys.GameRuntimeNoRunnerAvailable,
             ctx.Localizer.T(LocalizationKeys.GameRuntimeRunnerUmu), ctx.Localizer.T(LocalizationKeys.GameRuntimeStatusNotFound));
-        Assert.Equal(message, notification.Message);
+        Assert.Equal(message, notification.Reason);
         Assert.Equal(message, ctx.Shell.LaunchCheckValueText);
-        Assert.DoesNotContain("umu-run was not found on PATH.", notification.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("umu-run was not found on PATH.", notification.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task InstallOrUpdateCommand_WhenStateIsReady_ReturnsUnavailable()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
 
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
 
         Assert.Equal(0, ctx.Backend.InstallCallCount);
-        AssertUnavailableWarningToast(ctx, notifications);
+        AssertUnavailableWarningSnackbar(ctx, notifications);
     }
 
     [Fact]
@@ -1022,28 +1035,28 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task RequestRepairCommand_WhenNotInstalled_ShowsWarningToast()
+    public async Task RequestRepairCommand_WhenNotInstalled_ShowsWarningSnackbar()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
         await ctx.ViewModel.RequestRepairCommand.ExecuteAsync(null);
 
-        AssertUnavailableWarningToast(ctx, notifications);
+        AssertUnavailableWarningSnackbar(ctx, notifications);
         Assert.False(ctx.Dialogs.RepairConfirm.IsVisible);
     }
 
     [Fact]
-    public async Task RequestUninstallCommand_WhenNotInstalled_ShowsWarningToast()
+    public async Task RequestUninstallCommand_WhenNotInstalled_ShowsWarningSnackbar()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
 
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
-        AssertUnavailableWarningToast(ctx, notifications);
+        AssertUnavailableWarningSnackbar(ctx, notifications);
         Assert.False(ctx.ViewModel.Uninstall.IsVisible);
     }
 
@@ -1081,7 +1094,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     public async Task RequestUninstallCommand_WhenValidationFails_ReportsWarningAndSkipsConfirmation(bool expectGeneric)
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot("C:\\Game"));
         ctx.Backend.ValidateUninstallResult = expectGeneric
             ? new GameUninstallResult.Rejected()
@@ -1090,10 +1103,10 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         await ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
 
         Assert.False(ctx.ViewModel.Uninstall.IsVisible);
-        var notification = Assert.Single(notifications);
-        Assert.Equal(ToastSeverity.Warning, notification.Severity);
+        Assert.Empty(notifications);
+        var reason = ctx.ViewModel.OperationError?.Reason;
         Assert.Equal(expectGeneric ? ctx.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState)
-            : ctx.Localizer.F(LocalizationKeys.GamePathProtected, @"C:\Game"), notification.Message);
+            : ctx.Localizer.F(LocalizationKeys.GamePathProtected, @"C:\Game"), reason);
         Assert.Equal(0, ctx.Backend.MeasureFootprintCallCount);
     }
 
@@ -1116,7 +1129,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     public async Task BackendExceptions_RetainActionableFailureResult()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
         ctx.Backend.InstallException = new InvalidOperationException("install failed");
 
@@ -1125,15 +1138,16 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         Assert.Empty(notifications);
         Assert.True(ctx.ViewModel.IsTaskFailed);
         Assert.True(ctx.ViewModel.CanRetryTask);
-        Assert.Contains("install failed", ctx.ViewModel.TaskMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.GameTaskSystemFailure), ctx.ViewModel.TaskMessage);
+        Assert.DoesNotContain("install failed", ctx.ViewModel.TaskMessage, StringComparison.OrdinalIgnoreCase);
         Assert.False(ctx.Shell.IsBusy);
     }
 
     [Fact]
-    public void SessionStateChanged_WhenRunning_ShowsTheRunningLineWithoutToasts()
+    public void SessionStateChanged_WhenRunning_ShowsTheRunningLineWithoutSnackbars()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.ViewModel.ShowRequested += () => throw new InvalidOperationException("running must not restore the window");
 
         ctx.SessionMonitor.Transition(GameSessionState.Running);
@@ -1147,14 +1161,15 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     public void SessionStateChanged_WhenStartFailed_RestoresWindowReportsErrorAndShowsTheLine()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         var showRequested = false;
         ctx.ViewModel.ShowRequested += () => showRequested = true;
         ctx.SessionMonitor.Transition(GameSessionState.StartFailed, new GameLaunchExitInfo(53, TimeSpan.FromSeconds(2), DateTimeOffset.Now, "wine"));
 
         Assert.True(showRequested);
         var expected = ctx.Localizer.F(LocalizationKeys.GameSessionStartFailed, 53);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Error && string.Equals(t.Message, expected, StringComparison.Ordinal));
+        Assert.Empty(notifications);
+        Assert.Equal(expected, ctx.ViewModel.OperationError?.Reason);
         Assert.Equal(expected, ctx.ViewModel.GameSessionStateText);
         Assert.True(ctx.ViewModel.IsGameSessionVisible);
     }
@@ -1162,11 +1177,11 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     [Theory]
     [InlineData(AfterLaunchBehaviors.KeepOpen, false)]
     [InlineData(AfterLaunchBehaviors.Minimize, true)]
-    public void SessionStateChanged_WhenExited_HonorsAfterLaunchBehaviorWithoutToasts(string behavior, bool expectRestore)
+    public void SessionStateChanged_WhenExited_HonorsAfterLaunchBehaviorWithoutSnackbars(string behavior, bool expectRestore)
     {
         var ctx = CreateContext();
         ctx.ViewModel.ApplySnapshot(ReadySnapshot(afterLaunchBehavior: behavior));
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         var showRequested = false;
         ctx.ViewModel.ShowRequested += () => showRequested = true;
         ctx.SessionMonitor.Transition(GameSessionState.Running);
@@ -1184,7 +1199,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     public void SessionStateChanged_WhenExitedWithoutExitInfo_ShowsTheLineWithoutACode()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
         ctx.SessionMonitor.Transition(GameSessionState.Running);
         notifications.Clear();
 
@@ -1199,7 +1214,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     public async Task Commands_WhenSnapshotIsNull_NoOpWithoutInvokingBackend()
     {
         var ctx = CreateContext();
-        var notifications = SubscribeToasts(ctx);
+        var notifications = SubscribeSnackbars(ctx);
 
         await ctx.ViewModel.StartGameCommand.ExecuteAsync(null);
         await ctx.ViewModel.CheckForGameUpdateCommand.ExecuteAsync(null);
@@ -1367,17 +1382,17 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         IsRunning = true
     };
 
-    private static void AssertUnavailableWarningToast(TestContext ctx, List<ToastNotification> notifications)
+    private static void AssertUnavailableWarningSnackbar(TestContext ctx, List<SnackbarMessage> notifications)
     {
         var n = Assert.Single(notifications);
-        Assert.Equal(ToastSeverity.Warning, n.Severity);
+        Assert.Equal(MessageSeverity.Warning, n.Severity);
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.OperationUnavailableForCurrentState), n.Message);
     }
 
-    private static List<ToastNotification> SubscribeToasts(TestContext context)
+    private static List<SnackbarMessage> SubscribeSnackbars(TestContext context)
     {
-        var notifications = new List<ToastNotification>();
-        context.ToastService.ToastRaised += notifications.Add;
+        var notifications = new List<SnackbarMessage>();
+        context.SnackbarService.MessageEnqueued += notifications.Add;
         return notifications;
     }
 
@@ -1390,8 +1405,8 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     {
         diagnostics ??= new LocalDiagnostics();
         var localizer = new LocalizationService();
-        var toastService = new ToastService();
-        var shell = new ShellViewModel(LauncherProfiles.Cafe, localizer, toastService,
+        var snackbarService = new SnackbarService();
+        var shell = new ShellViewModel(LauncherProfiles.Cafe, localizer, snackbarService,
             new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow },
             new DiskSpaceService())
         { IsBusy = false };
@@ -1406,10 +1421,10 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var viewModel = new GameOperationsViewModel(
             new GameOperationBackends(backend, shortcutService, sessionMonitor, settingsService),
             new GameOperationPresentationServices(
-                localizer, toastService, diagnostics, shell, dialogs,
-                new ErrorHandlingService(localizer, diagnostics, toastService),
+                localizer, snackbarService, diagnostics, shell, dialogs,
+                new ErrorDiagnostics(diagnostics),
                 windowMetrics, _ => Task.CompletedTask));
-        return new TestContext(viewModel, backend, sessionMonitor, shortcutService, shell, dialogs, toastService, localizer);
+        return new TestContext(viewModel, backend, sessionMonitor, shortcutService, shell, dialogs, snackbarService, localizer);
     }
 
     private static LauncherStatusSnapshot Snapshot(LauncherRuntimeState state) => new() { RuntimeState = state };
@@ -1428,7 +1443,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         TestGameShortcutService ShortcutService,
         ShellViewModel Shell,
         DialogsViewModel Dialogs,
-        ToastService ToastService,
+        SnackbarService SnackbarService,
         LocalizationService Localizer);
 
     private sealed class StubLauncherSettingsService(LauncherSettings settings) : ILauncherSettingsService

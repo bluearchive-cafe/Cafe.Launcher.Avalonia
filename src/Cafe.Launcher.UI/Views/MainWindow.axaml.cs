@@ -71,6 +71,7 @@ internal partial class MainWindow : Window
         Cafe.Launcher.Core.Services.Diagnostics.ILauncherDiagnostics? diagnostics = null)
     {
         InitializeComponent();
+        OverlayFocusBehavior.RememberFocusWhenCovered(MainContentLayer);
         this.filePickerService = filePickerService;
         this.windowMetrics = windowMetrics;
         this.diagnostics = diagnostics;

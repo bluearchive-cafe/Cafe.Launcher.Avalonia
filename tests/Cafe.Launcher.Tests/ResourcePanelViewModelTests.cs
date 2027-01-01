@@ -162,23 +162,23 @@ public sealed class ResourcePanelViewModelTests
     }
 
     [Fact]
-    public async Task SaveResourcePanel_WhenItemsToggled_SendsCnJpModesAndRaisesSuccessToast()
+    public async Task SaveResourcePanel_WhenItemsToggled_SendsCnJpModesAndRaisesSuccessSnackbar()
     {
         using var ctx = await CreateContextAsync("UIDTESTA", applyCafeSettings: true);
         await ctx.ViewModel.OpenResourcePanelCommand.ExecuteAsync(null);
         GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Text).IsEnabled = true;
         GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Voice).IsEnabled = false;
         GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Media).IsEnabled = true;
-        var toasts = new List<ToastNotification>();
-        ctx.ToastService.ToastRaised += toasts.Add;
+        var snackbars = new List<SnackbarMessage>();
+        ctx.SnackbarService.MessageEnqueued += snackbars.Add;
 
         await ctx.ViewModel.SaveResourcePanelCommand.ExecuteAsync(null);
 
         Assert.Equal("?uid=UIDTESTA&text=cn&voice=jp&media=cn", ctx.Transport.LastConfigSetQuery);
         Assert.Empty(ctx.ViewModel.ResourcePanelMessage);
-        var toast = Assert.Single(toasts);
-        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelSaved), toast.Message);
-        Assert.Equal(ToastSeverity.Success, toast.Severity);
+        var snackbar = Assert.Single(snackbars);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelSaved), snackbar.Message);
+        Assert.Equal(MessageSeverity.Success, snackbar.Severity);
         Assert.False(ctx.ViewModel.IsResourcePanelBusy);
         Assert.False(ctx.ViewModel.IsResourcePanelSaveEnabled);
     }
@@ -189,16 +189,15 @@ public sealed class ResourcePanelViewModelTests
         using var ctx = await CreateContextAsync("UIDTESTA", t => t.ConfigSetStatusCode = HttpStatusCode.InternalServerError, applyCafeSettings: true);
         await ctx.ViewModel.OpenResourcePanelCommand.ExecuteAsync(null);
         ctx.ViewModel.ResourcePanelItems[0].IsEnabled = true;
-        var toastCount = 0;
-        ctx.ToastService.ToastRaised += _ => toastCount++;
+        var snackbarCount = 0;
+        ctx.SnackbarService.MessageEnqueued += _ => snackbarCount++;
 
         await ctx.ViewModel.SaveResourcePanelCommand.ExecuteAsync(null);
 
         Assert.Equal((1, 0, true, 1, false),
-            (ctx.Transport.ConfigSetCount, toastCount, ctx.ViewModel.IsResourcePanelMessageError, ctx.ErrorHandling.HandleErrorCount, ctx.ViewModel.IsResourcePanelBusy));
+            (ctx.Transport.ConfigSetCount, snackbarCount, ctx.ViewModel.IsResourcePanelMessageError, ctx.ErrorHandling.HandleErrorCount, ctx.ViewModel.IsResourcePanelBusy));
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelSaveFailed), ctx.ViewModel.ResourcePanelMessage);
         Assert.Equal("Resource panel save failed.", ctx.ErrorHandling.LastContext);
-        Assert.False(ctx.ErrorHandling.LastOptions?.ShowToast);
         Assert.True(ctx.ViewModel.ResourcePanelItems[0].IsEnabled);
         Assert.True(ctx.ViewModel.IsResourcePanelSaveEnabled);
         ctx.Transport.ConfigSetStatusCode = null;
@@ -484,8 +483,8 @@ public sealed class ResourcePanelViewModelTests
         await ctx.ViewModel.OpenPanelDirectlyAsync();
         var voice = GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Voice);
         voice.IsEnabled = true;
-        var toastCount = 0;
-        ctx.ToastService.ToastRaised += _ => toastCount++;
+        var snackbarCount = 0;
+        ctx.SnackbarService.MessageEnqueued += _ => snackbarCount++;
 
         var save = ctx.ViewModel.SaveResourcePanelCommand.ExecuteAsync(null);
         await WaitUntilAsync(() => ctx.Transport.ConfigSetCount == 1);
@@ -496,7 +495,7 @@ public sealed class ResourcePanelViewModelTests
         await ctx.ViewModel.DiscardChangesConfirm.ConfirmCommand.ExecuteAsync(null);
         await save.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal((false, false, false, false, 0, false),
-            (ctx.ViewModel.IsResourcePanelVisible, ctx.ViewModel.IsResourcePanelBusy, voice.IsEnabled, ctx.ViewModel.IsResourcePanelSaveEnabled, toastCount, ctx.ViewModel.IsResourcePanelMessageError));
+            (ctx.ViewModel.IsResourcePanelVisible, ctx.ViewModel.IsResourcePanelBusy, voice.IsEnabled, ctx.ViewModel.IsResourcePanelSaveEnabled, snackbarCount, ctx.ViewModel.IsResourcePanelMessageError));
     }
 
     [Fact]
@@ -640,17 +639,17 @@ public sealed class ResourcePanelViewModelTests
         configure?.Invoke(transport);
         var apiClient = new ResourcePanelApiClient(LauncherProfiles.Cafe, transport);
         var localizer = new LocalizationService();
-        var toastService = new ToastService();
-        var errorHandling = new RecordingErrorHandlingService();
+        var snackbarService = new SnackbarService();
+        var errorHandling = new RecordingErrorDiagnostics();
         var service = new ResourcePanelService(uidService, apiClient, new LocalDiagnostics());
-        var vm = new ResourcePanelViewModel(service, localizer, toastService, errorHandling, new LocalDiagnostics());
+        var vm = new ResourcePanelViewModel(service, localizer, snackbarService, errorHandling, new LocalDiagnostics());
         if (applyCafeSettings) vm.ApplySettings(CafeDirectSettings);
-        return new TestContext(vm, transport, savedSettings, apiClient, toastService, errorHandling, service, localizer, tempDir);
+        return new TestContext(vm, transport, savedSettings, apiClient, snackbarService, errorHandling, service, localizer, tempDir);
     }
 
     private sealed record TestContext(
         ResourcePanelViewModel ViewModel, GatedResourcePanelTransport Transport, SavedSettingsTestRig SavedSettings,
-        ResourcePanelApiClient ApiClient, ToastService ToastService, RecordingErrorHandlingService ErrorHandling,
+        ResourcePanelApiClient ApiClient, SnackbarService SnackbarService, RecordingErrorDiagnostics ErrorHandling,
         ResourcePanelService Service, LocalizationService Localizer, TestDirectory TempDir) : IDisposable
     {
         public LauncherSettingsService SettingsService => SavedSettings.SettingsService;

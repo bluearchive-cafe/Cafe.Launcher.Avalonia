@@ -62,7 +62,7 @@ internal sealed class ShellStartupUpdateChecker
         {
             await diagnostics.DebugAsync(
                 "StartupUpdateCheck",
-                $"Startup update check failed (non-critical): {exception.Message}",
+                $"Startup update check failed (non-critical): {ErrorDiagnostics.Describe(exception)}",
                 CancellationToken.None);
         }
     }

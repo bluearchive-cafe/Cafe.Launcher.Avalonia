@@ -130,6 +130,8 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
 
     [ObservableProperty] private string networkResult = "";
     [ObservableProperty] private string transferResult = "";
+    [ObservableProperty] private MessageSeverity networkSeverity = MessageSeverity.Info;
+    [ObservableProperty] private MessageSeverity transferSeverity = MessageSeverity.Info;
 
     /// <summary>初始化本地活动、网络诊断与便携偏好呈现模型并订阅会话与任务事件。</summary>
     public LauncherToolsViewModel(GameOperationsViewModel operations, IGameSessionMonitor monitor,
@@ -348,16 +350,20 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     [RelayCommand]
     private async Task DiagnoseAsync(CancellationToken cancellationToken)
     {
+        NetworkSeverity = MessageSeverity.Info;
         NetworkResult = text.T(LocalizationKeys.Diagnosing);
         var proxy = editor.Current.ProxyMode;
         var results = await Task.WhenAll(
             ProbeAsync(new Uri(game.OfficialWebsiteUrl), proxy, cancellationToken),
             ProbeAsync(new Uri(new Uri(product.LauncherApiBaseUrl), product.LauncherReleasesPath), proxy, cancellationToken),
             ProbeAsync(new Uri(product.GitHubReleasesApiUrl), proxy, cancellationToken));
-        if (!disposed) NetworkResult = string.Join(Environment.NewLine, results);
+        if (disposed) return;
+        NetworkSeverity = results.All(r => r.Succeeded) ? MessageSeverity.Success
+            : results.Any(r => r.Succeeded) ? MessageSeverity.Warning : MessageSeverity.Error;
+        NetworkResult = string.Join(Environment.NewLine, results.Select(r => r.Message));
     }
 
-    private async Task<string> ProbeAsync(Uri target, string proxy, CancellationToken token)
+    private async Task<(bool Succeeded, string Message)> ProbeAsync(Uri target, string proxy, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(8));
@@ -370,13 +376,13 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
                 ConfigureRequest = request => request.Headers.UserAgent.ParseAdd(userAgent)
             }, timeout.Token);
             await using var stream = body.Content;
-            return $"{target.Host}   {watch.ElapsedMilliseconds} ms";
+            return (true, $"{target.Host}   {watch.ElapsedMilliseconds} ms");
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or IOException or OperationCanceledException)
         {
             var status = ex is HttpRequestException { StatusCode: { } code } ? $"HTTP {(int)code}"
                 : text.T(ex is OperationCanceledException ? LocalizationKeys.ProbeTimeout : LocalizationKeys.ProbeFailed);
-            return $"{target.Host}   {status}";
+            return (false, $"{target.Host}   {status}");
         }
     }
 
@@ -393,7 +399,18 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         TransferResult = "";
         try
         {
-            var folder = await picker.PickFolderAsync(text.T(import ? LocalizationKeys.ImportPreferences : LocalizationKeys.ExportPreferences));
+            string? folder;
+            try
+            {
+                folder = await picker.PickFolderAsync(text.T(import ? LocalizationKeys.ImportPreferences : LocalizationKeys.ExportPreferences));
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception)
+            {
+                TransferSeverity = MessageSeverity.Error;
+                TransferResult = text.T(LocalizationKeys.FilePickerFailed);
+                return;
+            }
             if (folder is null || disposed || settings.IsSaving) return;
             var path = Path.Combine(folder, LauncherPaths.PortablePreferencesFileName);
             if (import)
@@ -401,18 +418,22 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
                 var value = await PortablePreferences.ReadFromFileAsync(path);
                 if (disposed || settings.IsSaving) return;
                 if (value is null || !value.TryApply(editor.Current)) throw new JsonException();
+                TransferSeverity = MessageSeverity.Success;
                 TransferResult = text.T(LocalizationKeys.PreferencesImported);
             }
             else
             {
                 await PortablePreferences.From(editor.GetSavedSnapshot()).WriteNewFileAsync(path);
                 if (disposed) return;
+                TransferSeverity = MessageSeverity.Success;
                 TransferResult = text.F(LocalizationKeys.PreferencesExported, path);
             }
         }
         catch (Exception ex) when (StorageFailure.IsRecoverableOrInvalidJson(ex))
         {
-            if (!disposed) TransferResult = text.T(LocalizationKeys.TransferFailed);
+            if (disposed) return;
+            TransferSeverity = MessageSeverity.Error;
+            TransferResult = text.T(LocalizationKeys.TransferFailed);
         }
         finally
         {

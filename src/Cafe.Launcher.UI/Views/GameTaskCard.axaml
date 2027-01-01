@@ -6,7 +6,7 @@
              Width="{StaticResource Launcher.Component.GameTask.Width}">
     <Border x:Name="FloatingTaskCard" Classes="game-task-card">
         <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Xs}">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Xs}">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Sm}">
                     <TextBlock Text="{Binding Operations.CompactTaskTitle}" Classes="progress-title" MaxWidth="{StaticResource Launcher.Component.GameTask.TitleWidth}"
                                TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Operations.CompactTaskTitle}"/>
@@ -18,19 +18,24 @@
                         AutomationProperties.Name="{Binding Operations.PauseResumeText}">
                     <materialIcons:MaterialIcon Kind="{Binding Operations.PauseResumeIcon}" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
                 </Button>
-                <Button Grid.Column="2" Classes="icon-button" IsVisible="{Binding Operations.CanRetryTask}"
+                <Button Grid.Column="2" Classes="icon-button" IsVisible="{Binding Operations.IsTaskFailed}"
+                        Command="{Binding Dialogs.ErrorDetails.ShowCommand}" CommandParameter="{Binding Operations.TaskError}"
+                        ToolTip.Tip="{Binding Shell.I18n[viewDetails]}" AutomationProperties.Name="{Binding Shell.I18n[viewDetails]}">
+                    <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                </Button>
+                <Button Grid.Column="3" Classes="icon-button" IsVisible="{Binding Operations.CanRetryTask}"
                         Command="{Binding Operations.RetryTaskCommand}" ToolTip.Tip="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}">
                     <materialIcons:MaterialIcon Kind="Refresh" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
                 </Button>
-                <Button Grid.Column="2" Classes="icon-button" IsVisible="{Binding Operations.IsTaskExecuting}" IsEnabled="{Binding Operations.CanStopTask}"
+                <Button Grid.Column="3" Classes="icon-button" IsVisible="{Binding Operations.IsTaskExecuting}" IsEnabled="{Binding Operations.CanStopTask}"
                         Command="{Binding Operations.RequestStopCommand}" ToolTip.Tip="{Binding Shell.I18n[stop]}" AutomationProperties.Name="{Binding Shell.I18n[stop]}">
                     <materialIcons:MaterialIcon Kind="Stop" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
                 </Button>
-                <Button Grid.Column="3" Classes="icon-button" Command="{Binding Operations.ViewTaskLogCommand}"
+                <Button Grid.Column="4" Classes="icon-button" Command="{Binding Operations.ViewTaskLogCommand}"
                         ToolTip.Tip="{Binding Shell.I18n[viewLog]}" AutomationProperties.Name="{Binding Shell.I18n[viewLog]}">
                     <materialIcons:MaterialIcon Kind="FileDocumentOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
                 </Button>
-                <Button Grid.Column="4" Classes="icon-button" IsVisible="{Binding Operations.HasTaskResult}"
+                <Button Grid.Column="5" Classes="icon-button" IsVisible="{Binding Operations.HasTaskResult}"
                         Command="{Binding Operations.CloseTaskCommand}" ToolTip.Tip="{Binding Shell.I18n[close]}" AutomationProperties.Name="{Binding Shell.I18n[close]}">
                     <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
                 </Button>

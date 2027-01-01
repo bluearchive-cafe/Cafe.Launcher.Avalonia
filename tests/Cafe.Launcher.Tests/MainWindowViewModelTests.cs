@@ -42,11 +42,11 @@ public sealed partial class MainWindowViewModelTests : IDisposable
         SavedSettingsTestRig? savedSettings = null,
         ResourcePanelUidService? resourcePanelUidService = null,
         ResourcePanelApiClient? resourcePanelApiClient = null,
-        ToastService? toastService = null,
+        SnackbarService? snackbarService = null,
         LauncherUpdateService? launcherUpdateService = null,
         StubGameOperationExecutor? gameOperationsBackend = null,
         SystemAnimationSettingsProvider? systemAnimationSettingsProvider = null,
-        Func<TimeSpan, CancellationToken, Task>? toastDelayAsync = null,
+        Func<TimeSpan, CancellationToken, Task>? snackbarDelayAsync = null,
         StubFilePickerService? filePickerService = null)
     {
         var context = MainWindowTestContext.Create(
@@ -57,13 +57,13 @@ public sealed partial class MainWindowViewModelTests : IDisposable
             savedSettings,
             resourcePanelUidService,
             resourcePanelApiClient,
-            toastService,
+            snackbarService,
             launcherUpdateService,
             null,
             null,
             gameOperationsBackend,
             systemAnimationSettingsProvider,
-            toastDelayAsync,
+            snackbarDelayAsync,
             filePickerService);
         contexts.Add(context);
         return context.ViewModel;

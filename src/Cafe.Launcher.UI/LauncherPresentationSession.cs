@@ -39,7 +39,7 @@ public sealed class LauncherPresentationSession : IDisposable
     private readonly ILauncherSettingsService settingsService;
     private readonly ISavedSettingsWriter settingsWriter;
     private readonly LocalizationService localization;
-    private readonly IErrorHandlingService errorHandling;
+    private readonly IErrorDiagnostics errorHandling;
     private readonly SystemTrayActions trayActions;
 
     private MainWindow? mainWindow;
@@ -57,7 +57,7 @@ public sealed class LauncherPresentationSession : IDisposable
         ILauncherSettingsService settingsService,
         ISavedSettingsWriter settingsWriter,
         LocalizationService localization,
-        IErrorHandlingService errorHandling,
+        IErrorDiagnostics errorHandling,
         SystemTrayActions trayActions)
     {
         this.productProfile = productProfile;
@@ -178,7 +178,7 @@ public sealed class LauncherPresentationSession : IDisposable
         {
             // 启动失败的可见反馈由 InitializeAsync 自己承担，这里只留本地诊断，
             // 并保证任务不把异常留给终结器。
-            LauncherLog.LogSync(LogEntrySeverity.Error, "App", $"Launcher startup failed: {exception.Message}");
+            LauncherLog.LogSync(LogEntrySeverity.Error, "App", $"Launcher startup failed: {ErrorDiagnostics.Describe(exception)}");
         }
     }
 
@@ -259,32 +259,34 @@ public sealed class LauncherPresentationSession : IDisposable
         }
         catch (Exception exception)
         {
-            // 初始化失败本身由下方 HandleErrorAsync 记录，不在此重复打点。
+            // 初始化失败本身由下方 RecordAsync 记录，不在此重复打点。
             try
             {
                 // 初始化本身已失败，此时本地化服务可能不可用；保留英文回退文案，
                 // 避免提示直接显示原始的 "Localization unavailable." 占位文本。
-                var toastMessage = "Launcher initialization failed.";
+                var startupError = "Launcher initialization failed.";
+                var suggestion = "Check your network connection and launcher folder permissions, then retry.";
                 try
                 {
-                    toastMessage = localization.F(LocalizationKeys.LauncherInitFailed, exception.Message);
+                    startupError = localization.T(LocalizationKeys.LauncherInitFailed);
+                    suggestion = localization.T(LocalizationKeys.LauncherRecoveryAdvice);
                 }
                 catch (Exception localizationException)
                 {
                     // 豁免：本地化失败的兜底路径——此时诊断/本地化本身不可用，
                     // Debug 输出是最后一级无依赖通道。
-                    Debug.WriteLine($"Failure-toast localization unavailable: {localizationException.Message}");
+                    Debug.WriteLine($"Failure localization unavailable: {ErrorDiagnostics.Describe(localizationException)}");
                 }
 
-                await errorHandling.HandleErrorAsync(
+                viewModel.Shell.StartupError = new(startupError, startupError, suggestion, ErrorDiagnostics.Describe(exception));
+                await errorHandling.RecordAsync(
                     "Launcher initialization failed.",
-                    exception,
-                    new ErrorHandlingOptions { ToastMessage = toastMessage });
+                    exception);
             }
             catch (Exception diagnosticsException)
             {
                 // 豁免：诊断管道自身失败的兜底路径，不得再回调诊断。
-                Debug.WriteLine($"Initialization diagnostics failed: {diagnosticsException.Message}");
+                Debug.WriteLine($"Initialization diagnostics failed: {ErrorDiagnostics.Describe(diagnosticsException)}");
             }
         }
     }
@@ -356,11 +358,7 @@ public sealed class LauncherPresentationSession : IDisposable
             // Release 构建不可见）。此刻容器尚未 Dispose，
             // ILauncherDiagnostics.ErrorAsync 自身全量吞异常，不会反向影响退出流程。
             // title 作为日志的模块标签使用，具体错误描述放在消息中。
-            await diagnostics.ErrorAsync(
-                "Shutdown",
-                $"Shutdown persistence failed: {exception.Message}",
-                exception,
-                CancellationToken.None);
+            await ErrorDiagnostics.RecordAsync(diagnostics, "Shutdown", "Shutdown persistence failed.", exception);
         }
     }
 
@@ -409,7 +407,7 @@ public sealed class LauncherPresentationSession : IDisposable
         {
             // 外壳任务本应自行吞掉异常；这里再兜一层，保证关闭屏障不因启动失败而中断。
             LauncherLog.LogSync(LogEntrySeverity.Error, "Shutdown",
-                $"Startup initialization ended with {exception.GetType().Name}: {exception.Message}");
+                $"Startup initialization ended with {ErrorDiagnostics.Describe(exception)}");
         }
     }
 
@@ -459,7 +457,7 @@ public sealed class LauncherPresentationSession : IDisposable
         }
         catch (Exception ex)
         {
-            LauncherLog.LogSync(LogEntrySeverity.Warn, "App", $"SystemTrayService init failed: {ex.Message}");
+            LauncherLog.LogSync(LogEntrySeverity.Warn, "App", $"SystemTrayService init failed: {ErrorDiagnostics.Describe(ex)}");
         }
     }
 

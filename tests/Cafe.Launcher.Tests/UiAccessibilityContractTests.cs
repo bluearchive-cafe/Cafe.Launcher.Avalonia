@@ -135,7 +135,7 @@ public sealed class UiAccessibilityContractTests
     public void ModalSurfaces_ExposeLocalizedAutomationNames()
     {
         // DialogSurface 表面名绑定标题文本；
-        // 无标题外壳（设置/向导）由使用方显式给名；Toast 宿主命名并声明 live region。
+        // 无标题外壳（设置/向导）由使用方显式给名；Snackbar 宿主命名并声明 live region。
         var dialogTheme = XDocument.Load(TestRepository.FromPresentationRoot("Views/Styles/DialogSurface.axaml"));
         var surfaceTheme = dialogTheme
             .Descendants(Avalonia + "ControlTheme")
@@ -162,14 +162,14 @@ public sealed class UiAccessibilityContractTests
             "{Binding Shell.I18n[setupWizardStepTitle]}",
             wizardSurface.Attribute("AutomationProperties.Name")?.Value);
 
-        var toast = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowToastOverlay.axaml"));
-        var toastHost = toast
+        var snackbar = XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowSnackbarOverlay.axaml"));
+        var snackbarHost = snackbar
             .Descendants(Avalonia + "Grid")
-            .Single(element => HasClass(element, "toast-host"));
+            .Single(element => HasClass(element, "snackbar-host"));
         Assert.Equal(
-            "{Binding Shell.I18n[toastRegionName]}",
-            toastHost.Attribute("AutomationProperties.Name")?.Value);
-        Assert.Equal("Polite", toastHost.Attribute("AutomationProperties.LiveSetting")?.Value);
+            "{Binding Shell.I18n[snackbarRegionName]}",
+            snackbarHost.Attribute("AutomationProperties.Name")?.Value);
+        Assert.Equal("Polite", snackbarHost.Attribute("AutomationProperties.LiveSetting")?.Value);
     }
 
     private static bool HasClass(XElement element, string className) =>

@@ -116,6 +116,9 @@ internal static class MaterialSchemeGenerator
             MaterialColorMapper.ToAvaloniaColor(scheme.InversePrimary),
             inverseSurface,
             inverseOnSurface);
+        // 状态层会缩小前景和背景的亮度差，以最深的按下层校验文字对比度。
+        if (CafeColorUtils.GetContrastRatio(inversePrimary, Blend(inverseSurface, inversePrimary, 0.12)) < 4.5)
+            inversePrimary = inverseOnSurface;
         result["Launcher.Color.Surface"] = MaterialColorMapper.ToBrush(neutralScheme.Surface);
         result["Launcher.Color.OnSurface"] = MaterialColorMapper.ToBrush(neutralScheme.OnSurface);
         result["Launcher.Color.InverseSurface"] = new SolidColorBrush(inverseSurface);

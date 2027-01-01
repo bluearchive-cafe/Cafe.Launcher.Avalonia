@@ -33,9 +33,8 @@
                     MaxHeight="{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"
                     Title="{Binding Shell.I18n[notice]}">
                     <controls:DialogSurface.Content>
-                        <controls:InlineBanner Severity="Info"
-                                               Title="{Binding Shell.I18n[notice]}"
-                                               Message="{Binding Dialogs.NoticeDialogContent}"/>
+                        <TextBlock Text="{Binding Dialogs.NoticeDialogContent}"
+                                   Classes="dialog-message" TextWrapping="Wrap"/>
                     </controls:DialogSurface.Content>
                     <controls:DialogSurface.Footer>
                         <StackPanel Classes="confirm-actions">
@@ -102,10 +101,12 @@
                 CloseToolTip="{Binding Shell.I18n[close]}">
                 <controls:DialogSurface.Content>
                     <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
+                        <controls:InlineMessage Severity="Error" RevealOnShow="True" Message="{Binding Dialogs.LauncherUpdate.ApplyError}"
+                                                IsVisible="{Binding Dialogs.LauncherUpdate.ApplyError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                         <TextBlock Text="{Binding Dialogs.LauncherUpdate.SummaryText}"
                                    Classes="caption" TextWrapping="Wrap"/>
                         <!-- 本机没有应用内更新路径时，主动作是「前往发布页」；这一行说明出口换了。 -->
-                        <controls:InlineBanner Severity="Info"
+                        <controls:InlineMessage Severity="Info"
                                                Message="{Binding Dialogs.LauncherUpdate.InAppUnavailableNoticeText}"
                                                IsVisible="{Binding Dialogs.LauncherUpdate.IsInAppUnavailable}"/>
                         <StackPanel IsVisible="{Binding Dialogs.LauncherUpdate.IsReleaseNotesLoading}"
@@ -115,15 +116,15 @@
                             <ProgressBar IsIndeterminate="True"
                                          Height="{StaticResource Launcher.Component.Loading.Bar.Height}"/>
                         </StackPanel>
-                        <StackPanel IsVisible="{Binding Dialogs.LauncherUpdate.HasReleaseNotesFailed}"
-                                    Spacing="{StaticResource Launcher.Spacing.Sm}">
-                            <TextBlock Text="{Binding Shell.I18n[launcherUpdateReleaseNotesFailed]}"
-                                       Classes="body"/>
-                            <Button Classes="flat-action dialog-action" HorizontalAlignment="Left"
-                                    Content="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"
-                                    AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"
-                                    Command="{Binding Dialogs.LauncherUpdate.OpenReleasePageCommand}"/>
-                        </StackPanel>
+                        <controls:InlineMessage Severity="Warning" Message="{Binding Shell.I18n[launcherUpdateReleaseNotesFailed]}"
+                                                IsVisible="{Binding Dialogs.LauncherUpdate.HasReleaseNotesFailed}">
+                            <controls:InlineMessage.Actions>
+                                <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
+                                        Content="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"
+                                        Command="{Binding Dialogs.LauncherUpdate.OpenReleasePageCommand}"/>
+                            </controls:InlineMessage.Actions>
+                        </controls:InlineMessage>
                         <controls:RemoteMarkdownView
                             x:Name="UpdateReleaseNotesViewer"
                             IsVisible="{Binding Dialogs.LauncherUpdate.HasReleaseNotes}"

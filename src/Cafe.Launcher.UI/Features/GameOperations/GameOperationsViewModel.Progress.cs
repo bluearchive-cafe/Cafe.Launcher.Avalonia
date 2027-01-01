@@ -22,9 +22,6 @@ internal partial class GameOperationsViewModel
     private static readonly PropertyChangedEventArgs PrimaryActionIconChangedArgs = new(nameof(PrimaryActionIcon));
 
     private bool taskIsInstall;
-    private bool isTaskWindowPresenting = true;
-    private bool isTaskSurfaceUnobscured = true;
-    private bool pendingTaskNotification;
 
     public bool IsTaskStalled => activityTracker.IsTaskStalled;
     public bool IsTaskCardVisible => HasTask && !IsInstallPreparing;
@@ -59,15 +56,9 @@ internal partial class GameOperationsViewModel
         || activityTracker.CurrentProgress?.Stage != GameOperationStage.Downloading
         || activityTracker.CurrentProgress.IsCheckingDownload ? "" : ProgressSpeed;
 
-    /// <summary>更新任务界面的可见状态；仅在前台窗口可见时直接弹出结果 Toast，隐藏期间的结果待窗口恢复后再通知。</summary>
-    public void SetTaskSurfaceVisibility(bool windowPresenting, bool unobscured)
-    {
-        isTaskWindowPresenting = windowPresenting;
-        isTaskSurfaceUnobscured = unobscured;
-        if (!windowPresenting || !pendingTaskNotification || !HasTaskResult) return;
-        pendingTaskNotification = false;
-        ShowTaskResultNotification();
-    }
+    /// <summary>前台切换和模态栈变化都重新判断，避免恢复窗口时重复提示已可见的结果。</summary>
+    public void SetTaskSurfaceVisibility(bool windowPresenting, bool unobscured, bool awaitingDecision = false) =>
+        taskReminder.SetVisibility(windowPresenting, unobscured, awaitingDecision);
 
     private void StartTaskActivity()
     {

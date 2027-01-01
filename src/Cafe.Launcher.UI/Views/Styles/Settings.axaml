@@ -159,9 +159,9 @@
         <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
     </Style>
-    <!-- 设置卡片内联提示条外边距；视觉本体由共享 Border.inline-banner 承载。 -->
-    <Style Selector="Border.settings-section-card Border.inline-banner">
-        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.InlineBanner.Margin}"/>
+    <!-- 设置卡片内联提示条外边距；视觉本体由共享 Border.inline-message 承载。 -->
+    <Style Selector="Border.settings-section-card Border.inline-message">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.InlineMessage.Margin}"/>
     </Style>
     <!-- 卡片内折叠面板（外观高级配色 + 关于构建信息共用）。 -->
     <Style Selector="Border.settings-section-card Expander.settings-appearance-expander /template/ ToggleButton">

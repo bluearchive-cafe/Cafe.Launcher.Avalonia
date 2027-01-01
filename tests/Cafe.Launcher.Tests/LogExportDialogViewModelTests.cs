@@ -45,27 +45,20 @@ public sealed class LogExportDialogViewModelTests : IDisposable
     [Fact]
     public async Task ExportCommand_WhenFolderPickerCancels_KeepsDialogOpen()
     {
-        ToastNotification? toast = null;
-        var toastService = new ToastService();
-        toastService.ToastRaised += notification => toast = notification;
-        var viewModel = CreateViewModel(toastService: toastService);
+        var viewModel = CreateViewModel();
         viewModel.OpenCommand.Execute(null);
 
         await viewModel.ExportCommand.ExecuteAsync(null);
 
         Assert.True(viewModel.IsVisible);
-        Assert.Null(toast);
+        Assert.Null(viewModel.Error);
     }
 
     [Fact]
     public async Task CloseCommand_WhenExportIsWaitingForDestination_CancelsWithoutSuccess()
     {
         var pickerResult = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        ToastNotification? toast = null;
-        var toastService = new ToastService();
-        toastService.ToastRaised += notification => toast = notification;
         var viewModel = CreateViewModel(
-            toastService: toastService,
             folderPicker: (_, _) => pickerResult.Task);
         viewModel.OpenCommand.Execute(null);
 
@@ -77,22 +70,18 @@ public sealed class LogExportDialogViewModelTests : IDisposable
 
         Assert.False(viewModel.IsVisible);
         Assert.False(viewModel.IsExporting);
-        Assert.Null(toast);
+        Assert.Null(viewModel.Error);
         Assert.False(Directory.Exists(Path.Combine(tempDir, "cancelled-selected")));
     }
 
     [Fact]
-    public async Task ExportCommand_WhenExportSucceeds_ClosesDialogAndShowsSuccess()
+    public async Task ExportCommand_WhenExportSucceeds_ClosesDialogAndOpensDirectory()
     {
         await logger.LogAsync(LogEntrySeverity.Info, "Launcher started");
         logger.Dispose(); // 导出前将异步 sink 的缓冲刷盘
-        ToastNotification? toast = null;
-        var toastService = new ToastService();
-        toastService.ToastRaised += notification => toast = notification;
         string? openedDirectory = null;
         var exportDirectory = Path.Combine(tempDir, "selected");
         var viewModel = CreateViewModel(
-            toastService: toastService,
             exportDirectory: exportDirectory,
             openDirectory: directory => openedDirectory = directory);
         viewModel.OpenCommand.Execute(null);
@@ -100,8 +89,7 @@ public sealed class LogExportDialogViewModelTests : IDisposable
         await viewModel.ExportCommand.ExecuteAsync(null);
 
         Assert.False(viewModel.IsVisible);
-        Assert.NotNull(toast);
-        Assert.Equal(ToastSeverity.Success, toast.Severity);
+        Assert.Null(viewModel.Error);
         Assert.Equal(exportDirectory, openedDirectory);
         Assert.Single(Directory.GetFiles(exportDirectory, "*.zip"));
     }
@@ -133,45 +121,40 @@ public sealed class LogExportDialogViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task ExportCommand_WhenOpeningTheFolderFails_StillReportsSuccess()
+    public async Task ExportCommand_WhenOpeningTheFolderFails_StillSucceedsWithoutLeakingDetails()
     {
         await logger.LogAsync(LogEntrySeverity.Info, "Launcher started");
-        ToastNotification? toast = null;
-        var toastService = new ToastService();
-        toastService.ToastRaised += notification => toast = notification;
         var viewModel = CreateViewModel(
-            toastService: toastService,
             exportDirectory: Path.Combine(tempDir, "open-failure-selected"),
-            openDirectory: _ => throw new IOException("The shell refused to open the folder."));
+            openDirectory: _ => throw new IOException("https://example.org/?token=private-token Cookie: secret-value"));
         viewModel.OpenCommand.Execute(null);
 
         await viewModel.ExportCommand.ExecuteAsync(null);
 
         // 压缩包已成功生成，打开目录失败不应将已完成的导出判为失败。
         Assert.False(viewModel.IsVisible);
-        Assert.NotNull(toast);
-        Assert.Equal(ToastSeverity.Success, toast.Severity);
+        Assert.Null(viewModel.Error);
         logger.Dispose(); // 读取前释放 Serilog 文件句柄
         var diagnostics = File.ReadAllText(logger.LogFilePath);
         Assert.Contains("[LogExport]", diagnostics, StringComparison.Ordinal);
         Assert.Contains("Opening the export folder", diagnostics, StringComparison.Ordinal);
+        Assert.DoesNotContain("private-token", diagnostics, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret-value", diagnostics, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task ExportCommand_WhenExportFails_ShowsErrorAndWritesDiagnostic()
+    public async Task ExportCommand_WhenExportFails_ShowsInlineErrorAndWritesDiagnostic()
     {
-        ToastNotification? toast = null;
-        var toastService = new ToastService();
-        toastService.ToastRaised += notification => toast = notification;
-        var viewModel = CreateViewModel(
-            toastService: toastService,
-            exportDirectory: "\0");
+        var viewModel = CreateViewModel(exportDirectory: "\0");
+        viewModel.OpenCommand.Execute(null);
+        viewModel.IncludeCrashReports = true;
 
         await viewModel.ExportCommand.ExecuteAsync(null);
 
-        Assert.NotNull(toast);
-        Assert.Equal(ToastSeverity.Error, toast.Severity);
-        Assert.Contains("ArgumentException", toast.Message, StringComparison.Ordinal);
+        Assert.True(viewModel.IsVisible);
+        Assert.True(viewModel.IncludeCrashReports);
+        Assert.False(string.IsNullOrWhiteSpace(viewModel.Error));
+        Assert.DoesNotContain("ArgumentException", viewModel.Error, StringComparison.Ordinal);
         logger.Dispose(); // 读取前释放 Serilog 文件句柄
         var diagnostics = File.ReadAllText(logger.LogFilePath);
         Assert.Contains("[LogExport]", diagnostics, StringComparison.Ordinal);
@@ -314,7 +297,6 @@ public sealed class LogExportDialogViewModelTests : IDisposable
     }
 
     private LogExportDialogViewModel CreateViewModel(
-        ToastService? toastService = null,
         string? exportDirectory = null,
         Action<string>? openDirectory = null,
         Func<string, string?, Task<string?>>? folderPicker = null) =>
@@ -324,7 +306,6 @@ public sealed class LogExportDialogViewModelTests : IDisposable
             {
                 FolderPicker = folderPicker ?? ((_, _) => Task.FromResult(exportDirectory))
             },
-            toastService ?? new ToastService(),
             new LocalizationService(),
             new LocalDiagnostics(logger),
             openDirectory ?? (_ => { }));

@@ -450,11 +450,11 @@ public sealed class WindowChromeViewModelTests : IDisposable
             new GameOperationBackends(backend, new TestGameShortcutService(), new FakeGameSessionMonitor()),
             new GameOperationPresentationServices(
                 provider.GetRequiredService<LocalizationService>(),
-                provider.GetRequiredService<ToastService>(),
+                provider.GetRequiredService<SnackbarService>(),
                 provider.GetRequiredService<LocalDiagnostics>(),
                 provider.GetRequiredService<ShellViewModel>(),
                 dialogs,
-                provider.GetRequiredService<IErrorHandlingService>(),
+                provider.GetRequiredService<IErrorDiagnostics>(),
                 DelayAsync: _ => Task.CompletedTask));
         var viewModel = new WindowChromeViewModel(LauncherProfiles.Cafe, LauncherProfiles.BlueArchiveJapan,  tempDir.DataRoot ,
             settings,

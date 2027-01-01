@@ -31,11 +31,11 @@ internal sealed record GameOperationBackends(
 /// <summary>游戏操作表现层与宿主环境协作者聚合。</summary>
 internal sealed record GameOperationPresentationServices(
     LocalizationService Localizer,
-    ToastService ToastService,
+    SnackbarService SnackbarService,
     ILauncherDiagnostics Diagnostics,
     ShellViewModel Shell,
     DialogsViewModel Dialogs,
-    IErrorHandlingService ErrorHandling,
+    IErrorDiagnostics ErrorHandling,
     IWindowMetricsService? WindowMetrics = null,
     Func<TimeSpan, Task>? DelayAsync = null);
 
@@ -55,7 +55,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     private readonly IGameOperationExecutor executor;
     private readonly IGameSessionMonitor sessionMonitor;
     private readonly LocalizationService localizer;
-    private readonly ToastService toastService;
+    private readonly SnackbarService snackbarService;
     private readonly DialogsViewModel dialogs;
     private readonly ShellViewModel shell;
     private readonly IWindowMetricsService? windowMetrics;
@@ -126,6 +126,17 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     /// <summary>卸载确认、执行与结果共用的特性表面。</summary>
     public UninstallDialogViewModel Uninstall { get; }
 
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ManagementError))]
+    private Features.Diagnostics.ErrorDetails? operationError;
+    private GameIssueKind issueKind;
+
+    // 这些操作也可从设置中的「当前安装」发起，面板打开时同一错误应在操作处可见。
+    public Features.Diagnostics.ErrorDetails? ManagementError =>
+        issueKind is GameIssueKind.Folder or GameIssueKind.Uninstall ? OperationError : null;
+
+    [RelayCommand]
+    private void DismissOperationError() => OperationError = null;
+
     /// <summary>扫描与删除期间禁止关闭窗口或发起正常退出。</summary>
     public bool IsUninstallExecuting => Uninstall.IsExecuting;
 
@@ -175,7 +186,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     {
         executor = backends.Executor;
         localizer = presentation.Localizer;
-        toastService = presentation.ToastService;
+        snackbarService = presentation.SnackbarService;
+        taskReminder = new TaskResultReminder(snackbarService, localizer, () => TaskTitle, ShowTask);
         dialogs = presentation.Dialogs;
         shell = presentation.Shell;
         windowMetrics = presentation.WindowMetrics;
@@ -190,7 +202,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             backends.ShortcutService,
             backends.SessionMonitor,
             presentation.Localizer,
-            presentation.ToastService,
+            presentation.SnackbarService,
             presentation.Diagnostics,
             presentation.ErrorHandling,
             presentation.DelayAsync ?? Task.Delay,
@@ -217,6 +229,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
                 : IsPaused ? localizer.T(LocalizationKeys.Paused) : progressFormatter.FormatProgressDetail(current);
         }
         RefreshTaskPresentation();
+        taskReminder.Refresh();
         Uninstall.RefreshLocalizedText();
         if (sessionMonitor.State is not GameSessionState.Idle)
         {
@@ -236,6 +249,19 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
 
     public void ApplySnapshot(LauncherStatusSnapshot snapshot)
     {
+        if (currentSnapshot is { } previous)
+        {
+            if (!GamePathValidator.PathComparer.Equals(previous.LocalGame.GamePath, snapshot.LocalGame.GamePath))
+            {
+                OperationError = null;
+                taskReminder.Clear();
+            }
+            else if ((issueKind == GameIssueKind.Runtime && !previous.Settings.GameRuntime.HasSameSettingsState(snapshot.Settings.GameRuntime))
+                || (issueKind == GameIssueKind.UpdateCheck && snapshot.RuntimeState is LauncherRuntimeState.Ready or LauncherRuntimeState.UpdateAvailable))
+            {
+                OperationError = null;
+            }
+        }
         currentSnapshot = snapshot;
         OnPropertyChanged(nameof(GameManagementPath));
         InstallButtonText = snapshot.RuntimeState switch
@@ -320,6 +346,13 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
             case GameOperationPresentation.Progress progress when IsTaskExecuting || IsUninstallExecuting: ApplyProgress(progress.Value); break;
             case GameOperationPresentation.Snapshot snapshot: ApplySnapshot(snapshot.Value); break;
             case GameOperationPresentation.LaunchCheck check: shell.SetLaunchCheckResult(check.Message); break;
+            case GameOperationPresentation.Issue issue:
+                if (issue.Value is not null || issue.Kind == issueKind)
+                {
+                    issueKind = issue.Kind;
+                    OperationError = issue.Value;
+                }
+                break;
             case GameOperationPresentation.RepairConfirmation confirmation: dialogs.RepairConfirm.Show(confirmation.Message); break;
             case GameOperationPresentation.TerminateGameConfirmation confirmation: dialogs.TerminateGameConfirm.Show(confirmation.Message); break;
             case GameOperationPresentation.UninstallConfirmation confirmation:
@@ -330,6 +363,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
                 Uninstall.ApplyFootprint(uninstallPresentationVersion, size.Value);
                 break;
             case GameOperationPresentation.UninstallExecuting:
+                taskReminder.Clear();
+                OperationError = null;
                 taskResult = null;
                 IsTaskDialogVisible = false;
                 RefreshTaskPresentation();
@@ -474,7 +509,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     /// </summary>
     public void StopOperation(GameOperationStopIntent intent) => journey.Stop(ToStopReason(intent));
 
-    /// <summary>拒绝新的游戏操作并等待下载、修复、续传和 Toast 重试的完整收尾。</summary>
+    /// <summary>拒绝新的游戏操作并等待下载、修复、续传和任务重试的完整收尾。</summary>
     public Task PrepareForShutdownAsync() => journey.PrepareForShutdownAsync();
 
     private static DownloadStopReason ToStopReason(GameOperationStopIntent intent) => intent switch
@@ -698,7 +733,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
 
     /// <summary>
     /// 状态行只描述，不表态：<see cref="GameSessionState.StartFailed"/> 的恢复窗口与
-    /// 错误 Toast 是状态变化时刻的一次性动作，语言切换重排文案时不得重放。
+    /// 错误提示只在状态变化时触发，语言切换时不重复打开。
     /// </summary>
     private void ApplySessionStatePresentation()
     {
@@ -714,6 +749,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         }
 
         disposed = true;
+        taskReminder.Clear();
         activityTracker.Dispose();
         installSizeCancellation?.Cancel();
         shell.PropertyChanged -= OnShellTaskStateChanged;

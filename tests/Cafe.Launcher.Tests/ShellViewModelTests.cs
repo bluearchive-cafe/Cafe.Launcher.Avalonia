@@ -88,7 +88,7 @@ public sealed class ShellViewModelTests
         using var shell = new ShellViewModel(
             LauncherProfiles.Cafe,
             localizer,
-            new ToastService(),
+            new SnackbarService(),
             new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow },
             new DiskSpaceService(),
             identity);
@@ -124,7 +124,7 @@ public sealed class ShellViewModelTests
     }
 
     private static ShellViewModel CreateShell(LocalizationService localizer, Func<string, long?> available) =>
-        new(LauncherProfiles.Cafe, localizer, new ToastService(),
+        new(LauncherProfiles.Cafe, localizer, new SnackbarService(),
             new PresentationEnvironment { GetLocalNow = static () => LauncherTestGraph.DefaultLocalNow },
             new DiskSpaceService { GetAvailableBytesOverride = available });
 

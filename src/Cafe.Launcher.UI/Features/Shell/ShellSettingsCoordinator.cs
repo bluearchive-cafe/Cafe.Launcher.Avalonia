@@ -1,9 +1,11 @@
+using Cafe.Launcher.UI.Models;
 using System;
 using System.Threading.Tasks;
 using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services;
 using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.ViewModels;
 using Cafe.Launcher.UI.Features.ResourcePanel;
 using Cafe.Launcher.UI.Services;
 
@@ -16,23 +18,26 @@ namespace Cafe.Launcher.UI.Features.Shell;
 internal sealed class ShellSettingsCoordinator
 {
     private readonly ISavedSettingsWriter savedSettingsWriter;
+    private readonly ShellViewModel shell;
     private readonly ResourcePanelViewModel resourcePanel;
-    private readonly ToastService toastService;
+    private readonly SnackbarService snackbarService;
     private readonly LocalizationService localizer;
-    private readonly IErrorHandlingService errorHandling;
+    private readonly IErrorDiagnostics errorHandling;
     private readonly LauncherBuildIdentity? buildIdentity;
 
     public ShellSettingsCoordinator(
         ISavedSettingsWriter savedSettingsWriter,
         ResourcePanelViewModel resourcePanel,
-        ToastService toastService,
+        ShellViewModel shell,
+        SnackbarService snackbarService,
         LocalizationService localizer,
-        IErrorHandlingService errorHandling,
+        IErrorDiagnostics errorHandling,
         LauncherBuildIdentity? buildIdentity = null)
     {
         this.savedSettingsWriter = savedSettingsWriter;
         this.resourcePanel = resourcePanel;
-        this.toastService = toastService;
+        this.shell = shell;
+        this.snackbarService = snackbarService;
         this.localizer = localizer;
         this.errorHandling = errorHandling;
         this.buildIdentity = buildIdentity;
@@ -51,12 +56,13 @@ internal sealed class ShellSettingsCoordinator
                 settings => settings.PatchUrlGroup = PatchUrlGroups.Cafe);
 
             await onSettingsSavedAsync(savedSettings);
+            shell.PreferenceError = null;
             await resourcePanel.OpenPanelDirectlyAsync();
         }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync("Resource panel source switch failed.", exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.ResourcePanelLoadFailed, exception.Message) });
+            shell.PreferenceError = localizer.T(LocalizationKeys.SettingsSaveFailed);
+            await errorHandling.RecordAsync("Resource panel source switch failed.", exception);
         }
     }
 
@@ -71,7 +77,7 @@ internal sealed class ShellSettingsCoordinator
             return defaults;
         });
         await onSettingsSavedAsync(savedSettings);
-        toastService.ShowSuccess(localizer.T(LocalizationKeys.SettingsReset));
+        snackbarService.Show(localizer.T(LocalizationKeys.SettingsReset), MessageSeverity.Success, key: "settings");
     }
 
     /// <summary>保存首次关闭弹窗中选择的关闭行为并标记为已确认。</summary>
@@ -84,11 +90,12 @@ internal sealed class ShellSettingsCoordinator
                 settings.CloseBehavior = closeBehavior;
                 settings.CloseBehaviorConfirmed = true;
             });
+            shell.PreferenceError = null;
         }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync("Close behavior save failed.", exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.SettingsSaveFailed, exception.Message) });
+            shell.PreferenceError = localizer.T(LocalizationKeys.SettingsSaveFailed);
+            await errorHandling.RecordAsync("Close behavior save failed.", exception);
         }
     }
 }

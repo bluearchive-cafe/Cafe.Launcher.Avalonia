@@ -15,7 +15,7 @@ namespace Cafe.Launcher.UI.Features.Shell;
 /// 已保存设置派生效果的唯一归属：语言、主题、日志级别、动效、远端可见性
 /// 与资源面板先就地生效；随后要么刷新宿主状态，要么在下载进行中只校正待用快照，
 /// 并在下载源变化且游戏可运行时提示修复。
-/// 调用方只决定「保存成功后显示什么」——Toast、隐藏向导或打开面板。
+/// 调用方只决定「保存成功后显示什么」——Snackbar、隐藏向导或打开面板。
 /// </summary>
 internal sealed class SavedSettingsFollowThrough : ISavedSettingsFollowThrough
 {

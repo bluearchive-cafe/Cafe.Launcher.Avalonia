@@ -210,10 +210,12 @@ public sealed partial class MainWindowHeadlessTests
         var copy = context.ByName<Button>("CopyLeftoversButton");
         Assert.True(copy.Focus());
         context.PressKey(Key.Enter, PhysicalKey.Enter);
-        await HeadlessTestHost.WaitUntilAsync(() => dialog.IsCopied, TimeSpan.FromSeconds(3));
+        await HeadlessTestHost.WaitUntilAsync(() => dialog.Copy.Copied, TimeSpan.FromSeconds(3));
+        Assert.Equal(Material.Icons.MaterialIconKind.Check, dialog.Copy.Icon);
         Assert.Equal(expected, await context.Window.Clipboard!.TryGetTextAsync());
         Assert.Equal(context.ViewModel.Shell.I18n["uninstallCopied"], AutomationProperties.GetName(copy));
-        await HeadlessTestHost.WaitUntilAsync(() => !dialog.IsCopied, TimeSpan.FromSeconds(4));
+        await HeadlessTestHost.WaitUntilAsync(() => !dialog.Copy.Copied, TimeSpan.FromSeconds(4));
+        Assert.Equal(Material.Icons.MaterialIconKind.ContentCopy, dialog.Copy.Icon);
         Assert.Equal(context.ViewModel.Shell.I18n["uninstallCopyPaths"], AutomationProperties.GetName(copy));
         context.PressKey(Key.Escape, PhysicalKey.Escape);
         Assert.False(dialog.IsVisible);

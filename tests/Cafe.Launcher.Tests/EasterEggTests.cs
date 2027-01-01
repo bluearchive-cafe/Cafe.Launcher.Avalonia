@@ -49,7 +49,7 @@ public sealed class EasterEggTests
     public void ShowDecemberEighthEasterEgg_RequiresFiveConsecutiveTapsWithinWindow_AndTriggersOnlyOnce()
     {
         var now = new DateTime(2026, 12, 8, 10, 0, 0);
-        var (shell, toasts, localizer) = CreateShell(() => now, LauncherLanguages.SimplifiedChinese);
+        var (shell, snackbars, localizer) = CreateShell(() => now, LauncherLanguages.SimplifiedChinese);
         using var _ = shell;
 
         var initialProductName = shell.ProductName;
@@ -58,43 +58,43 @@ public sealed class EasterEggTests
 
         Tap(shell, ref now, TimeSpan.FromMilliseconds(500), ShellViewModel.DecemberEighthEasterEggRequiredTaps - 1, () =>
         {
-            Assert.Empty(toasts);
+            Assert.Empty(snackbars);
             Assert.True(shell.CanTriggerDecemberEighthEasterEgg);
         });
 
         Tap(shell, ref now, TimeSpan.FromMilliseconds(500));
 
-        var toast = Assert.Single(toasts);
-        Assert.Equal(localizer.T(LocalizationKeys.AboutDecemberEighthEasterEgg), toast.Message);
+        var snackbar = Assert.Single(snackbars);
+        Assert.Equal(localizer.T(LocalizationKeys.AboutDecemberEighthEasterEgg), snackbar.Message);
         Assert.Equal(initialProductName, shell.ProductName);
         Assert.True(shell.IsDecemberEighthEasterEggActive);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
 
         Tap(shell, ref now, TimeSpan.FromMilliseconds(200), ShellViewModel.DecemberEighthEasterEggRequiredTaps);
-        Assert.Single(toasts);
+        Assert.Single(snackbars);
     }
 
     [Fact]
     public void ShowDecemberEighthEasterEgg_ResetsCountWhenGapExceedsTwoSeconds()
     {
         var now = new DateTime(2026, 12, 8, 10, 0, 0);
-        var (shell, toasts, _) = CreateShell(() => now);
+        var (shell, snackbars, _) = CreateShell(() => now);
         using var _ = shell;
 
         Tap(shell, ref now, TimeSpan.FromSeconds(1), 3);
         Tap(shell, ref now, TimeSpan.FromSeconds(2.1));
-        Assert.Empty(toasts);
+        Assert.Empty(snackbars);
 
-        Tap(shell, ref now, TimeSpan.FromSeconds(1), 3, () => Assert.Empty(toasts));
+        Tap(shell, ref now, TimeSpan.FromSeconds(1), 3, () => Assert.Empty(snackbars));
         Tap(shell, ref now, TimeSpan.FromSeconds(1));
-        Assert.Single(toasts);
+        Assert.Single(snackbars);
     }
 
     [Fact]
     public void RefreshDecemberEighthEasterEggDate_TransitionsIdempotentlyAndResetsOnExit()
     {
         var now = new DateTime(2026, 12, 7, 23, 59, 0);
-        var (shell, toasts, _) = CreateShell(() => now);
+        var (shell, snackbars, _) = CreateShell(() => now);
         using var _ = shell;
 
         Assert.False(shell.IsDecemberEighthEasterEggActive);
@@ -109,7 +109,7 @@ public sealed class EasterEggTests
         Assert.Contains(eggProductName, new[] { "Midori Launcher", "Momoi Launcher" });
 
         Tap(shell, ref now, TimeSpan.FromMilliseconds(300), ShellViewModel.DecemberEighthEasterEggRequiredTaps);
-        Assert.Single(toasts);
+        Assert.Single(snackbars);
         Assert.False(shell.CanTriggerDecemberEighthEasterEgg);
 
         now = new DateTime(2026, 12, 8, 12, 0, 0);
@@ -227,21 +227,21 @@ public sealed class EasterEggTests
         Assert.NotEqual(nameof(LocalizationKeys.AboutDecemberEighthEasterEgg), message);
     }
 
-    private static (ShellViewModel Shell, List<ToastNotification> Toasts, LocalizationService Localizer) CreateShell(
+    private static (ShellViewModel Shell, List<SnackbarMessage> Snackbars, LocalizationService Localizer) CreateShell(
         Func<DateTime> getNow,
         string? language = null,
         bool inlineUi = false,
         Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
     {
-        var toasts = new List<ToastNotification>();
-        var toastService = new ToastService();
-        toastService.ToastRaised += toasts.Add;
+        var snackbars = new List<SnackbarMessage>();
+        var snackbarService = new SnackbarService();
+        snackbarService.MessageEnqueued += snackbars.Add;
         var localizer = new LocalizationService();
         if (language is not null) { localizer.SetLanguage(language); }
         var env = new PresentationEnvironment { GetLocalNow = getNow };
         if (inlineUi) { env = env with { InvokeOnUiAsync = static action => { action(); return Task.CompletedTask; } }; }
         if (delayAsync is not null) { env = env with { DelayUntilDateCheckAsync = delayAsync }; }
-        return (new ShellViewModel(LauncherProfiles.Cafe, localizer, toastService, env, new DiskSpaceService()), toasts, localizer);
+        return (new ShellViewModel(LauncherProfiles.Cafe, localizer, snackbarService, env, new DiskSpaceService()), snackbars, localizer);
     }
 
     private static void Tap(ShellViewModel shell, ref DateTime now, TimeSpan step, int count = 1, Action? afterEach = null)

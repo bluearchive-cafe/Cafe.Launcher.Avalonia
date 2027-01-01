@@ -210,8 +210,8 @@ internal sealed class ShellPresentationWiring : IDisposable
     private void RevealTaskSurface()
     {
         // 导航通过普通浮层各自的关闭命令将其收起；草稿确认、执行中的卸载或其他待决策弹窗保持原位，等待用户处理。
-        while (family.ModalHost.Top is { } top && top.Kind is ModalKind.Settings or ModalKind.ResourcePanel
-            or ModalKind.LogViewer or ModalKind.LogExport or ModalKind.PlayTimeReport)
+        while (family.ModalHost.Top is { } top && family.ModalHost.CanRevealTask
+            && !family.LogExport.IsExporting && !family.Settings.IsSaving)
         {
             // 资源面板的 Escape 可能只返回资源列表；切换到任务时需要请求关闭整个面板。
             if (top.Kind == ModalKind.ResourcePanel)

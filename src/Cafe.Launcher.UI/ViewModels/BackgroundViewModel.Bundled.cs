@@ -249,7 +249,7 @@ internal partial class BackgroundViewModel
         {
             _ = diagnostics.WarningAsync(
                 "LoadBundledBackground",
-                $"Failed to load bundled background image: {ex.Message}");
+                $"Failed to load bundled background image: {ErrorDiagnostics.Describe(ex)}");
             return null;
         }
     }

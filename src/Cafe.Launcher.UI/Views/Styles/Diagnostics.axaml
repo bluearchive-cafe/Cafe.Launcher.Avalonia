@@ -3,6 +3,12 @@
     <Style Selector="Grid.log-filter-bar">
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.LogViewer.FilterBar.Margin}"/>
     </Style>
+    <Style Selector=":is(TextBlock).technical-text">
+        <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
     <Style Selector="Button.filter-tab">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.FilterChip.Theme}"/>
     </Style>

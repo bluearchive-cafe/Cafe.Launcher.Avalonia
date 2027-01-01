@@ -57,10 +57,18 @@
                 </Grid>
             </controls:DialogSurface.Toolbar>
             <controls:DialogSurface.Content>
-                <Grid RowDefinitions="Auto,*"
+                <Grid RowDefinitions="Auto,Auto,*"
                       Classes="log-content"
                       Margin="{StaticResource Launcher.Component.LogViewer.Body.Padding}">
-                    <Button Grid.Row="0"
+                    <controls:InlineMessage Grid.Row="0" Severity="Error" Message="{Binding LogViewer.LoadError}"
+                                            IsVisible="{Binding LogViewer.LoadError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <controls:InlineMessage.Actions>
+                            <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
+                                    Content="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}"
+                                    Command="{Binding LogViewer.OpenCommand}"/>
+                        </controls:InlineMessage.Actions>
+                    </controls:InlineMessage>
+                    <Button Grid.Row="1"
                             Classes="flat-action dialog-action log-load-earlier"
                             Margin="{StaticResource Launcher.Component.Dialog.Content.BottomMargin}"
                             Command="{Binding LogViewer.LoadEarlierCommand}"
@@ -68,7 +76,7 @@
                             AutomationProperties.Name="{Binding Shell.I18n[logLoadEarlier]}">
                         <TextBlock Text="{Binding Shell.I18n[logLoadEarlier]}"/>
                     </Button>
-                    <ListBox Grid.Row="1"
+                    <ListBox Grid.Row="2"
                              AutomationProperties.Name="{Binding Shell.I18n[logEntries]}"
                              ItemsSource="{Binding LogViewer.FilteredEntries}"
                              Classes="log-entry-list"
@@ -87,12 +95,21 @@
                                                    IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                    FontFamily="{StaticResource Launcher.Typography.FontFamily.Monospace}"
                                                    MaxHeight="{StaticResource Launcher.Component.LogViewer.EntryDetails.MaxHeight}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
+                                                    IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                            <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" Click="OnCopyDetailsClick"
+                                                    AutomationProperties.Name="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogCopyDetails]}">
+                                                <controls:IconLabel IconKind="{Binding Copy.Icon}" Text="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogCopyDetails]}"/>
+                                            </Button>
+                                        </StackPanel>
+                                        <controls:InlineMessage Severity="Error" IsVisible="{Binding Copy.Failed}"
+                                            Message="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogCopyFailed]}"/>
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <Border Grid.Row="1"
+                    <Border Grid.Row="2"
                             Classes="log-empty-state"
                             IsVisible="{Binding LogViewer.IsEmpty}">
                         <TextBlock Text="{Binding Shell.I18n[logNoMatchingEntries]}"

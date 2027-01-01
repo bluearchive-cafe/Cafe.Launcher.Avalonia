@@ -51,13 +51,13 @@ internal sealed class MainWindowTestContext : IDisposable
         SavedSettingsTestRig? savedSettings = null,
         ResourcePanelUidService? resourcePanelUidService = null,
         ResourcePanelApiClient? resourcePanelApiClient = null,
-        ToastService? toastService = null,
+        SnackbarService? snackbarService = null,
         LauncherUpdateService? launcherUpdateService = null,
         LauncherSelfUpdateService? launcherSelfUpdateService = null,
         ILauncherUpdateApplier? launcherUpdateApplier = null,
         StubGameOperationExecutor? gameOperationsBackend = null,
         SystemAnimationSettingsProvider? systemAnimationSettingsProvider = null,
-        Func<TimeSpan, CancellationToken, Task>? toastDelayAsync = null,
+        Func<TimeSpan, CancellationToken, Task>? snackbarDelayAsync = null,
         StubFilePickerService? filePickerService = null)
     {
         var graph = LauncherTestGraph.Create(
@@ -70,13 +70,13 @@ internal sealed class MainWindowTestContext : IDisposable
                 ImageCache = imageCacheService,
                 ResourcePanelUidService = resourcePanelUidService,
                 ResourcePanelApiClient = resourcePanelApiClient,
-                ToastService = toastService,
+                SnackbarService = snackbarService,
                 LauncherUpdateService = launcherUpdateService,
                 LauncherSelfUpdateService = launcherSelfUpdateService,
                 LauncherUpdateApplier = launcherUpdateApplier,
                 OperationExecutor = gameOperationsBackend,
                 AnimationSettingsProvider = systemAnimationSettingsProvider,
-                ToastDelayAsync = toastDelayAsync,
+                SnackbarDelayAsync = snackbarDelayAsync,
                 FilePicker = filePickerService
             });
         return new MainWindowTestContext(graph.MainWindow, graph);

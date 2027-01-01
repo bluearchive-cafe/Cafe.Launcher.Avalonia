@@ -235,15 +235,15 @@ public partial class MainWindowViewModelTests
         using var savedSettings = new SavedSettingsTestRig(
             tempDir.Sub(LauncherPaths.LauncherSettingsFileName));
         await savedSettings.SeedAsync(snapshot.Settings);
-        var toastService = new ToastService();
+        var snackbarService = new SnackbarService();
         var displayDelay = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var exitDelayCalls = 0;
         using var viewModel = await CreateViewModelAsync(
             new CountingCoreService(snapshot),
             savedSettings: savedSettings,
-            toastService: toastService,
-            toastDelayAsync: (delay, cancellationToken) =>
+            snackbarService: snackbarService,
+            snackbarDelayAsync: (delay, cancellationToken) =>
             {
                 if (delay == AnimationTimings.ExitAnimationDuration)
                 {
@@ -254,20 +254,20 @@ public partial class MainWindowViewModelTests
                 return displayDelay.Task.WaitAsync(cancellationToken);
             });
         viewModel.RemoteContent.ApplyMotionPreference(reduceMotion: false);
-        viewModel.Toasts.ApplyMotionPreference(reduceMotion: false);
+        viewModel.Snackbars.ApplyMotionPreference(reduceMotion: false);
 
         await viewModel.InitializeAsync();
-        toastService.Show("reduced");
-        var toast = Assert.Single(viewModel.Toasts.ActiveToasts);
-        await viewModel.Toasts.DismissToastCommand.ExecuteAsync(toast.Id);
+        snackbarService.Show("reduced");
+        var snackbar = Assert.Single(viewModel.Snackbars.ActiveSnackbars);
+        viewModel.Snackbars.Dismiss(snackbar);
 
         Assert.True(viewModel.IsMotionReduced);
         Assert.Equal(
             TimeSpan.Zero,
             Assert.IsType<global::Cafe.Launcher.UI.Helpers.BannerCarouselTransition>(
                 viewModel.RemoteContent.CarouselTransition).Duration);
-        Assert.Empty(viewModel.Toasts.ActiveToasts);
-        Assert.False(toast.IsExiting);
+        Assert.Empty(viewModel.Snackbars.ActiveSnackbars);
+        Assert.False(snackbar.IsExiting);
         Assert.Equal(0, exitDelayCalls);
         displayDelay.TrySetResult();
     }

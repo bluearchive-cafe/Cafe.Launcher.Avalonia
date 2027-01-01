@@ -13,16 +13,15 @@ namespace Cafe.Launcher.UI.Features.Shell;
 
 /// <summary>
 /// 自更新的表现层状态机与终点：管理单份在途下载/校验（代次隔离、取消与关窗排空），
-/// 并把启动、进度与终局直接映射到更新对话框、toast、错误管道与正常关窗。
+/// 并把启动、进度与终局直接映射到更新对话框、错误管道与正常关窗。
 /// </summary>
 internal sealed class ShellSelfUpdateFlow : IDisposable
 {
     private readonly ILauncherSelfUpdateService selfUpdateService;
     private readonly ILauncherUpdateApplier updateApplier;
     private readonly LauncherUpdateDialogViewModel updateDialog;
-    private readonly ToastService toastService;
     private readonly LocalizationService localizer;
-    private readonly IErrorHandlingService errorHandling;
+    private readonly IErrorDiagnostics errorHandling;
     private readonly Action requestShutdown;
     private readonly Lock stateLock = new();
     private readonly List<Task> inFlightTasks = [];
@@ -38,15 +37,13 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
         ILauncherSelfUpdateService selfUpdateService,
         ILauncherUpdateApplier updateApplier,
         DialogsViewModel dialogs,
-        ToastService toastService,
         LocalizationService localizer,
-        IErrorHandlingService errorHandling,
+        IErrorDiagnostics errorHandling,
         WindowChromeViewModel windowChrome)
         : this(
             selfUpdateService,
             updateApplier,
             dialogs.LauncherUpdate,
-            toastService,
             localizer,
             errorHandling,
             windowChrome.RequestShutdown)
@@ -57,15 +54,13 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
         ILauncherSelfUpdateService selfUpdateService,
         ILauncherUpdateApplier updateApplier,
         LauncherUpdateDialogViewModel updateDialog,
-        ToastService toastService,
         LocalizationService localizer,
-        IErrorHandlingService errorHandling,
+        IErrorDiagnostics errorHandling,
         Action requestShutdown)
     {
         this.selfUpdateService = selfUpdateService;
         this.updateApplier = updateApplier;
         this.updateDialog = updateDialog;
-        this.toastService = toastService;
         this.localizer = localizer;
         this.errorHandling = errorHandling;
         this.requestShutdown = requestShutdown;
@@ -128,10 +123,18 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
             return;
         }
 
-        if (!updateApplier.TryStartApply(preparation))
+        try
         {
-            updateDialog.MarkFailed();
-            toastService.ShowError(localizer.T(LocalizationKeys.LauncherUpdateApplyFailed));
+            if (!updateApplier.TryStartApply(preparation))
+            {
+                updateDialog.MarkFailed(localizer.T(LocalizationKeys.LauncherUpdateApplyFailed));
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            updateDialog.MarkFailed(localizer.T(LocalizationKeys.LauncherUpdateApplyFailed));
+            _ = errorHandling.RecordAsync("Starting the launcher updater failed.", exception);
             return;
         }
 
@@ -281,11 +284,10 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
                 return;
             }
 
-            updateDialog.MarkFailed();
             var errorKey = preparation.FailureKind == LauncherSelfUpdateFailureKind.UrlRejected
                 ? LocalizationKeys.LauncherUpdateDownloadBlocked
                 : LocalizationKeys.LauncherUpdateDownloadFailed;
-            toastService.ShowError(localizer.T(errorKey));
+            updateDialog.MarkFailed(localizer.T(errorKey));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -298,9 +300,8 @@ internal sealed class ShellSelfUpdateFlow : IDisposable
         {
             if (IsCurrentVersion(versionNumber))
             {
-                updateDialog.MarkFailed();
-                _ = errorHandling.HandleErrorAsync("Launcher self-update failed.", exception,
-                    new ErrorHandlingOptions { ToastMessage = localizer.T(LocalizationKeys.LauncherUpdateDownloadFailed) });
+                updateDialog.MarkFailed(localizer.T(LocalizationKeys.LauncherUpdateDownloadFailed));
+                _ = errorHandling.RecordAsync("Launcher self-update failed.", exception);
             }
         }
         finally

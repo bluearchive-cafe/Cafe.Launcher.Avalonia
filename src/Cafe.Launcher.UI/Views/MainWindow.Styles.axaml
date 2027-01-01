@@ -16,7 +16,7 @@
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Diagnostics.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/RemoteContent.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/SetupWizard.axaml"/>
-    <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Toast.axaml"/>
+    <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Snackbar.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/DialogSurface.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/Segmented.axaml"/>
     <StyleInclude Source="avares://Cafe.Launcher.UI/Views/Styles/ResourcePanel.axaml"/>

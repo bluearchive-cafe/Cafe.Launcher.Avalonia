@@ -58,9 +58,10 @@ public sealed partial class MainWindowHeadlessTests
 
         await WaitForGamePathStatusAsync(wizard, SetupWizardGamePathStatus.AvailableForInstallation);
         context.Flush();
-        var statusLine = GetWizardGamePathStatus(context.Window);
+        var statusLine = context.ByName<InlineMessage>("WizardPathStatus");
         var nextButton = GetWizardNextButton(context.Window, context.ViewModel);
-        Assert.Equal(context.ViewModel.Shell.I18n["setupWizardGamePathAvailable"], statusLine.Text);
+        Assert.Equal(context.ViewModel.Shell.I18n["setupWizardGamePathAvailable"], statusLine.Message);
+        Assert.Equal(MessageSeverity.Success, statusLine.Severity);
         Assert.True(wizard.CanGoNext);
         Assert.True(nextButton.IsEnabled);
 
@@ -72,7 +73,8 @@ public sealed partial class MainWindowHeadlessTests
         await WaitForGamePathStatusAsync(wizard, SetupWizardGamePathStatus.CorruptedInstallation);
         context.Flush();
 
-        Assert.Equal(context.ViewModel.Shell.I18n["setupWizardGamePathCorrupted"], statusLine.Text);
+        Assert.Equal(context.ViewModel.Shell.I18n["setupWizardGamePathCorrupted"], statusLine.Message);
+        Assert.Equal(MessageSeverity.Error, statusLine.Severity);
         Assert.False(wizard.CanGoNext);
         Assert.False(nextButton.IsEnabled);
     }
@@ -197,9 +199,6 @@ public sealed partial class MainWindowHeadlessTests
     }
 
     private static void AcceptAgreement(SetupWizardViewModel wizard) { wizard.MarkAgreementRead(); wizard.IsAgreementAccepted = true; }
-
-    private static TextBlock GetWizardGamePathStatus(MainWindow window) =>
-        window.GetVisualDescendants().OfType<TextBlock>().Single(c => c.Classes.Contains("wizard-game-path-status"));
 
     private static Button GetWizardNextButton(MainWindow window, MainWindowViewModel viewModel) =>
         window.GetVisualDescendants().OfType<Button>().Single(c => ReferenceEquals(c.Command, viewModel.Dialogs.SetupWizard.NextCommand));

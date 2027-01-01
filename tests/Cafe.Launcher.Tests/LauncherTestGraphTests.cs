@@ -35,7 +35,7 @@ public sealed class LauncherTestGraphTests
     [InlineData("operations")]
     [InlineData("dialogs")]
     [InlineData("window")]
-    [InlineData("toasts")]
+    [InlineData("snackbars")]
     public void Create_ProductionViewModelRegistrationIsMissing_DoesNotReconstructIt(string missing)
     {
         using var directory = TestDirectory.Create();
@@ -43,7 +43,7 @@ public sealed class LauncherTestGraphTests
         {
             DispatchToUi = action => { action(); return Task.CompletedTask; },
             OpenExternalUrl = _ => { },
-            ToastDelayAsync = (_, _) => Task.CompletedTask
+            SnackbarDelayAsync = (_, _) => Task.CompletedTask
         }, services =>
         {
             switch (missing)
@@ -51,7 +51,7 @@ public sealed class LauncherTestGraphTests
                 case "operations": services.RemoveAll<Cafe.Launcher.UI.Features.GameOperations.GameOperationsViewModel>(); break;
                 case "dialogs": services.RemoveAll<Cafe.Launcher.UI.ViewModels.DialogsViewModel>(); break;
                 case "window": services.RemoveAll<Cafe.Launcher.UI.ViewModels.WindowChromeViewModel>(); break;
-                case "toasts": services.RemoveAll<Cafe.Launcher.UI.ViewModels.ToastHostViewModel>(); break;
+                case "snackbars": services.RemoveAll<Cafe.Launcher.UI.ViewModels.SnackbarHostViewModel>(); break;
             }
         });
         Assert.Throws<InvalidOperationException>(() => graph.Family);

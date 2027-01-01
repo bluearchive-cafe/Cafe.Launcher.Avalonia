@@ -9,7 +9,7 @@ namespace Cafe.Launcher.Tests;
 
 /// <summary>
 /// 更新结果的 trigger 策略表：启动检查只呈现「有更新」，失败与已最新保持静默；手动检查三态都呈现。
-/// 启动 toast 的动作复用本次结果开对话框，不发起第二次检查。
+/// 启动 Snackbar 的动作复用本次结果开对话框，不发起第二次检查。
 /// </summary>
 [Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed class LauncherUpdatePresenterTests : IDisposable
@@ -27,7 +27,7 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
             LauncherUpdateCheckResult.Failed(message: "simulated check failure"),
             LauncherUpdateTrigger.Startup);
 
-        Assert.Empty(context.Toasts);
+        Assert.Empty(context.Snackbars);
     }
 
     [Fact]
@@ -39,11 +39,11 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
             LauncherUpdateCheckResult.Succeeded("1.0.0", [], isUpdateAvailable: false),
             LauncherUpdateTrigger.Startup);
 
-        Assert.Empty(context.Toasts);
+        Assert.Empty(context.Snackbars);
     }
 
     [Fact]
-    public async Task Present_StartupUpdateAvailable_ShowsExtendedInfoToast()
+    public async Task Present_StartupUpdateAvailable_ShowsInfoSnackbarWithAction()
     {
         var context = CreateContext(LauncherUpdateInAppAvailability.Available);
 
@@ -51,17 +51,16 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
             LauncherUpdateCheckResult.Succeeded("9.9.9", CreateFiles(), isUpdateAvailable: true),
             LauncherUpdateTrigger.Startup);
 
-        var toast = Assert.Single(context.Toasts);
-        Assert.Equal(ToastSeverity.Info, toast.Severity);
-        Assert.Equal(ToastDuration.Extended, toast.Duration);
-        Assert.Contains("9.9.9", toast.Message, StringComparison.Ordinal);
-        Assert.NotNull(toast.PrimaryAction);
+        var snackbar = Assert.Single(context.Snackbars);
+        Assert.Equal(MessageSeverity.Info, snackbar.Severity);
+        Assert.Contains("9.9.9", snackbar.Message, StringComparison.Ordinal);
+        Assert.NotNull(snackbar.Action);
     }
 
     [Fact]
     public async Task Present_StartupUpdateAction_OpensDialogFromTheSameResult()
     {
-        // 动作必须复用 toast 对应的结果：再次检查会让「有更新」与随后的失败或「已最新」互相矛盾。
+        // 动作必须复用 Snackbar 对应的结果：再次检查会让「有更新」与随后的失败或「已最新」互相矛盾。
         var context = CreateContext(LauncherUpdateInAppAvailability.PlatformUnsupported);
 
         await context.Presenter.PresentAsync(
@@ -72,10 +71,9 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
                 releaseNotes: "release notes"),
             LauncherUpdateTrigger.Startup);
 
-        var toast = Assert.Single(context.Toasts);
-        var outcome = await toast.PrimaryAction!.ExecuteAsync(CancellationToken.None);
+        var snackbar = Assert.Single(context.Snackbars);
+        snackbar.Action!.Invoke();
 
-        Assert.True(outcome.IsSuccess);
         Assert.True(context.Dialogs.LauncherUpdate.IsVisible);
         Assert.Equal("9.9.9", context.Dialogs.LauncherUpdate.Version);
         Assert.Equal("release notes", context.Dialogs.LauncherUpdate.ReleaseNotes);
@@ -87,7 +85,7 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
     }
 
     [Fact]
-    public async Task Present_ManualFailure_ShowsErrorToast()
+    public async Task Present_ManualFailure_ShowsErrorSnackbar()
     {
         var context = CreateContext(LauncherUpdateInAppAvailability.Available);
 
@@ -95,17 +93,17 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
             LauncherUpdateCheckResult.Failed(message: "simulated check failure"),
             LauncherUpdateTrigger.Manual);
 
-        var toast = Assert.Single(context.Toasts);
-        Assert.Equal(ToastSeverity.Error, toast.Severity);
-        Assert.Contains("simulated check failure", toast.Message, StringComparison.Ordinal);
+        var snackbar = Assert.Single(context.Snackbars);
+        Assert.Equal(MessageSeverity.Error, snackbar.Severity);
+        Assert.Contains("simulated check failure", snackbar.Message, StringComparison.Ordinal);
     }
 
     private PresenterContext CreateContext(LauncherUpdateInAppAvailability availability)
     {
         var localizer = new LocalizationService();
-        var toastService = new ToastService();
-        var toasts = new List<ToastNotification>();
-        toastService.ToastRaised += toasts.Add;
+        var snackbarService = new SnackbarService();
+        var snackbars = new List<SnackbarMessage>();
+        snackbarService.MessageEnqueued += snackbars.Add;
         var dialogs = new DialogsViewModel(
             LauncherProfiles.Cafe,
             localizer,
@@ -125,12 +123,12 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
         var selfUpdateService = new StubSelfUpdateService(availability);
         var presenter = new LauncherUpdatePresenter(
             localizer,
-            toastService,
+            snackbarService,
             dialogs,
             selfUpdateService,
             new StubLauncherUpdateService());
 
-        return new PresenterContext(presenter, toasts, dialogs, selfUpdateService);
+        return new PresenterContext(presenter, snackbars, dialogs, selfUpdateService);
     }
 
     private static IReadOnlyList<ReleaseFile> CreateFiles() =>
@@ -145,7 +143,7 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
 
     private sealed record PresenterContext(
         LauncherUpdatePresenter Presenter,
-        IReadOnlyList<ToastNotification> Toasts,
+        IReadOnlyList<SnackbarMessage> Snackbars,
         DialogsViewModel Dialogs,
         StubSelfUpdateService SelfUpdateService);
 

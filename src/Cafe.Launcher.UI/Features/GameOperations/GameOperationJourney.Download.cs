@@ -70,9 +70,9 @@ internal sealed partial class GameOperationJourney
         }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync("Persisted game download resume failed.", exception,
-                new ErrorHandlingOptions { ShowToast = false });
-            if (Volatile.Read(ref started) != 0) completed = new GameOperationResult { Message = localizer.F(LocalizationKeys.GameInstallOrUpdateFailed, exception.Message), ErrorCode = GameOperationErrorCode.System };
+            await errorHandling.RecordAsync("Persisted game download resume failed.", exception);
+            if (Volatile.Read(ref started) != 0) completed = new GameOperationResult { Message = localizer.T(LocalizationKeys.GameTaskSystemFailure), ErrorCode = GameOperationErrorCode.System };
+            else ReportIssue(localizer.T(LocalizationKeys.GameTaskSystemFailure), ErrorDiagnostics.Describe(exception));
         }
         finally
         {
@@ -146,17 +146,16 @@ internal sealed partial class GameOperationJourney
         }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync("Game install/update failed.", exception,
-                new ErrorHandlingOptions
-                {
-                    ShowToast = !taskStarted,
-                    ToastMessage = localizer.F(LocalizationKeys.GameInstallOrUpdateFailed, exception.Message)
-                });
-            if (!taskStarted) return null;
+            await errorHandling.RecordAsync("Game install/update failed.", exception);
+            if (!taskStarted)
+            {
+                ReportIssue(localizer.T(LocalizationKeys.GameTaskSystemFailure), ErrorDiagnostics.Describe(exception));
+                return null;
+            }
             return new GameOperationResult
             {
                 Success = false,
-                Message = localizer.F(LocalizationKeys.GameInstallOrUpdateFailed, exception.Message),
+                Message = localizer.T(LocalizationKeys.GameTaskSystemFailure),
                 ErrorCode = GameOperationErrorCode.System
             };
         }

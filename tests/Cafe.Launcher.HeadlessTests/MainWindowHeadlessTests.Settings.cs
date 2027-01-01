@@ -112,23 +112,22 @@ public sealed partial class MainWindowHeadlessTests
     [AvaloniaFact]
     public async Task SaveSettings_FromSettingsPage_ReportsSuccessInsteadOfThreadFailure()
     {
-        using var context = CreateContext(configure: services => services.AddSingleton(sp => new ToastHostViewModel(
-            sp.GetRequiredService<ToastService>(),
-            sp.GetRequiredService<LocalizationService>(),
+        using var context = CreateContext(configure: services => services.AddSingleton(sp => new SnackbarHostViewModel(
+            sp.GetRequiredService<SnackbarService>(),
             sp.GetRequiredService<ILauncherDiagnostics>(),
             async action => await Dispatcher.UIThread.InvokeAsync(action),
             (_, token) => Task.Delay(Timeout.InfiniteTimeSpan, token))));
         OpenSettings(context);
-        var notifications = new List<ToastNotification>();
-        context.Provider.GetRequiredService<ToastService>().ToastRaised += notifications.Add;
+        var notifications = new List<SnackbarMessage>();
+        context.Provider.GetRequiredService<SnackbarService>().MessageEnqueued += notifications.Add;
 
         context.ViewModel.Settings.Editor.Current.Language = LauncherLanguages.Japanese;
         await context.ViewModel.Settings.SaveSettingsCommand.ExecuteAsync(null);
         context.Flush();
 
-        var toast = Assert.Single(notifications);
-        Assert.Equal(ToastSeverity.Success, toast.Severity);
-        Assert.Single(context.ViewModel.Toasts.ActiveToasts);
+        var snackbar = Assert.Single(notifications);
+        Assert.Equal(MessageSeverity.Success, snackbar.Severity);
+        Assert.Single(context.ViewModel.Snackbars.ActiveSnackbars);
     }
 
     [AvaloniaFact]

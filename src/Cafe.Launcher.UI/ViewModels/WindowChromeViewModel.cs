@@ -80,6 +80,13 @@ internal partial class WindowChromeViewModel : ObservableObject
 
     private bool CanToggleSettings => IsSettingsVisible || settings.Editor.HasSnapshot;
 
+    [RelayCommand]
+    private void OpenGameSettings()
+    {
+        if (!IsSettingsVisible) ToggleSettings();
+        if (IsSettingsVisible) settings.SelectedCategory = SettingsCategoryCodes.Game;
+    }
+
     [RelayCommand(CanExecute = nameof(CanToggleSettings))]
     private void ToggleSettings()
     {

@@ -57,7 +57,7 @@
                 </controls:SettingRow.Action>
             </controls:SettingRow>
 
-            <controls:InlineBanner Message="{Binding Tools.NetworkResult}"
+            <controls:InlineMessage Message="{Binding Tools.NetworkResult}" Severity="{Binding Tools.NetworkSeverity}"
                                    IsVisible="{Binding Tools.NetworkResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                    AutomationProperties.LiveSetting="Polite"/>
         </controls:SettingsCardGroup>

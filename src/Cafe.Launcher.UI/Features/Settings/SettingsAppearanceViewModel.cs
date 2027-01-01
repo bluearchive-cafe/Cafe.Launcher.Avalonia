@@ -274,7 +274,7 @@ internal partial class SettingsAppearanceViewModel : ObservableObject, IDisposab
             // fire-and-forget 调用都不会泄漏未观察异常。
             _ = diagnostics?.WarningAsync(
                 "ThemeColor",
-                $"Theme color refresh failed: {ex.Message}",
+                $"Theme color refresh failed: {ErrorDiagnostics.Describe(ex)}",
                 CancellationToken.None);
         }
     }

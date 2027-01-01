@@ -137,7 +137,7 @@ internal sealed partial class ResourcePanelUidService
         {
             _ = diagnostics?.WarningAsync(
                 "ResourcePanelUid",
-                $"Reading the cookie library failed: {exception.Message}");
+                $"Reading the cookie library failed: {Services.ErrorDiagnostics.Describe(exception)}");
             return "";
         }
     }

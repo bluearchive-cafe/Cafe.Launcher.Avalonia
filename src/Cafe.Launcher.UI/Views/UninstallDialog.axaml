@@ -49,6 +49,8 @@
                                 </Grid>
                             </Border>
                         </StackPanel>
+                        <controls:InlineMessage Severity="Error" RevealOnShow="True" Message="{Binding Operations.ManagementError.Reason}"
+                                                IsVisible="{Binding Operations.ManagementError, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                         <CheckBox x:Name="CompatibilityOption" Classes="setting-checkbox" IsVisible="{Binding Shell.IsLinuxPlatform}"
                                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                   IsChecked="{Binding Operations.Uninstall.IsCompatibilitySelected, Mode=TwoWay}"
@@ -111,14 +113,10 @@
                         <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
                             <Button x:Name="CopyLeftoversButton" Classes="flat-action" HorizontalAlignment="Right" Click="OnCopyLeftoversClick"
                                     AutomationProperties.Name="{Binding Operations.Uninstall.CopyActionText}" AutomationProperties.LiveSetting="Polite">
-                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}">
-                                    <materialIcons:MaterialIcon Kind="Check" IsVisible="{Binding Operations.Uninstall.IsCopied}"
-                                                                Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Operations.Uninstall.CopyActionText}"/>
-                                </StackPanel>
+                                <controls:IconLabel IconKind="{Binding Operations.Uninstall.Copy.Icon}" Text="{Binding Operations.Uninstall.CopyActionText}"/>
                             </Button>
-                            <TextBlock Classes="body" IsVisible="{Binding Operations.Uninstall.CopyFailed}" Text="{Binding Shell.I18n[uninstallCopyFailed]}"
-                                       Foreground="{DynamicResource Launcher.Color.Error}" AutomationProperties.LiveSetting="Polite"/>
+                            <controls:InlineMessage Severity="Error" IsVisible="{Binding Operations.Uninstall.Copy.Failed}"
+                                                    Message="{Binding Shell.I18n[uninstallCopyFailed]}"/>
                             <Border Classes="dialog-card compact">
                                 <SelectableTextBlock x:Name="UninstallLeftoverPaths" Classes="uninstall-path" Text="{Binding Operations.Uninstall.LeftoverPathsText}"
                                                      AutomationProperties.Name="{Binding Shell.I18n[uninstallLeftoverPath]}"/>

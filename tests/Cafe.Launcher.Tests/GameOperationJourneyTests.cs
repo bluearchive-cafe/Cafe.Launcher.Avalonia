@@ -27,7 +27,7 @@ public sealed class GameOperationJourneyTests
     {
         var ctx = CreateContext();
         ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch(checkStatus: checkStatus);
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.StartGameAsync(CreateSnapshot());
 
@@ -36,26 +36,26 @@ public sealed class GameOperationJourneyTests
         Assert.True(ctx.Host.MinimizeRequested);
         Assert.False(ctx.Host.IsBusy);
         Assert.Equal(2, ctx.Host.SetBusyCallCount);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Success);
+        Assert.Contains(notifications, t => t.Severity == MessageSeverity.Success);
     }
 
     [Theory]
     [InlineData(AfterLaunchBehaviors.KeepOpen, false, false, LocalizationKeys.GameLaunched)]
     [InlineData(AfterLaunchBehaviors.Exit, false, true, LocalizationKeys.GameLaunchedExiting)]
     [InlineData("somethingElse", true, false, null)]
-    public async Task StartGameAsync_HonorsAfterLaunchBehaviorAndToast(
-        string behavior, bool expectMinimize, bool expectExit, LocalizationKeys? expectedToast)
+    public async Task StartGameAsync_HonorsAfterLaunchBehaviorAndSnackbar(
+        string behavior, bool expectMinimize, bool expectExit, LocalizationKeys? expectedSnackbar)
     {
         var ctx = CreateContext();
         ctx.Executor.LaunchResult = StubGameOperationExecutor.SuccessfulLaunch();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.StartGameAsync(CreateSnapshot(afterLaunchBehavior: behavior));
 
         Assert.Equal(expectMinimize, ctx.Host.MinimizeRequested);
         Assert.Equal(expectExit, ctx.Host.ExitRequested);
-        if (expectedToast.HasValue)
-            Assert.Contains(notifications, t => t.Severity == ToastSeverity.Success && t.Message == ctx.Localizer.T(expectedToast.Value));
+        if (expectedSnackbar.HasValue)
+            Assert.Contains(notifications, t => t.Severity == MessageSeverity.Success && t.Message == ctx.Localizer.T(expectedSnackbar.Value));
     }
 
     [Fact]
@@ -74,31 +74,32 @@ public sealed class GameOperationJourneyTests
         var ctx = CreateContext();
         ctx.Executor.LaunchResult = new GameLaunchResult.ValidationFailed(
             new ManifestValidationResult(ManifestValidationStatus.FilesDamaged, MissingFileCount: 1, SizeMismatchFileCount: 1));
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.StartGameAsync(CreateSnapshot());
 
         Assert.Equal(ctx.Localizer.F(LocalizationKeys.ManifestValidationFailed, 1, 1), ctx.Host.LastLaunchCheckResult);
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.LaunchDamageRepairPrompt), ctx.Host.RepairConfirmationShown);
-        Assert.DoesNotContain(notifications, t => t.Severity == ToastSeverity.Warning);
+        Assert.DoesNotContain(notifications, t => t.Severity == MessageSeverity.Warning);
         Assert.False(ctx.Host.MinimizeRequested);
         Assert.False(ctx.Host.IsBusy);
     }
 
     [Fact]
-    public async Task StartGameAsync_WhenLaunchFailsWithoutDamagedFiles_ShowsWarningToast()
+    public async Task StartGameAsync_WhenLaunchFailsWithoutDamagedFiles_ShowsPersistentError()
     {
         var ctx = CreateContext();
         var expectedMessage = ctx.Localizer.F(LocalizationKeys.LocalManifestUnreadable, "manifest.json");
         ctx.Executor.LaunchResult = new GameLaunchResult.ValidationFailed(
             new ManifestValidationResult(ManifestValidationStatus.LocalManifestUnreadable, "manifest.json"));
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.StartGameAsync(CreateSnapshot());
 
         Assert.Null(ctx.Host.RepairConfirmationShown);
         Assert.Equal(expectedMessage, ctx.Host.LastLaunchCheckResult);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Warning && t.Message == expectedMessage);
+        Assert.Empty(notifications);
+        Assert.Equal(expectedMessage, ctx.Host.Issue?.Reason);
     }
 
     [Fact]
@@ -109,14 +110,14 @@ public sealed class GameOperationJourneyTests
         ctx.Executor.LaunchResult = new GameLaunchResult.RuntimeThrew(
             new ManifestValidationResult(ManifestValidationStatus.Skipped),
             new GameLaunchRequest("BlueArchive", "BlueArchive.exe", "game-path", []), "umu", exception);
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.StartGameAsync(CreateSnapshot());
 
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.LaunchCheckSkipped), ctx.Host.LastLaunchCheckResult);
-        var warning = Assert.Single(notifications);
-        Assert.Equal(ToastSeverity.Warning, warning.Severity);
-        Assert.Equal(ctx.Localizer.F(LocalizationKeys.GameLaunchFailed, exception.Message), warning.Message);
+        Assert.Empty(notifications);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.GameLaunchErrorReason), ctx.Host.Issue?.Reason);
+        Assert.Contains(exception.GetType().Name, ctx.Host.Issue!.TechnicalDetails, StringComparison.Ordinal);
         Assert.Null(ctx.Host.RepairConfirmationShown);
         Assert.Equal(0, ctx.SessionMonitor.BeginSessionCallCount);
         Assert.False(ctx.Host.IsBusy);
@@ -193,16 +194,16 @@ public sealed class GameOperationJourneyTests
     }
 
     [Fact]
-    public async Task RequestTerminateGameAsync_WhenNoProcessesAndSessionIdle_ShowsInfoToastWithoutConfirmation()
+    public async Task RequestTerminateGameAsync_WhenNoProcessesAndSessionIdle_ShowsInfoSnackbarWithoutConfirmation()
     {
         var ctx = CreateContext();
         ctx.Executor.FindRunningGameResult = [];
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.RequestTerminateGameAsync(CreateSnapshot());
 
         Assert.Null(ctx.Host.TerminateGameConfirmationShown);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Info && t.Message == ctx.Localizer.T(LocalizationKeys.TerminateGameNotRunning));
+        Assert.Contains(notifications, t => t.Severity == MessageSeverity.Info && t.Message == ctx.Localizer.T(LocalizationKeys.TerminateGameNotRunning));
     }
 
     [Fact]
@@ -221,14 +222,14 @@ public sealed class GameOperationJourneyTests
         var ctx = CreateContext();
         ctx.Executor.FindRunningGameResult = [];
         ctx.SessionMonitor.Transition(GameSessionState.Running);
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.RequestTerminateGameAsync(CreateSnapshot());
 
         Assert.Null(ctx.Host.TerminateGameConfirmationShown);
         Assert.Equal(1, ctx.SessionMonitor.MarkExitedIfRunningCallCount);
         Assert.Equal(GameSessionState.Exited, ctx.SessionMonitor.State);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Info && t.Message == ctx.Localizer.T(LocalizationKeys.TerminateGameNotRunning));
+        Assert.Contains(notifications, t => t.Severity == MessageSeverity.Info && t.Message == ctx.Localizer.T(LocalizationKeys.TerminateGameNotRunning));
     }
 
     [Fact]
@@ -236,21 +237,22 @@ public sealed class GameOperationJourneyTests
     {
         var ctx = CreateContext();
         ctx.Executor.FindRunningGameResult = null;
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.RequestTerminateGameAsync(CreateSnapshot());
 
         Assert.Null(ctx.Host.TerminateGameConfirmationShown);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Warning && t.Message == ctx.Localizer.T(LocalizationKeys.GameProcessScanUnavailable));
+        Assert.Empty(notifications);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.GameProcessScanUnavailable), ctx.Host.Issue?.Reason);
     }
 
     [Fact]
-    public async Task TerminateGameAsync_WhenTerminated_EndsSessionAndShowsSuccessToast()
+    public async Task TerminateGameAsync_WhenTerminated_EndsSessionAndShowsSuccessSnackbar()
     {
         var ctx = CreateContext();
         ctx.SessionMonitor.Transition(GameSessionState.Running);
         ctx.Executor.TerminateGameResult = new GameProcessTerminationResult(GameProcessTerminationStatus.Terminated, ["BlueArchive"], []);
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.TerminateGameAsync(CreateSnapshot());
 
@@ -258,37 +260,38 @@ public sealed class GameOperationJourneyTests
         Assert.Equal(1, ctx.SessionMonitor.EndTerminationCallCount);
         Assert.True(ctx.SessionMonitor.LastEndTerminationResult);
         Assert.Equal(GameSessionState.Exited, ctx.SessionMonitor.State);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Success && t.Message == ctx.Localizer.F(LocalizationKeys.TerminateGameSucceeded, "BlueArchive.exe"));
+        Assert.Contains(notifications, t => t.Severity == MessageSeverity.Success && t.Message == ctx.Localizer.F(LocalizationKeys.TerminateGameSucceeded, "BlueArchive.exe"));
     }
 
     [Theory]
-    [InlineData(GameProcessTerminationStatus.PartiallyTerminated, new[] { "BlueArchive" }, new[] { "xldr_BlueArchiveOnline_JP" }, ToastSeverity.Warning, LocalizationKeys.TerminateGamePartialFailure, "xldr_BlueArchiveOnline_JP.exe")]
-    [InlineData(GameProcessTerminationStatus.Failed, new string[0], new[] { "BlueArchive" }, ToastSeverity.Error, LocalizationKeys.TerminateGameFailed, "BlueArchive.exe")]
+    [InlineData(GameProcessTerminationStatus.PartiallyTerminated, new[] { "BlueArchive" }, new[] { "xldr_BlueArchiveOnline_JP" }, LocalizationKeys.TerminateGamePartialFailure, "xldr_BlueArchiveOnline_JP.exe")]
+    [InlineData(GameProcessTerminationStatus.Failed, new string[0], new[] { "BlueArchive" }, LocalizationKeys.TerminateGameFailed, "BlueArchive.exe")]
     public async Task TerminateGameAsync_WhenTerminationIncomplete_KeepsSessionActiveAndReportsFailure(
-        GameProcessTerminationStatus status, string[] terminated, string[] failed, ToastSeverity severity, LocalizationKeys key, string expectedArg)
+        GameProcessTerminationStatus status, string[] terminated, string[] failed, LocalizationKeys key, string expectedArg)
     {
         var ctx = CreateContext();
         ctx.SessionMonitor.Transition(GameSessionState.Running);
         ctx.Executor.TerminateGameResult = new GameProcessTerminationResult(status, terminated, failed, "Access denied");
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.TerminateGameAsync(CreateSnapshot());
 
         Assert.False(ctx.SessionMonitor.LastEndTerminationResult);
         Assert.Equal(GameSessionState.Running, ctx.SessionMonitor.State);
-        Assert.Contains(notifications, t => t.Severity == severity && t.Message == ctx.Localizer.F(key, expectedArg));
+        Assert.Empty(notifications);
+        Assert.Equal(ctx.Localizer.F(key, expectedArg), ctx.Host.Issue?.Reason);
     }
 
     [Theory]
-    [InlineData(GameProcessTerminationStatus.NotRunning, ToastSeverity.Info, LocalizationKeys.TerminateGameNotRunning)]
-    [InlineData(GameProcessTerminationStatus.Terminated, ToastSeverity.Success, LocalizationKeys.TerminateGameSucceededGeneric)]
+    [InlineData(GameProcessTerminationStatus.NotRunning, MessageSeverity.Info, LocalizationKeys.TerminateGameNotRunning)]
+    [InlineData(GameProcessTerminationStatus.Terminated, MessageSeverity.Success, LocalizationKeys.TerminateGameSucceededGeneric)]
     public async Task TerminateGameAsync_WhenNoNamesAreAvailable_UsesGenericFeedbackAndEndsSession(
-        GameProcessTerminationStatus status, ToastSeverity severity, LocalizationKeys message)
+        GameProcessTerminationStatus status, MessageSeverity severity, LocalizationKeys message)
     {
         var ctx = CreateContext();
         ctx.SessionMonitor.Transition(GameSessionState.Running);
         ctx.Executor.TerminateGameResult = new GameProcessTerminationResult(status, [], [], "Process disappeared during scan");
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.TerminateGameAsync(CreateSnapshot());
 
@@ -298,18 +301,19 @@ public sealed class GameOperationJourneyTests
     }
 
     [Fact]
-    public async Task TerminateGameAsync_WhenTimedOut_KeepsSessionActiveAndShowsWarningToast()
+    public async Task TerminateGameAsync_WhenTimedOut_KeepsSessionActiveAndShowsPersistentError()
     {
         var ctx = CreateContext();
         ctx.SessionMonitor.Transition(GameSessionState.Running);
         ctx.Executor.TerminateGameResult = null;
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.TerminateGameAsync(CreateSnapshot());
 
         Assert.False(ctx.SessionMonitor.LastEndTerminationResult);
         Assert.Equal(GameSessionState.Running, ctx.SessionMonitor.State);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Warning && t.Message == ctx.Localizer.T(LocalizationKeys.GameProcessScanUnavailable));
+        Assert.Empty(notifications);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.GameProcessScanUnavailable), ctx.Host.Issue?.Reason);
     }
 
     [Theory]
@@ -318,13 +322,14 @@ public sealed class GameOperationJourneyTests
     public void NotifySessionStartFailed_RestoresWindowAndReportsExitCode(int expectedCode, bool hasExitInfo)
     {
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         var exit = hasExitInfo ? new GameLaunchExitInfo(expectedCode, TimeSpan.FromSeconds(2.4), DateTimeOffset.Now, "wine") : null;
 
         ctx.Journey.NotifySessionStartFailed(exit);
 
         Assert.True(ctx.Host.ShowRequested);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Error && t.Message == ctx.Localizer.F(LocalizationKeys.GameSessionStartFailed, expectedCode));
+        Assert.Empty(notifications);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.GameSessionStartFailed, expectedCode), ctx.Host.Issue?.Reason);
     }
 
     [Theory]
@@ -335,23 +340,23 @@ public sealed class GameOperationJourneyTests
     public void NotifySessionExited_RestoresWindowOnlyWhenMinimized(string? behavior, bool expectShow)
     {
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         ctx.Journey.NotifySessionExited(behavior is null ? null : CreateSnapshot(afterLaunchBehavior: behavior));
         Assert.Equal(expectShow, ctx.Host.ShowRequested);
         Assert.Empty(notifications);
     }
 
     [Fact]
-    public async Task CheckForUpdateAsync_WhenReady_RequestsRefreshAndShowsUpToDateToast()
+    public async Task CheckForUpdateAsync_WhenReady_RequestsRefreshAndShowsUpToDateSnackbar()
     {
         var ctx = CreateContext();
         ctx.Host.CurrentSnapshot = CreateSnapshot(LauncherRuntimeState.Ready);
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.CheckForUpdateAsync(CreateSnapshot(LauncherRuntimeState.Ready));
 
         Assert.Contains(GameOperationsRefreshMode.SkipPersistedResume, ctx.Host.RefreshRequests);
-        Assert.Contains(notifications, t => t.Severity == ToastSeverity.Success);
+        Assert.Contains(notifications, t => t.Severity == MessageSeverity.Success);
         Assert.False(ctx.Host.IsBusy);
     }
 
@@ -368,7 +373,7 @@ public sealed class GameOperationJourneyTests
         if (createFolder) Directory.CreateDirectory(gamePath);
         if (writeFile) await File.WriteAllTextAsync(Path.Combine(gamePath, "leftover.bin"), "x");
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
 
         await ctx.Journey.InstallOrUpdateAsync(CreateSnapshot(state, gamePath: gamePath));
 
@@ -421,7 +426,7 @@ public sealed class GameOperationJourneyTests
     [InlineData((int)GameOperationErrorCode.Network)]
     [InlineData((int)GameOperationErrorCode.InsufficientDiskSpace)]
     [InlineData((int)GameOperationErrorCode.Stopped)]
-    public async Task InstallOrUpdateAsync_WhenFinished_EmitsTypedResultWithoutToast(int code)
+    public async Task InstallOrUpdateAsync_WhenFinished_EmitsTypedResultWithoutSnackbar(int code)
     {
         var ctx = CreateContext();
         ctx.Executor.InstallResult = (GameOperationErrorCode)code switch
@@ -431,7 +436,7 @@ public sealed class GameOperationJourneyTests
             GameOperationErrorCode.Stopped => new GameDownloadResult.Stopped(GameOperation.InstallOrUpdate),
             _ => throw new ArgumentOutOfRangeException(nameof(code))
         };
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         await ctx.Journey.InstallOrUpdateAsync(CreateSnapshot(LauncherRuntimeState.NotInstalled));
 
         Assert.NotNull(ctx.Host.CompletedResult);
@@ -455,7 +460,7 @@ public sealed class GameOperationJourneyTests
     public async Task ConfirmUninstallAsync_WhenStateNoLongerAllowsUninstall_ReportsInsteadOfSilence()
     {
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         var result = await ctx.Journey.ConfirmUninstallAsync(CreateSnapshot(LauncherRuntimeState.NotInstalled), UninstallScope.GameDirectory);
 
         Assert.False(result.Success);
@@ -469,21 +474,20 @@ public sealed class GameOperationJourneyTests
     public async Task ValidateUninstallAsync_WhenValidationFails_ReportsTheExecutorReason()
     {
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         ctx.Executor.ValidateUninstallResult = new GameUninstallResult.PathMissing("missing-path");
 
         Assert.Null(await ctx.Journey.ValidateUninstallAsync(CreateSnapshot()));
         Assert.Equal(1, ctx.Executor.ValidateUninstallCallCount);
-        var n = Assert.Single(notifications);
-        Assert.Equal(ToastSeverity.Warning, n.Severity);
-        Assert.Equal(ctx.Localizer.F(LocalizationKeys.GamePathMissing, "missing-path"), n.Message);
+        Assert.Empty(notifications);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.GamePathMissing, "missing-path"), ctx.Host.Issue?.Reason);
     }
 
     [Fact]
     public async Task ValidateUninstallAsync_WhenValidationSucceeds_ReturnsTheResultWithoutReporting()
     {
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         ctx.Executor.ValidateUninstallResult = new GameUninstallResult.Validated();
 
         var validation = await ctx.Journey.ValidateUninstallAsync(CreateSnapshot());
@@ -506,10 +510,10 @@ public sealed class GameOperationJourneyTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ConfirmUninstallAsync_WhenProcessCheckBlocks_ShowsLocalizedFailureWithoutToasts(bool timeout)
+    public async Task ConfirmUninstallAsync_WhenProcessCheckBlocks_ShowsLocalizedFailureWithoutSnackbars(bool timeout)
     {
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         ctx.Executor.UninstallResult = new GameUninstallResult.ProcessBlocked(timeout
             ? new GameProcessBlock.ScanUnavailable()
             : new GameProcessBlock.Running(["BlueArchive"]));
@@ -527,7 +531,7 @@ public sealed class GameOperationJourneyTests
     public async Task ConfirmUninstallAsync_WhenCompleted_OnlyAbbreviatesTheMessage()
     {
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         var leftovers = Enumerable.Range(1, 7).Select(i => $"locked-{i}").ToArray();
         ctx.Executor.UninstallResult = new GameUninstallResult.Completed(new(17, 2048, leftovers), "custom-prefix");
 
@@ -592,7 +596,7 @@ public sealed class GameOperationJourneyTests
     public void PerformStop_StopsExecutorWithoutPrematureResult()
     {
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         ctx.Journey.PerformStop();
 
         Assert.Equal(1, ctx.Executor.StopCallCount);
@@ -653,7 +657,7 @@ public sealed class GameOperationJourneyTests
     public async Task PrepareForShutdownAsync_AfterBackendCompletes_WaitsForJourneyFollowThrough()
     {
         var ctx = CreateContext();
-        var notifications = ctx.SubscribeToasts();
+        var notifications = ctx.SubscribeSnackbars();
         var refreshCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         ctx.Host.RefreshCompletion = refreshCompletion;
         var operation = ctx.Journey.InstallOrUpdateAsync(CreateSnapshot(LauncherRuntimeState.NotInstalled));
@@ -689,29 +693,29 @@ public sealed class GameOperationJourneyTests
     {
         var executor = StubGameOperationExecutor.Succeeding();
         var host = new RecordingJourneyHost();
-        var errorHandling = new RecordingErrorHandlingService();
-        var toastService = new ToastService();
+        var errorHandling = new RecordingErrorDiagnostics();
+        var snackbarService = new SnackbarService();
         var localizer = new LocalizationService();
         var sessionMonitor = new FakeGameSessionMonitor();
         var journey = new GameOperationJourney(
-            executor, new TestGameShortcutService(), sessionMonitor, localizer, toastService,
+            executor, new TestGameShortcutService(), sessionMonitor, localizer, snackbarService,
             new LocalDiagnostics(), errorHandling, _ => Task.CompletedTask, host, gameWindowStateService);
-        return new JourneyTestContext(journey, executor, host, errorHandling, toastService, localizer, sessionMonitor);
+        return new JourneyTestContext(journey, executor, host, errorHandling, snackbarService, localizer, sessionMonitor);
     }
 
     private sealed record JourneyTestContext(
         GameOperationJourney Journey,
         StubGameOperationExecutor Executor,
         RecordingJourneyHost Host,
-        RecordingErrorHandlingService ErrorHandling,
-        ToastService ToastService,
+        RecordingErrorDiagnostics ErrorHandling,
+        SnackbarService SnackbarService,
         LocalizationService Localizer,
         FakeGameSessionMonitor SessionMonitor)
     {
-        public List<ToastNotification> SubscribeToasts()
+        public List<SnackbarMessage> SubscribeSnackbars()
         {
-            var notifications = new List<ToastNotification>();
-            ToastService.ToastRaised += notifications.Add;
+            var notifications = new List<SnackbarMessage>();
+            SnackbarService.MessageEnqueued += notifications.Add;
             return notifications;
         }
     }
@@ -725,6 +729,7 @@ public sealed class GameOperationJourneyTests
         public int SetBusyCallCount { get; private set; }
         public bool PrepareOperationCalled { get; private set; }
         public GameOperationResult? CompletedResult { get; private set; }
+        public UI.Features.Diagnostics.ErrorDetails? Issue { get; private set; }
         public string? LastLaunchCheckResult { get; private set; }
         public string? RepairConfirmationShown { get; private set; }
         public string? TerminateGameConfirmationShown { get; private set; }
@@ -739,6 +744,7 @@ public sealed class GameOperationJourneyTests
         {
             switch (update)
             {
+                case GameOperationPresentation.Issue issue: Issue = issue.Value; break;
                 case GameOperationPresentation.Completed c: CompletedResult = c.Value; break;
                 case GameOperationPresentation.Busy b: busyState = b.Value; SetBusyCallCount++; break;
                 case GameOperationPresentation.Preparing: PrepareOperationCalled = true; break;

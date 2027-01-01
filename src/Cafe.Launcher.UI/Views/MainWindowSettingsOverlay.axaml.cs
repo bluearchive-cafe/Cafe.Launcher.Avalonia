@@ -7,6 +7,7 @@ internal partial class MainWindowSettingsOverlay : UserControl
     public MainWindowSettingsOverlay()
     {
         InitializeComponent();
+        OverlayFocusBehavior.RememberFocusWhenCovered(SettingsLayer);
         SettingsNavigation.SelectionChanged += OnCategorySelectionChanged;
     }
 

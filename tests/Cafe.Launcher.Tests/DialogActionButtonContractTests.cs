@@ -73,6 +73,7 @@ public sealed class DialogActionButtonContractTests
             XDocument.Load(TestRepository.FromPresentationRoot("Views/ResourcePanelOverlay.axaml")),
             XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowLogViewerOverlay.axaml")),
             XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowLogExportOverlay.axaml")),
+            XDocument.Load(TestRepository.FromPresentationRoot("Views/ErrorDetailsDialog.axaml")),
             XDocument.Load(TestRepository.FromPresentationRoot("Views/MainWindowSettingsOverlay.axaml")),
             XDocument.Load(TestRepository.FromPresentationRoot("Views/SetupWizardOverlay.axaml")),
             XDocument.Load(TestRepository.FromPresentationRoot("Controls/ConfirmDialog.axaml")),
@@ -91,8 +92,13 @@ public sealed class DialogActionButtonContractTests
         // 仅统计使用语义动作类（flat-action / primary-action / danger-action）的对话框动作按钮：
         // - 向导「上一步」使用 wizard-action tonal 样式、复核页「修改」使用 wizard-summary-edit 文本钮、
         //   头带「跳过」使用 wizard-skip 文本钮，均不计入本契约；向导「下一步/完成」仍计入。
-        // - 更新对话框包含「就绪待重启」重启按钮，以及更新说明加载失败时的「前往发布页」恢复按钮。
-        Assert.Equal(24, actionButtons.Length);
+        // - 更新说明失败时的「前往发布页」是页内恢复操作，独立于对话框底部动作。
+        // 错误详情的三个操作同样采用对话框按钮规格。
+        Assert.Equal(26, actionButtons.Length);
+        var recovery = Assert.Single(documents[0].Descendants(), element =>
+            element.Attribute("Command")?.Value == "{Binding Dialogs.LauncherUpdate.OpenReleasePageCommand}");
+        Assert.Equal("InlineMessage.Actions", recovery.Parent?.Name.LocalName);
+        Assert.Equal("{StaticResource Launcher.Component.QuietAction.Theme}", recovery.Attribute("Theme")?.Value);
         Assert.All(
             actionButtons,
             button =>

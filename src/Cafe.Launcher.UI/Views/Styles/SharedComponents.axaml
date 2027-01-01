@@ -30,6 +30,10 @@
         <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle"/>
         <Setter Property="views:OverlayFocusBehavior.IsEnabled" Value="True"/>
     </Style>
+    <!-- 底层内容仍由模态栈禁用。消息出现时由 ShellRoot 统一循环，允许 Tab 到达消息及其操作。 -->
+    <Style Selector="Grid.motion-shell.has-snackbar Grid.settings-overlay, Grid.motion-shell.has-snackbar Grid.dialog-overlay, Grid.motion-shell.has-snackbar Grid.setup-wizard-overlay">
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue"/>
+    </Style>
     <Style Selector="ScrollViewer.dialog-scroll">
         <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
@@ -41,26 +45,40 @@
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
     </Style>
-    <!-- 统一 M3 内联提示条（Controls/InlineBanner：Neutral / Info / Warning / Danger 四语义，8 DIP 圆角 + 12 DIP 内边距）。 -->
-    <Style Selector="Border.inline-banner">
+    <!-- 统一 M3 页内消息。首页摘要保留独立的展开详情入口。 -->
+    <Style Selector="Border.operation-error TextBlock.inline-message-message">
+        <Setter Property="MaxLines" Value="2"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="Border.inline-message">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainer}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Sm}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
     </Style>
-    <Style Selector="Border.inline-banner.info">
+    <Style Selector="Border.inline-message.info">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Info.Background}"/>
     </Style>
-    <Style Selector="Border.inline-banner.warning">
+    <Style Selector="Border.inline-message.success">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Success.Soft}"/>
+    </Style>
+    <Style Selector="Border.inline-message.success TextBlock.inline-message-message, Border.inline-message.success TextBlock.inline-message-title">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
+    </Style>
+    <Style Selector="Border.inline-message.success materialIcons|MaterialIcon.inline-message-icon">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
+    </Style>
+    <Style Selector="Border.inline-message.warning">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Warning.Background}"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
     </Style>
-    <Style Selector="Border.inline-banner.danger">
+    <Style Selector="Border.inline-message.danger">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Danger.Soft}"/>
     </Style>
-    <Style Selector="Grid.inline-banner-layout">
+    <Style Selector="Grid.inline-message-layout">
         <Setter Property="ColumnSpacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-    <Style Selector="StackPanel.inline-banner-copy">
+    <Style Selector="StackPanel.inline-message-copy">
         <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Xs}"/>
     </Style>
     <Style Selector="materialIcons|MaterialIcon.icon-label-icon">
@@ -68,46 +86,50 @@
         <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-    <Style Selector="materialIcons|MaterialIcon.inline-banner-icon">
-        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
+    <Style Selector="materialIcons|MaterialIcon.inline-message-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Lg}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Lg}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
         <Setter Property="VerticalAlignment" Value="Top"/>
     </Style>
-    <Style Selector="Border.inline-banner.info materialIcons|MaterialIcon.inline-banner-icon">
-        <Setter Property="Foreground" Value="{StaticResource Launcher.Color.Info}"/>
-    </Style>
-    <Style Selector="Border.inline-banner.warning materialIcons|MaterialIcon.inline-banner-icon">
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
-    </Style>
-    <Style Selector="Border.inline-banner.danger materialIcons|MaterialIcon.inline-banner-icon">
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
-    </Style>
-    <Style Selector="TextBlock.inline-banner-title">
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
-        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-        <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
-    <Style Selector="Border.inline-banner.info TextBlock.inline-banner-title">
+    <Style Selector="Border.inline-message.info materialIcons|MaterialIcon.inline-message-icon">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Info}"/>
     </Style>
-    <Style Selector="Border.inline-banner.warning TextBlock.inline-banner-title">
+    <Style Selector="Border.inline-message.warning materialIcons|MaterialIcon.inline-message-icon">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
     </Style>
-    <Style Selector="Border.inline-banner.danger TextBlock.inline-banner-title">
+    <Style Selector="Border.inline-message.danger materialIcons|MaterialIcon.inline-message-icon">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
     </Style>
-    <Style Selector="TextBlock.inline-banner-message">
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+    <Style Selector="TextBlock.inline-message-title, TextBlock.inline-message-message">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
-    <Style Selector="Border.inline-banner.warning TextBlock.inline-banner-message">
+    <Style Selector="TextBlock.inline-message-title">
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="Border.inline-message.info TextBlock.inline-message-title, Border.inline-message.info TextBlock.inline-message-message">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Info}"/>
+    </Style>
+    <Style Selector="Border.inline-message.warning TextBlock.inline-message-title">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
     </Style>
-    <Style Selector="Border.inline-banner.danger TextBlock.inline-banner-message">
+    <Style Selector="Border.inline-message.danger TextBlock.inline-message-title">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
+    </Style>
+    <Style Selector="TextBlock.inline-message-message">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
+    </Style>
+    <Style Selector="Border.inline-message.warning TextBlock.inline-message-message">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
+    </Style>
+    <Style Selector="Border.inline-message.danger TextBlock.inline-message-message">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
+    </Style>
+    <Style Selector="Border.operation-error">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.OperationError.Width}"/>
     </Style>
     <!-- 统一 1 DIP 共享发丝分隔线。 -->
     <Style Selector="Border.m3-divider, Border.settings-row-divider, Border.resource-row-divider, Border.wizard-divider">

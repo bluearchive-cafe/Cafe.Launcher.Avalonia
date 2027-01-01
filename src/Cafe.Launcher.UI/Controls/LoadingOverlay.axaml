@@ -9,7 +9,7 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center">
             <!-- indeterminate 循环为 Fluent 基础模板内建、不随动效偏好关闭——进行中语义
-                 必需且无空间/淡化运动，因此显式豁免动效关闭规则（同 Toast 操作进度条）。 -->
+                 必需且无空间/淡化运动，因此显式豁免动效关闭规则（同 Snackbar 操作进度条）。 -->
             <ProgressBar IsIndeterminate="True"
                          Width="{StaticResource Launcher.Component.Loading.Bar.Width}"
                          Height="{StaticResource Launcher.Component.Loading.Bar.Height}"/>

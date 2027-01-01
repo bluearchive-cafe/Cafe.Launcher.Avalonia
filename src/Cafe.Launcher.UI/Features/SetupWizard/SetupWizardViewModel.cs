@@ -37,7 +37,7 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
     private readonly ILocalInstallationStateStore localInstallationStateStore;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly IFilePickerService filePickerService;
-    private readonly IErrorHandlingService? errorHandling;
+    private readonly IErrorDiagnostics errorDiagnostics;
     private readonly LauncherBuildIdentity? buildIdentity;
     private readonly Func<AgreementDocuments.Content> loadAgreement;
     private bool hasInitializedGamePath;
@@ -61,14 +61,14 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
         IFilePickerService filePickerService,
         LauncherBuildIdentity? buildIdentity = null,
         Func<AgreementDocuments.Content>? agreementLoader = null,
-        IErrorHandlingService? errorHandling = null)
+        IErrorDiagnostics? errorHandling = null)
     {
         this.localizer = localizer;
         this.gameInstallationPath = gameInstallationPath;
         this.localInstallationStateStore = localInstallationStateStore;
         this.diagnostics = diagnostics;
         this.filePickerService = filePickerService;
-        this.errorHandling = errorHandling;
+        errorDiagnostics = errorHandling ?? new ErrorDiagnostics(diagnostics);
         this.buildIdentity = buildIdentity;
         loadAgreement = agreementLoader ?? AgreementDocuments.Load;
 
@@ -212,12 +212,14 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
 
     partial void OnGamePathChanged(string value)
     {
+        PathPickerFailed = false;
         // 击键驱动的变更走防抖；进入步骤等程序性刷新仍为立即（见 OnStepChanged）。
         RefreshGamePathStatus(GamePathStatusDebounce);
     }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GamePathStatusText))]
+    [NotifyPropertyChangedFor(nameof(GamePathSeverity))]
     [NotifyPropertyChangedFor(nameof(GamePathPresentation))]
     [NotifyPropertyChangedFor(nameof(IsGamePathChecking))]
     [NotifyPropertyChangedFor(nameof(IsGamePathReady))]
@@ -226,6 +228,11 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
     [NotifyPropertyChangedFor(nameof(IsGamePathNotWritable))]
     [NotifyPropertyChangedFor(nameof(CanGoNext))]
     private SetupWizardGamePathStatus gamePathStatus;
+
+    [ObservableProperty] private bool pathPickerFailed;
+
+    public MessageSeverity GamePathSeverity => IsGamePathChecking ? MessageSeverity.Info
+        : IsGamePathReady ? MessageSeverity.Success : MessageSeverity.Error;
 
     public string GamePathStatusText => GamePathStatus switch
     {
@@ -379,39 +386,37 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
         await ApplySettingsAsync(settings);
     }
 
+    [ObservableProperty] private string? saveError;
+
     private async Task ApplySettingsAsync(LauncherSettings settings)
     {
+        SaveError = null;
         try
         {
             await AsyncEvent.InvokeSequentiallyAsync(SettingsApplied, settings);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            if (errorHandling is not null)
-            {
-                await errorHandling.HandleErrorAsync(
-                    "Setup wizard settings save failed.",
-                    exception,
-                    new ErrorHandlingOptions
-                    {
-                        ToastMessage = localizer.F(LocalizationKeys.SettingsSaveFailed, exception.Message)
-                    });
-            }
-            else
-            {
-                await diagnostics.ErrorAsync("SetupWizard", exception, CancellationToken.None);
-            }
+            SaveError = localizer.T(LocalizationKeys.SettingsSaveFailed);
+            await errorDiagnostics.RecordAsync("Setup wizard settings save failed.", exception);
         }
     }
 
     [RelayCommand]
     private async Task BrowseGamePathAsync()
     {
-        var picked = await filePickerService.PickFolderAsync(
-            localizer.T(LocalizationKeys.ChooseInstallFolder),
-            GamePath);
-        if (string.IsNullOrWhiteSpace(picked)) return;
-        GamePath = gameInstallationPath.NormalizeGamePath(picked);
+        try
+        {
+            var picked = await filePickerService.PickFolderAsync(localizer.T(LocalizationKeys.ChooseInstallFolder), GamePath);
+            if (string.IsNullOrWhiteSpace(picked)) return;
+            GamePath = gameInstallationPath.NormalizeGamePath(picked);
+            PathPickerFailed = false;
+        }
+        catch (Exception exception)
+        {
+            PathPickerFailed = true;
+            await errorDiagnostics.RecordAsync("Selecting the game folder failed.", exception);
+        }
     }
 
     // ── 内部方法 ──────────────────────────────────────────────────
@@ -449,7 +454,7 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
         }
         catch (Exception ex)
         {
-            _ = diagnostics.WarningAsync("SetupWizardGamePathRead", ex.Message, CancellationToken.None);
+            _ = diagnostics.WarningAsync("SetupWizardGamePathRead", ErrorDiagnostics.Describe(ex), CancellationToken.None);
         }
 
         // 存储实现可能在取消后仍返回结果，只有最新路径可以更新页面。
@@ -468,7 +473,7 @@ internal partial class SetupWizardViewModel : ObservableObject, IModalContentVie
         }
         catch (Exception ex)
         {
-            _ = diagnostics.WarningAsync("SetupWizardGamePathNormalize", ex.Message, CancellationToken.None);
+            _ = diagnostics.WarningAsync("SetupWizardGamePathNormalize", ErrorDiagnostics.Describe(ex), CancellationToken.None);
             return SetupWizardGamePathStatus.Inaccessible;
         }
 

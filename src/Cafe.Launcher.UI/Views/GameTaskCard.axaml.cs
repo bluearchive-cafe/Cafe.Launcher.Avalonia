@@ -18,29 +18,40 @@ internal partial class GameTaskCard : UserControl
     {
         base.OnPropertyChanged(change);
         if (change.Property != DataContextProperty || window is null) return;
-        if (owner is not null) owner.ModalHost.PropertyChanged -= OnModalChanged;
-        owner = DataContext as MainWindowViewModel;
-        if (owner is not null) owner.ModalHost.PropertyChanged += OnModalChanged;
-        UpdateVisibility();
+        Observe(DataContext as MainWindowViewModel);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         window = TopLevel.GetTopLevel(this) as Window;
-        owner = DataContext as MainWindowViewModel;
         if (window is not null) window.PropertyChanged += OnWindowChanged;
-        if (owner is not null) owner.ModalHost.PropertyChanged += OnModalChanged;
-        UpdateVisibility();
+        Observe(DataContext as MainWindowViewModel);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         if (window is not null) window.PropertyChanged -= OnWindowChanged;
-        if (owner is not null) owner.ModalHost.PropertyChanged -= OnModalChanged;
+        Observe(null);
         window = null;
-        owner = null;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void Observe(MainWindowViewModel? next)
+    {
+        if (owner is not null)
+        {
+            owner.ModalHost.PropertyChanged -= OnModalChanged;
+            owner.LogExport.PropertyChanged -= OnModalChanged;
+            owner.Settings.PropertyChanged -= OnModalChanged;
+            owner.Operations.SetTaskSurfaceVisibility(false, false);
+        }
+        owner = next;
+        if (owner is null) return;
+        owner.ModalHost.PropertyChanged += OnModalChanged;
+        owner.LogExport.PropertyChanged += OnModalChanged;
+        owner.Settings.PropertyChanged += OnModalChanged;
+        UpdateVisibility();
     }
 
     private void OnWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -48,9 +59,14 @@ internal partial class GameTaskCard : UserControl
         if (e.Property == Window.IsActiveProperty || e.Property == IsVisibleProperty || e.Property == Window.WindowStateProperty) UpdateVisibility();
     }
 
-    private void OnModalChanged(object? sender, PropertyChangedEventArgs e) => UpdateVisibility();
+    private void OnModalChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ModalHostViewModel.Top) or nameof(Features.Diagnostics.LogExportDialogViewModel.IsExporting)
+            or nameof(Features.Settings.SettingsViewModel.IsSaving)) UpdateVisibility();
+    }
 
     private void UpdateVisibility() => owner?.Operations.SetTaskSurfaceVisibility(
         window is { IsVisible: true, IsActive: true } && window.WindowState != WindowState.Minimized,
-        owner.ModalHost.IsBaseLayerInteractive);
+        owner.ModalHost.IsBaseLayerInteractive,
+        !owner.ModalHost.CanRevealTask || owner.LogExport.IsExporting || owner.Settings.IsSaving);
 }

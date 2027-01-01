@@ -5,7 +5,7 @@ namespace Cafe.Launcher.UI.Services;
 
 /// <summary>
 /// 「已保存设置 → 派生效果」的窄接口。设置页只交出刚落盘的值，由实现决定语言、
-/// 主题、动效、远端可见性与壳刷新；触发特有的呈现（toast、隐藏向导、打开面板）
+/// 主题、动效、远端可见性与壳刷新；触发特有的呈现（snackbar、隐藏向导、打开面板）
 /// 留在调用方。
 /// </summary>
 internal interface ISavedSettingsFollowThrough

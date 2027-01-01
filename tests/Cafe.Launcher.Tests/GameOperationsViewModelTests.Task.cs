@@ -98,7 +98,7 @@ public sealed partial class GameOperationsViewModelTests
     public async Task Task_WhenHidden_CompletesWithoutOpeningAndOffersResultOnce()
     {
         var ctx = CreateContext();
-        var notices = SubscribeToasts(ctx);
+        var notices = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
         var completion = new TaskCompletionSource<GameDownloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         ctx.Backend.InstallCompletion = completion;
@@ -117,10 +117,12 @@ public sealed partial class GameOperationsViewModelTests
         Assert.True(ctx.ViewModel.HasTaskResult);
         Assert.Empty(notices);
 
-        ctx.ViewModel.SetTaskSurfaceVisibility(true, true);
+        ctx.ViewModel.SetTaskSurfaceVisibility(true, false, awaitingDecision: true);
+        Assert.Empty(notices);
+        ctx.ViewModel.SetTaskSurfaceVisibility(true, false);
         var notice = Assert.Single(notices);
-        Assert.Equal(ctx.Localizer.T(LocalizationKeys.TaskViewResult), notice.PrimaryAction!.Label);
-        await notice.PrimaryAction.ExecuteAsync(CancellationToken.None);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.TaskViewResult), notice.Action!.Label);
+        notice.Action.Invoke();
         Assert.True(ctx.ViewModel.IsTaskCardVisible);
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.InstallUpdateCompleted), ctx.ViewModel.TaskMessage);
         Assert.Equal(0, ctx.Backend.LaunchCallCount);
@@ -175,7 +177,7 @@ public sealed partial class GameOperationsViewModelTests
         ctx.ViewModel.CloseTaskCommand.Execute(null);
         Assert.Equal(0, writes);
         Assert.Equal("original", snapshot.LocalGame.GamePath);
-        Assert.Equal(ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "old failure"), ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ErrorNetworkUnavailable), ctx.ViewModel.TaskMessage);
         ctx.ViewModel.OpenInstallPreparationCommand.Execute(null);
         Assert.Equal("original", ctx.ViewModel.InstallPathDraft);
     }
@@ -278,7 +280,7 @@ public sealed partial class GameOperationsViewModelTests
         ctx.ViewModel.ApplySnapshot(Snapshot(state));
         await ctx.ViewModel.RetryTaskCommand.ExecuteAsync(null);
         Assert.Equal(1, ctx.Backend.InstallCallCount);
-        Assert.Equal(ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "offline"), ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ErrorNetworkUnavailable), ctx.ViewModel.TaskMessage);
     }
 
     [Theory]
@@ -303,7 +305,7 @@ public sealed partial class GameOperationsViewModelTests
     public async Task RetryTask_WhenOnlyStateRefreshFails_KeepsPreviousResult()
     {
         var ctx = CreateContext();
-        var notices = SubscribeToasts(ctx);
+        var notices = SubscribeSnackbars(ctx);
         ctx.ViewModel.ApplySnapshot(Snapshot(LauncherRuntimeState.NotInstalled));
         ctx.Backend.InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "original failure");
         await ctx.ViewModel.InstallOrUpdateCommand.ExecuteAsync(null);
@@ -312,9 +314,10 @@ public sealed partial class GameOperationsViewModelTests
 
         await ctx.ViewModel.RetryTaskCommand.ExecuteAsync(null);
         Assert.Equal(1, ctx.Backend.InstallCallCount);
-        Assert.Equal(ctx.Localizer.F(LocalizationKeys.NetworkErrorDetail, "original failure"), ctx.ViewModel.TaskMessage);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ErrorNetworkUnavailable), ctx.ViewModel.TaskMessage);
         Assert.False(ctx.ViewModel.IsTaskExecuting);
-        Assert.Single(notices);
+        Assert.Empty(notices);
+        Assert.Contains(nameof(IOException), ctx.ViewModel.OperationError!.TechnicalDetails, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -434,18 +437,18 @@ public sealed partial class GameOperationsViewModelTests
     public async Task TaskResult_OldNotificationCannotOpenANewerResult()
     {
         var ctx = CreateContext();
-        var notices = SubscribeToasts(ctx);
+        var notices = SubscribeSnackbars(ctx);
         ctx.ViewModel.SetTaskSurfaceVisibility(true, false);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
         ctx.Backend.ResumeResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "old");
         await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
-        var oldAction = Assert.Single(notices).PrimaryAction!;
+        var oldAction = Assert.Single(notices).Action!;
 
         ctx.Backend.ResumeResult = new GameDownloadResult.Completed(GameOperation.InstallOrUpdate, 1);
         await ctx.ViewModel.ResumePersistedDownloadAsync(CancellationToken.None);
         var reveals = 0;
         ctx.ViewModel.TaskSurfaceRequested += () => reveals++;
-        await oldAction.ExecuteAsync(CancellationToken.None);
+        oldAction.Invoke();
         Assert.False(ctx.ViewModel.IsTaskDialogVisible);
         Assert.Equal(0, reveals);
         Assert.Equal(ctx.Localizer.T(LocalizationKeys.InstallUpdateCompleted), ctx.ViewModel.TaskMessage);
@@ -775,7 +778,7 @@ public sealed partial class GameOperationsViewModelTests
     public async Task CompleteTask_WhenStopConfirmIsVisible_ClosesStopConfirmAndNotifiesResultSeverity()
     {
         var ctx = CreateContext();
-        var notices = SubscribeToasts(ctx);
+        var notices = SubscribeSnackbars(ctx);
         ctx.ViewModel.SetTaskSurfaceVisibility(windowPresenting: true, unobscured: false);
         ctx.ViewModel.ApplySnapshot(ReadySnapshot());
         var completion = new TaskCompletionSource<GameDownloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -788,12 +791,12 @@ public sealed partial class GameOperationsViewModelTests
         completion.SetResult(new GameDownloadResult.Stopped(GameOperation.Repair));
         await running;
         Assert.False(ctx.Dialogs.StopConfirm.IsVisible);
-        Assert.Equal(ToastSeverity.Warning, Assert.Single(notices).Severity);
+        Assert.Equal(MessageSeverity.Warning, Assert.Single(notices).Severity);
 
         ctx.ViewModel.BeginTask(GameOperationKind.Repair, automatic: false);
         ((IGameOperationJourneyHost)ctx.ViewModel).Present(new GameOperationPresentation.Completed(
             new GameOperationResult { ErrorCode = GameOperationErrorCode.Network, Message = "network error" }));
         Assert.Equal(2, notices.Count);
-        Assert.Equal(ToastSeverity.Error, notices[1].Severity);
+        Assert.Equal(MessageSeverity.Error, notices[1].Severity);
     }
 }

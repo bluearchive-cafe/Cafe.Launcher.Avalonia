@@ -271,7 +271,7 @@ public sealed class GameRuntimeSettingsUiTests
                 localizer,
                 null!,
                 null!,
-                new RecordingErrorHandlingService(),
+                new RecordingErrorDiagnostics(),
                 filePicker));
     }
 

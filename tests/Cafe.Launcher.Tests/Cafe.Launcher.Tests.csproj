@@ -63,7 +63,7 @@
     <Compile Include="..\TestDoubles\StubDownloadTransportSource.cs" Link="TestDoubles\StubDownloadTransportSource.cs" />
     <Compile Include="..\TestDoubles\MutableTimestampClock.cs" Link="TestDoubles\MutableTimestampClock.cs" />
     <Compile Include="..\TestDoubles\RecordingDiagnostics.cs" Link="TestDoubles\RecordingDiagnostics.cs" />
-    <Compile Include="..\TestDoubles\RecordingErrorHandlingService.cs" Link="TestDoubles\RecordingErrorHandlingService.cs" />
+    <Compile Include="..\TestDoubles\RecordingErrorDiagnostics.cs" Link="TestDoubles\RecordingErrorDiagnostics.cs" />
     <Compile Include="..\TestDoubles\StubLauncherUpdateApplier.cs" Link="TestDoubles\StubLauncherUpdateApplier.cs" />
     <Compile Include="..\TestDoubles\CountingCoreService.cs" Link="TestDoubles\CountingCoreService.cs" />
     <Compile Include="..\TestDoubles\RecorderCommand.cs" Link="TestDoubles\RecorderCommand.cs" />

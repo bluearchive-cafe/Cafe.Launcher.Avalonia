@@ -27,6 +27,7 @@
         <Grid x:Name="ShellRoot"
               KeyboardNavigation.TabNavigation="Cycle"
               Classes="motion-shell"
+              Classes.has-snackbar="{Binding !!Snackbars.ActiveSnackbars.Count}"
               Classes.motion-enabled="{Binding IsMotionEnabled}">
         <Rectangle Fill="{Binding Background.BackgroundFillBrush}"/>
         <Image Source="{Binding Background.BackgroundImageSource}"
@@ -90,7 +91,26 @@
             </Grid>
 
             <Grid Grid.Row="1" RowDefinitions="*,Auto">
-                <Panel>
+                <Grid RowDefinitions="Auto,*">
+                    <StackPanel HorizontalAlignment="Left" MaxWidth="{StaticResource Launcher.Component.Dialog.Confirm.Short.MaxWidth}">
+                        <controls:InlineMessage Severity="Error" Message="{Binding Shell.StartupError.Reason}"
+                                                Margin="{StaticResource Launcher.Spacing.Thickness.Lg}"
+                                                IsVisible="{Binding Shell.StartupError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <controls:InlineMessage.Actions>
+                                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                                    <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}"
+                                            Command="{Binding Dialogs.ErrorDetails.ShowCommand}" CommandParameter="{Binding Shell.StartupError}"
+                                            Content="{Binding Shell.I18n[viewDetails]}" AutomationProperties.Name="{Binding Shell.I18n[viewDetails]}"/>
+                                    <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}"
+                                            Command="{Binding RefreshCommand}" Content="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}"/>
+                                </StackPanel>
+                            </controls:InlineMessage.Actions>
+                        </controls:InlineMessage>
+                        <controls:InlineMessage Severity="Error" Message="{Binding Shell.PreferenceError}"
+                                                Margin="{StaticResource Launcher.Spacing.Thickness.Lg}"
+                                                IsVisible="{Binding Shell.PreferenceError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                <Panel Grid.Row="1">
                     <Border Classes="remote-surface"
                             IsVisible="{Binding RemoteContent.IsPanelVisible}">
                     <Panel>
@@ -276,32 +296,13 @@
 
                             </StackPanel>
                         </ScrollViewer>
-                        <Border Classes="remote-content-load-error"
-                                IsVisible="{Binding RemoteContent.HasLoadError}">
-                            <StackPanel HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        Spacing="{StaticResource Launcher.Spacing.Md}">
-                                <materialIcons:MaterialIcon Kind="AlertCircle"
-                                                            Width="{StaticResource Launcher.Icon.Md}"
-                                                            Height="{StaticResource Launcher.Icon.Md}"
-                                                            HorizontalAlignment="Center"
-                                                            Foreground="{StaticResource Launcher.Color.Danger}"/>
-                                <TextBlock Text="{Binding Shell.I18n[remoteContentLoadFailed]}"
-                                           Classes="body"
-                                           TextAlignment="Center"/>
-                                <!-- 失败态的就地恢复路径：文案指引"刷新重试"，按钮直接给出重试动作。 -->
-                                <Button Classes="flat-action"
-                                        Cursor="Hand"
-                                        HorizontalAlignment="Center"
-                                        Command="{Binding RefreshCommand}"
-                                        AutomationProperties.Name="{Binding Shell.I18n[retry]}">
-                                    <StackPanel Classes="button-content">
-                                        <materialIcons:MaterialIcon Kind="Refresh" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                        <TextBlock Text="{Binding Shell.I18n[retry]}"/>
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Border>
+                        <controls:InlineMessage Severity="Error" VerticalAlignment="Top" Message="{Binding Shell.I18n[remoteContentLoadFailed]}"
+                                                IsVisible="{Binding RemoteContent.HasLoadError}">
+                            <controls:InlineMessage.Actions>
+                                <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
+                                        Command="{Binding RefreshCommand}" Content="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}"/>
+                            </controls:InlineMessage.Actions>
+                        </controls:InlineMessage>
                         <controls:LoadingOverlay Classes="remote-content-loading-overlay"
                                                   IsVisible="{Binding RemoteContent.IsLoading}"
                                                   Text="{Binding Shell.I18n[remoteContentLoading]}"/>
@@ -342,8 +343,8 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-            </Panel>
-
+                </Panel>
+                </Grid>
 
                 <!-- 固定底部操作面板；浮动任务进度卡片不参与面板尺寸测量。 -->
                 <Border Grid.Row="1" x:Name="OperationSurface"
@@ -383,10 +384,27 @@
                                 </Grid>
                             </Button>
                             <controls:GameOperationsSplitButton Grid.Column="1" VerticalAlignment="Center"/>
-                            <Canvas Grid.Column="1" VerticalAlignment="Top" Height="{StaticResource Launcher.Spacing.None}"
-                                    IsVisible="{Binding Operations.IsTaskCardVisible}">
-                                <views:GameTaskCard Canvas.Right="{StaticResource Launcher.Spacing.None}"
-                                                    Canvas.Bottom="{StaticResource Launcher.Spacing.Lg}"/>
+                            <Canvas Grid.Column="1" VerticalAlignment="Top" Height="{StaticResource Launcher.Spacing.None}">
+                                <StackPanel Canvas.Right="{StaticResource Launcher.Spacing.None}" Canvas.Bottom="{StaticResource Launcher.Spacing.Lg}"
+                                            Spacing="{StaticResource Launcher.Spacing.Sm}">
+                                    <controls:InlineMessage Classes="operation-error" HorizontalAlignment="Right"
+                                                            IsVisible="{Binding Operations.OperationError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                            Severity="Error" Title="{Binding Operations.OperationError.Title}" Message="{Binding Operations.OperationError.Reason}">
+                                        <controls:InlineMessage.Actions>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <Button x:Name="ViewErrorDetails" Theme="{StaticResource Launcher.Component.QuietAction.Theme}"
+                                                        Command="{Binding Dialogs.ErrorDetails.ShowCommand}" CommandParameter="{Binding Operations.OperationError}"
+                                                        Content="{Binding Shell.I18n[viewDetails]}" AutomationProperties.Name="{Binding Shell.I18n[viewDetails]}"/>
+                                                <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" Command="{Binding WindowChrome.OpenGameSettingsCommand}"
+                                                        Content="{Binding Shell.I18n[goToSettings]}" AutomationProperties.Name="{Binding Shell.I18n[goToSettings]}"/>
+                                                <Button Classes="icon-button" Command="{Binding Operations.DismissOperationErrorCommand}" AutomationProperties.Name="{Binding Shell.I18n[close]}">
+                                                    <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </controls:InlineMessage.Actions>
+                                    </controls:InlineMessage>
+                                    <views:GameTaskCard HorizontalAlignment="Right" IsVisible="{Binding Operations.IsTaskCardVisible}"/>
+                                </StackPanel>
                             </Canvas>
                             <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Right"
                                        Margin="{StaticResource Launcher.Component.BottomPanel.Status.Margin}"
@@ -411,9 +429,11 @@
              内部的根 Grid，无法决定顶层覆盖层之间的绘制顺序。 -->
         <views:MainWindowSettingsOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexSettings}"/>
         <views:MainWindowPlayTimeReportOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+        <views:ErrorDetailsDialog ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
         <views:MainWindowLogViewerOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
         <views:MainWindowLogExportOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
         <views:MainWindowDialogsOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
-        <views:MainWindowToastOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexToast}"/>
+        <views:MainWindowSnackbarOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexSnackbar}"
+                                         IsVisible="{Binding !!Snackbars.ActiveSnackbars.Count}"/>
     </Grid>
 </Window>

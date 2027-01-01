@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Cafe.Launcher.Core.Helpers;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Features.Diagnostics;
 using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Services;
 using Cafe.Launcher.UI.ViewModels;
@@ -24,7 +25,6 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
     private UninstallFootprint? footprint;
     private bool measurementFailed;
     private bool refreshOnReturn;
-    private int copyAttempt;
     private GameOperationResult? result;
     private int processedEntries;
     private int totalEntries;
@@ -36,6 +36,10 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
     {
         this.localizer = localizer;
         this.measure = measure;
+        Copy.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(Copy.Copied)) OnPropertyChanged(nameof(CopyActionText));
+        };
         ConfirmCommand = new AsyncRelayCommand(confirm, () => IsVisible && IsConfirmation);
         CloseCommand = new RelayCommand(Close, () => !IsExecuting);
         OpenFolderCommand = new RelayCommand(() =>
@@ -67,12 +71,7 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
     [ObservableProperty]
     private bool isLeftoversExpanded;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CopyActionText))]
-    private bool isCopied;
-
-    [ObservableProperty]
-    private bool copyFailed;
+    public CopyFeedback Copy { get; } = new();
 
     public IAsyncRelayCommand ConfirmCommand { get; }
     public IRelayCommand CloseCommand { get; }
@@ -123,7 +122,7 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
     };
     public string LeftoversSummary => localizer.F(LocalizationKeys.UninstallLeftoversCount, Leftovers.Count);
     public string LeftoverPathsText { get; private set; } = "";
-    public string CopyActionText => localizer.T(IsCopied ? LocalizationKeys.UninstallCopied : LocalizationKeys.UninstallCopyPaths);
+    public string CopyActionText => localizer.T(Copy.Copied ? LocalizationKeys.UninstallCopied : LocalizationKeys.UninstallCopyPaths);
     /// <summary>结果页的「本次删除范围」：说清受管兼容环境这次是否在删除范围内。</summary>
     public string ResultScopeText => localizer.T(includedManagedCompatibility
         ? LocalizationKeys.UninstallResultScopeWithCompatibility
@@ -163,34 +162,13 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
         // 大量残留时，等用户展开再生成可选中文本；显示和复制使用同一份路径。
         LeftoverPathsText = value ? string.Join(Environment.NewLine, Leftovers) : "";
         OnPropertyChanged(nameof(LeftoverPathsText));
-        copyAttempt++;
-        IsCopied = CopyFailed = false;
+        Copy.Reset();
     }
 
-    public async Task CopyLeftoversAsync(Func<string, Task>? writeText)
-    {
-        if (!IsVisible || !HasLeftovers || !IsLeftoversExpanded) return;
-        var attempt = ++copyAttempt;
-        IsCopied = CopyFailed = false;
-        if (writeText is null)
-        {
-            CopyFailed = true;
-            return;
-        }
-        try
-        {
-            await writeText(LeftoverPathsText);
-        }
-        catch (Exception)
-        {
-            if (attempt == copyAttempt) CopyFailed = true;
-            return;
-        }
-        if (attempt != copyAttempt) return;
-        IsCopied = true;
-        await Task.Delay(TimeSpan.FromSeconds(2));
-        if (attempt == copyAttempt) IsCopied = false;
-    }
+    public Task CopyLeftoversAsync(Func<string, Task>? writeText) =>
+        IsVisible && HasLeftovers && IsLeftoversExpanded
+            ? Copy.WriteAsync(LeftoverPathsText, writeText)
+            : Task.CompletedTask;
 
     /// <summary>打开确认页并使任何旧统计回调失效。</summary>
     public long Open(LauncherStatusSnapshot snapshot)

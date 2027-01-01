@@ -27,7 +27,7 @@ public sealed partial class MainWindowHeadlessTests
         Assert.True(settingsOverlay.IsVisible);
         Assert.Single(context.All<MainWindowSettingsOverlay>());
         Assert.Single(context.All<MainWindowDialogsOverlay>());
-        Assert.Single(context.All<MainWindowToastOverlay>());
+        Assert.Single(context.All<MainWindowSnackbarOverlay>());
     }
 
     [AvaloniaFact]

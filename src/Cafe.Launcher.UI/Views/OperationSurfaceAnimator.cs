@@ -120,7 +120,7 @@ internal sealed class OperationSurfaceAnimator
             // 形变失败不得阻断状态切换本身；几何仍由 finally 结算，异常落日志而非静默丢弃。
             _ = diagnostics?.WarningAsync(
                 "OperationSurfaceMotion",
-                $"Operation surface transition failed: {exception.Message}");
+                $"Operation surface transition failed: {Services.ErrorDiagnostics.Describe(exception)}");
         }
         finally
         {

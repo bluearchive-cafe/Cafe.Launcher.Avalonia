@@ -23,13 +23,13 @@ internal enum LauncherUpdateTrigger
 /// </summary>
 /// <remarks>
 /// 启动检查的静默分支是产品契约（失败只进诊断日志，已最新不打扰），不是遗漏：
-/// trigger 决定「是否呈现」，不只是措辞。启动 toast 的动作复用本次结果开对话框，
+/// trigger 决定「是否呈现」，不只是措辞。启动 Snackbar 的动作复用本次结果开对话框，
 /// 不重新检查——再次请求会让「有更新」的提示与随后的失败或「已最新」互相矛盾。
 /// </remarks>
 internal sealed class LauncherUpdatePresenter
 {
     private readonly LocalizationService localizer;
-    private readonly ToastService toastService;
+    private readonly SnackbarService snackbarService;
     private readonly DialogsViewModel dialogs;
     private readonly ILauncherSelfUpdateService selfUpdateService;
     private readonly ILauncherUpdateService updateService;
@@ -37,21 +37,21 @@ internal sealed class LauncherUpdatePresenter
 
     public LauncherUpdatePresenter(
         LocalizationService localizer,
-        ToastService toastService,
+        SnackbarService snackbarService,
         DialogsViewModel dialogs,
         ILauncherSelfUpdateService selfUpdateService,
         ILauncherUpdateService updateService,
         LauncherBuildIdentity? buildIdentity = null)
     {
         this.localizer = localizer;
-        this.toastService = toastService;
+        this.snackbarService = snackbarService;
         this.dialogs = dialogs;
         this.selfUpdateService = selfUpdateService;
         this.updateService = updateService;
         this.buildIdentity = buildIdentity;
     }
 
-    /// <summary>根据触发来源与检查结果决定显示 toast、打开更新弹窗或静默忽略。</summary>
+    /// <summary>根据触发来源与检查结果决定显示 Snackbar、打开更新弹窗或静默忽略。</summary>
     public async Task PresentAsync(LauncherUpdateCheckResult result, LauncherUpdateTrigger trigger)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -60,7 +60,7 @@ internal sealed class LauncherUpdatePresenter
         {
             if (trigger == LauncherUpdateTrigger.Manual)
             {
-                toastService.ShowError(BuildFailureMessage(result));
+                snackbarService.Show(BuildFailureMessage(result), MessageSeverity.Error);
             }
 
             return;
@@ -70,9 +70,11 @@ internal sealed class LauncherUpdatePresenter
         {
             if (trigger == LauncherUpdateTrigger.Manual)
             {
-                toastService.ShowSuccess(localizer.F(
-                    LocalizationKeys.LauncherUpdateUpToDate,
-                    buildIdentity?.LauncherVersion ?? ""));
+                snackbarService.Show(
+                    localizer.F(
+                        LocalizationKeys.LauncherUpdateUpToDate,
+                        buildIdentity?.LauncherVersion ?? ""),
+                    MessageSeverity.Success);
             }
 
             return;
@@ -84,21 +86,16 @@ internal sealed class LauncherUpdatePresenter
             return;
         }
 
-        toastService.Show(new ToastOptions
-        {
-            Message = localizer.F(LocalizationKeys.StartupUpdateAvailable, result.LatestVersion),
-            Severity = ToastSeverity.Info,
-            Duration = ToastDuration.Extended,
-            PrimaryAction = new ToastAction(
+        snackbarService.Show(
+            localizer.F(LocalizationKeys.StartupUpdateAvailable, result.LatestVersion),
+            MessageSeverity.Info,
+            new SnackbarAction(
                 localizer.T(LocalizationKeys.LauncherUpdateView),
-                cancellationToken =>
+                () =>
                 {
-                    // 弹窗先出现，说明正文随后加载；toast 不等待网络请求。
+                    // 弹窗先出现，说明正文随后加载；Snackbar 不等待网络请求。
                     _ = ShowUpdateDialogAsync(result);
-                    return Task.FromResult(ToastActionResult.Success());
-                },
-                Timeout: null)
-        });
+                }));
     }
 
     private async Task ShowUpdateDialogAsync(LauncherUpdateCheckResult result)
@@ -116,11 +113,10 @@ internal sealed class LauncherUpdatePresenter
         var operationMessage = localizer.T(LocalizationKeys.LauncherUpdateCheckFailed);
         if (result.FailureException is not null)
         {
-            return ErrorHandlingService.FormatToastMessage(
-                operationMessage,
-                result.FailureException,
-                localizer.T(LocalizationKeys.ErrorNetworkUnavailable),
-                localizer.T(LocalizationKeys.ErrorFakeIpDns));
+            return ErrorDiagnostics.UserMessage(
+                localizer,
+                LocalizationKeys.LauncherUpdateCheckFailed,
+                result.FailureException);
         }
 
         return string.IsNullOrWhiteSpace(result.FailureMessage)

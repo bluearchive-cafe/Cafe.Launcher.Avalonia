@@ -113,7 +113,7 @@ internal sealed partial class SponsorDialogViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            await diagnostics.WarningAsync(LogTitle, exception.Message, CancellationToken.None).ConfigureAwait(false);
+            await diagnostics.WarningAsync(LogTitle, Services.ErrorDiagnostics.Describe(exception), CancellationToken.None).ConfigureAwait(false);
             return false;
         }
         finally
@@ -137,7 +137,7 @@ internal sealed partial class SponsorDialogViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            await diagnostics.WarningAsync(LogTitle, exception.Message, CancellationToken.None).ConfigureAwait(false);
+            await diagnostics.WarningAsync(LogTitle, Services.ErrorDiagnostics.Describe(exception), CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -154,7 +154,7 @@ internal sealed partial class SponsorDialogViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            await diagnostics.WarningAsync(LogTitle, exception.Message, CancellationToken.None).ConfigureAwait(false);
+            await diagnostics.WarningAsync(LogTitle, Services.ErrorDiagnostics.Describe(exception), CancellationToken.None).ConfigureAwait(false);
         }
     }
 

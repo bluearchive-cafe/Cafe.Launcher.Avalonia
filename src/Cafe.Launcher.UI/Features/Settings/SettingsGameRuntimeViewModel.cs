@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -22,7 +21,7 @@ namespace Cafe.Launcher.UI.Features.Settings;
 
 /// <summary>
 /// 设置页游戏分类的 Linux 运行时可用性流程：状态行、Proton 构建发现与运行器路径选择。
-/// 探测失败只降级状态行（启动诊断才是运行时失败的权威上报），因此这里不注入错误管线；
+/// 目录选择和环境探测失败留在对应的设置项；
 /// 刷新按代次保护忙碌标记，被取消的旧运行不会清掉新运行的忙态。
 /// </summary>
 internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, ILanguageAwarePresentation, IDisposable
@@ -33,6 +32,7 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
     private readonly IGameRuntime gameRuntime;
     private readonly IFilePickerService filePickerService;
     private readonly IProtonBuildDiscovery protonBuildDiscovery;
+    private readonly IErrorDiagnostics? diagnostics;
 
     /// <summary>运行器/路径连续编辑时合并刷新，避免每次按键都探测版本并扫描磁盘。</summary>
     private const int StatusRefreshDebounceMilliseconds = 300;
@@ -48,7 +48,8 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
         LocalizationService localizer,
         IGameRuntime gameRuntime,
         IFilePickerService filePickerService,
-        IProtonBuildDiscovery protonBuildDiscovery)
+        IProtonBuildDiscovery protonBuildDiscovery,
+        IErrorDiagnostics? diagnostics = null)
     {
         this.editor = editor;
         this.options = options;
@@ -56,6 +57,7 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
         this.gameRuntime = gameRuntime;
         this.filePickerService = filePickerService;
         this.protonBuildDiscovery = protonBuildDiscovery;
+        this.diagnostics = diagnostics;
         editor.PropertyChanged += OnEditorPropertyChanged;
         editor.CurrentPropertyChanged += OnCurrentSettingChanged;
     }
@@ -75,6 +77,10 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
 
     [ObservableProperty]
     private bool buildDiscoveryFailed;
+
+    [ObservableProperty] private bool prefixPickerFailed;
+    [ObservableProperty] private bool protonPickerFailed;
+    [ObservableProperty] private bool statusFailed;
 
     internal Task PendingStatusRefresh => statusRefresh.Pending;
 
@@ -118,6 +124,7 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
         {
             StatusSummary = BuildStatusSummary(statusEntries);
         }
+        else if (StatusFailed) StatusSummary = localizer.T(LocalizationKeys.GameRuntimeStatusFailed);
     }
 
     /// <summary>
@@ -169,6 +176,7 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
         }
 
         // Current 实例会被整体替换（保存后草稿换成归一化值），展示值须随之重算。
+        PrefixPickerFailed = ProtonPickerFailed = false;
         OnPropertyChanged(nameof(IsRunnerPathEnabled));
         OnPropertyChanged(nameof(SelectedBuild));
     }
@@ -176,6 +184,8 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
     private void OnCurrentSettingChanged(object? sender, PropertyChangedEventArgs e)
     {
         var replaced = e.PropertyName == nameof(LauncherSettings.GameRuntime);
+        if (replaced || e.PropertyName == nameof(GameRuntimeSettings.PrefixPath)) PrefixPickerFailed = false;
+        if (replaced || e.PropertyName == nameof(GameRuntimeSettings.ProtonPath)) ProtonPickerFailed = false;
         if (replaced || e.PropertyName == nameof(GameRuntimeSettings.Runner))
         {
             OnPropertyChanged(nameof(IsRunnerPathEnabled));
@@ -197,10 +207,20 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
         Func<string?> currentPath,
         Action<string> applyPath)
     {
-        var path = await filePickerService.PickFolderAsync(localizer.T(titleKey), currentPath());
-        if (!string.IsNullOrWhiteSpace(path))
+        var prefix = titleKey == LocalizationKeys.GameRuntimePrefixPath;
+        try
         {
-            applyPath(path);
+            var path = await filePickerService.PickFolderAsync(localizer.T(titleKey), currentPath());
+            if (prefix) PrefixPickerFailed = false;
+            else ProtonPickerFailed = false;
+            if (!string.IsNullOrWhiteSpace(path)) applyPath(path);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception exception)
+        {
+            if (prefix) PrefixPickerFailed = true;
+            else ProtonPickerFailed = true;
+            if (diagnostics is not null) await diagnostics.RecordAsync("Runtime folder selection failed.", exception);
         }
     }
 
@@ -225,6 +245,7 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
     private async Task RefreshStatusAsync(int generation, CancellationToken cancellationToken)
     {
         statusEntries = null;
+        StatusFailed = false;
         BuildDiscoveryFailed = false;
         StatusSummary = localizer.T(LocalizationKeys.GameRuntimeStatusChecking);
         try
@@ -244,13 +265,12 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
             }
             catch (Exception exception)
             {
-                // 状态行仅为信息性展示，启动诊断才是运行时失败的权威上报通道；
-                // 刷新失败仅降级此行，不注入诊断依赖以免扩大构造面。
                 if (!cancellationToken.IsCancellationRequested)
                 {
+                    StatusFailed = true;
                     StatusSummary = localizer.T(LocalizationKeys.GameRuntimeStatusFailed);
+                    if (diagnostics is not null) await diagnostics.RecordAsync("Runtime status refresh failed.", exception);
                 }
-                Debug.WriteLine($"Settings: game runtime status refresh failed: {exception.Message}");
             }
 
             try
@@ -275,8 +295,8 @@ internal sealed partial class SettingsGameRuntimeViewModel : ObservableObject, I
                 {
                     Builds = [];
                     BuildDiscoveryFailed = true;
+                    if (diagnostics is not null) await diagnostics.RecordAsync("Proton discovery failed.", exception);
                 }
-                Debug.WriteLine($"Settings: Proton build discovery failed: {exception.Message}");
             }
         }
         finally

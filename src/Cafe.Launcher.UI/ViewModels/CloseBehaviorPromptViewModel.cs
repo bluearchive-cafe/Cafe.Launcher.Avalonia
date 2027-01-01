@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.Core.Models;
 using Cafe.Launcher.Core.Services.Diagnostics;
@@ -76,11 +75,8 @@ internal sealed partial class CloseBehaviorPromptViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            await diagnostics.ErrorAsync(
-                LogTitle,
-                "Close behavior prompt confirmation handler failed.",
-                exception,
-                CancellationToken.None);
+            await Services.ErrorDiagnostics.RecordAsync(diagnostics, LogTitle,
+                "Close behavior prompt confirmation handler failed.", exception);
         }
     }
 }

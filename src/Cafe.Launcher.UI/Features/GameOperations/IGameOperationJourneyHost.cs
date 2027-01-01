@@ -28,6 +28,7 @@ internal abstract record GameOperationPresentation
     public sealed record Progress(GameOperationProgress Value) : GameOperationPresentation;
     public sealed record Snapshot(LauncherStatusSnapshot Value) : GameOperationPresentation;
     public sealed record LaunchCheck(string Message) : GameOperationPresentation;
+    public sealed record Issue(Features.Diagnostics.ErrorDetails? Value, GameIssueKind Kind = GameIssueKind.General) : GameOperationPresentation;
     public sealed record RepairConfirmation(string Message) : GameOperationPresentation;
     public sealed record TerminateGameConfirmation(string Message) : GameOperationPresentation;
     public sealed record UninstallConfirmation(long RequestId, LauncherStatusSnapshot Value) : GameOperationPresentation;
@@ -38,3 +39,5 @@ internal abstract record GameOperationPresentation
 }
 
 internal enum GameOperationWindowAction { Minimize, Exit, Show }
+
+internal enum GameIssueKind { General, Launch, Runtime, Termination, Shortcut, Folder, UpdateCheck, Uninstall }

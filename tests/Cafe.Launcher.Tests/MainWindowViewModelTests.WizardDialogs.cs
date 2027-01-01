@@ -92,6 +92,10 @@ public partial class MainWindowViewModelTests
             case ModalKind.ResourcePanel:
                 viewModel.ResourcePanel.IsResourcePanelVisible = true;
                 break;
+            case ModalKind.ErrorDetails:
+                viewModel.Dialogs.ErrorDetails.ShowCommand.Execute(new Cafe.Launcher.UI.Features.Diagnostics.ErrorDetails(
+                    "Operation failed", "Reason", "Suggestion", "Diagnostic"));
+                break;
             case ModalKind.LogViewer:
                 viewModel.LogViewer.OpenCommand.Execute(null);
                 break;

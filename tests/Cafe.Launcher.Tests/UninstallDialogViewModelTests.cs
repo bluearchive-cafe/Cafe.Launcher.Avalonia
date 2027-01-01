@@ -120,13 +120,13 @@ public sealed class UninstallDialogViewModelTests
         vm.IsLeftoversExpanded = true;
 
         await vm.CopyLeftoversAsync(null);
-        Assert.True(vm.CopyFailed);
+        Assert.True(vm.Copy.Failed);
         await vm.CopyLeftoversAsync(_ => throw new InvalidOperationException());
-        Assert.True(vm.CopyFailed);
-        Assert.False(vm.IsCopied);
+        Assert.True(vm.Copy.Failed);
+        Assert.False(vm.Copy.Copied);
         Assert.Equal(string.Join(Environment.NewLine, paths), vm.LeftoverPathsText);
         vm.IsLeftoversExpanded = false;
-        Assert.False(vm.CopyFailed);
+        Assert.False(vm.Copy.Failed);
     }
 
     [Fact]
@@ -145,8 +145,8 @@ public sealed class UninstallDialogViewModelTests
         vm.Open(new LauncherStatusSnapshot());
         write.SetResult();
         await task;
-        Assert.False(vm.IsCopied);
-        Assert.False(vm.CopyFailed);
+        Assert.False(vm.Copy.Copied);
+        Assert.False(vm.Copy.Failed);
         Assert.False(vm.IsLeftoversExpanded);
     }
 

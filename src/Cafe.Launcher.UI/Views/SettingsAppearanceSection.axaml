@@ -96,11 +96,21 @@
                 </Grid>
             </Border>
 
-            <controls:InlineBanner Severity="Warning"
+            <controls:InlineMessage Severity="Warning"
                                    IconKind="AlertCircleOutline"
                                    Message="{Binding Shell.I18n[backgroundLoadFallback]}"
                                    IsVisible="{Binding Background.HasBackgroundLoadFailure}"
-                                   AutomationProperties.LiveSetting="Polite"/>
+                                   AutomationProperties.LiveSetting="Polite">
+                <controls:InlineMessage.Actions>
+                    <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
+                            Content="{Binding Shell.I18n[chooseImageOrVideo]}" AutomationProperties.Name="{Binding Shell.I18n[chooseImageOrVideo]}"
+                            Command="{Binding Settings.ChooseBackgroundFileCommand}"/>
+                </controls:InlineMessage.Actions>
+            </controls:InlineMessage>
+            <controls:InlineMessage Severity="Error" Message="{Binding Settings.PreviewError}"
+                                    IsVisible="{Binding Settings.PreviewError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <controls:InlineMessage Severity="Error" Message="{Binding Shell.I18n[filePickerFailed]}"
+                                    IsVisible="{Binding Settings.BackgroundPickerFailed}"/>
 
             <controls:SettingRow Title="{Binding Shell.I18n[customBackground]}"
                                  Description="{Binding Shell.I18n[customBackgroundDescription]}"

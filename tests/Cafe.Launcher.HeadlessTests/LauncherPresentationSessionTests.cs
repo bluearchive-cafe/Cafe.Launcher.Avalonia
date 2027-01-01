@@ -294,7 +294,7 @@ public sealed class LauncherPresentationSessionTests
             await operation.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal(!userStopped, File.Exists(directory.DataRoot.DownloadStatePath));
             Assert.False(downloads.IsRunning);
-            Assert.Empty(vm.Toasts.ActiveToasts);
+            Assert.Empty(vm.Snackbars.ActiveSnackbars);
         }
         finally
         {

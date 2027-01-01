@@ -91,6 +91,7 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
 
     /// <summary>更新横幅与形态判定；检查结果的转译留给 <c>LauncherUpdatePresenter</c>。</summary>
     public LauncherUpdateDialogViewModel LauncherUpdate { get; }
+    public ErrorDetailsDialogViewModel ErrorDetails { get; } = new();
 
     // ── 公告 ──────────────────────────────────────────────────────────
 
@@ -246,7 +247,7 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
         }
         catch (Exception ex)
         {
-            await diagnostics.WarningAsync("NoticeDialogLoadFailed", ex.Message, CancellationToken.None);
+            await diagnostics.WarningAsync("NoticeDialogLoadFailed", ErrorDiagnostics.Describe(ex), CancellationToken.None);
         }
     }
 

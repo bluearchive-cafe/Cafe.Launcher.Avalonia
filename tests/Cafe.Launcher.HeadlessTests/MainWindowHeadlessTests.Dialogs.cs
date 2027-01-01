@@ -15,7 +15,7 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
 
         var expectedNotice = context.ViewModel.Shell.I18n[LocalizationKeys.LauncherUpdateInAppUnavailableHelper];
-        var notice = context.Single<Border>(b => b.Classes.Contains("inline-banner") && b.IsEffectivelyVisible
+        var notice = context.Single<Border>(b => b.Classes.Contains("inline-message") && b.IsEffectivelyVisible
             && b.GetVisualDescendants().OfType<TextBlock>().Any(t => string.Equals(t.Text, expectedNotice, StringComparison.Ordinal)));
         var primary = context.Single<Button>(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, context.ViewModel.Dialogs.LauncherUpdate.ConfirmCommand));
 

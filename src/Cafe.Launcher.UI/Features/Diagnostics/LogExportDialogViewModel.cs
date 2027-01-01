@@ -24,7 +24,6 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
 
     private readonly LogExportService exportService;
     private readonly IFilePickerService filePickerService;
-    private readonly ToastService toastService;
     private readonly LocalizationService localizer;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly Action<string> openDirectory;
@@ -38,6 +37,9 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
 
     [ObservableProperty]
     private bool isVisible;
+
+    [ObservableProperty]
+    private string? error;
 
     [ObservableProperty]
     private string selectedRangeCode = LogExportRangePreset.All.ToString();
@@ -57,13 +59,11 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     public LogExportDialogViewModel(
         LogExportService exportService,
         IFilePickerService filePickerService,
-        ToastService toastService,
         LocalizationService localizer,
         ILauncherDiagnostics diagnostics)
         : this(
             exportService,
             filePickerService,
-            toastService,
             localizer,
             diagnostics,
             static path => ShellFolderOpener.OpenInFileManager(path))
@@ -73,14 +73,12 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     internal LogExportDialogViewModel(
         LogExportService exportService,
         IFilePickerService filePickerService,
-        ToastService toastService,
         LocalizationService localizer,
         ILauncherDiagnostics diagnostics,
         Action<string> openDirectory)
     {
         this.exportService = exportService;
         this.filePickerService = filePickerService;
-        this.toastService = toastService;
         this.localizer = localizer;
         this.diagnostics = diagnostics;
         this.openDirectory = openDirectory;
@@ -140,6 +138,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     private void Open()
     {
         rangeProbeRefresh.Cancel();
+        Error = null;
         SelectedRangeCode = LogExportRangePreset.All.ToString();
         IncludeCrashReports = false;
         IncludeUserData = false;
@@ -195,10 +194,15 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
         catch (Exception exception)
         {
             // 该提示仅供参考：探测失败时隐藏提示，不阻断导出流程。
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
             IsEmptyRangeWarningVisible = false;
             await diagnostics.WarningAsync(
                 LogExportService.LogTitle,
-                $"Probing the export range failed: {exception.Message}",
+                $"Probing the export range failed: {ErrorDiagnostics.Describe(exception)}",
                 CancellationToken.None);
         }
     }
@@ -206,6 +210,7 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
     [RelayCommand(CanExecute = nameof(CanExport))]
     private async Task ExportAsync()
     {
+        Error = null;
         var options = BuildOptions();
         rangeProbeRefresh.Cancel();
         var exportCts = new CancellationTokenSource();
@@ -227,9 +232,8 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var zipPath = await exportService.ExportAsync(destination, options, cancellationToken);
+            await exportService.ExportAsync(destination, options, cancellationToken);
             IsVisible = false;
-            toastService.ShowSuccess(localizer.F(LocalizationKeys.LogExportSucceeded, zipPath));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -238,16 +242,12 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
         }
         catch (Exception exception)
         {
-            toastService.ShowError(ErrorHandlingService.FormatToastMessage(
-                localizer.T(LocalizationKeys.LogExportFailed),
-                exception,
-                localizer.T(LocalizationKeys.ErrorNetworkUnavailable),
-                localizer.T(LocalizationKeys.ErrorFakeIpDns)));
-            await diagnostics.ErrorAsync(
+            Error = localizer.T(LocalizationKeys.LogExportFailed);
+            await ErrorDiagnostics.RecordAsync(
+                diagnostics,
                 LogExportService.LogTitle,
-                $"Exporting to {destination ?? "an unpicked folder"} failed.",
-                exception,
-                CancellationToken.None);
+                "Exporting to the selected folder failed.",
+                exception);
             return;
         }
         finally
@@ -275,11 +275,11 @@ internal sealed partial class LogExportDialogViewModel : ObservableObject, IModa
         }
         catch (Exception exception)
         {
-            await diagnostics.ErrorAsync(
+            await ErrorDiagnostics.RecordAsync(
+                diagnostics,
                 LogExportService.LogTitle,
-                $"Opening the export folder {destination} failed.",
-                exception,
-                CancellationToken.None);
+                "Opening the export folder failed.",
+                exception);
         }
     }
 

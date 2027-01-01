@@ -42,12 +42,13 @@ internal sealed class GameDownloadResultFormatter(LocalizationService localizer)
             GameOperationErrorCode.InsufficientDiskSpace, disk.AffectedFileCount),
         GameDownloadResult.AccessDenied denied => GameOperationOutcomes.Failed(
             localizer.F(LocalizationKeys.FileAccessDenied, denied.GamePath), GameOperationErrorCode.System, denied.AffectedFileCount),
-        GameDownloadResult.FileOperationFailed file => GameOperationOutcomes.Failed(
-            localizer.F(LocalizationKeys.FileOperationFailed, file.Detail), GameOperationErrorCode.System),
-        GameDownloadResult.NetworkFailed network => GameOperationOutcomes.Failed(
-            localizer.F(LocalizationKeys.NetworkErrorDetail, network.Detail), GameOperationErrorCode.Network),
-        GameDownloadResult.UnexpectedFailure unexpected => GameOperationOutcomes.Failed(
-            localizer.F(LocalizationKeys.UnexpectedError, unexpected.Detail), GameOperationErrorCode.System),
+        // Detail 可能包含异常原文、请求地址或运行器输出，不传给卡片、工具提示或剪贴板。
+        GameDownloadResult.FileOperationFailed => GameOperationOutcomes.Failed(
+            localizer.T(LocalizationKeys.GameTaskSystemFailure), GameOperationErrorCode.System),
+        GameDownloadResult.NetworkFailed => GameOperationOutcomes.Failed(
+            localizer.T(LocalizationKeys.ErrorNetworkUnavailable), GameOperationErrorCode.Network),
+        GameDownloadResult.UnexpectedFailure => GameOperationOutcomes.Failed(
+            localizer.T(LocalizationKeys.GameTaskUnexpectedFailure), GameOperationErrorCode.System),
         GameDownloadResult.VerificationFailed failed => GameOperationOutcomes.Failed(
             localizer.F(LocalizationKeys.VerificationFailed, failed.FailedFileCount), GameOperationErrorCode.Network,
             failed.AffectedFileCount, failed.FailedFileCount),

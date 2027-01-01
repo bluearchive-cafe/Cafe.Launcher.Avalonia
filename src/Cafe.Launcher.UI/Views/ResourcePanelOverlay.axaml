@@ -93,7 +93,7 @@
                                 <controls:IconLabel IconKind="PencilOutline" Text="{Binding Shell.I18n[resourcePanelManageUid]}"/>
                             </Button>
                         </Grid>
-                        <controls:InlineBanner Severity="Danger" IconKind="AlertCircle" AutomationProperties.LiveSetting="Polite"
+                        <controls:InlineMessage Severity="Error" IconKind="AlertCircle" AutomationProperties.LiveSetting="Polite"
                                                IsVisible="{Binding ResourcePanel.IsResourcePanelMessageError}"
                                                Message="{Binding ResourcePanel.ResourcePanelMessage}"/>
                         <TextBlock Text="{Binding Shell.I18n[resourcePanelStale]}" Classes="body" IsVisible="{Binding ResourcePanel.IsStale}"/>
@@ -123,7 +123,7 @@
 
                     <StackPanel IsVisible="{Binding ResourcePanel.IsUidPage}" IsEnabled="{Binding !ResourcePanel.IsResourcePanelBusy}"
                                 Spacing="{StaticResource Launcher.Spacing.Lg}">
-                        <controls:InlineBanner Severity="Info" IsVisible="{Binding ResourcePanel.IsResourcePanelUidMissing}"
+                        <controls:InlineMessage Severity="Info" IsVisible="{Binding ResourcePanel.IsResourcePanelUidMissing}"
                                                Title="{Binding Shell.I18n[resourcePanelUidMissing]}"
                                                Message="{Binding Shell.I18n[resourcePanelUidGenerationHint]}"/>
                         <StackPanel IsVisible="{Binding ResourcePanel.IsResourcePanelUidEditing}" Spacing="{StaticResource Launcher.Spacing.Sm}">
@@ -155,7 +155,7 @@
                                 </StackPanel>
                                 <TextBlock Text="{Binding Shell.I18n[resourcePanelUidHint]}" Classes="caption" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <controls:InlineBanner Severity="Danger" IconKind="AlertCircle" Message="{Binding ResourcePanel.UidError}"
+                            <controls:InlineMessage Severity="Error" IconKind="AlertCircle" Message="{Binding ResourcePanel.UidError}"
                                                    IsVisible="{Binding ResourcePanel.UidError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                    AutomationProperties.LiveSetting="Polite"/>
                         </StackPanel>

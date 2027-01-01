@@ -17,12 +17,12 @@ namespace Cafe.Launcher.Tests;
 public sealed class ShellLifecycleTests : IDisposable
 {
     private readonly TestDirectory tempDir = TestDirectory.Create();
-    private readonly ToastService toastService = new();
-    private readonly List<ToastNotification> raisedToasts = [];
+    private readonly SnackbarService snackbarService = new();
+    private readonly List<SnackbarMessage> raisedSnackbars = [];
     private readonly List<string?> openedUrls = [];
     private readonly List<LauncherTestGraph> graphs = [];
 
-    public ShellLifecycleTests() => toastService.ToastRaised += raisedToasts.Add;
+    public ShellLifecycleTests() => snackbarService.MessageEnqueued += raisedSnackbars.Add;
 
     public void Dispose()
     {
@@ -31,7 +31,7 @@ public sealed class ShellLifecycleTests : IDisposable
     }
 
     [Fact]
-    public async Task RefreshAsync_WhenCoreLoadThrows_ShowsRefreshErrorStateAndErrorToast()
+    public async Task RefreshAsync_WhenCoreLoadThrows_ShowsPersistentRefreshError()
     {
         var settingsService = new LauncherSettingsService(tempDir.DataRoot);
         await settingsService.SaveAsync(new LauncherSettings { ShowRemoteContentCard = true });
@@ -44,7 +44,8 @@ public sealed class ShellLifecycleTests : IDisposable
         Assert.False(fixture.Lifecycle.IsBusy);
         Assert.False(fixture.Shell.IsBusy);
         Assert.False(fixture.RemoteContent.IsLoading);
-        Assert.Contains("load failed", Assert.Single(raisedToasts, t => t.Severity == ToastSeverity.Error).Message, StringComparison.Ordinal);
+        Assert.NotNull(fixture.Shell.StartupError);
+        Assert.Empty(raisedSnackbars);
     }
 
     [Fact]
@@ -97,7 +98,8 @@ public sealed class ShellLifecycleTests : IDisposable
         Assert.Equal(1, core.LoadCount);
         Assert.False(fixture.Lifecycle.IsBusy);
         Assert.Equal(fixture.Shell.I18n["gameRemoteStateUnavailable"], fixture.Shell.NetworkText);
-        Assert.Contains(raisedToasts, t => t.Severity == ToastSeverity.Error && t.Message.Contains("load failed", StringComparison.Ordinal));
+        Assert.NotNull(fixture.Shell.StartupError);
+        Assert.Empty(raisedSnackbars);
     }
 
     [Fact]
@@ -115,7 +117,7 @@ public sealed class ShellLifecycleTests : IDisposable
         Assert.Equal(1, core.LoadCount);
         Assert.Equal(1, backend.ResumeCallCount);
         Assert.True(backend.IsDownloadRunning);
-        Assert.DoesNotContain(raisedToasts, t => t.Severity == ToastSeverity.Error);
+        Assert.DoesNotContain(raisedSnackbars, t => t.Severity == MessageSeverity.Error);
     }
 
     [Fact]
@@ -169,8 +171,8 @@ public sealed class ShellLifecycleTests : IDisposable
         fixture.Settings.Editor.Current.PatchUrlGroup = PatchUrlGroups.Official;
 
         await fixture.Lifecycle.SwitchSourceThenOpenPanelAsync().WaitAsync(TimeSpan.FromSeconds(2));
-        var errorToast = Assert.Single(raisedToasts, t => t.Severity == ToastSeverity.Error);
-        Assert.True(MentionsIoFailure(errorToast.Message), $"错误提示应点名一个 IO 异常：{errorToast.Message}");
+        Assert.NotNull(fixture.Shell.PreferenceError);
+        Assert.Empty(raisedSnackbars);
         Assert.False(fixture.ResourcePanel.IsResourcePanelVisible);
         Assert.Equal(PatchUrlGroups.Official, fixture.Settings.Editor.Current.PatchUrlGroup);
         Assert.False(File.Exists(settingsService.SettingsPath));
@@ -265,7 +267,7 @@ public sealed class ShellLifecycleTests : IDisposable
         fixture.Dialogs.LauncherUpdate.ConfirmCommand.Execute(null);
         await TestWait.UntilAsync(() => !fixture.Dialogs.LauncherUpdate.IsDownloading, TimeSpan.FromSeconds(5), "A blocked-address failure should end the download state.");
 
-        Assert.Equal(fixture.Shell.I18n[LocalizationKeys.LauncherUpdateDownloadBlocked], Assert.Single(raisedToasts, t => t.Severity == ToastSeverity.Error).Message);
+        Assert.Equal(fixture.Shell.I18n[LocalizationKeys.LauncherUpdateDownloadBlocked], fixture.Dialogs.LauncherUpdate.ApplyError);
         Assert.False(fixture.Dialogs.LauncherUpdate.SupportsInAppApply);
         Assert.False(fixture.Lifecycle.IsBusy);
     }
@@ -304,7 +306,7 @@ public sealed class ShellLifecycleTests : IDisposable
             CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
 
     [Fact]
-    public async Task InitializeAsync_WhenStartupUpdateCheckThrows_CompletesWithoutErrorToast()
+    public async Task InitializeAsync_WhenStartupUpdateCheckThrows_CompletesWithoutErrorSnackbar()
     {
         var snapshot = CreateSnapshot();
         snapshot.Settings.EnableStartupUpdateCheck = true;
@@ -317,17 +319,12 @@ public sealed class ShellLifecycleTests : IDisposable
         await pending.WaitAsync(TimeSpan.FromSeconds(2));
 
         Assert.Equal(TaskStatus.RanToCompletion, pending.Status);
-        Assert.DoesNotContain(raisedToasts, t => t.Severity == ToastSeverity.Error);
+        Assert.DoesNotContain(raisedSnackbars, t => t.Severity == MessageSeverity.Error);
         Assert.Equal("BlueArchive.exe", fixture.Shell.ExecutableNameText);
         Assert.False(fixture.Lifecycle.IsBusy);
     }
 
     private static Task InvokeOnCallingThread(Action action) { action(); return Task.CompletedTask; }
-
-    private static bool MentionsIoFailure(string message) =>
-        message.Contains("IOException", StringComparison.Ordinal)
-        || message.Contains("DirectoryNotFoundException", StringComparison.Ordinal)
-        || message.Contains("UnauthorizedAccessException", StringComparison.Ordinal);
 
     private string CreateBlockedSettingsPath()
     {
@@ -378,7 +375,7 @@ public sealed class ShellLifecycleTests : IDisposable
             OperationExecutor = operationsBackend,
             LauncherSelfUpdateService = launcherSelfUpdateService,
             LauncherUpdateApplier = launcherUpdateApplier,
-            ToastService = toastService,
+            SnackbarService = snackbarService,
             OpenExternalUrl = openedUrls.Add,
             DispatchToUi = uiInvoker ?? InvokeOnCallingThread
         });

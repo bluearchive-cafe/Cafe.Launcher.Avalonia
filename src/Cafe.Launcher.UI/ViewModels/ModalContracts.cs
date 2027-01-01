@@ -24,6 +24,7 @@ public enum ModalKind
     DownloadRunningCloseConfirmation,
     ResourcePanelDiscardConfirmation,
     GameTask,
+    ErrorDetails,
 }
 
 /// <summary>标记可由模态宿主展示的呈现状态接口。</summary>

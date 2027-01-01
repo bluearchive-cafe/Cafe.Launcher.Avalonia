@@ -137,9 +137,11 @@ internal sealed class ShellSnapshotApplier
         }
         catch (Exception exception)
         {
+            if (!token.IsCancellationRequested && ReferenceEquals(sessionState.CurrentSnapshot, snapshotToComplete))
+                remoteContent.SetLoadError(true);
             await diagnostics.WarningAsync(
                 "LauncherCore",
-                $"Supplemental remote state apply failed: {exception.Message}",
+                $"Supplemental remote state apply failed: {Services.ErrorDiagnostics.Describe(exception)}",
                 CancellationToken.None);
         }
         finally

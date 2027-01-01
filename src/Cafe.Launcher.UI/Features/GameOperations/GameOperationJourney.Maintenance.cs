@@ -23,7 +23,7 @@ internal sealed partial class GameOperationJourney
             return;
         }
 
-        await RunBusyAsync("Game update check failed.", LocalizationKeys.GameCheckUpdateFailed, async () =>
+        await RunBusyAsync("Game update check failed.", GameIssueKind.UpdateCheck, async () =>
         {
             await RequestRefresh(GameOperationsRefreshMode.SkipPersistedResume);
             ReportUpdateCheck(host.CurrentSnapshot ?? snapshot);
@@ -43,22 +43,23 @@ internal sealed partial class GameOperationJourney
 
     private async Task CreateDesktopShortcutCoreAsync(LauncherStatusSnapshot snapshot)
     {
-        await RunBusyAsync("Desktop shortcut creation failed.", LocalizationKeys.GameShortcutFailed, async () =>
+        await RunBusyAsync("Desktop shortcut creation failed.", GameIssueKind.Shortcut, async () =>
         {
             var result = await shortcutService.CreateDesktopShortcutAsync(snapshot);
             switch (result.Status)
             {
                 case GameShortcutStatus.Created:
-                    toastService.ShowSuccess(localizer.T(LocalizationKeys.GameShortcutCreated));
+                    ResolveIssue(GameIssueKind.Shortcut);
+                    snackbarService.Show(localizer.T(LocalizationKeys.GameShortcutCreated), MessageSeverity.Success);
                     break;
                 case GameShortcutStatus.UnsupportedPlatform:
-                    toastService.ShowWarning(localizer.T(LocalizationKeys.GameShortcutUnsupported));
+                    snackbarService.Show(localizer.T(LocalizationKeys.GameShortcutUnsupported), MessageSeverity.Warning);
                     break;
                 case GameShortcutStatus.GameNotResolved:
-                    toastService.ShowWarning(localizer.T(LocalizationKeys.GameShortcutTargetMissing));
+                    ReportIssue(localizer.T(LocalizationKeys.GameShortcutTargetMissing), $"Shortcut: {result.Status}", GameIssueKind.Shortcut);
                     break;
                 case GameShortcutStatus.Failed:
-                    toastService.ShowError(localizer.F(LocalizationKeys.GameShortcutFailed, result.Detail));
+                    ReportIssue(localizer.T(LocalizationKeys.GameShortcutFailed), $"Shortcut: {result.Status}", GameIssueKind.Shortcut);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(snapshot), result.Status, null);
@@ -78,14 +79,15 @@ internal sealed partial class GameOperationJourney
         {
             if (shortcutService.TryOpenGameFolder(snapshot))
             {
+                ResolveIssue(GameIssueKind.Folder);
                 return true;
             }
-            toastService.ShowWarning(localizer.T(LocalizationKeys.GameFolderMissing));
+            ReportIssue(localizer.T(LocalizationKeys.GameFolderMissing), "GameFolderMissing", GameIssueKind.Folder);
         }
         catch (Exception exception)
         {
-            _ = errorHandling.HandleErrorAsync("Opening the game folder failed.", exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.UnexpectedError, exception.Message) });
+            ReportIssue(localizer.T(LocalizationKeys.GameFolderMissing), ErrorDiagnostics.Describe(exception), GameIssueKind.Folder);
+            _ = errorHandling.RecordAsync("Opening the game folder failed.", exception);
         }
         return false;
     }
@@ -164,9 +166,8 @@ internal sealed partial class GameOperationJourney
         }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync("Game repair failed.", exception,
-                new ErrorHandlingOptions { ShowToast = false });
-            result = new GameOperationResult { Message = localizer.F(LocalizationKeys.GameRepairFailed, exception.Message), ErrorCode = GameOperationErrorCode.System };
+            await errorHandling.RecordAsync("Game repair failed.", exception);
+            result = new GameOperationResult { Message = localizer.T(LocalizationKeys.GameTaskSystemFailure), ErrorCode = GameOperationErrorCode.System };
         }
         finally
         {
@@ -191,9 +192,20 @@ internal sealed partial class GameOperationJourney
             ShowOperationUnavailable();
             return null;
         }
-        var validation = uninstallResultFormatter.Format(await executor.ValidateUninstallAsync(snapshot.LocalGame.GamePath));
+        GameOperationResult validation;
+        try
+        {
+            validation = uninstallResultFormatter.Format(await executor.ValidateUninstallAsync(snapshot.LocalGame.GamePath));
+        }
+        catch (Exception exception)
+        {
+            ReportIssue(localizer.T(LocalizationKeys.UninstallFailureGeneric), ErrorDiagnostics.Describe(exception), GameIssueKind.Uninstall);
+            await errorHandling.RecordAsync("Uninstall validation failed.", exception);
+            return null;
+        }
         if (validation.Success)
         {
+            ResolveIssue(GameIssueKind.Uninstall);
             return validation;
         }
 
@@ -203,7 +215,7 @@ internal sealed partial class GameOperationJourney
         }
         else
         {
-            toastService.ShowWarning(validation.Message);
+            ReportIssue(validation.Message, $"Uninstall: {validation.ErrorCode}", GameIssueKind.Uninstall);
         }
 
         return null;
@@ -221,7 +233,7 @@ internal sealed partial class GameOperationJourney
         catch (Exception exception)
         {
             // 目标可能在文件管理器中发生变化。估算失败不影响卸载时的独立预检。
-            await diagnostics.ErrorAsync("GameUninstall", "Measuring uninstall size failed.", exception);
+            await ErrorDiagnostics.RecordAsync(diagnostics, "GameUninstall", "Measuring uninstall size failed.", exception);
             return null;
         }
     }
@@ -282,7 +294,7 @@ internal sealed partial class GameOperationJourney
             }
             catch (Exception exception)
             {
-                await diagnostics.ErrorAsync("GameUninstall", "Refreshing launcher state after uninstall failed.", exception);
+                await ErrorDiagnostics.RecordAsync(diagnostics, "GameUninstall", "Refreshing launcher state after uninstall failed.", exception);
             }
             host.Present(new GameOperationPresentation.UninstallCompleted(result));
             return result;
@@ -290,7 +302,7 @@ internal sealed partial class GameOperationJourney
         catch (Exception exception)
         {
             // 与执行层同一口径：异常原文只进日志，界面只说本地化的原因与下一步。
-            await diagnostics.ErrorAsync("GameUninstall", "Game uninstall failed.", exception);
+            await ErrorDiagnostics.RecordAsync(diagnostics, "GameUninstall", "Game uninstall failed.", exception);
             var failed = uninstallResultFormatter.GenericFailure();
             host.Present(new GameOperationPresentation.UninstallCompleted(failed));
             return failed;

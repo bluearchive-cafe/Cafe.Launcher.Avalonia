@@ -27,6 +27,28 @@ internal static class OverlayFocusBehavior
     public static void SetIsEnabled(Control control, bool value) =>
         control.SetValue(IsEnabledProperty, value);
 
+    // 切换模态栈顶会先禁用原层，弹层获得可见性时 FocusManager 可能已清空焦点。
+    // 由原层记住打开入口，重新可交互后再归还；页面切换及已隐藏的入口不参与恢复。
+    internal static void RememberFocusWhenCovered(Control layer)
+    {
+        Control? lastFocus = null;
+        layer.GotFocus += (_, args) => lastFocus = args.Source as Control;
+        layer.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == Visual.IsVisibleProperty && args.NewValue is false)
+                lastFocus = null;
+            if (args.Property != InputElement.IsEffectivelyEnabledProperty || args.NewValue is not true
+                || lastFocus is not { } target) return;
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (target == lastFocus && target.IsEffectivelyEnabled && target.IsEffectivelyVisible
+                    && layer.IsVisualAncestorOf(target) && TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement() is null)
+                    target.Focus(NavigationMethod.Unspecified);
+            }, DispatcherPriority.Input);
+        };
+    }
+
     private static void OnIsEnabledChanged(Control control, AvaloniaPropertyChangedEventArgs args)
     {
         if (args.GetNewValue<bool>())
@@ -138,7 +160,7 @@ internal static class OverlayFocusBehavior
                         .FirstOrDefault(control =>
                             control.Focusable
                             && control.IsEffectivelyVisible
-                            && control.IsEnabled
+                            && control.IsEffectivelyEnabled
                             && control.IsTabStop)
                         // 程序式聚焦不算键盘导航，故使用 Unspecified
                         // （Tab 会在鼠标或自动聚焦时绘制焦点环）。

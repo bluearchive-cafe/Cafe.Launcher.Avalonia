@@ -51,7 +51,7 @@ public static class LauncherPresentationServiceRegistrations
         // ── 叶子服务（无参构造、无外部依赖） ──────────
         services.AddSingleton<SystemCultureSnapshot>();
         services.AddSingleton<LocalizationService>();
-        services.AddSingleton<ToastService>();
+        services.AddSingleton<SnackbarService>();
         services.AddSingleton<PresentationEnvironment>();
 
         // 若外部已传入 pre-DI 阶段的日志器则直接复用，确保整进程（崩溃处理与应用日志）
@@ -109,7 +109,7 @@ public static class LauncherPresentationServiceRegistrations
         });
         services.AddSingleton<IGameOperationExecutor, GameOperationExecutor>();
 
-        services.AddSingleton<IErrorHandlingService, ErrorHandlingService>();
+        services.AddSingleton<IErrorDiagnostics, ErrorDiagnostics>();
         // 更新结果的呈现只有这一个实现：手动检查与启动检查都用它，差异只由 trigger 决定。
         services.AddSingleton<LauncherUpdatePresenter>();
 
@@ -143,18 +143,17 @@ public static class LauncherPresentationServiceRegistrations
                 sp.GetRequiredService<IGameWindowStateService>()),
             new GameOperationPresentationServices(
                 sp.GetRequiredService<LocalizationService>(),
-                sp.GetRequiredService<ToastService>(),
+                sp.GetRequiredService<SnackbarService>(),
                 sp.GetRequiredService<ILauncherDiagnostics>(),
                 sp.GetRequiredService<ShellViewModel>(),
                 sp.GetRequiredService<DialogsViewModel>(),
-                sp.GetRequiredService<IErrorHandlingService>(),
+                sp.GetRequiredService<IErrorDiagnostics>(),
                 sp.GetRequiredService<IWindowMetricsService>(),
                 sp.GetRequiredService<PresentationEnvironment>().DelayBeforeWindowActionAsync)));
         services.AddSingleton<IGameOperationActivity>(sp =>
             sp.GetRequiredService<GameOperationsViewModel>());
-        services.AddSingleton(sp => new ToastHostViewModel(
-            sp.GetRequiredService<ToastService>(),
-            sp.GetRequiredService<LocalizationService>(),
+        services.AddSingleton(sp => new SnackbarHostViewModel(
+            sp.GetRequiredService<SnackbarService>(),
             sp.GetRequiredService<ILauncherDiagnostics>(),
             sp.GetRequiredService<PresentationEnvironment>().InvokeOnUiAsync,
             sp.GetRequiredService<PresentationEnvironment>().DelayAsync));
@@ -191,7 +190,7 @@ public static class LauncherPresentationServiceRegistrations
             sp.GetRequiredService<ILauncherSettingsService>(),
             sp.GetRequiredService<ISavedSettingsWriter>(),
             sp.GetRequiredService<LocalizationService>(),
-            sp.GetRequiredService<IErrorHandlingService>(),
+            sp.GetRequiredService<IErrorDiagnostics>(),
             sp.GetRequiredService<SystemTrayActions>()));
 
         return services;

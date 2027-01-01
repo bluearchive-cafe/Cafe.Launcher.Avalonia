@@ -288,6 +288,7 @@ public sealed class LauncherToolsViewModelTests
             await vm.Tools.ImportPreferencesCommand.ExecuteAsync(null);
             Assert.False(editor.IsDirty);
             Assert.Equal(graph.Get<LocalizationService>().T(LocalizationKeys.TransferFailed), vm.Tools.TransferResult);
+            Assert.Equal(MessageSeverity.Error, vm.Tools.TransferSeverity);
         }
     }
 
@@ -350,6 +351,8 @@ public sealed class LauncherToolsViewModelTests
         await vm.Tools.DiagnoseCommand.ExecuteAsync(null);
         Assert.Equal(3, transport.RequestedUris.Count);
         Assert.Contains(" ms", vm.Tools.NetworkResult);
+        Assert.Contains(graph.Get<LocalizationService>().T(LocalizationKeys.ProbeFailed), vm.Tools.NetworkResult);
+        Assert.Equal(MessageSeverity.Warning, vm.Tools.NetworkSeverity);
         Assert.DoesNotContain("private", vm.Tools.NetworkResult);
         Assert.Equal(source, vm.Settings.Editor.Current.PatchUrlGroup);
         transport.Responder = uri => uri.Host.Contains("github", StringComparison.Ordinal)
@@ -358,6 +361,13 @@ public sealed class LauncherToolsViewModelTests
         await vm.Tools.DiagnoseCommand.ExecuteAsync(null);
         Assert.Contains("HTTP 403", vm.Tools.NetworkResult);
         Assert.Contains(graph.Get<LocalizationService>().T(LocalizationKeys.ProbeTimeout), vm.Tools.NetworkResult);
+        Assert.Equal(MessageSeverity.Error, vm.Tools.NetworkSeverity);
+
+        transport.Responder = _ => "ok";
+        await vm.Tools.DiagnoseCommand.ExecuteAsync(null);
+        Assert.Equal(MessageSeverity.Success, vm.Tools.NetworkSeverity);
+        Assert.DoesNotContain("HTTP 403", vm.Tools.NetworkResult);
+        Assert.Equal(source, vm.Settings.Editor.Current.PatchUrlGroup);
     }
 
     private static Task WriteActivityAsync(string path, ActivityData data)

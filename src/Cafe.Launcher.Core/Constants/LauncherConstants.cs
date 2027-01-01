@@ -19,16 +19,16 @@ public static class LauncherConstants
     /// <summary>对话框覆盖层的层级；设置之上、向导之下。</summary>
     public const int ZIndexDialog = 200;
 
-    /// <summary>设置向导覆盖层的层级；对话框之上、Toast 之下。</summary>
+    /// <summary>设置向导覆盖层的层级；对话框之上、Snackbar 之下。</summary>
     public const int ZIndexSetupWizard = 500;
 
-    /// <summary>向导自身的退出确认；必须高于向导本体，仍在 Toast 之下。</summary>
+    /// <summary>向导自身的退出确认；必须高于向导本体，仍在 Snackbar 之下。</summary>
     public const int ZIndexSetupWizardConfirmation = 501;
 
     /// <summary>
-    /// Toast 通知覆盖层的层级（MainWindow.axaml）；位于主内容、设置、对话框与向导之上。
+    /// Snackbar 通知覆盖层的层级（MainWindow.axaml）；位于主内容、设置、对话框与向导之上。
     /// </summary>
-    public const int ZIndexToast = 1000;
+    public const int ZIndexSnackbar = 1000;
 
     /// <summary>第二实例转发「直接启动游戏」的 CLI 参数（宿主与快捷方式生成共用一处字面量）。</summary>
     public const string LaunchGameArgument = "--launch-game";

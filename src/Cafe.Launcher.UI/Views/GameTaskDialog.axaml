@@ -30,6 +30,8 @@
                                 Content="{Binding Shell.I18n[taskInstallChangePath]}" AutomationProperties.Name="{Binding Shell.I18n[taskInstallChangePath]}"
                                 Command="{Binding Operations.ChooseInstallPathCommand}"/>
                     </Grid>
+                    <controls:InlineMessage Severity="Error" Message="{Binding Operations.InstallPathError}"
+                                            IsVisible="{Binding Operations.InstallPathError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Xs}">
                         <TextBlock Text="{Binding Operations.InstallDownloadSizeText}" Classes="caption"/>
                         <TextBlock Text="|" Classes="caption"/>

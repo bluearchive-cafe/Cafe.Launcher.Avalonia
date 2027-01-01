@@ -140,7 +140,7 @@ internal partial class BackgroundViewModel
                     {
                         _ = diagnostics.MessageAsync(
                             "Background",
-                            $"Remote background image download failed\nurl: {bgImg}\ncrc64: {crc64}\nexception: {ex.Message}",
+                            $"Remote background image download failed: {ErrorDiagnostics.Describe(ex)}",
                             CancellationToken.None);
                     }
                 }
@@ -291,7 +291,7 @@ internal partial class BackgroundViewModel
         {
             await diagnostics.MessageAsync(
                 "Background",
-                $"Background image resize reload failed\npath: {decodedPath}\nexception: {ex.Message}",
+                $"Background image resize reload failed: {ErrorDiagnostics.Describe(ex)}",
                 CancellationToken.None);
             return;
         }
@@ -345,7 +345,7 @@ internal partial class BackgroundViewModel
         catch (Exception ex) when (StorageFailure.IsRecoverable(ex))
         {
             await diagnostics.MessageAsync("Background",
-                $"Custom background folder scan failed\npath: {path}\nexception: {ex.Message}", CancellationToken.None);
+                $"Custom background folder scan failed: {ErrorDiagnostics.Describe(ex)}", CancellationToken.None);
             return null;
         }
     }
@@ -375,7 +375,7 @@ internal partial class BackgroundViewModel
         catch (Exception ex)
         {
             await diagnostics.MessageAsync("Background",
-                $"Custom background image load failed\npath: {path}\nexception: {ex.Message}", CancellationToken.None);
+                $"Custom background image load failed: {ErrorDiagnostics.Describe(ex)}", CancellationToken.None);
             return null;
         }
     }

@@ -236,44 +236,44 @@ public partial class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task InitializeAsync_WhenCoreLoadFails_DoesNotShowNetworkLoadedToast()
+    public async Task InitializeAsync_WhenCoreLoadFails_DoesNotShowNetworkLoadedSnackbar()
     {
-        var (successToasts, toastService) = (new List<string>(), new ToastService());
-        using var vm = await CreateViewModelAsync(CountingCoreService.Throwing(new InvalidOperationException("load failed")), toastService: toastService);
-        toastService.ToastRaised += n => { if (n.Severity == ToastSeverity.Success) successToasts.Add(n.Message); };
+        var (successSnackbars, snackbarService) = (new List<string>(), new SnackbarService());
+        using var vm = await CreateViewModelAsync(CountingCoreService.Throwing(new InvalidOperationException("load failed")), snackbarService: snackbarService);
+        snackbarService.MessageEnqueued += n => { if (n.Severity == MessageSeverity.Success) successSnackbars.Add(n.Message); };
 
         await vm.InitializeAsync();
 
-        Assert.DoesNotContain(vm.Shell.I18n["statusNetworkLoaded"], successToasts);
+        Assert.DoesNotContain(vm.Shell.I18n["statusNetworkLoaded"], successSnackbars);
         Assert.False(vm.RemoteContent.IsLoading);
     }
 
     [Fact]
-    public async Task InitializeAsync_WhenStartupUpdateCheckEnabledAndUpdateAvailable_ShowsToastThatOpensDialogWithoutRechecking()
+    public async Task InitializeAsync_WhenStartupUpdateCheckEnabledAndUpdateAvailable_ShowsSnackbarThatOpensDialogWithoutRechecking()
     {
         var snapshot = CreateSnapshot();
         snapshot.Settings.EnableStartupUpdateCheck = true;
         snapshot.Settings.UpdateChannel = UpdateChannels.Stable;
         snapshot.Settings.Language = LauncherLanguages.English;
-        var (toasts, toastService, transportCalls) = (new List<ToastNotification>(), new ToastService(), 0);
-        toastService.ToastRaised += toasts.Add;
+        var (snackbars, snackbarService, transportCalls) = (new List<SnackbarMessage>(), new SnackbarService(), 0);
+        snackbarService.MessageEnqueued += snackbars.Add;
         var notesUri = new Uri(new Uri(LauncherProfiles.Cafe.LauncherApiBaseUrl), LauncherProfiles.Cafe.GetLauncherReleaseNotesPath("99.0.0"));
         const string releaseJson = """[{"version":"99.0.0","files":[{"name":"installer.exe","url":"https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/v99.0.0/installer.exe","size":123456}],"releaseDate":"2026-01-01"}]""";
         var transport = new StubRemoteHttpTransport(uri => { transportCalls++; return uri == notesUri ? """{"releaseNotes":"## 99.0.0 notes"}""" : releaseJson; });
         var updateSvc = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0");
-        using var vm = await CreateViewModelAsync(new CountingCoreService(snapshot), toastService: toastService, launcherUpdateService: updateSvc);
+        using var vm = await CreateViewModelAsync(new CountingCoreService(snapshot), snackbarService: snackbarService, launcherUpdateService: updateSvc);
 
         await vm.InitializeAsync();
         await vm.PendingStartupUpdateCheck.WaitAsync(TimeSpan.FromSeconds(2));
 
-        var updateToast = Assert.Single(toasts, t => t.Message.Contains("99.0.0"));
-        var action = Assert.IsType<ToastAction>(updateToast.PrimaryAction);
+        var updateSnackbar = Assert.Single(snackbars, t => t.Message.Contains("99.0.0"));
+        var action = Assert.IsType<SnackbarAction>(updateSnackbar.Action);
         Assert.Equal("View Update", action.Label);
         var callsAfterStartup = transportCalls;
 
-        var outcome = await action.ExecuteAsync(CancellationToken.None);
+        action.Invoke();
+        await Task.Delay(50);
 
-        Assert.True(outcome.IsSuccess);
         Assert.Equal("99.0.0", vm.Dialogs.LauncherUpdate.Version);
         Assert.True(vm.Dialogs.LauncherUpdate.IsVisible);
         Assert.Equal(callsAfterStartup + 1, transportCalls);
@@ -283,26 +283,26 @@ public partial class MainWindowViewModelTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task InitializeAsync_WhenStartupUpdateDisabledOrNoUpdate_DoesNotShowToast(bool enabled)
+    public async Task InitializeAsync_WhenStartupUpdateDisabledOrNoUpdate_DoesNotShowSnackbar(bool enabled)
     {
         var snapshot = CreateSnapshot();
         snapshot.Settings.EnableStartupUpdateCheck = enabled;
         snapshot.Settings.UpdateChannel = UpdateChannels.Stable;
         snapshot.Settings.Language = LauncherLanguages.English;
-        var (toasts, toastService) = (new List<string>(), new ToastService());
-        toastService.ToastRaised += n => toasts.Add(n.Message);
+        var (snackbars, snackbarService) = (new List<string>(), new SnackbarService());
+        snackbarService.MessageEnqueued += n => snackbars.Add(n.Message);
         var transport = new StubRemoteHttpTransport(_ => """
             [{"version":"1.0.0","files":[{"name":"installer.exe","url":"https://github.com/bluearchive-cafe/Cafe.Launcher.Avalonia/releases/download/v1.0.0/installer.exe","size":123456}]}]
             """);
         var updateService = new LauncherUpdateService(LauncherProfiles.Cafe, transport, currentVersionOverride: "1.0.0");
         using var vm = await CreateViewModelAsync(
-            new CountingCoreService(snapshot), toastService: toastService, launcherUpdateService: updateService);
+            new CountingCoreService(snapshot), snackbarService: snackbarService, launcherUpdateService: updateService);
 
         await vm.InitializeAsync();
         await vm.PendingStartupUpdateCheck.WaitAsync(TimeSpan.FromSeconds(2));
 
         Assert.Equal(enabled ? 1 : 0, transport.RequestedUris.Count);
-        Assert.DoesNotContain(toasts, t => t.Contains("available"));
+        Assert.DoesNotContain(snackbars, t => t.Contains("available"));
     }
 
     private sealed class SequencedBlockingCoreService(

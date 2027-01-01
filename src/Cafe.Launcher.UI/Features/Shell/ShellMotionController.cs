@@ -16,7 +16,7 @@ internal sealed class ShellMotionController
     private readonly SystemAnimationSettingsProvider systemAnimationSettingsProvider;
     private readonly SettingsViewModel settings;
     private readonly RemoteContentViewModel remoteContent;
-    private readonly ToastHostViewModel toasts;
+    private readonly SnackbarHostViewModel snackbars;
     private readonly BackgroundViewModel background;
     private bool isMotionReduced = true;
     private bool motionSettingsApplied;
@@ -28,13 +28,13 @@ internal sealed class ShellMotionController
         SystemAnimationSettingsProvider systemAnimationSettingsProvider,
         SettingsViewModel settings,
         RemoteContentViewModel remoteContent,
-        ToastHostViewModel toasts,
+        SnackbarHostViewModel snackbars,
         BackgroundViewModel background)
     {
         this.systemAnimationSettingsProvider = systemAnimationSettingsProvider;
         this.settings = settings;
         this.remoteContent = remoteContent;
-        this.toasts = toasts;
+        this.snackbars = snackbars;
         this.background = background;
     }
 
@@ -63,7 +63,7 @@ internal sealed class ShellMotionController
         }
 
         remoteContent.ApplyMotionPreference(reduceMotion);
-        toasts.ApplyMotionPreference(reduceMotion);
+        snackbars.ApplyMotionPreference(reduceMotion);
         background.ApplyMotionPreference(reduceMotion);
     }
 

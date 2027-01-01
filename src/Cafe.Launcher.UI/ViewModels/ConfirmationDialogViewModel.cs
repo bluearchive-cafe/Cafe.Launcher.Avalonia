@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Cafe.Launcher.UI.Helpers;
 using Cafe.Launcher.UI.Services;
@@ -70,11 +69,8 @@ internal sealed partial class ConfirmationDialogViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            await diagnostics.ErrorAsync(
-                LogTitle,
-                $"{operationContext} confirmation handler failed.",
-                exception,
-                CancellationToken.None);
+            await ErrorDiagnostics.RecordAsync(diagnostics, LogTitle,
+                $"{operationContext} confirmation handler failed.", exception);
         }
     }
 }

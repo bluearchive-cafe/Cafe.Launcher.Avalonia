@@ -133,6 +133,7 @@ public sealed class ModalHostViewModelTests
     {
         [ModalKind.Settings] = nameof(ModalHostViewModel.IsSettingsInteractive),
         [ModalKind.ResourcePanel] = nameof(ModalHostViewModel.IsResourcePanelInteractive),
+        [ModalKind.ErrorDetails] = nameof(ModalHostViewModel.IsErrorDetailsInteractive),
         [ModalKind.LogViewer] = nameof(ModalHostViewModel.IsLogViewerInteractive),
         [ModalKind.LogExport] = nameof(ModalHostViewModel.IsLogExportInteractive),
         [ModalKind.PlayTimeReport] = nameof(ModalHostViewModel.IsPlayTimeReportInteractive),

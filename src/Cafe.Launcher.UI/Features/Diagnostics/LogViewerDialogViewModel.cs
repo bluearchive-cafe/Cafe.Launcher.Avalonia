@@ -50,7 +50,6 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
     private const int PageSize = 500;
     private static readonly TimeSpan FilterDebounceDelay = TimeSpan.FromMilliseconds(200);
     private readonly UnifiedLogger logger;
-    private readonly ToastService toastService;
     private readonly LocalizationService localizer;
     private readonly ILauncherDiagnostics diagnostics;
     private readonly Func<CancellationToken, Task<IReadOnlyList<LogEntryDisplay>>> entryLoader;
@@ -91,7 +90,8 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
     public bool IsFilterErrorActive => SeverityFilter == LogEntrySeverity.Error;
     public bool IsFilterFatalActive => SeverityFilter == LogEntrySeverity.Fatal;
     public bool HasFilteredEntries => FilteredEntries.Count > 0;
-    public bool IsEmpty => FilteredEntries.Count == 0;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsEmpty))] private string? loadError;
+    public bool IsEmpty => LoadError is null && FilteredEntries.Count == 0;
 
     public IReadOnlyList<LogSeverityFilterItem> SeverityFilters { get; }
 
@@ -102,22 +102,19 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
 
     public LogViewerDialogViewModel(
         UnifiedLogger logger,
-        ToastService toastService,
         LocalizationService localizer,
         ILauncherDiagnostics diagnostics)
-        : this(logger, toastService, localizer, diagnostics, null)
+        : this(logger, localizer, diagnostics, null)
     {
     }
 
     internal LogViewerDialogViewModel(
         UnifiedLogger logger,
-        ToastService toastService,
         LocalizationService localizer,
         ILauncherDiagnostics diagnostics,
         Func<CancellationToken, Task<IReadOnlyList<LogEntryDisplay>>>? entryLoader = null)
     {
         this.logger = logger;
-        this.toastService = toastService;
         this.localizer = localizer;
         this.diagnostics = diagnostics;
         this.entryLoader = entryLoader ?? LoadEntriesAsync;
@@ -194,6 +191,7 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
     private async Task OpenAsync(CancellationToken cancellationToken)
     {
         IsVisible = true;
+        LoadError = null;
         loadedPageCount = 1;
         try
         {
@@ -208,16 +206,8 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
         {
             // 日志读取失败正是用户最需要日志的时刻：空列表必须伴随显式的
             // 错误提示与本地日志记录，避免「加载失败」被误读成「没有日志」。
-            toastService.ShowError(ErrorHandlingService.FormatToastMessage(
-                localizer.T(LocalizationKeys.LogLoadFailed),
-                ex,
-                localizer.T(LocalizationKeys.ErrorNetworkUnavailable),
-                localizer.T(LocalizationKeys.ErrorFakeIpDns)));
-            await diagnostics.ErrorAsync(
-                "LogViewer",
-                "Loading the log entries failed.",
-                ex,
-                CancellationToken.None);
+            LoadError = localizer.T(LocalizationKeys.LogLoadFailed);
+            await ErrorDiagnostics.RecordAsync(diagnostics, "LogViewer", "Loading the log entries failed.", ex);
 
             allLoadedEntries = null;
             SetLoadedEntries([]);
@@ -237,6 +227,7 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
     [RelayCommand(CanExecute = nameof(HasEarlierEntries))]
     private async Task LoadEarlierAsync(CancellationToken cancellationToken)
     {
+        LoadError = null;
         loadedPageCount++;
         try
         {
@@ -252,18 +243,13 @@ internal sealed partial class LogViewerDialogViewModel : ObservableObject, IModa
         catch (Exception ex)
         {
             loadedPageCount--;
-            toastService.ShowError(ErrorHandlingService.FormatToastMessage(
-                localizer.T(LocalizationKeys.LogLoadFailed),
-                ex,
-                localizer.T(LocalizationKeys.ErrorNetworkUnavailable),
-                localizer.T(LocalizationKeys.ErrorFakeIpDns)));
-            await diagnostics.ErrorAsync(
-                "LogViewer",
-                "Loading the earlier log entries failed.",
-                ex,
-                CancellationToken.None);
+            LoadError = localizer.T(LocalizationKeys.LogLoadFailed);
+            await ErrorDiagnostics.RecordAsync(diagnostics, "LogViewer", "Loading the earlier log entries failed.", ex);
         }
     }
+
+    public Task CopyDetailsAsync(LogEntryDisplay entry, Func<string, Task>? writeText) =>
+        entry.Copy.WriteAsync(entry.Details, writeText);
 
     [RelayCommand]
     private void SetFilterAll() => SeverityFilter = null;

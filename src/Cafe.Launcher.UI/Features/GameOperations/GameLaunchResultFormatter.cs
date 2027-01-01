@@ -9,7 +9,7 @@ using Cafe.Launcher.UI.Services.GameRuntime;
 
 namespace Cafe.Launcher.UI.Features.GameOperations;
 
-/// <summary>将启动与校验结果格式化为状态文案、Toast 提示与本地诊断信息。</summary>
+/// <summary>将启动与校验结果格式化为状态文案和本地诊断信息。</summary>
 internal sealed class GameLaunchResultFormatter(LocalizationService localizer)
 {
     public readonly record struct Feedback(string Message, string LaunchCheck, string Diagnostic, Exception? DiagnosticException = null);
@@ -57,10 +57,25 @@ internal sealed class GameLaunchResultFormatter(LocalizationService localizer)
     private Feedback FormatException(
         ManifestValidationResult validation, Exception exception, string context)
     {
-        var message = localizer.F(LocalizationKeys.GameLaunchFailed, exception.Message);
+        var message = localizer.T(LocalizationKeys.GameLaunchErrorReason);
         return new Feedback(message, FormatValidation(validation),
-            WithDiagnostic(message, $"{context}{Environment.NewLine}{exception.Message}"), exception);
+            WithDiagnostic(message, $"{context}{Environment.NewLine}{ErrorDiagnostics.Describe(exception)}"), exception);
     }
+
+    // 可复制内容只取枚举、数值和异常类型。运行器输出、路径和任意异常消息不进入剪贴板。
+    internal static string DescribeFailure(GameLaunchResult result) => result switch
+    {
+        GameLaunchResult.RuntimeThrew thrown => ErrorDiagnostics.Describe(thrown.Exception),
+        GameLaunchResult.RuntimeCompleted { Outcome: var outcome } => string.Join(Environment.NewLine,
+            new[] { outcome.Failure.ToString() }
+                .Concat(outcome.Candidates.Select(c => $"Runner: {c.Availability.Status}"))
+                .Concat(outcome.EnvironmentFailures?.Select(f => f.Code.ToString()) ?? [])
+                .Concat(outcome.FailureException is { } exception ? [ErrorDiagnostics.Describe(exception)] : [])),
+        GameLaunchResult.Rejected rejected => $"Rejected: {rejected.State}",
+        GameLaunchResult.TargetUnavailable target => $"Target: {target.Status}",
+        GameLaunchResult.ValidationFailed failed => $"Validation: {failed.Validation.Status}",
+        _ => result.GetType().Name
+    };
 
     private static Feedback ForBlockedLaunch(string message, string? detail = null) =>
         new(message, message, WithDiagnostic(message, detail));

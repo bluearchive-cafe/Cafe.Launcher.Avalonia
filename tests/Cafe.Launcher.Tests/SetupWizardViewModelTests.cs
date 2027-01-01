@@ -540,7 +540,7 @@ public sealed class SetupWizardViewModelTests
     [Fact]
     public async Task CompleteCommand_WhenSettingsAppliedThrows_RoutesFailureToErrorHandling()
     {
-        var errorHandling = new RecordingErrorHandlingService();
+        var errorHandling = new RecordingErrorDiagnostics();
         var localizer = new LocalizationService();
         var vm = new SetupWizardViewModel(
             localizer,
@@ -559,7 +559,7 @@ public sealed class SetupWizardViewModelTests
         var handled = Assert.Single(errorHandling.Handled);
         Assert.Equal("Setup wizard settings save failed.", handled.Context);
         Assert.IsType<IOException>(handled.Exception);
-        Assert.Equal(localizer.F(LocalizationKeys.SettingsSaveFailed, "disk full"), handled.Options?.ToastMessage);
+        Assert.Equal(localizer.T(LocalizationKeys.SettingsSaveFailed), vm.SaveError);
     }
 
     [Fact]

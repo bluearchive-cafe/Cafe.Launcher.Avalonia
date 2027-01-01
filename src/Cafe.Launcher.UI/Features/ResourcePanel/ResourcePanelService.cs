@@ -81,7 +81,7 @@ internal sealed class ResourcePanelService
 
     /// <summary>记录资源面板的非致命错误。</summary>
     public Task LogErrorAsync(string message, Exception exception) =>
-        diagnostics.ErrorAsync(message, exception, CancellationToken.None);
+        Services.ErrorDiagnostics.RecordAsync(diagnostics, "ResourcePanel", message, exception);
 
     private static ResourcePanelItemData MapItem(
         ResourcePanelStatusGroup? statusGroup,

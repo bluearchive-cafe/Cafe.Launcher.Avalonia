@@ -58,7 +58,6 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
             TaskCreationOptions.RunContinuationsAsynchronously);
         var viewModel = new LogViewerDialogViewModel(
             logger,
-            new ToastService(),
             new LocalizationService(),
             new LocalDiagnostics(),
             _ => entriesLoaded.Task);
@@ -197,7 +196,6 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
         var loadCount = 0;
         var viewModel = new LogViewerDialogViewModel(
             logger,
-            new ToastService(),
             new LocalizationService(),
             new LocalDiagnostics(),
             _ =>
@@ -327,6 +325,22 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task FilterAndCopy_CopyDetailsIncludesAllLines()
+    {
+        var details = string.Join('\n', Enumerable.Range(1, 16).Select(i => $"Line {i}"));
+        await File.WriteAllTextAsync(logger.LogFilePath,
+            $"2026-06-22T00:27:57.4750472+08:00 [ERR] [Download] {details}\n2026-06-22T00:28:57.4750472+08:00 [INF] Another entry");
+        using var vm = CreateViewModel();
+        await vm.OpenCommand.ExecuteAsync(null);
+        vm.FilterText = "Line 16";
+        await vm.PendingFilterTask.WaitAsync(TimeSpan.FromSeconds(5));
+        var entry = Assert.Single(vm.FilteredEntries);
+        string? copied = null;
+        await vm.CopyDetailsAsync(entry, text => { copied = text; return Task.CompletedTask; });
+        Assert.Equal(details, copied);
+    }
+
+    [Fact]
     public async Task LoadEarlierCommand_WhenAllEntriesAlreadyLoaded_CannotExecute()
     {
         await File.WriteAllLinesAsync(
@@ -345,7 +359,7 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
         var localizer = new LocalizationService();
         localizer.SetLanguage(LauncherLanguages.English);
         using var viewModel = new LogViewerDialogViewModel(
-            logger, new ToastService(), localizer, new LocalDiagnostics());
+            logger, localizer, new LocalDiagnostics());
 
         Assert.Equal(7, viewModel.SeverityFilters.Count);
         Assert.Equal(
@@ -368,7 +382,7 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
     }
 
     private LogViewerDialogViewModel CreateViewModel() =>
-        new(logger, new ToastService(), new LocalizationService(), new LocalDiagnostics());
+        new(logger, new LocalizationService(), new LocalDiagnostics());
 
     public void Dispose()
     {

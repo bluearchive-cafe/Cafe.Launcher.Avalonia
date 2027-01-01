@@ -22,6 +22,10 @@ internal sealed partial class ModalHostViewModel : ObservableObject
     /// <summary>获取主窗口底层内容是否为当前活动交互层。</summary>
     public bool IsBaseLayerInteractive => Top is null;
 
+    // 查看任务结果只能逐层请求关闭这些普通面板，决策与执行中的流程必须留在原位。
+    internal bool CanRevealTask => entries.All(entry => entry.Kind is ModalKind.Settings or ModalKind.ResourcePanel
+        or ModalKind.LogViewer or ModalKind.LogExport or ModalKind.PlayTimeReport);
+
     /// <summary>获取设置浮层是否为当前活动交互层。</summary>
     public bool IsSettingsInteractive => Top?.Kind == ModalKind.Settings;
 
@@ -30,6 +34,7 @@ internal sealed partial class ModalHostViewModel : ObservableObject
 
     /// <summary>获取日志查看器是否为当前活动交互层。</summary>
     public bool IsLogViewerInteractive => Top?.Kind == ModalKind.LogViewer;
+    public bool IsErrorDetailsInteractive => Top?.Kind == ModalKind.ErrorDetails;
 
     /// <summary>获取日志导出对话框是否为当前活动交互层。</summary>
     public bool IsLogExportInteractive => Top?.Kind == ModalKind.LogExport;
@@ -75,6 +80,7 @@ internal sealed partial class ModalHostViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSettingsInteractive));
         OnPropertyChanged(nameof(IsResourcePanelInteractive));
         OnPropertyChanged(nameof(IsLogViewerInteractive));
+        OnPropertyChanged(nameof(IsErrorDetailsInteractive));
         OnPropertyChanged(nameof(IsLogExportInteractive));
         OnPropertyChanged(nameof(IsPlayTimeReportInteractive));
         OnPropertyChanged(nameof(IsSetupWizardInteractive));

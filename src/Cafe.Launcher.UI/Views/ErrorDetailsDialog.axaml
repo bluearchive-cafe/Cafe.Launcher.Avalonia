@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cafe.Launcher.UI.ViewModels" xmlns:controls="using:Cafe.Launcher.UI.Controls"
+             x:Class="Cafe.Launcher.UI.Views.ErrorDetailsDialog" x:DataType="vm:MainWindowViewModel">
+    <Grid x:Name="DetailsLayer" Classes="dialog-overlay motion-overlay" IsEnabled="{Binding ModalHost.IsErrorDetailsInteractive}"
+          Classes.motion-enabled="{Binding IsMotionEnabled}"
+          controls:MotionVisibility.IsOpen="{Binding Dialogs.ErrorDetails.IsVisible}"
+          controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
+        <controls:DialogSurface Form="Panel" Classes="motion-surface" VerticalAlignment="Center"
+                                MaxWidth="{StaticResource Launcher.Component.Dialog.Update.MaxWidth}"
+                                Title="{Binding Dialogs.ErrorDetails.Issue.Title}"
+                                CloseCommand="{Binding Dialogs.ErrorDetails.CloseCommand}"
+                                CloseAutomationName="{Binding Shell.I18n[close]}" CloseToolTip="{Binding Shell.I18n[close]}">
+            <controls:DialogSurface.Content>
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
+                    <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding Dialogs.ErrorDetails.Issue.Reason}"/>
+                    <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
+                        <TextBlock Classes="section-title" Text="{Binding Shell.I18n[errorSuggestions]}"/>
+                        <TextBlock Classes="body" Text="{Binding Dialogs.ErrorDetails.Issue.Suggestion}"/>
+                    </StackPanel>
+                    <ToggleButton Theme="{StaticResource Launcher.Component.QuietAction.Theme}"
+                                  IsChecked="{Binding Dialogs.ErrorDetails.Expanded, Mode=TwoWay}"
+                                  AutomationProperties.Name="{Binding Shell.I18n[technicalDetails]}">
+                        <Panel>
+                            <controls:IconLabel IconKind="ChevronRight" Text="{Binding Shell.I18n[technicalDetails]}" IsVisible="{Binding !Dialogs.ErrorDetails.Expanded}"/>
+                            <controls:IconLabel IconKind="ChevronDown" Text="{Binding Shell.I18n[technicalDetails]}" IsVisible="{Binding Dialogs.ErrorDetails.Expanded}"/>
+                        </Panel>
+                    </ToggleButton>
+                    <SelectableTextBlock Text="{Binding Dialogs.ErrorDetails.Issue.TechnicalDetails}" Classes="technical-text"
+                                         IsVisible="{Binding Dialogs.ErrorDetails.Expanded}"/>
+                    <controls:InlineMessage Severity="Error" Message="{Binding Shell.I18n[copyFailed]}" IsVisible="{Binding Dialogs.ErrorDetails.Copy.Failed}"/>
+                </StackPanel>
+            </controls:DialogSurface.Content>
+            <controls:DialogSurface.FooterLeading>
+                <Button Classes="flat-action dialog-action" Command="{Binding LogViewer.OpenCommand}"
+                        AutomationProperties.Name="{Binding Shell.I18n[viewLog]}" Content="{Binding Shell.I18n[viewLog]}"/>
+            </controls:DialogSurface.FooterLeading>
+            <controls:DialogSurface.Footer>
+                <StackPanel Classes="confirm-actions">
+                    <Button Classes="flat-action dialog-action" Click="OnCopy" AutomationProperties.Name="{Binding Shell.I18n[viewLogCopyDetails]}">
+                        <controls:IconLabel IconKind="{Binding Dialogs.ErrorDetails.Copy.Icon}" Text="{Binding Shell.I18n[viewLogCopyDetails]}"/>
+                    </Button>
+                    <Button Classes="primary-action dialog-action" Command="{Binding Dialogs.ErrorDetails.CloseCommand}"
+                            AutomationProperties.Name="{Binding Shell.I18n[close]}" Content="{Binding Shell.I18n[close]}"/>
+                </StackPanel>
+            </controls:DialogSurface.Footer>
+        </controls:DialogSurface>
+    </Grid>
+</UserControl>

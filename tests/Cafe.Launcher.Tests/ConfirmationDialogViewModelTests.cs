@@ -116,7 +116,8 @@ public sealed class ConfirmationDialogViewModelTests
             var dialog = new ConfirmationDialogViewModel(
                 new LocalDiagnostics(logger),
                 "TestOperation");
-            dialog.Confirmed += () => throw new InvalidOperationException("subscriber broke");
+            dialog.Confirmed += () => throw new HttpRequestException("https://example.test/?token=private-token Cookie: secret-value",
+                new IOException("private-inner"), HttpStatusCode.Forbidden);
 
             await dialog.ConfirmCommand.ExecuteAsync(null);
             logger.Dispose();
@@ -124,7 +125,12 @@ public sealed class ConfirmationDialogViewModelTests
             var text = File.ReadAllText(logger.LogFilePath);
             Assert.Contains("[ConfirmationDialog]", text, StringComparison.Ordinal);
             Assert.Contains("TestOperation confirmation handler failed.", text, StringComparison.Ordinal);
-            Assert.Contains("subscriber broke", text, StringComparison.Ordinal);
+            Assert.Contains(nameof(HttpRequestException), text, StringComparison.Ordinal);
+            Assert.Contains("HTTP 403", text, StringComparison.Ordinal);
+            Assert.Contains(nameof(IOException), text, StringComparison.Ordinal);
+            Assert.DoesNotContain("private-token", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("secret-value", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("private-inner", text, StringComparison.Ordinal);
         }
         finally
         {

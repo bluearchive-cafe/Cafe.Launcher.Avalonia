@@ -152,16 +152,16 @@ public partial class MainWindowViewModelTests
     [Fact]
     public async Task InstallFailureViewLogAction_OpensLogViewerUntilMainWindowIsDisposed()
     {
-        var toastService = new ToastService();
-        ToastNotification? raised = null;
-        toastService.ToastRaised += toast => raised = toast;
+        var snackbarService = new SnackbarService();
+        SnackbarMessage? raised = null;
+        snackbarService.MessageEnqueued += snackbar => raised = snackbar;
         var backend = new StubGameOperationExecutor
         {
             InstallResult = new GameDownloadResult.NetworkFailed(GameOperation.InstallOrUpdate, "offline")
         };
         var viewModel = await CreateViewModelAsync(
             new CountingCoreService(CreateSnapshot()),
-            toastService: toastService,
+            snackbarService: snackbarService,
             gameOperationsBackend: backend);
         viewModel.Shell.IsBusy = false;
         viewModel.Operations.ApplySnapshot(new LauncherStatusSnapshot

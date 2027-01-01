@@ -11,19 +11,11 @@ using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.Tests;
 
-/// <summary>
-/// 更新检查的「服务→UI」粘合层回归：CheckForUpdatesCommand 决定错误 toast、
-/// 已最新 toast、打开更新对话框三个分支及失败消息格式化。LauncherUpdateService
-/// 与 DialogsViewModel 各自正确不等于组合正确——此处以脚本化传输 + 真实
-/// ToastService/DialogsViewModel 断言最终用户可见行为。
-/// </summary>
+/// <summary>真实更新服务与关于页状态、版本标记及更新对话框的协作。</summary>
 [Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed class SettingsViewModelTests : IDisposable
 {
-    /// <summary>
-    /// 本类各静态装配辅助方法共用的临时父目录：xUnit 为每个测试方法新建实例，故它本身
-    /// 就是每测试一个；每次装配再取一个子目录，保持「每个上下文一个独立数据根」的原语义。
-    /// </summary>
+    /// <summary>真实更新服务与关于页状态、版本标记及更新对话框的协作。</summary>
     private readonly TestDirectory tempDir = TestDirectory.Create();
 
     public void Dispose() => tempDir.Dispose();
@@ -34,12 +26,12 @@ public sealed class SettingsViewModelTests : IDisposable
 
     private static readonly Uri GitHubReleasesUri = new(LauncherProfiles.Cafe.GitHubReleasesApiUrl);
 
-    private readonly ToastService toastService = new();
-    private readonly List<ToastNotification> raisedToasts = [];
+    private readonly SnackbarService snackbarService = new();
+    private readonly List<SnackbarMessage> raisedSnackbars = [];
 
     public SettingsViewModelTests()
     {
-        toastService.ToastRaised += raisedToasts.Add;
+        snackbarService.MessageEnqueued += raisedSnackbars.Add;
     }
 
     [Fact]
@@ -52,25 +44,22 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        var toast = Assert.Single(raisedToasts);
-        Assert.Equal(ToastSeverity.Error, toast.Severity);
+        var snackbar = Assert.Single(raisedSnackbars);
+        Assert.Equal(MessageSeverity.Error, snackbar.Severity);
         Assert.Contains(
             localizer.T(LocalizationKeys.LauncherUpdateCheckFailed),
-            toast.Message,
+            snackbar.Message,
             StringComparison.Ordinal);
-        // 网络家族失败给友好归因：原文不进 toast（已在诊断日志中）。
         Assert.Contains(
             localizer.T(LocalizationKeys.ErrorNetworkUnavailable),
-            toast.Message,
+            snackbar.Message,
             StringComparison.Ordinal);
-        Assert.DoesNotContain("simulated update endpoint outage", toast.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("simulated update endpoint outage", snackbar.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task CheckForUpdatesCommand_WhenNonNetworkFailure_ShowsErrorToastWithExceptionDetail()
+    public async Task CheckForUpdatesCommand_WhenNonNetworkFailure_ShowsErrorSnackbarWithoutExceptionDetail()
     {
-        // JsonException 会被更新检查转为失败结果，且不属于网络家族：
-        // 原文保留在 toast 的「类型：消息」链里。
         var localizer = new LocalizationService();
         var transport = new StubRemoteHttpTransport(
             _ => new JsonException("simulated update payload corruption"));
@@ -78,17 +67,17 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        var toast = Assert.Single(raisedToasts);
-        Assert.Equal(ToastSeverity.Error, toast.Severity);
+        var snackbar = Assert.Single(raisedSnackbars);
+        Assert.Equal(MessageSeverity.Error, snackbar.Severity);
         Assert.Contains(
             localizer.T(LocalizationKeys.LauncherUpdateCheckFailed),
-            toast.Message,
+            snackbar.Message,
             StringComparison.Ordinal);
-        Assert.Contains("simulated update payload corruption", toast.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("simulated update payload corruption", snackbar.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task CheckForUpdatesCommand_WhenNoReleaseMetadata_ShowsErrorToastWithFailureMessage()
+    public async Task CheckForUpdatesCommand_WhenNoReleaseMetadata_ShowsErrorSnackbarWithFailureMessage()
     {
         var localizer = new LocalizationService();
         var transport = new StubRemoteHttpTransport(_ => "[]");
@@ -96,18 +85,17 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        // 无异常的失败走「操作消息：FailureMessage」拼接格式，而不是异常摘要。
-        var toast = Assert.Single(raisedToasts);
-        Assert.Equal(ToastSeverity.Error, toast.Severity);
+        var snackbar = Assert.Single(raisedSnackbars);
+        Assert.Equal(MessageSeverity.Error, snackbar.Severity);
         Assert.Contains(
             localizer.T(LocalizationKeys.LauncherUpdateCheckFailed),
-            toast.Message,
+            snackbar.Message,
             StringComparison.Ordinal);
-        Assert.Contains("No release metadata was returned.", toast.Message, StringComparison.Ordinal);
+        Assert.Contains("No release metadata was returned.", snackbar.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task CheckForUpdatesCommand_WhenLatestMatchesCurrentVersion_ShowsUpToDateToast()
+    public async Task CheckForUpdatesCommand_WhenLatestMatchesCurrentVersion_ShowsUpToDateSnackbar()
     {
         var localizer = new LocalizationService();
         var transport = CreateReleasesTransport(BuildInfo.LauncherVersion);
@@ -115,11 +103,11 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        var toast = Assert.Single(raisedToasts);
-        Assert.Equal(ToastSeverity.Success, toast.Severity);
+        var snackbar = Assert.Single(raisedSnackbars);
+        Assert.Equal(MessageSeverity.Success, snackbar.Severity);
         Assert.Equal(
             localizer.F(LocalizationKeys.LauncherUpdateUpToDate, BuildInfo.LauncherVersion),
-            toast.Message);
+            snackbar.Message);
     }
 
     [Fact]
@@ -132,8 +120,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        // 有更新时不弹 toast，唯一感知通道是更新对话框。
-        Assert.Empty(raisedToasts);
+        Assert.Empty(raisedSnackbars);
         Assert.True(dialogs.LauncherUpdate.IsVisible);
         Assert.Equal("9.9.9", dialogs.LauncherUpdate.Version);
     }
@@ -159,7 +146,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        Assert.Empty(raisedToasts);
+        Assert.Empty(raisedSnackbars);
         Assert.Equal(fail, dialogs.LauncherUpdate.HasReleaseNotesFailed);
         Assert.False(dialogs.LauncherUpdate.IsReleaseNotesLoading);
         Assert.Equal(!fail, dialogs.LauncherUpdate.HasReleaseNotes);
@@ -355,6 +342,61 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.True(settings.IsSettingsDirty);
     }
 
+    [Fact]
+    public async Task ChooseGamePath_RejectsAFileWithoutReplacingTheDraft_AndClearsAfterReselection()
+    {
+        var file = tempDir.Sub("file.txt");
+        await File.WriteAllTextAsync(file, "test");
+        var picker = new StubFilePickerService { FolderPicker = (_, _) => Task.FromResult<string?>(file) };
+        var localizer = new LocalizationService();
+        using var vm = CreateSettingsViewModel(localizer, new StubRemoteHttpTransport(), filePicker: picker);
+        vm.Editor.ApplySnapshot(new LauncherSettings { GamePath = tempDir.Path });
+
+        await vm.ChooseGamePathCommand.ExecuteAsync(null);
+        Assert.Equal(localizer.T(LocalizationKeys.GamePathUpdateFailed), vm.GamePathError);
+        Assert.Equal(tempDir.Path, vm.Editor.Current.GamePath);
+        Assert.False(vm.IsSettingsDirty);
+
+        picker.FolderPicker = (_, _) => Task.FromResult<string?>(tempDir.Path);
+        await vm.ChooseGamePathCommand.ExecuteAsync(null);
+        Assert.Null(vm.GamePathError);
+    }
+
+    [Fact]
+    public async Task PickerFailures_StayWithTheirFieldsAndClearIndependentlyOnRecovery()
+    {
+        var picker = new StubFilePickerService
+        {
+            FolderPicker = (_, _) => throw new IOException("folder error"),
+            BackgroundFilePicker = (_, _) => throw new IOException("image error")
+        };
+        var localizer = new LocalizationService();
+        using var vm = CreateSettingsViewModel(localizer, new StubRemoteHttpTransport(), filePicker: picker);
+        vm.Editor.ApplySnapshot(new LauncherSettings());
+        var runtime = vm.GameRuntime;
+        await vm.ChooseBackgroundFileCommand.ExecuteAsync(null);
+        await vm.ChooseGamePathCommand.ExecuteAsync(null);
+        await runtime.ChoosePrefixPathCommand.ExecuteAsync(null);
+        await runtime.ChooseProtonPathCommand.ExecuteAsync(null);
+        Assert.True(vm.BackgroundPickerFailed);
+        Assert.Equal(localizer.T(LocalizationKeys.GamePathUpdateFailed), vm.GamePathError);
+        Assert.True(runtime.PrefixPickerFailed);
+        Assert.True(runtime.ProtonPickerFailed);
+        Assert.False(vm.IsSettingsDirty);
+
+        picker.FolderPicker = (_, _) => Task.FromResult<string?>(tempDir.Path);
+        await vm.ChooseBackgroundFolderCommand.ExecuteAsync(null);
+        Assert.False(vm.BackgroundPickerFailed);
+        Assert.NotNull(vm.GamePathError);
+        await vm.ChooseGamePathCommand.ExecuteAsync(null);
+        Assert.Null(vm.GamePathError);
+        await runtime.ChooseProtonPathCommand.ExecuteAsync(null);
+        Assert.False(runtime.ProtonPickerFailed);
+        Assert.True(runtime.PrefixPickerFailed);
+        vm.Editor.Current.GameRuntime.PrefixPath = tempDir.Path;
+        Assert.False(runtime.PrefixPickerFailed);
+    }
+
     private SettingsViewModel CreateSettingsViewModel(
         LocalizationService localizer,
         StubRemoteHttpTransport transport,
@@ -379,7 +421,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 null!,
                 updateService,
                 new LauncherUpdatePresenter(
-                    localizer, toastService, dialogsViewModel, selfUpdateService, updateService, BuildInfo.Identity),
+                    localizer, snackbarService, dialogsViewModel, selfUpdateService, updateService, BuildInfo.Identity),
                 null!,
                 new GameInstallationPath(LauncherProfiles.BlueArchiveJapan)),
             new SettingsFeatureChildren(
@@ -389,9 +431,9 @@ public sealed class SettingsViewModelTests : IDisposable
                     settingsEditor, options, localizer, new StubGameRuntime(), resolvedFilePicker, new ProtonBuildDiscovery([]))),
             new SettingsPresentationServices(
                 localizer,
-                toastService,
+                snackbarService,
                 dialogsViewModel,
-                new RecordingErrorHandlingService(),
+                new RecordingErrorDiagnostics(),
                 resolvedFilePicker));
     }
 

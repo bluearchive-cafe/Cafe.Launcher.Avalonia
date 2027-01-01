@@ -23,18 +23,23 @@ internal sealed partial class GameOperationJourney
             return;
         }
 
-        await RunBusyAsync("Game launch failed.", LocalizationKeys.GameLaunchFailed, async () =>
+        snackbarService.Withdraw("launch");
+        await RunBusyAsync("Game launch failed.", GameIssueKind.Launch, async () =>
         {
             var admission = GameOperationAttempt.Evaluate(GameOperation.Launch, snapshot);
             var launchResult = admission.Attempt is { } attempt
                 ? await executor.LaunchAsync(attempt)
                 : new GameLaunchResult.Rejected(snapshot.RuntimeState);
             var feedback = launchResultFormatter.Format(launchResult);
-            host.Present(new GameOperationPresentation.LaunchCheck(feedback.LaunchCheck));
+            var environmentFailure = launchResult is GameLaunchResult.RuntimeCompleted { Outcome.EnvironmentFailures.Count: > 0 };
+            host.Present(new GameOperationPresentation.LaunchCheck(environmentFailure
+                ? localizer.T(LocalizationKeys.GameRuntimeError) : feedback.LaunchCheck));
+            ResolveIssue(GameIssueKind.Launch);
+            ResolveIssue(GameIssueKind.Runtime);
 
             if (launchResult is GameLaunchResult.RuntimeCompleted { Outcome.Success: true } started)
             {
-                await diagnostics.MessageAsync("GameLaunch", feedback.Diagnostic);
+                await diagnostics.MessageAsync("GameLaunch", feedback.Message);
                 // 会话看护从这一刻接管「游戏到底起没起来」：原生启动时宿主即游戏，
                 // 运行器启动时要等游戏进程家族现身。
                 sessionMonitor.BeginSession(
@@ -46,7 +51,7 @@ internal sealed partial class GameOperationJourney
             }
             else
             {
-                // 启动校验发现文件损坏时直接弹出修复确认框，避免用户仅看到 Toast 后再手动寻找修复入口。
+                // 启动校验发现文件损坏时直接弹出修复确认框，避免用户仅看到 Snackbar 后再手动寻找修复入口。
                 // 修复会执行完整的 CRC-64 校验，因为启动预检仅比对文件大小，等长但内容损坏的文件需要哈希校验才能识别。
                 if (launchResult is GameLaunchResult.ValidationFailed { Validation.HasDamagedFiles: true })
                 {
@@ -54,21 +59,22 @@ internal sealed partial class GameOperationJourney
                 }
                 else
                 {
-                    toastService.ShowWarning(feedback.Message);
+                    var runtime = environmentFailure || launchResult is GameLaunchResult.RuntimeCompleted { Outcome.Failure: GameRuntimeLaunchFailure.NoRunnerSelected }
+                        || (OperatingSystem.IsLinux() && launchResult is GameLaunchResult.RuntimeCompleted or GameLaunchResult.RuntimeThrew);
+                    var reason = environmentFailure
+                        ? localizer.T(LocalizationKeys.GameRuntimeError) : feedback.Message;
+                    ReportIssue(reason, GameLaunchResultFormatter.DescribeFailure(launchResult),
+                        runtime ? GameIssueKind.Runtime : GameIssueKind.Launch, environmentFailure ? feedback.Message : null);
                 }
 
-                await diagnostics.WarningAsync("GameLaunch", feedback.Diagnostic);
-                if (feedback.DiagnosticException is not null)
-                {
-                    await diagnostics.ErrorAsync("GameLaunch", feedback.DiagnosticException);
-                }
+                await diagnostics.WarningAsync("GameLaunch", GameLaunchResultFormatter.DescribeFailure(launchResult), CancellationToken.None);
             }
         });
     }
 
     /// <summary>
     /// 最大化/最小化模式需等待游戏窗口创建后才能由操作系统应用窗口状态，
-    /// 因此在后台异步监视，避免阻塞启动流程和 Toast 提示。
+    /// 因此在后台异步监视，避免阻塞启动流程和 Snackbar 提示。
     /// </summary>
     private void StartGameWindowStateAction(LauncherStatusSnapshot snapshot, GameLaunchResult.RuntimeCompleted started)
     {
@@ -142,7 +148,7 @@ internal sealed partial class GameOperationJourney
         {
             await diagnostics.WarningAsync(
                 "GameLaunch",
-                "Applying the game window state failed: " + exception.Message,
+                "Applying the game window state failed: " + ErrorDiagnostics.Describe(exception),
                 CancellationToken.None);
         }
     }
@@ -156,30 +162,31 @@ internal sealed partial class GameOperationJourney
         switch (behavior)
         {
             case AfterLaunchBehaviors.KeepOpen:
-                toastService.ShowSuccess(localizer.T(LocalizationKeys.GameLaunched));
+                snackbarService.Show(localizer.T(LocalizationKeys.GameLaunched), MessageSeverity.Success, key: "launch");
                 break;
             case AfterLaunchBehaviors.Exit:
-                // 窗口即将退出，先留出短暂间隔让用户看到 Toast（与最小化路径保持一致）。
-                toastService.ShowSuccess(localizer.T(LocalizationKeys.GameLaunchedExiting));
-                await delayAsync(AfterLaunchToastBeat);
+                // 窗口即将退出，先留出短暂间隔让用户看到 Snackbar（与最小化路径保持一致）。
+                snackbarService.Show(localizer.T(LocalizationKeys.GameLaunchedExiting), MessageSeverity.Success, key: "launch");
+                await delayAsync(AfterLaunchSnackbarBeat);
                 host.Present(new GameOperationPresentation.Window(GameOperationWindowAction.Exit));
                 break;
             default:
-                toastService.ShowSuccess(localizer.T(LocalizationKeys.GameLaunchedMinimized));
-                await delayAsync(AfterLaunchToastBeat);
+                snackbarService.Show(localizer.T(LocalizationKeys.GameLaunchedMinimized), MessageSeverity.Success, key: "launch");
+                await delayAsync(AfterLaunchSnackbarBeat);
                 host.Present(new GameOperationPresentation.Window(GameOperationWindowAction.Minimize));
                 break;
         }
     }
 
     /// <summary>
-    /// 会话看护判成「启动失败」后的呈现规则：先恢复窗口再报错——Toast 渲染在
-    /// 窗口内，窗口还最小化在托盘就等于没报。退出码原样透传，不做成败解读之外的修辞。
+    /// 启动失败时恢复窗口，撤回过时的成功提示，并保留可查看详情的错误。
     /// </summary>
     public void NotifySessionStartFailed(GameLaunchExitInfo? exit)
     {
         host.Present(new GameOperationPresentation.Window(GameOperationWindowAction.Show));
-        toastService.ShowError(localizer.F(LocalizationKeys.GameSessionStartFailed, exit?.ExitCode ?? -1));
+        snackbarService.Withdraw("launch");
+        ReportIssue(localizer.F(LocalizationKeys.GameSessionStartFailed, exit?.ExitCode ?? -1),
+            $"SessionStartFailed: {exit?.ExitCode ?? -1}", GameIssueKind.Launch);
         _ = diagnostics.WarningAsync(
             "GameLaunch",
             $"Session monitor: the host process exited with code {exit?.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"} "
@@ -189,10 +196,12 @@ internal sealed partial class GameOperationJourney
 
     /// <summary>
     /// 会话看护判成「游戏已退出」后的窗口恢复规则：
-    /// 启动后窗口策略为最小化时自动还原窗口，不弹 Toast；其余策略保持静默。
+    /// 启动后窗口策略为最小化时自动还原窗口，不弹 Snackbar；其余策略保持静默。
     /// </summary>
     public void NotifySessionExited(LauncherStatusSnapshot? snapshot)
     {
+        snackbarService.Withdraw("launch");
+        ResolveIssue(GameIssueKind.Termination);
         if (string.Equals(
             snapshot?.Settings.AfterLaunchBehavior,
             AfterLaunchBehaviors.Minimize,
@@ -212,7 +221,7 @@ internal sealed partial class GameOperationJourney
             return;
         }
 
-        await RunBusyAsync("Game process check failed.", LocalizationKeys.TerminateGameError, async () =>
+        await RunBusyAsync("Game process check failed.", GameIssueKind.Termination, async () =>
         {
             var running = await executor.FindRunningGameProcessesAsync(snapshot);
             var hasActiveSession = sessionMonitor.State is GameSessionState.Starting or GameSessionState.Running;
@@ -226,24 +235,25 @@ internal sealed partial class GameOperationJourney
                     return;
                 }
 
-                toastService.ShowWarning(localizer.T(LocalizationKeys.GameProcessScanUnavailable));
+                ReportIssue(localizer.T(LocalizationKeys.GameProcessScanUnavailable), "ProcessScanUnavailable", GameIssueKind.Termination);
                 return;
             }
 
             if (running.Count == 0)
             {
+                ResolveIssue(GameIssueKind.Termination);
                 if (sessionMonitor.State == GameSessionState.Running)
                 {
                     // 实时扫描已包含被跟踪宿主与整族进程：确认无运行中进程时立即收敛会话态，
                     // 避免在看护轮询窗口内把用户卡在「终止游戏」确认框上。
                     sessionMonitor.MarkExitedIfRunning();
-                    toastService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
+                    snackbarService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
                     return;
                 }
 
                 if (!hasActiveSession)
                 {
-                    toastService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
+                    snackbarService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
                     return;
                 }
             }
@@ -265,7 +275,7 @@ internal sealed partial class GameOperationJourney
             return;
         }
 
-        await RunBusyAsync("Game process termination failed.", LocalizationKeys.TerminateGameError, async () =>
+        await RunBusyAsync("Game process termination failed.", GameIssueKind.Termination, async () =>
         {
             var terminatedSession = false;
             sessionMonitor.BeginTermination();
@@ -274,7 +284,7 @@ internal sealed partial class GameOperationJourney
                 var result = await executor.TerminateGameAsync(snapshot);
                 if (result is null)
                 {
-                    toastService.ShowWarning(localizer.T(LocalizationKeys.GameProcessScanUnavailable));
+                    ReportIssue(localizer.T(LocalizationKeys.GameProcessScanUnavailable), "ProcessScanUnavailable", GameIssueKind.Termination);
                     await diagnostics.WarningAsync("GameProcess", "Game process termination timed out.");
                     return;
                 }
@@ -283,35 +293,34 @@ internal sealed partial class GameOperationJourney
                 {
                     case GameProcessTerminationStatus.NotRunning:
                         terminatedSession = true;
-                        toastService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
+                        snackbarService.Show(localizer.T(LocalizationKeys.TerminateGameNotRunning));
                         await diagnostics.MessageAsync("GameProcess", "Terminate requested; no running game processes found.");
                         break;
                     case GameProcessTerminationStatus.Terminated:
                         terminatedSession = true;
                         var terminatedDisplay = GameProcessNames.DescribeForDisplay(result.TerminatedProcessNames);
-                        toastService.ShowSuccess(result.TerminatedProcessNames.Count > 0
+                        snackbarService.Show(result.TerminatedProcessNames.Count > 0
                             ? localizer.F(LocalizationKeys.TerminateGameSucceeded, terminatedDisplay)
-                            : localizer.T(LocalizationKeys.TerminateGameSucceededGeneric));
+                            : localizer.T(LocalizationKeys.TerminateGameSucceededGeneric), MessageSeverity.Success);
                         await diagnostics.MessageAsync(
                             "GameProcess",
-                            string.IsNullOrWhiteSpace(result.DiagnosticDetail)
-                                ? $"Terminated game processes: {terminatedDisplay}"
-                                : $"Terminated game processes: {terminatedDisplay} ({result.DiagnosticDetail})");
+                            $"Terminated game processes: {result.TerminatedProcessNames.Count}");
                         break;
                     case GameProcessTerminationStatus.PartiallyTerminated:
                         var partialFailedDisplay = GameProcessNames.DescribeForDisplay(result.FailedProcessNames);
-                        toastService.ShowWarning(localizer.F(LocalizationKeys.TerminateGamePartialFailure, partialFailedDisplay));
+                        ReportIssue(localizer.F(LocalizationKeys.TerminateGamePartialFailure, partialFailedDisplay),
+                            $"{result.Status}: {result.FailedProcessNames.Count}", GameIssueKind.Termination);
                         await diagnostics.WarningAsync(
                             "GameProcess",
-                            $"Partially terminated game processes. Terminated: {GameProcessNames.DescribeForDisplay(result.TerminatedProcessNames)}; "
-                            + $"Failed: {partialFailedDisplay}. {result.DiagnosticDetail}");
+                            $"Partially terminated game processes. Terminated: {result.TerminatedProcessNames.Count}; failed: {result.FailedProcessNames.Count}.");
                         break;
                     case GameProcessTerminationStatus.Failed:
                         var failedDisplay = GameProcessNames.DescribeForDisplay(result.FailedProcessNames);
-                        toastService.ShowError(localizer.F(LocalizationKeys.TerminateGameFailed, failedDisplay));
+                        ReportIssue(localizer.F(LocalizationKeys.TerminateGameFailed, failedDisplay),
+                            $"{result.Status}: {result.FailedProcessNames.Count}", GameIssueKind.Termination);
                         await diagnostics.WarningAsync(
                             "GameProcess",
-                            $"Failed to terminate game processes: {failedDisplay}. {result.DiagnosticDetail}");
+                            $"Failed to terminate game processes: {result.FailedProcessNames.Count}.");
                         break;
                     default:
                         throw new ArgumentOutOfRangeException(nameof(snapshot), result.Status, null);
@@ -319,6 +328,7 @@ internal sealed partial class GameOperationJourney
             }
             finally
             {
+                if (terminatedSession) ResolveIssue(GameIssueKind.Termination);
                 sessionMonitor.EndTermination(terminatedSession);
             }
         });

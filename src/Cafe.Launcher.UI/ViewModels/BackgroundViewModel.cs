@@ -71,8 +71,6 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
     private bool isMotionReduced;
     private IDisposable? fadingOutWallpaper;
     private CancellationTokenSource? wallpaperFadeCancellation;
-    private readonly ToastService? toastService;
-    private readonly LocalizationService? localizer;
 
     [ObservableProperty]
     private string? backgroundVideoPath;
@@ -118,16 +116,12 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         SettingsViewModel settings,
         VideoThumbnailService videoThumbnailService,
         ShellViewModel shell,
-        IWindowMetricsService? windowMetrics = null,
-        ToastService? toastService = null,
-        LocalizationService? localizer = null)
+        IWindowMetricsService? windowMetrics = null)
         : this(
             remoteImageStore,
             diagnostics,
             settings,
             windowMetrics,
-            toastService,
-            localizer,
             videoThumbnailService.LoadThumbnailAsync,
             isEggActive => LoadBundledBackground(diagnostics, isEggActive),
             () => shell.IsDecemberEighthEasterEggActive)
@@ -139,8 +133,6 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
         ILauncherDiagnostics diagnostics,
         SettingsViewModel settings,
         IWindowMetricsService? windowMetrics = null,
-        ToastService? toastService = null,
-        LocalizationService? localizer = null,
         Func<string, CancellationToken, Task<IImage?>>? videoThumbnailLoader = null,
         Func<bool, IImage?>? bundledImageLoader = null,
         Func<bool>? isDecemberEighthEasterEggActive = null)
@@ -160,8 +152,6 @@ internal partial class BackgroundViewModel : ObservableObject, IDisposable
             videoThumbnailLoader,
             isDecemberEighthEasterEggActive)
     {
-        this.toastService = toastService;
-        this.localizer = localizer;
     }
 
     internal BackgroundViewModel(

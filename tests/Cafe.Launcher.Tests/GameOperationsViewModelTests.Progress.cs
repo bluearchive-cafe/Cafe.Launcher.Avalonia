@@ -116,14 +116,14 @@ public sealed partial class GameOperationsViewModelTests
     public void TaskResult_OnlyNotifiesWhenObscuredAndQueuesWhileHidden(bool windowVisible, bool unobscured, int immediate)
     {
         var context = CreateContext();
-        var notices = SubscribeToasts(context);
+        var notices = SubscribeSnackbars(context);
         context.ViewModel.SetTaskSurfaceVisibility(windowVisible, unobscured);
         context.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download });
         ((IGameOperationJourneyHost)context.ViewModel).Present(new GameOperationPresentation.Completed(new GameOperationResult { Success = true }));
         Assert.Equal(immediate, notices.Count);
         context.ViewModel.SetTaskSurfaceVisibility(true, true);
         context.ViewModel.SetTaskSurfaceVisibility(true, true);
-        Assert.Equal(windowVisible ? immediate : 1, notices.Count);
+        Assert.Equal(immediate, notices.Count);
         Assert.True(context.ViewModel.HasTaskResult);
         Assert.False(context.ViewModel.IsTaskDialogVisible);
     }
@@ -132,7 +132,7 @@ public sealed partial class GameOperationsViewModelTests
     public void ClosedResult_DoesNotDeliverAnOldQueuedNotificationAfterRestore()
     {
         var context = CreateContext();
-        var notices = SubscribeToasts(context);
+        var notices = SubscribeSnackbars(context);
         context.ViewModel.SetTaskSurfaceVisibility(false, false);
         context.ViewModel.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download });
         ((IGameOperationJourneyHost)context.ViewModel).Present(new GameOperationPresentation.Completed(new GameOperationResult { Success = true }));

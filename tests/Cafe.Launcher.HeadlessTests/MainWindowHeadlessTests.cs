@@ -60,6 +60,22 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
     }
 
+    private static Rect WindowBounds(TestContext context, Control control) =>
+        new(control.TranslatePoint(default, context.Window)!.Value, control.Bounds.Size);
+
+    private static void AssertHit(TestContext context, Control control)
+    {
+        // 输入命中依据合成器的上一帧；缩放、滚动或切换表面后先提交新帧。
+        context.Window.UpdateLayout();
+        context.Flush();
+        using var frame = context.Window.CaptureRenderedFrame();
+        var bounds = WindowBounds(context, control);
+        Assert.True(new Rect(context.Window.ClientSize).Contains(bounds), $"{control.Name}: {bounds}");
+        var hit = Assert.IsAssignableFrom<Visual>(context.Window.InputHitTest(bounds.Center));
+        Assert.True(hit.GetSelfAndVisualAncestors().Contains(control),
+            $"{control.Name} {control.Classes} {bounds} hit {hit.GetType().Name} at {bounds.Center}");
+    }
+
     private sealed record TestContext(
         TestDirectory Directory,
         ServiceProvider Provider,

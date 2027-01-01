@@ -22,6 +22,6 @@ public sealed partial class UiStyleContractTests
         Assert.True(LauncherConstants.ZIndexSettings < LauncherConstants.ZIndexDialog);
         Assert.True(LauncherConstants.ZIndexDialog < LauncherConstants.ZIndexSetupWizard);
         Assert.True(LauncherConstants.ZIndexSetupWizard < LauncherConstants.ZIndexSetupWizardConfirmation);
-        Assert.True(LauncherConstants.ZIndexSetupWizardConfirmation < LauncherConstants.ZIndexToast);
+        Assert.True(LauncherConstants.ZIndexSetupWizardConfirmation < LauncherConstants.ZIndexSnackbar);
     }
 }

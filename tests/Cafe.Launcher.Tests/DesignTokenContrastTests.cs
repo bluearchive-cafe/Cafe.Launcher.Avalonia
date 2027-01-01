@@ -46,6 +46,7 @@ public sealed class DesignTokenContrastTests
         new("success chip text on soft", "Launcher.Color.Success.OnSoft", "Launcher.Color.Success.Soft"),
         new("danger chip text on soft", "Launcher.Color.Danger.OnSoft", "Launcher.Color.Danger.Soft"),
         new("warning surface primary text", "Launcher.Text.Primary", "Launcher.Color.Warning.Background"),
+        new("inline warning text", "Launcher.Color.Warning", "Launcher.Color.Warning.Background"),
         new("error action label", "Launcher.Color.OnError", "Launcher.Color.Error"),
         new("error action label (hover)", "Launcher.Color.OnError", "Launcher.Color.Error.Hover"),
         new("error action label (pressed)", "Launcher.Color.OnError", "Launcher.Color.Error.Pressed"),
@@ -58,7 +59,10 @@ public sealed class DesignTokenContrastTests
         new("surface container high secondary text", "Launcher.Text.Secondary", "Launcher.Color.SurfaceContainerHigh"),
         new("surface container highest primary text", "Launcher.Text.Primary", "Launcher.Color.SurfaceContainerHighest"),
         new("surface container highest secondary text", "Launcher.Text.Secondary", "Launcher.Color.SurfaceContainerHighest"),
-        new("snackbar inverse text", "Launcher.Color.InverseOnSurface", "Launcher.Color.InverseSurface")
+        new("snackbar inverse text", "Launcher.Color.InverseOnSurface", "Launcher.Color.InverseSurface"),
+        new("snackbar action", "Launcher.Color.InversePrimary", "Launcher.Color.InverseSurface"),
+        new("snackbar action hover", "Launcher.Color.InversePrimary", "Launcher.Color.InversePrimary.Hover"),
+        new("snackbar action pressed", "Launcher.Color.InversePrimary", "Launcher.Color.InversePrimary.Pressed")
     ];
 
     private static readonly TokenPair[] UiPairs =
@@ -67,10 +71,8 @@ public sealed class DesignTokenContrastTests
         new("danger icon on dialog", "Launcher.Color.Danger", "Launcher.Color.Dialog.Background"),
         new("warning icon on card", "Launcher.Color.Warning", "Launcher.Color.Card.Background"),
         new("warning border on warning surface", "Launcher.Color.Warning", "Launcher.Color.Warning.Background"),
-        new("snackbar info severity", "Launcher.Color.Snackbar.Info", "Launcher.Color.InverseSurface"),
-        new("snackbar success severity", "Launcher.Color.Snackbar.Success", "Launcher.Color.InverseSurface"),
-        new("snackbar warning severity", "Launcher.Color.Snackbar.Warning", "Launcher.Color.InverseSurface"),
-        new("snackbar danger severity", "Launcher.Color.Snackbar.Danger", "Launcher.Color.InverseSurface"),
+        new("snackbar close hover", "Launcher.Color.InverseOnSurface", "Launcher.Color.InverseSurface.Hover"),
+        new("snackbar close pressed", "Launcher.Color.InverseOnSurface", "Launcher.Color.InverseSurface.Pressed"),
         new("field border on light/dark field", "Launcher.Color.Field.Border", "Launcher.Color.Field.Background")
     ];
 

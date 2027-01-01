@@ -218,15 +218,14 @@ public sealed class AssemblySplitContractTests
             "LauncherPresentationServiceRegistrations", "LauncherPresentationSession",
             "BannerCarouselTransition", "LocalizationKeys", "LocalizationService", "LocalizedTextCatalog",
             "LocalizationFailureEventArgs", "LanguageFontFamilyService", "SystemCultureSnapshot",
-            "ErrorHandlingOptions",
             "LanguageOption", "ModalKind", "SelectableOption",
-            "ToastDuration", "ToastSeverity"
+            "MessageSeverity"
         ];
         var actual = FindDeclaredNames(
             SourceFiles(TestRepository.PresentationPath),
             @"^public\s+(?:(?:sealed|abstract|static|partial|readonly|unsafe)\s+)*(?:class|record|interface|enum|struct)\s+(?<name>\w+)");
 
-        Assert.True(actual.Length >= 20, $"只扫到 {actual.Length} 个表现层公开类型，本守卫已空转（目录或正则约定变了）。");
+        Assert.Equal(declared.Length, actual.Length);
         Assert.Equal(declared.OrderBy(n => n, StringComparer.Ordinal).ToArray(), actual);
     }
 

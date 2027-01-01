@@ -18,7 +18,7 @@ internal sealed record ShellPresentationFamily(
     RemoteContentViewModel RemoteContent,
     DialogsViewModel Dialogs,
     GameOperationsViewModel Operations,
-    ToastHostViewModel Toasts,
+    SnackbarHostViewModel Snackbars,
     WindowChromeViewModel WindowChrome,
     SettingsViewModel Settings,
     ResourcePanelViewModel ResourcePanel,

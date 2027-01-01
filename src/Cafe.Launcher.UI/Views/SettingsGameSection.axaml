@@ -19,6 +19,8 @@
                     </Button>
                 </controls:SettingRow.Action>
             </controls:SettingRow>
+            <controls:InlineMessage Severity="Error" RevealOnShow="True" Message="{Binding Settings.GamePathError}"
+                                    IsVisible="{Binding Settings.GamePathError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
             <controls:SettingSelect Title="{Binding Shell.I18n[launchCheck]}"
                                     Description="{Binding Shell.I18n[launchCheckDescription]}"
@@ -58,6 +60,14 @@
                     </Grid>
                 </controls:SettingRow.Action>
             </controls:SettingRow>
+            <controls:InlineMessage Severity="Error" IsVisible="{Binding Settings.GameRuntime.StatusFailed}"
+                                    Message="{Binding Settings.GameRuntime.StatusSummary}">
+                <controls:InlineMessage.Actions>
+                    <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
+                            Content="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}"
+                            Command="{Binding Settings.GameRuntime.RefreshStatusCommand}"/>
+                </controls:InlineMessage.Actions>
+            </controls:InlineMessage>
         </controls:SettingsCardGroup>
 
         <controls:SettingsCardGroup Header="{Binding Shell.I18n[activityTitle]}">
@@ -96,7 +106,15 @@
                     </WrapPanel>
                 </controls:SettingRow.Action>
             </controls:SettingRow>
-            <controls:InlineBanner Severity="Warning"
+            <controls:InlineMessage Severity="Error" RevealOnShow="True" Message="{Binding Operations.ManagementError.Reason}"
+                                    IsVisible="{Binding Operations.ManagementError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <controls:InlineMessage.Actions>
+                    <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
+                            Content="{Binding Shell.I18n[viewDetails]}" AutomationProperties.Name="{Binding Shell.I18n[viewDetails]}"
+                            Command="{Binding Dialogs.ErrorDetails.ShowCommand}" CommandParameter="{Binding Operations.ManagementError}"/>
+                </controls:InlineMessage.Actions>
+            </controls:InlineMessage>
+            <controls:InlineMessage Severity="Warning"
                                    IconKind="AlertCircleOutline"
                                    Message="{Binding Shell.I18n[settingsGamePathPending]}"
                                    IsVisible="{Binding Settings.HasGamePathChanges}"
@@ -133,6 +151,8 @@
                                  Text="{Binding Settings.Editor.Current.GameRuntime.PrefixPath, Mode=TwoWay}"
                                  PlaceholderText="{Binding Shell.I18n[gameRuntimePrefixPathPlaceholder]}"
                                  AutomationProperties.Name="{Binding Shell.I18n[gameRuntimePrefixPath]}"/>
+                        <controls:InlineMessage Severity="Error" Message="{Binding Shell.I18n[filePickerFailed]}"
+                                                IsVisible="{Binding Settings.GameRuntime.PrefixPickerFailed}"/>
                         <Button Classes="flat-action" Command="{Binding Settings.GameRuntime.ChoosePrefixPathCommand}"
                                 HorizontalAlignment="Right"
                                 AutomationProperties.Name="{Binding Shell.I18n[choose]}">
@@ -151,6 +171,8 @@
                                  Text="{Binding Settings.Editor.Current.GameRuntime.ProtonPath, Mode=TwoWay}"
                                  PlaceholderText="{Binding Shell.I18n[gameRuntimeProtonPathPlaceholder]}"
                                  AutomationProperties.Name="{Binding Shell.I18n[gameRuntimeProtonPath]}"/>
+                        <controls:InlineMessage Severity="Error" Message="{Binding Shell.I18n[filePickerFailed]}"
+                                                IsVisible="{Binding Settings.GameRuntime.ProtonPickerFailed}"/>
                         <Button Classes="flat-action" Command="{Binding Settings.GameRuntime.ChooseProtonPathCommand}"
                                 HorizontalAlignment="Right"
                                 AutomationProperties.Name="{Binding Shell.I18n[choose]}">
@@ -166,7 +188,7 @@
                                     ItemsSource="{Binding Settings.GameRuntime.Builds}"
                                     SelectedValue="{Binding Settings.GameRuntime.SelectedBuild, Mode=TwoWay}"/>
 
-            <controls:InlineBanner Severity="Warning"
+            <controls:InlineMessage Severity="Warning"
                                    IconKind="AlertCircleOutline"
                                    Message="{Binding Shell.I18n[gameRuntimeProtonDiscoveryFailed]}"
                                    IsVisible="{Binding Settings.GameRuntime.BuildDiscoveryFailed}"
@@ -180,7 +202,7 @@
                                     IsChecked="{Binding Settings.Editor.Current.GameRuntime.EnableMangoHud, Mode=TwoWay}"/>
 
             <controls:SettingRow Title="{Binding Shell.I18n[gameRuntimeStatusTitle]}"
-                                 Description="{Binding Settings.GameRuntime.StatusSummary}">
+                                 Description="{Binding Settings.GameRuntime.StatusSummary}" IsVisible="{Binding !Settings.GameRuntime.StatusFailed}">
                 <controls:SettingRow.Action>
                     <Button Classes="flat-action" Command="{Binding Settings.GameRuntime.RefreshStatusCommand}"
                             Content="{Binding Shell.I18n[refresh]}"
@@ -188,6 +210,14 @@
                             IsEnabled="{Binding Settings.GameRuntime.IsStatusRefreshing, Converter={x:Static BoolConverters.Not}}"/>
                 </controls:SettingRow.Action>
             </controls:SettingRow>
+            <controls:InlineMessage Severity="Error" IsVisible="{Binding Settings.GameRuntime.StatusFailed}"
+                                    Message="{Binding Settings.GameRuntime.StatusSummary}">
+                <controls:InlineMessage.Actions>
+                    <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
+                            Content="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}"
+                            Command="{Binding Settings.GameRuntime.RefreshStatusCommand}"/>
+                </controls:InlineMessage.Actions>
+            </controls:InlineMessage>
         </controls:SettingsCardGroup>
     </StackPanel>
 </UserControl>

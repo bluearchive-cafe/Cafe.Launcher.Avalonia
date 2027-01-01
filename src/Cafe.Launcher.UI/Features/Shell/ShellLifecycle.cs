@@ -30,7 +30,7 @@ internal sealed class ShellLifecycle : IDisposable
     private readonly ILauncherSettingsService settingsService;
     private readonly LocalizationService localizer;
     private readonly ILauncherDiagnostics diagnostics;
-    private readonly IErrorHandlingService errorHandling;
+    private readonly IErrorDiagnostics errorHandling;
     private readonly ShellSessionState sessionState;
     private readonly ShellMotionController motionController;
     private readonly ShellSnapshotApplier snapshotApplier;
@@ -59,7 +59,7 @@ internal sealed class ShellLifecycle : IDisposable
         ILauncherSettingsService settingsService,
         LocalizationService localizer,
         ILauncherDiagnostics diagnostics,
-        IErrorHandlingService errorHandling,
+        IErrorDiagnostics errorHandling,
         ShellSessionState sessionState,
         ShellMotionController motionController,
         ShellSnapshotApplier snapshotApplier,
@@ -202,6 +202,7 @@ internal sealed class ShellLifecycle : IDisposable
             refreshToken.ThrowIfCancellationRequested();
             sessionState.CurrentSnapshot = snapshot;
             await snapshotApplier.ApplyEssentialSnapshotAsync(snapshot, settingsForLanguage, refreshToken);
+            shell.StartupError = null;
             supplementalOwnsRemoteLoading = true;
             return true;
         }
@@ -213,8 +214,10 @@ internal sealed class ShellLifecycle : IDisposable
         {
             shell.SetRefreshError(settings.Editor.GetSavedSnapshot().PatchUrlGroup);
             operations.SetIdlePanels(sessionState.CurrentSnapshot);
-            await errorHandling.HandleErrorAsync("Launcher core refresh failed.", exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.LauncherCoreRefreshFailed, exception.Message) });
+            shell.StartupError = new(localizer.T(LocalizationKeys.LauncherCoreRefreshFailed),
+                ErrorDiagnostics.UserMessage(localizer, LocalizationKeys.LauncherCoreRefreshFailed, exception),
+                localizer.T(LocalizationKeys.LauncherRecoveryAdvice), ErrorDiagnostics.Describe(exception));
+            await errorHandling.RecordAsync("Launcher core refresh failed.", exception);
             return false;
         }
         finally
@@ -277,8 +280,19 @@ internal sealed class ShellLifecycle : IDisposable
         settingsCoordinator.SwitchSourceThenOpenPanelAsync(HandleSettingsSavedAsync);
 
     /// <summary>恢复默认设置并保留已同意的协议版本。</summary>
-    public Task ResetSettingsFromSettingsPageAsync() =>
-        settingsCoordinator.ResetSettingsFromSettingsPageAsync(HandleSettingsSavedAsync);
+    public async Task ResetSettingsFromSettingsPageAsync()
+    {
+        try
+        {
+            await settingsCoordinator.ResetSettingsFromSettingsPageAsync(HandleSettingsSavedAsync);
+            settings.SaveError = null;
+        }
+        catch (Exception exception)
+        {
+            settings.SaveError = localizer.T(LocalizationKeys.SettingsSaveFailed);
+            await errorHandling.RecordAsync("Settings reset failed.", exception);
+        }
+    }
 
     /// <summary>处理首次关闭窗口弹窗的确认结果：按需保存偏好后执行所选关闭动作。</summary>
     public async Task ConfirmCloseBehaviorAsync(string closeBehavior, bool rememberChoice)
@@ -342,14 +356,12 @@ internal sealed class ShellLifecycle : IDisposable
 
     private void OnLocalizationFailure(object? sender, LocalizationFailureEventArgs eventArgs)
     {
-        _ = errorHandling.HandleErrorAsync(
+        // 资源加载本身失败，避免递归访问本地化服务。
+        shell.StartupError = new("Localization unavailable", "Language resources could not be loaded.",
+            "Restart the launcher or repair the installation.", ErrorDiagnostics.Describe(eventArgs.Exception));
+        _ = errorHandling.RecordAsync(
             "Localization resources could not be loaded.",
-            eventArgs.Exception,
-            new ErrorHandlingOptions
-            {
-                ToastMessage = "Localization unavailable.",
-                IncludeExceptionDetails = false
-            });
+            eventArgs.Exception);
     }
 
     private void OnStatusDetailModeChanged()
@@ -362,7 +374,7 @@ internal sealed class ShellLifecycle : IDisposable
         // 背景监听异常只做本地记录，避免未观察任务异常；窗口激活复核仍可兜底刷新日期。
         _ = diagnostics.WarningAsync(
             "Shell",
-            $"December 8 midnight watcher stopped unexpectedly: {ex.Message}",
+            $"December 8 midnight watcher stopped unexpectedly: {ErrorDiagnostics.Describe(ex)}",
             CancellationToken.None);
     }
 
@@ -388,7 +400,7 @@ internal sealed class ShellLifecycle : IDisposable
         {
             await diagnostics.WarningAsync(
                 "Background",
-                $"Failed to refresh bundled background after date transition: {ex.Message}",
+                $"Failed to refresh bundled background after date transition: {ErrorDiagnostics.Describe(ex)}",
                 CancellationToken.None);
         }
     }

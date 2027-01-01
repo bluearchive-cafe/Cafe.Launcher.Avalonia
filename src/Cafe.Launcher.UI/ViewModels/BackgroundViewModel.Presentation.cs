@@ -32,9 +32,7 @@ internal partial class BackgroundViewModel
         if (BackgroundVideoPath != path) return;
         BackgroundVideoPath = null;
         HasBackgroundLoadFailure = true;
-        _ = diagnostics.ErrorAsync("Background", $"Video background failed: {path}", exception, CancellationToken.None);
-        if (toastService is not null && localizer is not null)
-            toastService.ShowWarning(localizer.T(LocalizationKeys.VideoBackgroundFailed));
+        _ = ErrorDiagnostics.RecordAsync(diagnostics, "Background", "Video background failed.", exception);
     }
 
     /// <summary>应用动效偏好：开启降动效时立即取消所有在途壁纸交叉淡化。</summary>

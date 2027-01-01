@@ -20,8 +20,8 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
 {
     private readonly ResourcePanelService resourcePanelService;
     private readonly LocalizationService localizer;
-    private readonly ToastService toastService;
-    private readonly IErrorHandlingService errorHandling;
+    private readonly SnackbarService snackbarService;
+    private readonly IErrorDiagnostics errorHandling;
     private bool disposed;
     private CancellationTokenSource? operationCts;
     private Task operationTask = Task.CompletedTask;
@@ -36,13 +36,13 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
     public ResourcePanelViewModel(
         ResourcePanelService resourcePanelService,
         LocalizationService localizer,
-        ToastService toastService,
-        IErrorHandlingService errorHandling,
+        SnackbarService snackbarService,
+        IErrorDiagnostics errorHandling,
         ILauncherDiagnostics diagnostics)
     {
         this.resourcePanelService = resourcePanelService;
         this.localizer = localizer;
-        this.toastService = toastService;
+        this.snackbarService = snackbarService;
         this.errorHandling = errorHandling;
         DiscardChangesConfirm = new ConfirmationDialogViewModel(diagnostics, "Resource panel discard");
         DiscardChangesConfirm.Confirmed += ConfirmDiscardChangesAsync;
@@ -434,14 +434,13 @@ internal partial class ResourcePanelViewModel : ObservableObject, IDisposable, I
                 ResourcePanelItems[1].IsEnabled, ResourcePanelItems[2].IsEnabled, token);
             token.ThrowIfCancellationRequested();
             CaptureSavedResourceBaseline();
-            toastService.ShowSuccess(localizer.T(LocalizationKeys.ResourcePanelSaved));
+            snackbarService.Show(localizer.T(LocalizationKeys.ResourcePanelSaved), MessageSeverity.Success);
         }
         catch (Exception exception)
         {
             token.ThrowIfCancellationRequested();
             ResourcePanelMessage = localizer.T(LocalizationKeys.ResourcePanelSaveFailed);
-            await errorHandling.HandleErrorAsync("Resource panel save failed.", exception,
-                new ErrorHandlingOptions { ShowToast = false });
+            await errorHandling.RecordAsync("Resource panel save failed.", exception);
         }
     }
 

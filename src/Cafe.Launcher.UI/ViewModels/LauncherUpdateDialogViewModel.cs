@@ -196,6 +196,13 @@ internal sealed partial class LauncherUpdateDialogViewModel
             {
                 // 关闭或替换对话框触发的取消不算加载失败。
             }
+            catch (Exception)
+            {
+                // 发布说明有独立的恢复入口，不应让已成功的版本检查也显示为失败。
+                if (token.IsCancellationRequested) return;
+                IsReleaseNotesLoading = false;
+                HasReleaseNotesFailed = true;
+            }
         });
         return releaseNotesRefresh.Pending;
     }
@@ -221,6 +228,7 @@ internal sealed partial class LauncherUpdateDialogViewModel
     /// <summary>将对话框切换至应用内下载状态。</summary>
     public void BeginApply()
     {
+        ApplyError = null;
         IsApplying = true;
         IsDownloading = true;
         IsReadyToRestart = false;
@@ -253,17 +261,21 @@ internal sealed partial class LauncherUpdateDialogViewModel
     }
 
     /// <summary>从失败的应用内更新中退出，并改为提供发布页作为恢复入口。</summary>
-    public void MarkFailed()
+    public void MarkFailed(string? error = null)
     {
         ResetApply();
+        ApplyError = error ?? localizer.T(LocalizationKeys.LauncherUpdateDownloadFailed);
         SupportsInAppApply = false;
-        // 失败恢复不是能力判定：说明由失败 toast 承担，对话框不能改口归因给平台或安装。
+        // 失败恢复不是能力判定：说明由页内错误承担，对话框不能改口归因给平台或安装。
         UnavailableReason = null;
     }
+
+    [ObservableProperty] private string? applyError;
 
     /// <summary>清除应用内更新状态，使对话框恢复初始形态。</summary>
     public void ResetApply()
     {
+        ApplyError = null;
         IsApplying = false;
         IsDownloading = false;
         IsReadyToRestart = false;

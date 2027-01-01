@@ -43,6 +43,13 @@ internal static class ShellModalCatalog
                 family.ResourcePanel,
                 family.ResourcePanel.EscapeResourcePanelCommand),
             new ModalRegistration(
+                ModalKind.ErrorDetails,
+                dialogs.ErrorDetails,
+                nameof(ErrorDetailsDialogViewModel.IsVisible),
+                () => dialogs.ErrorDetails.IsVisible,
+                dialogs.ErrorDetails,
+                dialogs.ErrorDetails.CloseCommand),
+            new ModalRegistration(
                 ModalKind.LogViewer,
                 family.LogViewer,
                 nameof(LogViewerDialogViewModel.IsVisible),

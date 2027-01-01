@@ -175,7 +175,7 @@ internal sealed class BannerImagePreloader : IDisposable
 
             await diagnostics.WarningAsync(
                 "RemoteContent",
-                $"banner image load failed for '{item.ImageUrl}': {ex.Message}",
+                $"Banner image load failed: {Services.ErrorDiagnostics.Describe(ex)}",
                 CancellationToken.None);
             if (!disposed)
             {

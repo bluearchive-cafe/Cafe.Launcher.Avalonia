@@ -112,7 +112,7 @@ internal sealed class LauncherTestGraph : IDisposable
                 new StubRemoteHttpTransport()));
         }
 
-        services.AddSingleton(options.ToastService ?? new ToastService());
+        services.AddSingleton(options.SnackbarService ?? new SnackbarService());
         services.AddSingleton<ILauncherUpdateService>(
             options.LauncherUpdateService
             ?? new LauncherUpdateService(
@@ -150,8 +150,8 @@ internal sealed class LauncherTestGraph : IDisposable
         {
             GetLocalNow = options.GetLocalNow ?? (static () => DefaultLocalNow),
             InvokeOnUiAsync = options.DispatchToUi
-                ?? (options.ToastDelayAsync is not null ? DispatchSynchronously : environment.InvokeOnUiAsync),
-            DelayAsync = options.ToastDelayAsync ?? environment.DelayAsync,
+                ?? (options.SnackbarDelayAsync is not null ? DispatchSynchronously : environment.InvokeOnUiAsync),
+            DelayAsync = options.SnackbarDelayAsync ?? environment.DelayAsync,
             DelayBeforeWindowActionAsync = static _ => Task.CompletedTask,
             CreateCarouselTimer = static () => new ManualCarouselTimer(),
             OpenExternalUrl = options.OpenExternalUrl ?? (_ => { }),
@@ -210,7 +210,7 @@ internal sealed record LauncherTestGraphOptions
 
     public ResourcePanelApiClient? ResourcePanelApiClient { get; init; }
 
-    public ToastService? ToastService { get; init; }
+    public SnackbarService? SnackbarService { get; init; }
 
     public ILauncherUpdateService? LauncherUpdateService { get; init; }
 
@@ -224,7 +224,7 @@ internal sealed record LauncherTestGraphOptions
 
     public Func<Action, Task>? DispatchToUi { get; init; }
 
-    public Func<TimeSpan, CancellationToken, Task>? ToastDelayAsync { get; init; }
+    public Func<TimeSpan, CancellationToken, Task>? SnackbarDelayAsync { get; init; }
 
     public IFilePickerService? FilePicker { get; init; }
 

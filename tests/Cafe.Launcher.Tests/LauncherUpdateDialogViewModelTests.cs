@@ -85,6 +85,20 @@ public sealed class LauncherUpdateDialogViewModelTests
     }
 
     [Fact]
+    public async Task LoadReleaseNotesAsync_WhenRequestThrows_LeavesUpdateAvailableAndStopsLoading()
+    {
+        using var vm = CreateShown();
+        var service = new ControlledUpdateService();
+        var loading = vm.LoadReleaseNotesAsync(service);
+        service.Result.SetException(new HttpRequestException("offline"));
+        await loading;
+        Assert.True(vm.HasReleaseNotesFailed);
+        Assert.False(vm.IsReleaseNotesLoading);
+        Assert.True(vm.CanConfirm);
+        Assert.Null(vm.ApplyError);
+    }
+
+    [Fact]
     public async Task LoadReleaseNotesAsync_WithInlineNotes_DoesNotRequestAgain()
     {
         using var vm = CreateShown(releaseNotes: "inline notes", files: []);

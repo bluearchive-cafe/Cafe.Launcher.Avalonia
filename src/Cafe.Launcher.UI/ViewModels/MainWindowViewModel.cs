@@ -58,7 +58,7 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
     public RemoteContentViewModel RemoteContent { get; }
     public DialogsViewModel Dialogs { get; }
     public GameOperationsViewModel Operations { get; }
-    public ToastHostViewModel Toasts { get; }
+    public SnackbarHostViewModel Snackbars { get; }
     public WindowChromeViewModel WindowChrome { get; }
     public SettingsViewModel Settings { get; }
     public ResourcePanelViewModel ResourcePanel { get; }
@@ -79,7 +79,7 @@ internal partial class MainWindowViewModel : ObservableObject, IDisposable
         RemoteContent = family.RemoteContent;
         Dialogs = family.Dialogs;
         Operations = family.Operations;
-        Toasts = family.Toasts;
+        Snackbars = family.Snackbars;
         WindowChrome = family.WindowChrome;
         Settings = family.Settings;
         ResourcePanel = family.ResourcePanel;

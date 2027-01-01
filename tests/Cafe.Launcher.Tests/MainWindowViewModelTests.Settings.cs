@@ -448,7 +448,7 @@ public partial class MainWindowViewModelTests
         File.WriteAllText(blockedRoot, "not a directory");
         var saved = new SavedSettingsTestRig(TestDataRoot.ForDirectory(blockedRoot));
         var localizer = new LocalizationService();
-        var toastService = new ToastService();
+        var snackbarService = new SnackbarService();
         var dialogs = new DialogsViewModel(LauncherProfiles.Cafe, localizer,
             new NoticeStateService(TestDataRoot.ForDirectory(Path.Combine(tempDir, "save-failure-notices.json"))),
             new SetupWizardViewModel(localizer, new GameInstallationPath(LauncherProfiles.BlueArchiveJapan), new LocalInstallationStateStore(LauncherProfiles.BlueArchiveJapan), new LocalDiagnostics(), new StubFilePickerService()),
@@ -465,7 +465,7 @@ public partial class MainWindowViewModelTests
             new SettingsCoreServices(
                 saved.Writer,
                 updateService,
-                new LauncherUpdatePresenter(localizer, toastService, dialogs,
+                new LauncherUpdatePresenter(localizer, snackbarService, dialogs,
                     new LauncherSelfUpdateService(new LauncherUpdateDownloader(new StubRemoteHttpTransport()), new LauncherUpdateHostInfoProvider(),
                         new StubLauncherUpdateApplier(), TestDataRoot.ForDirectory(Path.Combine(tempDir, "update-root")), new LocalDiagnostics()), updateService),
                 testLogger,
@@ -476,19 +476,20 @@ public partial class MainWindowViewModelTests
                 gameRuntime),
             new SettingsPresentationServices(
                 localizer,
-                toastService,
+                snackbarService,
                 dialogs,
-                new ErrorHandlingService(localizer, new LocalDiagnostics(testLogger), toastService),
+                new ErrorDiagnostics(new LocalDiagnostics(testLogger)),
                 filePicker));
-        ToastNotification? errorToast = null;
-        toastService.ToastRaised += n => { if (n.Severity == ToastSeverity.Error) errorToast = n; };
+        SnackbarMessage? errorSnackbar = null;
+        snackbarService.MessageEnqueued += n => { if (n.Severity == MessageSeverity.Error) errorSnackbar = n; };
         saved.Editor.ApplySnapshot(new LauncherSettings());
         saved.Editor.Current.Language = LauncherLanguages.Japanese;
 
         await settings.SaveSettingsCommand.ExecuteAsync(null);
         Assert.True(settings.IsSettingsDirty);
         Assert.True(settings.CanSaveSettings);
-        Assert.NotNull(errorToast);
+        Assert.Null(errorSnackbar);
+        Assert.NotNull(settings.SaveError);
     }
 
     [Fact]

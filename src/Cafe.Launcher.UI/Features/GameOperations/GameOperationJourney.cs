@@ -38,9 +38,9 @@ internal sealed partial class GameOperationJourney : IDisposable
     private readonly GameLaunchResultFormatter launchResultFormatter;
     private readonly GameDownloadResultFormatter downloadResultFormatter;
     private readonly GameUninstallResultFormatter uninstallResultFormatter;
-    private readonly ToastService toastService;
+    private readonly SnackbarService snackbarService;
     private readonly ILauncherDiagnostics diagnostics;
-    private readonly IErrorHandlingService errorHandling;
+    private readonly IErrorDiagnostics errorHandling;
     private readonly IGameOperationJourneyHost host;
     private readonly IGameWindowStateService? gameWindowStateService;
 
@@ -90,9 +90,9 @@ internal sealed partial class GameOperationJourney : IDisposable
     private IDisposable? TryBeginOperation() => lifetime.TryBegin();
 
     /// <summary>
-    /// 启动后最小化到托盘或退出窗口前为 Toast 预留的短暂停留时间，两种启动后动作共用此间隔。
+    /// 启动后最小化到托盘或退出窗口前为 Snackbar 预留的短暂停留时间，两种启动后动作共用此间隔。
     /// </summary>
-    private static readonly TimeSpan AfterLaunchToastBeat = TimeSpan.FromMilliseconds(600);
+    private static readonly TimeSpan AfterLaunchSnackbarBeat = TimeSpan.FromMilliseconds(600);
 
     /// <summary>初始化游戏操作流程的执行边界与展示宿主。</summary>
     public GameOperationJourney(
@@ -100,9 +100,9 @@ internal sealed partial class GameOperationJourney : IDisposable
         IGameShortcutService shortcutService,
         IGameSessionMonitor sessionMonitor,
         LocalizationService localizer,
-        ToastService toastService,
+        SnackbarService snackbarService,
         ILauncherDiagnostics diagnostics,
-        IErrorHandlingService errorHandling,
+        IErrorDiagnostics errorHandling,
         Func<TimeSpan, Task> delayAsync,
         IGameOperationJourneyHost host,
         IGameWindowStateService? gameWindowStateService = null)
@@ -115,7 +115,7 @@ internal sealed partial class GameOperationJourney : IDisposable
         launchResultFormatter = new GameLaunchResultFormatter(localizer);
         downloadResultFormatter = new GameDownloadResultFormatter(localizer);
         uninstallResultFormatter = new GameUninstallResultFormatter(localizer);
-        this.toastService = toastService;
+        this.snackbarService = snackbarService;
         this.diagnostics = diagnostics;
         this.errorHandling = errorHandling;
         this.host = host;
@@ -129,7 +129,7 @@ internal sealed partial class GameOperationJourney : IDisposable
     public bool IsPaused => executor.IsPaused;
 
     private void ShowOperationUnavailable() =>
-        GameOperationRejections.WarnUnavailable(localizer, toastService);
+        GameOperationRejections.WarnUnavailable(localizer, snackbarService);
 
     /// <summary>
     /// 全新安装落到一个已有内容的目录上时，先说明「启动器只管清单内那部分」。判据是两件事
@@ -149,7 +149,7 @@ internal sealed partial class GameOperationJourney : IDisposable
             return;
         }
 
-        toastService.Show(localizer.F(LocalizationKeys.InstallOverExistingContentNotice, gamePath));
+        snackbarService.Show(localizer.F(LocalizationKeys.InstallOverExistingContentNotice, gamePath));
     }
 
     /// <summary>
@@ -181,37 +181,37 @@ internal sealed partial class GameOperationJourney : IDisposable
         try { return await RequestRefresh(GameOperationsRefreshMode.SkipPersistedResume); }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync("Post-operation refresh failed.", exception,
-                new ErrorHandlingOptions { ShowToast = false });
+            await errorHandling.RecordAsync("Post-operation refresh failed.", exception);
             return false;
         }
     }
 
     private void ReportUpdateCheck(LauncherStatusSnapshot snapshot)
     {
+        ResolveIssue(GameIssueKind.UpdateCheck);
         var latestVersion = snapshot.Remote.GameConfig?.GameLatestVersion ?? localizer.T(LocalizationKeys.Unknown);
         switch (snapshot.RuntimeState)
         {
             case LauncherRuntimeState.UpdateAvailable:
-                toastService.Show(localizer.F(LocalizationKeys.GameCheckUpdateAvailable, latestVersion));
+                snackbarService.Show(localizer.F(LocalizationKeys.GameCheckUpdateAvailable, latestVersion));
                 break;
             case LauncherRuntimeState.Ready:
-                toastService.ShowSuccess(localizer.F(LocalizationKeys.GameCheckUpdateUpToDate, latestVersion));
+                snackbarService.Show(localizer.F(LocalizationKeys.GameCheckUpdateUpToDate, latestVersion), MessageSeverity.Success);
                 break;
             case LauncherRuntimeState.RemoteUnavailable:
-                toastService.ShowWarning(localizer.T(LocalizationKeys.GameRemoteStateUnavailable));
+                ReportIssue(localizer.T(LocalizationKeys.GameRemoteStateUnavailable), snapshot.RuntimeState.ToString(), GameIssueKind.UpdateCheck);
                 break;
             case LauncherRuntimeState.NotInstalled:
-                toastService.Show(localizer.T(LocalizationKeys.GameNotInstalled));
+                snackbarService.Show(localizer.T(LocalizationKeys.GameNotInstalled));
                 break;
             case LauncherRuntimeState.BelowLowestVersion:
-                toastService.ShowWarning(localizer.T(LocalizationKeys.GameBelowLowestVersion));
+                snackbarService.Show(localizer.T(LocalizationKeys.GameBelowLowestVersion), MessageSeverity.Warning);
                 break;
             case LauncherRuntimeState.Corrupted:
-                toastService.ShowWarning(localizer.T(LocalizationKeys.GameCorruptedInstallationState));
+                ReportIssue(localizer.T(LocalizationKeys.GameCorruptedInstallationState), snapshot.RuntimeState.ToString(), GameIssueKind.UpdateCheck);
                 break;
             case LauncherRuntimeState.IoFailure:
-                toastService.ShowWarning(localizer.T(LocalizationKeys.GameInstallationStateReadFailed));
+                ReportIssue(localizer.T(LocalizationKeys.GameInstallationStateReadFailed), snapshot.RuntimeState.ToString(), GameIssueKind.UpdateCheck);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(snapshot), snapshot.RuntimeState, null);
@@ -225,13 +225,7 @@ internal sealed partial class GameOperationJourney : IDisposable
     /// 无后置处理的入口共用的骨架：进入忙碌、执行、把异常按 (日志上下文, 失败文案键) 报给用户、
     /// 退出忙碌。
     /// </summary>
-    /// <remarks>
-    /// 三个入口（启动游戏、检查更新、创建快捷方式）此前各写一遍同一段 try/catch/finally，差异只有
-    /// 日志上下文与失败文案键。带 <c>refreshHandled</c> 后置处理或自定义
-    /// <see cref="ErrorHandlingOptions"/> 的入口（修复、卸载、续传）仍在调用点显式展开——那些是
-    /// 入口自己的语义，不是这段骨架的一部分。
-    /// </remarks>
-    private async Task RunBusyAsync(string errorContext, LocalizationKeys failureMessageKey, Func<Task> body)
+    private async Task RunBusyAsync(string errorContext, GameIssueKind kind, Func<Task> body)
     {
         host.Present(new GameOperationPresentation.Busy(true));
 
@@ -241,13 +235,38 @@ internal sealed partial class GameOperationJourney : IDisposable
         }
         catch (Exception exception)
         {
-            await errorHandling.HandleErrorAsync(errorContext, exception,
-                new ErrorHandlingOptions { ToastMessage = localizer.F(failureMessageKey, exception.Message) });
+            var reason = kind switch
+            {
+                GameIssueKind.Launch => LocalizationKeys.GameLaunchErrorReason,
+                GameIssueKind.Termination => LocalizationKeys.TerminateGameError,
+                GameIssueKind.Shortcut => LocalizationKeys.GameShortcutFailed,
+                GameIssueKind.UpdateCheck => LocalizationKeys.GameCheckUpdateFailed,
+                _ => LocalizationKeys.GameOperationError
+            };
+            ReportIssue(ErrorDiagnostics.UserMessage(localizer, reason, exception),
+                $"{errorContext} {ErrorDiagnostics.Describe(exception)}", kind);
+            await errorHandling.RecordAsync(errorContext, exception);
         }
         finally
         {
             host.Present(new GameOperationPresentation.Busy(false));
         }
+    }
+
+    private void ResolveIssue(GameIssueKind kind) => host.Present(new GameOperationPresentation.Issue(null, kind));
+
+    private void ReportIssue(string reason, string details, GameIssueKind kind = GameIssueKind.General, string? suggestion = null)
+    {
+        var (title, advice) = kind switch
+        {
+            GameIssueKind.Launch => (LocalizationKeys.GameLaunchErrorTitle, LocalizationKeys.GameLaunchAdvice),
+            GameIssueKind.Runtime => (LocalizationKeys.GameLaunchErrorTitle, LocalizationKeys.GameRuntimeAdvice),
+            GameIssueKind.Termination => (LocalizationKeys.GameTerminationTitle, LocalizationKeys.GameTerminationAdvice),
+            GameIssueKind.UpdateCheck => (LocalizationKeys.GameCheckUpdateFailed, LocalizationKeys.LauncherRecoveryAdvice),
+            _ => (LocalizationKeys.GameOperationError, LocalizationKeys.GameOperationAdvice)
+        };
+        host.Present(new GameOperationPresentation.Issue(new(localizer.T(title), reason,
+            suggestion ?? localizer.T(advice), details), kind));
     }
 
     private bool PrepareShellOnly(LauncherStatusSnapshot? snapshot)

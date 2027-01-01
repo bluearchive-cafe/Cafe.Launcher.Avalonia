@@ -15,11 +15,11 @@ namespace Cafe.Launcher.UI.Controls;
 /// 与壳层、操作表面同型——入场选择器不得常驻，否则运行期重新开启
 /// 动效偏好时，已显示的内容会随着 motion-enabled 重新匹配而重放入场。
 /// 与 <see cref="MotionVisibility"/> 的分工：后者管理叠层的开合与可见性，本类只负责
-/// 常驻控件的单次显现触发（设置分类、Toast 卡片）。
+/// 常驻控件的单次显现触发（设置分类、Snackbar 卡片）。
 /// </summary>
 internal static class MotionEntrance
 {
-    /// <summary>当前触发面（设置分类、Toast）的入场动画均为快速档，锚点窗期与之对齐。</summary>
+    /// <summary>当前触发面（设置分类、Snackbar）的入场动画均为快速档，锚点窗期与之对齐。</summary>
     private static readonly TimeSpan AnchorDuration = MotionTokens.FastDuration;
 
     public static readonly AttachedProperty<bool> IsTriggeredProperty =
@@ -170,7 +170,7 @@ internal static class MotionEntrance
         /// <summary>
         /// 摘类后把入场动画改写的呈现属性复位。若动画在首帧渲染前就被摘除，Avalonia 会停在
         /// 起势帧且不回退（壳层与操作表面同一处置）：设置分类会整页停留在 Opacity=0，
-        /// Toast 会停在滑入位移上。复位对已落定的动画无副作用。
+        /// Snackbar 会停在滑入位移上。复位对已落定的动画无副作用。
         /// </summary>
         private void ResetPresentation()
         {

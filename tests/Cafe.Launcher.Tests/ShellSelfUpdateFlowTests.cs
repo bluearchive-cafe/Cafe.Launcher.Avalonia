@@ -17,8 +17,8 @@ public sealed class ShellSelfUpdateFlowTests
     [InlineData(LauncherSelfUpdateFailureKind.Network, "download failed", LocalizationKeys.LauncherUpdateDownloadFailed)]
     [InlineData(LauncherSelfUpdateFailureKind.Io, "download failed", LocalizationKeys.LauncherUpdateDownloadFailed)]
     [InlineData(LauncherSelfUpdateFailureKind.Verification, "download failed", LocalizationKeys.LauncherUpdateDownloadFailed)]
-    public async Task Begin_WhenPreparationFails_MarksDialogFailedAndShowsExpectedToast(
-        LauncherSelfUpdateFailureKind failureKind, string message, LocalizationKeys expectedToastKey)
+    public async Task Begin_WhenPreparationFails_MarksDialogFailedAndShowsInlineError(
+        LauncherSelfUpdateFailureKind failureKind, string message, LocalizationKeys expectedErrorKey)
     {
         using var harness = CreateHarness(LauncherSelfUpdatePreparation.Failed(message, failureKind));
         await harness.RunToCompletionAsync();
@@ -27,7 +27,7 @@ public sealed class ShellSelfUpdateFlowTests
         Assert.False(harness.Dialog.IsReadyToRestart);
         Assert.False(harness.Dialog.SupportsInAppApply);
         Assert.Null(harness.Flow.PendingPreparation);
-        Assert.Equal(harness.Localizer.T(expectedToastKey), harness.LastErrorToast);
+        Assert.Equal(harness.Localizer.T(expectedErrorKey), harness.Dialog.ApplyError);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class ShellSelfUpdateFlowTests
 
         // 未就绪时静默忽略
         harness.Flow.Apply();
-        Assert.Null(harness.LastErrorToast);
+        Assert.Null(harness.Dialog.ApplyError);
         Assert.Equal(0, harness.ShutdownRequests);
 
         await harness.RunToCompletionAsync();
@@ -114,7 +114,7 @@ public sealed class ShellSelfUpdateFlowTests
 
         Assert.False(harness.Dialog.IsReadyToRestart);
         Assert.False(harness.Dialog.SupportsInAppApply);
-        Assert.Equal(harness.Localizer.T(LocalizationKeys.LauncherUpdateApplyFailed), harness.LastErrorToast);
+        Assert.Equal(harness.Localizer.T(LocalizationKeys.LauncherUpdateApplyFailed), harness.Dialog.ApplyError);
         Assert.Same(preparation, harness.Flow.PendingPreparation);
         Assert.Equal(0, applier.StartCount);
         Assert.Equal(0, harness.ShutdownRequests);
@@ -251,11 +251,9 @@ public sealed class ShellSelfUpdateFlowTests
     private sealed class FlowHarness : IDisposable
     {
         public LocalizationService Localizer { get; } = new();
-        public ToastService ToastService { get; } = new();
-        public RecordingErrorHandlingService Errors { get; } = new();
+        public RecordingErrorDiagnostics Errors { get; } = new();
         public LauncherUpdateDialogViewModel Dialog { get; }
         public ShellSelfUpdateFlow Flow { get; }
-        public string? LastErrorToast { get; private set; }
         public int ShutdownRequests { get; private set; }
 
         public FlowHarness(
@@ -264,18 +262,10 @@ public sealed class ShellSelfUpdateFlowTests
         {
             Dialog = new LauncherUpdateDialogViewModel(LauncherProfiles.Cafe, Localizer);
             Dialog.Show("9.9.9", [], LauncherUpdateInAppAvailability.Available);
-            ToastService.ToastRaised += toast =>
-            {
-                if (toast.Severity == ToastSeverity.Error)
-                {
-                    LastErrorToast = toast.Message;
-                }
-            };
             Flow = new ShellSelfUpdateFlow(
                 new DelegateSelfUpdateService(prepareAsync),
                 applier,
                 Dialog,
-                ToastService,
                 Localizer,
                 Errors,
                 () => ShutdownRequests++);

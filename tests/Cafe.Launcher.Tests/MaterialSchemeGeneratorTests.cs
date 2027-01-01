@@ -269,8 +269,15 @@ public sealed class MaterialSchemeGeneratorTests
                     }
 
                     foreach (var state in new[] { "", ".Hover", ".Pressed" })
+                    {
                         Assert.True(ColorUtils.GetContrastRatio(brushes[$"Launcher.Color.OnSecondaryContainer{state}"].Color, brushes[$"Launcher.Color.SecondaryContainer{state}"].Color) >= 4.5,
                             $"{variant}/{seed}/{isDark}/{seedFollowing}/{state}: selected container");
+                        var actionBackground = state.Length == 0 ? "Launcher.Color.InverseSurface" : $"Launcher.Color.InversePrimary{state}";
+                        Assert.True(ColorUtils.GetContrastRatio(brushes["Launcher.Color.InversePrimary"].Color, brushes[actionBackground].Color) >= 4.5,
+                            $"{variant}/{seed}/{isDark}/{seedFollowing}/{state}: snackbar action");
+                        Assert.True(ColorUtils.GetContrastRatio(brushes["Launcher.Color.InverseOnSurface"].Color, brushes[$"Launcher.Color.InverseSurface{state}"].Color) >= 4.5,
+                            $"{variant}/{seed}/{isDark}/{seedFollowing}/{state}: snackbar content");
+                    }
 
                     var wash = brushes["Launcher.Color.Primary.Soft"];
                     Assert.Equal(1, wash.Opacity);

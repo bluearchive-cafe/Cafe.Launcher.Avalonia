@@ -38,7 +38,7 @@ internal sealed class VideoThumbnailService(ILauncherDiagnostics diagnostics)
         catch (Exception exception)
         {
             await diagnostics.WarningAsync("Background",
-                $"Video thumbnail capture failed\npath: {path}\nexception: {exception.Message}", CancellationToken.None);
+                $"Video thumbnail capture failed: {ErrorDiagnostics.Describe(exception)}", CancellationToken.None);
             return null;
         }
     }

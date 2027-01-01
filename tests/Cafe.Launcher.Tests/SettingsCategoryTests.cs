@@ -302,8 +302,8 @@ public sealed class SettingsCategoryTests
     {
         using var scope = CreateSettingsViewModel();
         scope.ViewModel.LoadFromSnapshot(new LauncherSettings { Language = LauncherLanguages.English });
-        var toasts = new List<ToastNotification>();
-        scope.Provider.GetRequiredService<ToastService>().ToastRaised += toasts.Add;
+        var snackbars = new List<SnackbarMessage>();
+        scope.Provider.GetRequiredService<SnackbarService>().MessageEnqueued += snackbars.Add;
         scope.ViewModel.SavedSettingsFollowThrough = new RecordingSavedSettingsFollowThrough
         {
             OnComplete = () => Task.FromException(new InvalidOperationException("follow-through failed"))
@@ -315,7 +315,7 @@ public sealed class SettingsCategoryTests
         Assert.False(scope.ViewModel.IsSaving);
         Assert.False(scope.ViewModel.IsSettingsDirty);
         Assert.True(File.Exists(scope.SettingsPath));
-        Assert.NotEqual(ToastSeverity.Error, Assert.Single(toasts).Severity);
+        Assert.NotEqual(MessageSeverity.Error, Assert.Single(snackbars).Severity);
     }
 
     [Fact]
