@@ -109,8 +109,8 @@
     <Style Selector="Border.inline-banner.danger TextBlock.inline-banner-message">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
     </Style>
-    <!-- 统一 1 DIP 共享发丝分隔线：跨设置、资源面板、向导、卸载与关于页共用 Dialog.Section.Divider。 -->
-    <Style Selector="Border.m3-divider, Border.settings-row-divider, Border.uid-section-divider, Border.resource-row-divider, Border.wizard-divider, views|UninstallDialog Border.uninstall-divider">
+    <!-- 统一 1 DIP 共享发丝分隔线。 -->
+    <Style Selector="Border.m3-divider, Border.settings-row-divider, Border.uid-section-divider, Border.resource-row-divider, Border.wizard-divider">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Footer.BorderThickness}"/>
         <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
@@ -245,17 +245,17 @@
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-    <!-- 跨功能共享折叠面板外壳：设置页折叠面板与游戏报告明细共用，标题与交互态由 ExpanderHeader.Theme 统一承载。 -->
-    <Style Selector="Expander.play-time-report-expander, Expander.settings-appearance-expander">
+    <!-- 设置、游戏报告和卸载明细共用折叠面板，标题与交互态由 ExpanderHeader.Theme 统一承载。 -->
+    <Style Selector="Expander.play-time-report-expander, Expander.settings-appearance-expander, Expander.uninstall-leftovers">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
-    <Style Selector="Expander.play-time-report-expander /template/ Border, Expander.settings-appearance-expander /template/ Border">
+    <Style Selector="Expander.play-time-report-expander /template/ Border, Expander.settings-appearance-expander /template/ Border, Expander.uninstall-leftovers /template/ Border">
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
-    <Style Selector="Expander.play-time-report-expander /template/ ToggleButton, Expander.settings-appearance-expander /template/ ToggleButton">
+    <Style Selector="Expander.play-time-report-expander /template/ ToggleButton, Expander.settings-appearance-expander /template/ ToggleButton, Expander.uninstall-leftovers /template/ ToggleButton">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.Settings.ExpanderHeader.Theme}"/>
     </Style>
     <!-- 供布局与无头 UI 契约使用的语义标记类。 -->

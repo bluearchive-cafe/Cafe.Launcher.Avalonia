@@ -564,8 +564,7 @@ public sealed class GameOperationJourneyTests
         var footprint = await ctx.Journey.MeasureUninstallFootprintAsync(CreateSnapshot());
 
         Assert.Equal(1, ctx.Executor.MeasureFootprintCallCount);
-        Assert.Equal(2048, footprint.InstallDirectoryBytes);
-        Assert.Equal(512, footprint.PrefixBytes);
+        Assert.Equal(new UninstallFootprint(2048, 512), footprint);
     }
 
     [Fact]

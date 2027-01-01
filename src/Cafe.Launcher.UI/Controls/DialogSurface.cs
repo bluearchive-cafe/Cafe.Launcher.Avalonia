@@ -161,6 +161,9 @@ internal class DialogSurface : TemplatedControl
         set => SetValue(UseDirectContentProperty, value);
     }
 
+    /// <summary>复用同一表面展示新内容时，由调用方按需重置正文的滚动位置。</summary>
+    public void ScrollToTop() => scrollViewer?.ScrollToHome();
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
@@ -273,7 +276,8 @@ internal class DialogSurface : TemplatedControl
 
         if (basicHeadBorder is not null)
         {
-            basicHeadBorder.IsVisible = !isPanel;
+            // Basic 可用固定工具行自绘桌面标题（例如卸载流程），避免再保留一行空标题。
+            basicHeadBorder.IsVisible = !isPanel && (hasTitle || Toolbar is null);
         }
 
         if (scrollViewer is not null)

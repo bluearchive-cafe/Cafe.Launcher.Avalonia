@@ -349,10 +349,14 @@ internal partial class MainWindow : Window
     private void OnBannerLostFocus(object? sender, FocusChangedEventArgs e) =>
         configuredViewModel?.RemoteContent.SetBannerFocusWithin(false);
 
-    private void OnActivated(object? sender, EventArgs e)
+    private async void OnActivated(object? sender, EventArgs e)
     {
-        configuredViewModel?.RefreshSystemMotionPreference();
-        configuredViewModel?.RefreshDecemberEighthEasterEggDate();
+        if (configuredViewModel is { } vm)
+        {
+            vm.RefreshSystemMotionPreference();
+            vm.RefreshDecemberEighthEasterEggDate();
+            await vm.Operations.Uninstall.RefreshAfterFolderAsync();
+        }
     }
 
     private void MinimizeWindow() => WindowState = WindowState.Minimized;

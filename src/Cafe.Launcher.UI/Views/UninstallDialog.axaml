@@ -4,247 +4,146 @@
              xmlns:controls="using:Cafe.Launcher.UI.Controls"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cafe.Launcher.UI.Views.UninstallDialog"
-             x:Name="Root"
              x:DataType="vm:MainWindowViewModel">
-    <UserControl.Resources>
-        <!-- 步骤徽章：几何复用对话框徽章 token（32 + 16 即整圆），
-             状态由 active/done 类驱动，底色与描边一律走语义色，不新增几何或色彩字面量。
-             外壳取 ContentControl：底色/描边/圆角都在它身上，内容里的两态文字各受控可见。 -->
-        <ControlTheme x:Key="UninstallStepBadge" TargetType="ContentControl">
-            <Setter Property="Width" Value="{StaticResource Launcher.Component.Dialog.Badge.Size}"/>
-            <Setter Property="Height" Value="{StaticResource Launcher.Component.Dialog.Badge.Size}"/>
-            <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Lg}"/>
-            <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Card.Border}"/>
-            <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Default}"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </ControlTheme>
-    </UserControl.Resources>
     <Grid Classes="dialog-overlay motion-overlay"
           Classes.motion-enabled="{Binding IsMotionEnabled}"
           controls:MotionVisibility.IsOpen="{Binding Operations.Uninstall.IsVisible}"
           controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
-        <controls:DialogSurface x:Name="UninstallSurface"
-                                Form="Panel"
-                                Classes="motion-surface"
+        <controls:DialogSurface x:Name="UninstallSurface" Form="Basic" Classes="motion-surface"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Width="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
-                                MaxWidth="{StaticResource Launcher.Component.Dialog.Confirm.MaxWidth}"
+                                Width="{StaticResource Launcher.Component.Dialog.Confirm.Short.MaxWidth}"
                                 MaxHeight="{StaticResource Launcher.Component.Dialog.Confirm.MaxHeight}"
                                 Focusable="True" IsTabStop="False"
-                                Title="{Binding Operations.Uninstall.Title}"
-                                CloseCommand="{Binding Operations.Uninstall.CloseCommand}"
-                                CloseAutomationName="{Binding Shell.I18n[close]}"
-                                CloseToolTip="{Binding Operations.Uninstall.CloseToolTip}"
                                 AutomationProperties.Name="{Binding Operations.Uninstall.Title}">
+            <!-- 标题与操作区固定，长路径和残留列表共用正文滚动区。 -->
+            <controls:DialogSurface.Toolbar>
+                <Grid ColumnDefinitions="*,Auto" Margin="{StaticResource Launcher.Component.Dialog.Basic.Head.Padding}">
+                    <TextBlock Classes="dialog-title" Text="{Binding Operations.Uninstall.Title}"
+                               TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                    <Button x:Name="UninstallCloseButton" Grid.Column="1" Classes="dialog-close"
+                            IsVisible="{Binding !Operations.Uninstall.IsExecuting}"
+                            Command="{Binding Operations.Uninstall.CloseCommand}"
+                            ToolTip.Tip="{Binding Shell.I18n[close]}" AutomationProperties.Name="{Binding Shell.I18n[close]}">
+                        <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}"/>
+                    </Button>
+                </Grid>
+            </controls:DialogSurface.Toolbar>
             <controls:DialogSurface.Content>
                 <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
-                    <Border Classes="uninstall-directory" IsVisible="{Binding !Operations.Uninstall.IsResult}">
-                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
-                            <TextBlock Text="{Binding Shell.I18n[gameDisplayName]}" Classes="section-title" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding Shell.I18n[gamePath]}" Classes="caption"/>
-                            <SelectableTextBlock Text="{Binding Operations.Uninstall.GamePath}" Classes="uninstall-path"
-                                                 AutomationProperties.Name="{Binding Shell.I18n[gamePath]}"/>
-                        </StackPanel>
-                    </Border>
                     <StackPanel IsVisible="{Binding Operations.Uninstall.IsConfirmation}" Spacing="{StaticResource Launcher.Spacing.Lg}">
-                        <!-- 该行按底边对齐：尺寸数字的字号远大于左侧标签，居中对齐会让标签的
-                             基线比数字高出一截，只有两者底部齐平才读成同一行。 -->
-                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Bottom">
-                            <TextBlock Text="{Binding Shell.I18n[uninstallEstimatedSize]}" Classes="caption" VerticalAlignment="Bottom"/>
-                            <!-- 数值大字、单位与「估算」小字：「预计」是修饰，不该和数字同分量。 -->
-                            <StackPanel Grid.Column="1" Orientation="Horizontal"
-                                        Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Bottom">
-                                <TextBlock Text="{Binding Operations.Uninstall.TotalSizeText}" Classes="uninstall-number"
-                                           VerticalAlignment="Bottom"/>
-                                <TextBlock Text="{Binding Operations.Uninstall.TotalSizeUnitText}" Classes="caption"
-                                           IsVisible="{Binding Operations.Uninstall.HasTotalSizeUnit}"
-                                           VerticalAlignment="Bottom"/>
-                            </StackPanel>
-                        </Grid>
-                        <!-- 删除范围：结论句加粗单独成行，细节句退到次要色——两段的分界来自
-                             资源串自己的换行，翻译漏了换行时整串仍是首段，不会丢文案。 -->
-                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
-                            <TextBlock Text="{Binding Operations.Uninstall.ScopeStatementText}"
-                                       Classes="section-title" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding Operations.Uninstall.ScopeDetailText}"
-                                       Classes="caption" TextWrapping="Wrap"
-                                       IsVisible="{Binding Operations.Uninstall.HasScopeDetail}"/>
+                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
+                            <TextBlock Classes="body" Text="{Binding Shell.I18n[uninstallScopeDescription]}"/>
+                            <TextBlock Classes="caption" Text="{Binding Shell.I18n[uninstallCleanupNotice]}" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Border Classes="uninstall-divider"/>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                            <CheckBox x:Name="CompatibilityOption" Classes="setting-checkbox"
-                                      IsChecked="{Binding Operations.Uninstall.IsCompatibilitySelected, Mode=TwoWay}"
-                                      AutomationProperties.Name="{Binding Shell.I18n[uninstallCompatibilityOption]}">
+                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
+                            <TextBlock Classes="section-title" Text="{Binding Shell.I18n[gamePath]}"/>
+                            <Border Classes="dialog-card compact">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                                    <SelectableTextBlock x:Name="UninstallGamePath" Classes="uninstall-path" VerticalAlignment="Center"
+                                                         Text="{Binding Operations.Uninstall.GamePath}" AutomationProperties.Name="{Binding Shell.I18n[gamePath]}"/>
+                                    <Button x:Name="UninstallOpenFolderButton" Grid.Column="1" Classes="icon-button"
+                                            Command="{Binding Operations.Uninstall.OpenFolderCommand}" VerticalAlignment="Center"
+                                            ToolTip.Tip="{Binding Shell.I18n[gameOpenFolder]}" AutomationProperties.Name="{Binding Shell.I18n[gameOpenFolder]}">
+                                        <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}"/>
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                        <CheckBox x:Name="CompatibilityOption" Classes="setting-checkbox" IsVisible="{Binding Shell.IsLinuxPlatform}"
+                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  IsChecked="{Binding Operations.Uninstall.IsCompatibilitySelected, Mode=TwoWay}"
+                                  AutomationProperties.Name="{Binding Shell.I18n[uninstallCompatibilityOption]}"
+                                  AutomationProperties.HelpText="{Binding Shell.I18n[uninstallCompatibilityDescription]}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
                                 <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
                                     <TextBlock Text="{Binding Shell.I18n[uninstallCompatibilityOption]}" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Shell.I18n[uninstallCompatibilityDescription]}" Classes="caption" TextWrapping="Wrap"/>
+                                    <TextBlock Classes="caption" Text="{Binding Shell.I18n[uninstallCompatibilityDescription]}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                            </CheckBox>
-                            <TextBlock Grid.Column="1" Text="{Binding Operations.Uninstall.CompatibilitySizeText}" Classes="caption"
-                                       VerticalAlignment="Top"/>
-                        </Grid>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                            <materialIcons:MaterialIcon Kind="AlertOutline" Classes="uninstall-inline-icon danger"
-                                                        Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
-                                                        VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[uninstallIrreversible]}" Classes="caption" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource Launcher.Color.Danger.OnSoft}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Operations.Uninstall.CompatibilitySizeText}"/>
+                            </Grid>
+                        </CheckBox>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                            <TextBlock Classes="body" Text="{Binding Shell.I18n[uninstallEstimatedSize]}"/>
+                            <TextBlock Classes="value" Grid.Column="1" Text="{Binding Operations.Uninstall.TotalSizeText}"/>
                         </Grid>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding Operations.Uninstall.IsExecuting}" Spacing="{StaticResource Launcher.Spacing.Lg}">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{Binding Operations.Uninstall.ProgressTitle}" Classes="section-title" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="UninstallPercentage" Grid.Column="1" Classes="uninstall-number"
-                                       Text="{Binding Operations.Uninstall.ProgressValue, StringFormat={}{0}%}"
-                                       IsVisible="{Binding !Operations.Uninstall.IsIndeterminate}"/>
-                        </Grid>
-                        <ProgressBar x:Name="UninstallProgressBar" Value="{Binding Operations.Uninstall.ProgressValue}"
-                                     IsIndeterminate="{Binding Operations.Uninstall.IsIndeterminate}" Minimum="0" Maximum="100"
-                                     Height="{StaticResource Launcher.Component.Progress.Bar.Height}"
-                                     AutomationProperties.Name="{Binding Shell.I18n[uninstallGame]}"/>
-                        <TextBlock Text="{Binding Operations.Uninstall.ProgressDetail}" Classes="caption" TextWrapping="Wrap"/>
-                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                                <ContentControl Classes="uninstall-step-badge"
-                                                Classes.active="{Binding Operations.Uninstall.IsScanActive}"
-                                                Classes.done="{Binding Operations.Uninstall.IsScanDone}"
-                                                Theme="{StaticResource UninstallStepBadge}">
-                                    <Panel>
-                                        <TextBlock Text="1" Classes="uninstall-step-badge-text"
-                                                   IsVisible="{Binding !Operations.Uninstall.IsScanDone}"/>
-                                        <TextBlock Text="✓" Classes="uninstall-step-badge-text"
-                                                   IsVisible="{Binding Operations.Uninstall.IsScanDone}"/>
-                                    </Panel>
-                                </ContentControl>
-                                <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[uninstallScanStep]}" Classes="uninstall-step"
-                                           VerticalAlignment="Center"
-                                           Classes.active="{Binding Operations.Uninstall.IsScanActive}"
-                                           Classes.done="{Binding Operations.Uninstall.IsScanDone}"/>
+                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                                <TextBlock Classes="body" Text="{Binding Operations.Uninstall.ProgressTitle}" AutomationProperties.LiveSetting="Polite"/>
+                                <TextBlock x:Name="UninstallPercentage" Grid.Column="1" Classes="value"
+                                           Text="{Binding Operations.Uninstall.ProgressValue, StringFormat={}{0}%}"
+                                           IsVisible="{Binding !Operations.Uninstall.IsIndeterminate}"/>
                             </Grid>
-                            <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                                <ContentControl Classes="uninstall-step-badge"
-                                                Classes.active="{Binding Operations.Uninstall.IsDeleteActive}"
-                                                Classes.done="{Binding Operations.Uninstall.IsDeleteDone}"
-                                                Theme="{StaticResource UninstallStepBadge}">
-                                    <Panel>
-                                        <TextBlock Text="2" Classes="uninstall-step-badge-text"
-                                                   IsVisible="{Binding !Operations.Uninstall.IsDeleteDone}"/>
-                                        <TextBlock Text="✓" Classes="uninstall-step-badge-text"
-                                                   IsVisible="{Binding Operations.Uninstall.IsDeleteDone}"/>
-                                    </Panel>
-                                </ContentControl>
-                                <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[uninstallDeleteStep]}" Classes="uninstall-step"
-                                           VerticalAlignment="Center"
-                                           Classes.active="{Binding Operations.Uninstall.IsDeleteActive}"
-                                           Classes.done="{Binding Operations.Uninstall.IsDeleteDone}"/>
-                            </Grid>
-                            <Grid Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                                <ContentControl Classes="uninstall-step-badge"
-                                                Classes.active="{Binding Operations.Uninstall.IsCleanupActive}"
-                                                Theme="{StaticResource UninstallStepBadge}">
-                                    <TextBlock Text="3" Classes="uninstall-step-badge-text"/>
-                                </ContentControl>
-                                <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[uninstallCleanupStep]}" Classes="uninstall-step"
-                                           VerticalAlignment="Center"
-                                           Classes.active="{Binding Operations.Uninstall.IsCleanupActive}"/>
-                            </Grid>
-                        </Grid>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
-                            <materialIcons:MaterialIcon Kind="InformationOutline" Classes="uninstall-inline-icon"
-                                                        Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
-                                                        VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Shell.I18n[uninstallKeepRunning]}" Classes="caption" TextWrapping="Wrap"
-                                       VerticalAlignment="Center"/>
-                        </Grid>
+                            <ProgressBar x:Name="UninstallProgressBar" Minimum="0" Maximum="100"
+                                         Theme="{StaticResource Launcher.Component.ProgressBar.Theme}"
+                                         Height="{StaticResource Launcher.Component.Progress.Bar.Height}"
+                                         Value="{Binding Operations.Uninstall.ProgressValue}"
+                                         IsIndeterminate="{Binding Operations.Uninstall.IsIndeterminate}"
+                                         AutomationProperties.Name="{Binding Operations.Uninstall.ProgressTitle}"/>
+                            <TextBlock Classes="caption" Text="{Binding Operations.Uninstall.ProgressDetail}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <TextBlock Classes="body" Text="{Binding Shell.I18n[uninstallKeepRunning]}"/>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding Operations.Uninstall.IsResult}" Spacing="{StaticResource Launcher.Spacing.Lg}">
-                        <SelectableTextBlock Text="{Binding Operations.Uninstall.ResultMessage}" TextWrapping="Wrap"
-                                             AutomationProperties.Name="{Binding Operations.Uninstall.Title}"
-                                             AutomationProperties.LiveSetting="Polite"/>
-                        <Border Classes="uninstall-directory" IsVisible="{Binding Operations.Uninstall.HasMetrics}">
-                            <!-- 两个指标都是「大字数字 + 小字单位」，底边对齐：实测删除大小的单位
-                                 （GiB）不该和数字一样大，两列也不该因字号差而错开底边。 -->
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Launcher.Spacing.Lg}">
-                                <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Bottom">
-                                    <TextBlock Text="{Binding Shell.I18n[uninstallRemovedFiles]}" Classes="caption"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}"
-                                                VerticalAlignment="Bottom">
-                                        <TextBlock Text="{Binding Operations.Uninstall.RemovedFilesText}" Classes="uninstall-number"
-                                                   VerticalAlignment="Bottom"/>
-                                        <TextBlock Text="{Binding Operations.Uninstall.RemovedFilesUnitText}" Classes="caption"
-                                                   VerticalAlignment="Bottom"/>
-                                    </StackPanel>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Bottom">
-                                    <TextBlock Text="{Binding Shell.I18n[uninstallRemovedSize]}" Classes="caption"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}"
-                                                VerticalAlignment="Bottom">
-                                        <TextBlock Text="{Binding Operations.Uninstall.RemovedSizeText}" Classes="uninstall-number"
-                                                   VerticalAlignment="Bottom"/>
-                                        <TextBlock Text="{Binding Operations.Uninstall.RemovedSizeUnitText}" Classes="caption"
-                                                   VerticalAlignment="Bottom"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                        <!-- 删除成功才回报范围：用户最需要知道的就是「这次到底删了什么」。
-                             失败时不报（没删完，范围不是本次的事实）。 -->
-                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}"
-                                    IsVisible="{Binding Operations.Uninstall.HasMetrics}">
-                            <TextBlock Text="{Binding Shell.I18n[uninstallResultScope]}" Classes="section-title"/>
-                            <TextBlock Text="{Binding Operations.Uninstall.ResultScopeText}" Classes="caption"
-                                       TextWrapping="Wrap"/>
-                        </StackPanel>
-                        <Border Classes="inline-banner warning" IsVisible="{Binding Operations.Uninstall.HasLeftovers}">
-                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
-                                <TextBlock Text="{Binding Operations.Uninstall.LeftoversSummary}" Classes="section-title"/>
-                                <ItemsControl ItemsSource="{Binding Operations.Uninstall.Leftovers}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <SelectableTextBlock Text="{Binding}" Classes="uninstall-path"
-                                                AutomationProperties.Name="{Binding #Root.((vm:MainWindowViewModel)DataContext).Shell.I18n[uninstallLeftoverPath]}"/>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
+                        <SelectableTextBlock Text="{Binding Operations.Uninstall.ResultMessage}" Classes="uninstall-message"
+                                             AutomationProperties.Name="{Binding Operations.Uninstall.Title}" AutomationProperties.LiveSetting="Polite"/>
+                        <Grid x:Name="UninstallMetrics" IsVisible="{Binding Operations.Uninstall.HasMetrics}"
+                              RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto"
+                              RowSpacing="{StaticResource Launcher.Spacing.Sm}" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
+                            <TextBlock Classes="body" Text="{Binding Shell.I18n[uninstallRemovedFiles]}"/>
+                            <TextBlock Grid.Column="1" Classes="value" HorizontalAlignment="Right" Text="{Binding Operations.Uninstall.RemovedFilesText}"/>
+                            <TextBlock Grid.Row="1" Classes="body" Text="{Binding Shell.I18n[uninstallRemovedSize]}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" HorizontalAlignment="Right" Text="{Binding Operations.Uninstall.RemovedSizeText}"/>
+                            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" IsVisible="{Binding Shell.IsLinuxPlatform}"
+                                       Classes="caption" TextWrapping="Wrap" Text="{Binding Operations.Uninstall.ResultScopeText}"/>
+                        </Grid>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding Operations.Uninstall.HasKeptPrefix}" Spacing="{StaticResource Launcher.Spacing.Xs}">
-                        <TextBlock Text="{Binding Shell.I18n[uninstallKeptPrefixTitle]}" Classes="section-title"/>
-                        <TextBlock Text="{Binding Shell.I18n[uninstallKeptPrefixDescription]}" Classes="caption" TextWrapping="Wrap"/>
-                        <SelectableTextBlock Text="{Binding Operations.Uninstall.KeptPrefixPath}" Classes="uninstall-path"
+                        <TextBlock Classes="section-title" Text="{Binding Shell.I18n[uninstallKeptPrefixTitle]}" TextWrapping="Wrap"/>
+                        <TextBlock Classes="caption" Text="{Binding Shell.I18n[uninstallKeptPrefixDescription]}" TextWrapping="Wrap"/>
+                        <SelectableTextBlock Classes="uninstall-path" Text="{Binding Operations.Uninstall.KeptPrefixPath}"
                                              AutomationProperties.Name="{Binding Shell.I18n[uninstallKeptPrefixTitle]}"/>
                     </StackPanel>
+                    <Expander x:Name="UninstallLeftovers" Classes="uninstall-leftovers" IsVisible="{Binding Operations.Uninstall.HasLeftovers}"
+                              IsExpanded="{Binding Operations.Uninstall.IsLeftoversExpanded, Mode=TwoWay}"
+                              Header="{Binding Operations.Uninstall.LeftoversSummary}" AutomationProperties.Name="{Binding Operations.Uninstall.LeftoversSummary}">
+                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
+                            <Button x:Name="CopyLeftoversButton" Classes="flat-action" HorizontalAlignment="Right" Click="OnCopyLeftoversClick"
+                                    AutomationProperties.Name="{Binding Operations.Uninstall.CopyActionText}" AutomationProperties.LiveSetting="Polite">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                                    <materialIcons:MaterialIcon Kind="Check" IsVisible="{Binding Operations.Uninstall.IsCopied}"
+                                                                Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                    <TextBlock Text="{Binding Operations.Uninstall.CopyActionText}"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Classes="body" IsVisible="{Binding Operations.Uninstall.CopyFailed}" Text="{Binding Shell.I18n[uninstallCopyFailed]}"
+                                       Foreground="{DynamicResource Launcher.Color.Error}" AutomationProperties.LiveSetting="Polite"/>
+                            <Border Classes="dialog-card compact">
+                                <SelectableTextBlock x:Name="UninstallLeftoverPaths" Classes="uninstall-path" Text="{Binding Operations.Uninstall.LeftoverPathsText}"
+                                                     AutomationProperties.Name="{Binding Shell.I18n[uninstallLeftoverPath]}"/>
+                            </Border>
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
             </controls:DialogSurface.Content>
-            <controls:DialogSurface.FooterLeading>
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
-                            IsVisible="{Binding Operations.Uninstall.IsExecuting}">
-                    <materialIcons:MaterialIcon Kind="LockOutline" Classes="uninstall-inline-icon"
-                                                Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
-                                                VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding Shell.I18n[uninstallCloseAfterCompletion]}" Classes="caption"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
-            </controls:DialogSurface.FooterLeading>
             <controls:DialogSurface.Footer>
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                <StackPanel Classes="confirm-actions">
                     <Button x:Name="UninstallConfirmButton" Classes="danger-action dialog-action"
                             IsVisible="{Binding Operations.Uninstall.IsConfirmation}" Command="{Binding Operations.Uninstall.ConfirmCommand}"
                             Content="{Binding Shell.I18n[uninstallGame]}" AutomationProperties.Name="{Binding Shell.I18n[uninstallGame]}"/>
                     <Button x:Name="UninstallCancelButton" Classes="flat-action dialog-action"
                             IsVisible="{Binding Operations.Uninstall.IsConfirmation}" Command="{Binding Operations.Uninstall.CloseCommand}"
                             Content="{Binding Shell.I18n[cancel]}" AutomationProperties.Name="{Binding Shell.I18n[cancel]}"/>
-                    <Button Classes="flat-action dialog-action" IsEnabled="False" IsVisible="{Binding Operations.Uninstall.IsExecuting}"
-                            Content="{Binding Shell.I18n[uninstalling]}" AutomationProperties.Name="{Binding Shell.I18n[uninstalling]}"/>
-                    <Button Classes="flat-action dialog-action" IsVisible="{Binding Operations.Uninstall.HasLogAction}"
-                            Command="{Binding Operations.Uninstall.ViewLogsCommand}"
+                    <Button x:Name="UninstallMinimizeButton" Classes="flat-action dialog-action"
+                            IsVisible="{Binding Operations.Uninstall.IsExecuting}" Command="{Binding WindowChrome.MinimizeCommand}"
+                            Content="{Binding Shell.I18n[minimize]}" AutomationProperties.Name="{Binding Shell.I18n[minimize]}"/>
+                    <Button x:Name="UninstallViewLogsButton" Classes="flat-action dialog-action"
+                            IsVisible="{Binding Operations.Uninstall.HasLogAction}" Command="{Binding Operations.Uninstall.ViewLogsCommand}"
                             Content="{Binding Shell.I18n[viewLog]}" AutomationProperties.Name="{Binding Shell.I18n[viewLog]}"/>
-                    <Button x:Name="UninstallDoneButton" Classes="primary-action dialog-action" IsVisible="{Binding Operations.Uninstall.IsResult}"
-                            Command="{Binding Operations.Uninstall.CloseCommand}" Content="{Binding Operations.Uninstall.DoneText}"
-                            AutomationProperties.Name="{Binding Operations.Uninstall.DoneText}"/>
+                    <Button x:Name="UninstallDoneButton" Classes="primary-action dialog-action"
+                            IsVisible="{Binding Operations.Uninstall.IsResult}" Command="{Binding Operations.Uninstall.CloseCommand}"
+                            Content="{Binding Operations.Uninstall.DoneText}" AutomationProperties.Name="{Binding Operations.Uninstall.DoneText}"/>
                 </StackPanel>
             </controls:DialogSurface.Footer>
         </controls:DialogSurface>

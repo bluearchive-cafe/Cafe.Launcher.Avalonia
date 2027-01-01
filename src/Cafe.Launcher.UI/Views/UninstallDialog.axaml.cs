@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Cafe.Launcher.UI.Features.GameOperations;
@@ -10,7 +12,7 @@ using Cafe.Launcher.UI.ViewModels;
 
 namespace Cafe.Launcher.UI.Views;
 
-/// <summary>卸载表面只负责阶段焦点；退出权限和 Escape 均由特性命令判定。</summary>
+/// <summary>管理阶段焦点和窗口剪贴板；退出权限和 Escape 均由特性命令判定。</summary>
 internal partial class UninstallDialog : UserControl
 {
     private UninstallDialogViewModel? presentation;
@@ -25,6 +27,15 @@ internal partial class UninstallDialog : UserControl
 
     private void OnContextChanged(object? sender, EventArgs e) =>
         Subscribe((DataContext as MainWindowViewModel)?.Operations.Uninstall);
+
+    private async void OnCopyLeftoversClick(object? sender, RoutedEventArgs e)
+    {
+        if (presentation is { } dialog)
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            await dialog.CopyLeftoversAsync(clipboard is null ? null : text => clipboard.SetTextAsync(text));
+        }
+    }
 
     private void Subscribe(UninstallDialogViewModel? next)
     {
@@ -45,13 +56,15 @@ internal partial class UninstallDialog : UserControl
 
     private void OnPresentationChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (presentation?.IsVisible == true && e.PropertyName is nameof(UninstallDialogViewModel.IsVisible) or nameof(UninstallDialogViewModel.State))
+        if (e.PropertyName == nameof(UninstallDialogViewModel.IsVisible))
         {
-            Dispatcher.UIThread.Post(FocusPhase, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(presentation?.IsVisible == true ? FocusPhase : RestoreOperationFocus, DispatcherPriority.Background);
         }
-        else if (e.PropertyName == nameof(UninstallDialogViewModel.IsVisible) && presentation?.IsVisible == false)
+        else if (e.PropertyName == nameof(UninstallDialogViewModel.State)
+            && presentation?.State is UninstallDialogState.Scanning or UninstallDialogState.Completed or UninstallDialogState.Failed)
         {
-            Dispatcher.UIThread.Post(RestoreOperationFocus, DispatcherPriority.Background);
+            // 只在进入执行页或结果页时移动焦点，后续进度更新不打断键盘操作。
+            Dispatcher.UIThread.Post(FocusPhase, DispatcherPriority.Background);
         }
     }
 
@@ -61,6 +74,7 @@ internal partial class UninstallDialog : UserControl
         {
             return;
         }
+        UninstallSurface.ScrollToTop();
         Control target = presentation.IsConfirmation ? UninstallCancelButton
             : presentation.IsResult ? UninstallDoneButton : UninstallSurface;
         target.Focus(NavigationMethod.Unspecified);

@@ -288,12 +288,12 @@
         </Setter>
     </Style>
     <!-- M3 Expander：标题状态过渡 + 箭头 180° 平滑旋转 + 展开内容淡入。 -->
-    <Style Selector="Grid.motion-shell.motion-enabled Expander.play-time-report-expander, Grid.motion-shell.motion-enabled Expander.settings-appearance-expander">
+    <Style Selector="Grid.motion-shell.motion-enabled Expander.play-time-report-expander, Grid.motion-shell.motion-enabled Expander.settings-appearance-expander, Grid.motion-shell.motion-enabled Expander.uninstall-leftovers">
         <Setter Property="ContentTransition">
             <CrossFade Duration="{x:Static helpers:MotionTokens.Short4Duration}"/>
         </Setter>
     </Style>
-    <Style Selector="Grid.motion-shell.motion-enabled Expander.play-time-report-expander /template/ ToggleButton, Grid.motion-shell.motion-enabled Expander.settings-appearance-expander /template/ ToggleButton">
+    <Style Selector="Grid.motion-shell.motion-enabled Expander.play-time-report-expander /template/ ToggleButton, Grid.motion-shell.motion-enabled Expander.settings-appearance-expander /template/ ToggleButton, Grid.motion-shell.motion-enabled Expander.uninstall-leftovers /template/ ToggleButton">
         <Setter Property="Transitions">
             <Transitions>
                 <BrushTransition Property="Background"

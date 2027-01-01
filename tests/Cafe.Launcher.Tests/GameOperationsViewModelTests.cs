@@ -46,35 +46,27 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void UninstallStepStates_MarkOnlyTheStepsAlreadyFinishedAsDone()
+    public void UninstallProgress_PresentsOneCurrentStageAndItsDetail()
     {
         var ctx = CreateContext();
         var uninstall = ctx.ViewModel.Uninstall;
         uninstall.Open(ReadySnapshot());
         uninstall.BeginExecution();
 
-        Assert.True(uninstall.IsScanActive);
-        Assert.False(uninstall.IsScanDone);
-        Assert.False(uninstall.IsDeleteActive);
-        Assert.False(uninstall.IsDeleteDone);
-        Assert.False(uninstall.IsCleanupActive);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UninstallScanStep), uninstall.ProgressTitle);
+        Assert.True(uninstall.IsIndeterminate);
 
         ctx.ViewModel.ApplyProgress(UninstallProgress(GameOperationStage.Uninstalling, 47));
-        Assert.False(uninstall.IsScanActive);
-        Assert.True(uninstall.IsScanDone);
-        Assert.True(uninstall.IsDeleteActive);
-        Assert.False(uninstall.IsDeleteDone);
-        Assert.False(uninstall.IsCleanupActive);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UninstallDeletingStep), uninstall.ProgressTitle);
+        Assert.False(uninstall.IsIndeterminate);
 
         ctx.ViewModel.ApplyProgress(UninstallProgress(GameOperationStage.UninstallCleanup, 95));
-        Assert.True(uninstall.IsScanDone);
-        Assert.True(uninstall.IsDeleteDone);
-        Assert.True(uninstall.IsCleanupActive);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UninstallCleanupStep), uninstall.ProgressTitle);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UninstallCleanupDescription), uninstall.ProgressDetail);
+        Assert.Equal(95, uninstall.ProgressValue);
 
         uninstall.Complete(new GameOperationResult { Success = true });
-        Assert.False(uninstall.IsScanActive);
-        Assert.False(uninstall.IsDeleteActive);
-        Assert.False(uninstall.IsCleanupActive);
+        Assert.False(uninstall.IsExecuting);
     }
 
     [Theory]
@@ -94,16 +86,17 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void UninstallProgressTitle_WhileDeleting_SaysWhatIsHappeningInsteadOfRepeatingTheStepLabel()
+    public void UninstallTitle_IdentifiesTheGameWhenConfirmingExecutingAndReportingSuccess()
     {
         var ctx = CreateContext();
         var uninstall = ctx.ViewModel.Uninstall;
+        var game = ctx.Localizer.T(LocalizationKeys.GameDisplayName);
         uninstall.Open(ReadySnapshot());
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.UninstallConfirmTitle, game), uninstall.Title);
         uninstall.BeginExecution();
-        ctx.ViewModel.ApplyProgress(UninstallProgress(GameOperationStage.Uninstalling, 47));
-
-        Assert.Equal(ctx.Localizer.T(LocalizationKeys.UninstallDeletingStep), uninstall.ProgressTitle);
-        Assert.NotEqual(ctx.Localizer.T(LocalizationKeys.UninstallDeleteStep), uninstall.ProgressTitle);
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.UninstallRunningTitle, game), uninstall.Title);
+        uninstall.Complete(new GameOperationResult { Success = true });
+        Assert.Equal(ctx.Localizer.F(LocalizationKeys.UninstallSuccessDescription, game), uninstall.ResultMessage);
     }
 
     [Fact]
@@ -560,8 +553,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
 
         Assert.False(ctx.ViewModel.Uninstall.IsCompatibilitySelected);
         Assert.Equal(1, ctx.Backend.MeasureFootprintCallCount);
-        Assert.Equal("1.18", ctx.ViewModel.Uninstall.TotalSizeText);
-        Assert.Contains("MB", ctx.ViewModel.Uninstall.TotalSizeUnitText, StringComparison.Ordinal);
+        Assert.Equal("1.18MB", ctx.ViewModel.Uninstall.TotalSizeText);
         Assert.Contains(FileSizeFormatter.Format(890), ctx.ViewModel.Uninstall.CompatibilitySizeText, StringComparison.Ordinal);
     }
 
@@ -604,6 +596,68 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task UninstallFolder_WhenReturning_UsesConfirmedSnapshotAndRefreshesOnceWithoutResettingScope()
+    {
+        var ctx = CreateContext();
+        var snapshot = ReadySnapshot(@"C:\ConfirmedGame");
+        ctx.ViewModel.ApplySnapshot(snapshot);
+        ctx.Backend.ValidateUninstallResult = new GameUninstallResult.Validated();
+        var initial = new TaskCompletionSource<UninstallFootprint>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ctx.Backend.MeasureFootprintCompletion = initial;
+        var open = ctx.ViewModel.RequestUninstallCommand.ExecuteAsync(null);
+        var dialog = ctx.ViewModel.Uninstall;
+        dialog.IsCompatibilitySelected = true;
+        ctx.ViewModel.ApplySnapshot(ReadySnapshot(@"C:\OtherGame"));
+        dialog.OpenFolderCommand.Execute(null);
+        Assert.Same(snapshot, ctx.ShortcutService.LastSnapshot);
+        Assert.True(dialog.IsVisible);
+        Assert.Equal(1, ctx.Backend.MeasureFootprintCallCount);
+
+        ctx.Backend.MeasureFootprintCompletion = null;
+        ctx.Backend.MeasureFootprintResult = new UninstallFootprint(2048, 1024, null, "custom-prefix");
+        await dialog.RefreshAfterFolderAsync();
+        await dialog.RefreshAfterFolderAsync();
+        initial.SetResult(new UninstallFootprint(100, 200));
+        await open;
+        Assert.Equal(2, ctx.Backend.MeasureFootprintCallCount);
+        Assert.True(dialog.IsCompatibilitySelected);
+        Assert.Equal(FileSizeFormatter.Format(3072), dialog.TotalSizeText);
+        Assert.Equal("custom-prefix", dialog.KeptPrefixPath);
+        Assert.True(dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task UninstallFolder_WhenOpeningFailsOrDialogCloses_DoesNotRefreshOnActivation()
+    {
+        var ctx = CreateContext();
+        var dialog = ctx.ViewModel.Uninstall;
+        dialog.Open(ReadySnapshot(@"C:\Game"));
+        ctx.ShortcutService.OpenDirectory = _ => false;
+        dialog.OpenFolderCommand.Execute(null);
+        await dialog.RefreshAfterFolderAsync();
+        ctx.ShortcutService.OpenDirectory = _ => true;
+        dialog.OpenFolderCommand.Execute(null);
+        dialog.CloseCommand.Execute(null);
+        dialog.Open(ReadySnapshot(@"C:\Other"));
+        await dialog.RefreshAfterFolderAsync();
+        Assert.Equal(0, ctx.Backend.MeasureFootprintCallCount);
+    }
+
+    [Fact]
+    public async Task UninstallFolder_WhenMeasurementFails_ReportsUnknownSizeAndStillAllowsConfirmation()
+    {
+        var ctx = CreateContext();
+        var dialog = ctx.ViewModel.Uninstall;
+        dialog.Open(ReadySnapshot(@"C:\Game"));
+        dialog.OpenFolderCommand.Execute(null);
+        ctx.Backend.MeasureFootprintCompletion = new TaskCompletionSource<UninstallFootprint>();
+        ctx.Backend.MeasureFootprintCompletion.SetException(new IOException());
+        await dialog.RefreshAfterFolderAsync();
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.Unknown), dialog.TotalSizeText);
+        Assert.True(dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task RequestUninstallCommand_WhenMeasurementIsStillRunning_ShowsTheDialogRightAway()
     {
         var ctx = CreateContext();
@@ -618,8 +672,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         ctx.Backend.MeasureFootprintCompletion.SetResult(new UninstallFootprint(1234567, 890));
         await pending;
 
-        Assert.Equal("1.18", ctx.ViewModel.Uninstall.TotalSizeText);
-        Assert.Contains("MB", ctx.ViewModel.Uninstall.TotalSizeUnitText, StringComparison.Ordinal);
+        Assert.Equal("1.18MB", ctx.ViewModel.Uninstall.TotalSizeText);
         Assert.Contains(FileSizeFormatter.Format(890), ctx.ViewModel.Uninstall.CompatibilitySizeText, StringComparison.Ordinal);
     }
 
@@ -676,8 +729,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
 
         Assert.True(ctx.ViewModel.Uninstall.IsVisible);
         Assert.Contains("C:\\Game", ctx.ViewModel.Uninstall.GamePath, StringComparison.Ordinal);
-        Assert.Equal("1.06", ctx.ViewModel.Uninstall.TotalSizeText);
-        Assert.Equal(ctx.Localizer.F(LocalizationKeys.UninstallEstimatedUnit, "GB"), ctx.ViewModel.Uninstall.TotalSizeUnitText);
+        Assert.Equal("1.06GB", ctx.ViewModel.Uninstall.TotalSizeText);
     }
 
     [Fact]
@@ -702,7 +754,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         Assert.Equal(leftovers, dialog.Leftovers);
         Assert.Equal(prefix, dialog.KeptPrefixPath);
         Assert.Equal(ctx.Localizer.F(LocalizationKeys.UninstallRemovedFilesValue, 12), dialog.RemovedFilesText);
-        Assert.Equal(FileSizeFormatter.FormatParts(2048).Value, dialog.RemovedSizeText);
+        Assert.Equal(FileSizeFormatter.Format(2048), dialog.RemovedSizeText);
         Assert.Empty(notifications);
     }
 

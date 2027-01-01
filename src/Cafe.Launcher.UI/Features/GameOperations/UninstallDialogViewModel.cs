@@ -13,25 +13,38 @@ using CommunityToolkit.Mvvm.Input;
 namespace Cafe.Launcher.UI.Features.GameOperations;
 
 /// <summary>
-/// 由游戏操作拥有的完整卸载表面。一次打开对应一个统计版本，确认后保留同一快照与模态。
+/// 一次卸载共用同一快照与模态。每次统计都有独立版本，旧结果不能覆盖用户返回后的测量。
 /// 所有方法由 UI 线程调用；进度的线程切换在 GameOperationsViewModel 的入口完成。
 /// </summary>
 internal sealed partial class UninstallDialogViewModel : ObservableObject, IModalContentViewModel, ILanguageAwarePresentation
 {
     private readonly LocalizationService localizer;
+    private readonly Func<LauncherStatusSnapshot, Task<UninstallFootprint?>> measure;
     private long generation;
     private UninstallFootprint? footprint;
+    private bool measurementFailed;
+    private bool refreshOnReturn;
+    private int copyAttempt;
     private GameOperationResult? result;
     private int processedEntries;
     private int totalEntries;
     /// <summary>本次执行实际采用的删除范围；在确认页冻结时捕获，结果页据此回报。</summary>
     private bool includedManagedCompatibility;
 
-    public UninstallDialogViewModel(LocalizationService localizer, Func<Task> confirm, Func<Task> showLogs)
+    public UninstallDialogViewModel(LocalizationService localizer, Func<Task> confirm, Func<Task> showLogs,
+        Func<LauncherStatusSnapshot, bool> openFolder, Func<LauncherStatusSnapshot, Task<UninstallFootprint?>> measure)
     {
         this.localizer = localizer;
+        this.measure = measure;
         ConfirmCommand = new AsyncRelayCommand(confirm, () => IsVisible && IsConfirmation);
         CloseCommand = new RelayCommand(Close, () => !IsExecuting);
+        OpenFolderCommand = new RelayCommand(() =>
+        {
+            if (IsVisible && IsConfirmation && Snapshot is { } snapshot && openFolder(snapshot))
+            {
+                refreshOnReturn = true;
+            }
+        }, () => IsVisible && IsConfirmation && !string.IsNullOrWhiteSpace(GamePath));
         ViewLogsCommand = new AsyncRelayCommand(async () =>
         {
             Close();
@@ -51,8 +64,19 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
     [ObservableProperty]
     private int progressValue;
 
+    [ObservableProperty]
+    private bool isLeftoversExpanded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CopyActionText))]
+    private bool isCopied;
+
+    [ObservableProperty]
+    private bool copyFailed;
+
     public IAsyncRelayCommand ConfirmCommand { get; }
     public IRelayCommand CloseCommand { get; }
+    public IRelayCommand OpenFolderCommand { get; }
     public IAsyncRelayCommand ViewLogsCommand { get; }
     public LauncherStatusSnapshot? Snapshot { get; private set; }
     public string GamePath => Snapshot?.LocalGame.GamePath ?? "";
@@ -61,66 +85,51 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
     public bool IsResult => State is UninstallDialogState.Completed or UninstallDialogState.Failed;
     public bool IsFailed => State == UninstallDialogState.Failed;
     public bool IsIndeterminate => State == UninstallDialogState.Scanning;
-    public bool HasLeftovers => Leftovers.Count > 0;
+    public bool HasLeftovers => HasMetrics && Leftovers.Count > 0;
     public bool HasLogAction => IsResult && (HasLeftovers || IsFailed);
     public bool IsCleanCompletion => State == UninstallDialogState.Completed && !HasLeftovers;
     public bool HasMetrics => IsResult && result?.Success == true;
     public IReadOnlyList<string> Leftovers => result?.UninstallDetails?.Leftovers ?? [];
-    public string? KeptPrefixPath => IsResult ? result?.UninstallDetails?.KeptPrefixPath
-        : IsCompatibilitySelected ? footprint?.KeptPrefixWithCompatibilityPath : footprint?.KeptPrefixPath;
+    public string? KeptPrefixPath => State switch
+    {
+        UninstallDialogState.Confirmation => IsCompatibilitySelected ? footprint?.KeptPrefixWithCompatibilityPath : footprint?.KeptPrefixPath,
+        UninstallDialogState.Completed => result?.UninstallDetails?.KeptPrefixPath,
+        _ => null
+    };
     public bool HasKeptPrefix => !string.IsNullOrWhiteSpace(KeptPrefixPath);
-    /// <summary>预计删除大小的数字部分（大字）；单位与「估算」由 <see cref="TotalSizeUnitText"/> 承接。</summary>
+    private string SizePlaceholder => localizer.T(measurementFailed ? LocalizationKeys.Unknown : LocalizationKeys.UninstallCalculating);
     public string TotalSizeText => footprint is { } value
-        ? FileSizeFormatter.FormatParts(value.InstallDirectoryBytes + (IsCompatibilitySelected ? value.PrefixBytes : 0)).Value
-        : localizer.T(LocalizationKeys.UninstallCalculating);
-    /// <summary>
-    /// 单位 + 修饰（<c>GB（估算）</c>）：小字呈现，修饰不该和数字抢同样的分量。
-    /// 尚未测出大小时为空——否则「正在计算…」会在数字位与单位位各显示一次。
-    /// </summary>
-    public string TotalSizeUnitText => footprint is { } value
-        ? localizer.F(LocalizationKeys.UninstallEstimatedUnit, FileSizeFormatter.FormatParts(value.InstallDirectoryBytes + (IsCompatibilitySelected ? value.PrefixBytes : 0)).Unit)
-        : "";
-    public bool HasTotalSizeUnit => TotalSizeUnitText.Length > 0;
-    /// <summary>受管兼容环境的占用：0 是一个有意义的答案（未使用），不需要大写强调。</summary>
+        ? FileSizeFormatter.Format(value.InstallDirectoryBytes + (IsCompatibilitySelected ? value.PrefixBytes : 0))
+        : SizePlaceholder;
     public string CompatibilitySizeText => footprint is { } value
-        ? FileSizeFormatter.Format(value.PrefixBytes) : localizer.T(LocalizationKeys.UninstallCalculating);
-    /// <summary>实测删除文件数（大字）；量词由 <see cref="RemovedFilesUnitText"/> 承接。</summary>
+        ? FileSizeFormatter.Format(value.PrefixBytes) : SizePlaceholder;
     public string RemovedFilesText => localizer.F(LocalizationKeys.UninstallRemovedFilesValue, result?.AffectedFileCount ?? 0);
-    public string RemovedFilesUnitText => localizer.T(LocalizationKeys.UninstallRemovedFilesUnit);
-    /// <summary>实测删除字节数（大字）；单位由 <see cref="RemovedSizeUnitText"/> 承接。</summary>
-    public string RemovedSizeText => FileSizeFormatter.FormatParts(result?.AffectedBytes ?? 0).Value;
-    public string RemovedSizeUnitText => FileSizeFormatter.FormatParts(result?.AffectedBytes ?? 0).Unit;
-    public string Title => localizer.T(IsFailed ? LocalizationKeys.UninstallFailureTitle
-        : HasLeftovers ? LocalizationKeys.UninstallLeftoversTitle
-        : IsResult ? LocalizationKeys.UninstallCompletedTitle
-        : IsExecuting ? LocalizationKeys.Uninstalling : LocalizationKeys.UninstallGame);
-    public string ResultMessage => IsFailed ? result?.Message ?? ""
-        : localizer.T(HasLeftovers ? LocalizationKeys.UninstallLeftoversDescription : LocalizationKeys.UninstallSuccessDescription);
+    public string RemovedSizeText => FileSizeFormatter.Format(result?.AffectedBytes ?? 0);
+    private string GameName => localizer.T(LocalizationKeys.GameDisplayName);
+    public string Title => State switch
+    {
+        UninstallDialogState.Confirmation => localizer.F(LocalizationKeys.UninstallConfirmTitle, GameName),
+        UninstallDialogState.Failed => localizer.T(LocalizationKeys.UninstallFailureTitle),
+        UninstallDialogState.Completed => localizer.T(HasLeftovers ? LocalizationKeys.UninstallLeftoversTitle : LocalizationKeys.UninstallCompletedTitle),
+        _ => localizer.F(LocalizationKeys.UninstallRunningTitle, GameName)
+    };
+    public string ResultMessage => State switch
+    {
+        UninstallDialogState.Failed => string.IsNullOrWhiteSpace(result?.Message)
+            ? localizer.T(LocalizationKeys.UninstallFailureGeneric) : result.Message,
+        UninstallDialogState.Completed when HasLeftovers => localizer.T(LocalizationKeys.UninstallLeftoversDescription),
+        UninstallDialogState.Completed => localizer.F(LocalizationKeys.UninstallSuccessDescription, GameName),
+        _ => ""
+    };
     public string LeftoversSummary => localizer.F(LocalizationKeys.UninstallLeftoversCount, Leftovers.Count);
-    /// <summary>
-    /// 确认页删除范围的第一句（「整个游戏目录将被删除。」）：资源串以换行切成两段，
-    /// 首段加粗单独成行——破坏性操作的结论不该混在细节句子里被读过去。
-    /// </summary>
-    public string ScopeStatementText => ScopeDescriptionLines()[0];
-    /// <summary>删除范围的细节段；资源串没有换行时为空，此时整串都归首段。</summary>
-    public string ScopeDetailText => ScopeDescriptionLines() is [_, var detail, ..] ? detail : "";
-    public bool HasScopeDetail => ScopeDetailText.Length > 0;
+    public string LeftoverPathsText { get; private set; } = "";
+    public string CopyActionText => localizer.T(IsCopied ? LocalizationKeys.UninstallCopied : LocalizationKeys.UninstallCopyPaths);
     /// <summary>结果页的「本次删除范围」：说清受管兼容环境这次是否在删除范围内。</summary>
     public string ResultScopeText => localizer.T(includedManagedCompatibility
         ? LocalizationKeys.UninstallResultScopeWithCompatibility
         : LocalizationKeys.UninstallResultScopeGameDirectory);
 
-    /// <summary>删除范围资源串按换行切分；翻译漏了换行时整串作为首段，不丢文案。</summary>
-    private string[] ScopeDescriptionLines() =>
-        localizer.T(LocalizationKeys.UninstallScopeDescription)
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     public string DoneText => localizer.T(IsFailed ? LocalizationKeys.Close : LocalizationKeys.UninstallDone);
-    // 执行中关闭钮只被禁用会让用户以为是坏掉的控件；提示说明「为什么现在不能关」。
-    public string CloseToolTip => localizer.T(IsExecuting
-        ? LocalizationKeys.UninstallCloseBusy
-        : LocalizationKeys.Close);
-    // 标题说的是「正在做什么」，不是步骤名：删除阶段用进行时串（"Deleting files"），
-    // 否则大标题会退化成步骤标签（"Delete files"）。
     public string ProgressTitle => localizer.T(State switch
     {
         UninstallDialogState.Scanning => LocalizationKeys.UninstallScanStep,
@@ -133,12 +142,55 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
         UninstallDialogState.Cleanup => localizer.T(LocalizationKeys.UninstallCleanupDescription),
         _ => localizer.F(LocalizationKeys.UninstallProgress, processedEntries, totalEntries)
     };
-    public bool IsScanActive => State == UninstallDialogState.Scanning;
-    public bool IsDeleteActive => State == UninstallDialogState.Deleting;
-    public bool IsCleanupActive => State == UninstallDialogState.Cleanup;
-    // 「已完成」必须后于本步：删除阶段的扫描项已完成，而扫描阶段的清理项还没开始。
-    public bool IsScanDone => IsExecuting && State > UninstallDialogState.Scanning;
-    public bool IsDeleteDone => IsExecuting && State > UninstallDialogState.Deleting;
+
+    /// <summary>只消费一次成功打开目录的请求。用户核对文件时可能已经改变了目录大小。</summary>
+    public async Task RefreshAfterFolderAsync()
+    {
+        if (!refreshOnReturn || !IsVisible || !IsConfirmation || Snapshot is not { } snapshot)
+        {
+            return;
+        }
+        refreshOnReturn = false;
+        var version = ++generation;
+        footprint = null;
+        measurementFailed = false;
+        RefreshFootprint();
+        ApplyFootprint(version, await measure(snapshot));
+    }
+
+    partial void OnIsLeftoversExpandedChanged(bool value)
+    {
+        // 大量残留时，等用户展开再生成可选中文本；显示和复制使用同一份路径。
+        LeftoverPathsText = value ? string.Join(Environment.NewLine, Leftovers) : "";
+        OnPropertyChanged(nameof(LeftoverPathsText));
+        copyAttempt++;
+        IsCopied = CopyFailed = false;
+    }
+
+    public async Task CopyLeftoversAsync(Func<string, Task>? writeText)
+    {
+        if (!IsVisible || !HasLeftovers || !IsLeftoversExpanded) return;
+        var attempt = ++copyAttempt;
+        IsCopied = CopyFailed = false;
+        if (writeText is null)
+        {
+            CopyFailed = true;
+            return;
+        }
+        try
+        {
+            await writeText(LeftoverPathsText);
+        }
+        catch (Exception)
+        {
+            if (attempt == copyAttempt) CopyFailed = true;
+            return;
+        }
+        if (attempt != copyAttempt) return;
+        IsCopied = true;
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        if (attempt == copyAttempt) IsCopied = false;
+    }
 
     /// <summary>打开确认页并使任何旧统计回调失效。</summary>
     public long Open(LauncherStatusSnapshot snapshot)
@@ -150,7 +202,10 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
         generation++;
         Snapshot = snapshot;
         footprint = null;
+        measurementFailed = false;
+        refreshOnReturn = false;
         result = null;
+        IsLeftoversExpanded = false;
         IsCompatibilitySelected = false;
         includedManagedCompatibility = false;
         ProgressValue = 0;
@@ -161,14 +216,15 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
     }
 
     /// <summary>只有当前确认页允许接受实测大小；不影响已经确认的执行范围。</summary>
-    public void ApplyFootprint(long version, UninstallFootprint value)
+    public void ApplyFootprint(long version, UninstallFootprint? value)
     {
         if (generation != version || !IsVisible || !IsConfirmation)
         {
             return;
         }
         footprint = value;
-        RefreshLocalizedText();
+        measurementFailed = value is null;
+        RefreshFootprint();
     }
 
     /// <summary>冻结当前确认页；重复调用不会再次发起卸载。</summary>
@@ -198,14 +254,14 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
             GameOperationStage.UninstallCleanup => UninstallDialogState.Cleanup,
             _ => UninstallDialogState.Deleting
         };
-        if (nextState < State)
+        if (nextState < State || (nextState == State && progress.Progress < ProgressValue))
         {
             return;
         }
-        State = nextState;
-        ProgressValue = Math.Max(ProgressValue, Math.Clamp(progress.Progress, 0, 100));
         processedEntries = progress.ProcessedEntryCount;
         totalEntries = progress.TotalEntryCount;
+        State = nextState;
+        ProgressValue = Math.Max(ProgressValue, Math.Clamp(progress.Progress, 0, 100));
         OnPropertyChanged(nameof(ProgressDetail));
     }
 
@@ -225,12 +281,25 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
         }
         generation++;
         IsVisible = false;
+        IsLeftoversExpanded = false;
         Snapshot = null;
     }
 
     partial void OnStateChanged(UninstallDialogState value) => RefreshLocalizedText();
-    partial void OnIsVisibleChanged(bool value) => ConfirmCommand.NotifyCanExecuteChanged();
-    partial void OnIsCompatibilitySelectedChanged(bool value) => RefreshLocalizedText();
+    partial void OnIsVisibleChanged(bool value)
+    {
+        ConfirmCommand.NotifyCanExecuteChanged();
+        OpenFolderCommand.NotifyCanExecuteChanged();
+    }
+    partial void OnIsCompatibilitySelectedChanged(bool value) => RefreshFootprint();
+
+    private void RefreshFootprint()
+    {
+        OnPropertyChanged(nameof(KeptPrefixPath));
+        OnPropertyChanged(nameof(HasKeptPrefix));
+        OnPropertyChanged(nameof(TotalSizeText));
+        OnPropertyChanged(nameof(CompatibilitySizeText));
+    }
 
     public void RefreshLocalizedText()
     {
@@ -238,19 +307,16 @@ internal sealed partial class UninstallDialogViewModel : ObservableObject, IModa
         {
             nameof(GamePath), nameof(IsConfirmation), nameof(IsExecuting), nameof(IsResult), nameof(IsFailed),
             nameof(IsIndeterminate), nameof(HasLeftovers), nameof(HasLogAction), nameof(IsCleanCompletion), nameof(HasMetrics), nameof(Leftovers),
-            nameof(KeptPrefixPath), nameof(HasKeptPrefix), nameof(TotalSizeText), nameof(TotalSizeUnitText),
-            nameof(HasTotalSizeUnit), nameof(CompatibilitySizeText),
-            nameof(RemovedFilesText), nameof(RemovedFilesUnitText), nameof(RemovedSizeText), nameof(RemovedSizeUnitText),
-            nameof(Title),
-            nameof(ResultMessage), nameof(LeftoversSummary), nameof(ResultScopeText), nameof(DoneText), nameof(CloseToolTip),
-            nameof(ScopeStatementText), nameof(ScopeDetailText), nameof(HasScopeDetail),
-            nameof(ProgressTitle), nameof(ProgressDetail),
-            nameof(IsScanActive), nameof(IsDeleteActive), nameof(IsCleanupActive), nameof(IsScanDone), nameof(IsDeleteDone)
+            nameof(RemovedFilesText), nameof(RemovedSizeText), nameof(Title), nameof(CopyActionText),
+            nameof(ResultMessage), nameof(LeftoversSummary), nameof(ResultScopeText), nameof(DoneText),
+            nameof(ProgressTitle), nameof(ProgressDetail)
         })
         {
             OnPropertyChanged(property);
         }
+        RefreshFootprint();
         ConfirmCommand.NotifyCanExecuteChanged();
+        OpenFolderCommand.NotifyCanExecuteChanged();
         CloseCommand.NotifyCanExecuteChanged();
         ViewLogsCommand.NotifyCanExecuteChanged();
     }
