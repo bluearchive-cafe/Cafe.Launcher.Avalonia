@@ -8,18 +8,18 @@ public sealed class UninstallDialogViewModelTests
 {
     private static UninstallDialogViewModel Create(Func<Task>? confirm = null, Func<Task>? logs = null)
     {
-        return new UninstallDialogViewModel(new LocalizationService(), confirm ?? (() => Task.CompletedTask), logs ?? (() => Task.CompletedTask));
+        return new UninstallDialogViewModel(new LocalizationService(), confirm ?? (() => Task.CompletedTask),
+            logs ?? (() => Task.CompletedTask), _ => true, _ => Task.FromResult<UninstallFootprint?>(default));
     }
 
     [Fact]
     public void Open_WhileTheSizeIsPending_ShowsTheCalculatingPlaceholderOnlyOnce()
     {
-        // 数值与单位是相邻两段：两段都回落到占位串时，界面上会连着出现两次「正在计算…」。
         var vm = Create();
         vm.Open(new LauncherStatusSnapshot());
 
-        Assert.Equal(vm.TotalSizeText, new LocalizationService().T(LocalizationKeys.UninstallCalculating));        Assert.Empty(vm.TotalSizeUnitText);
-        Assert.False(vm.HasTotalSizeUnit);
+        Assert.Equal(new LocalizationService().T(LocalizationKeys.UninstallCalculating), vm.TotalSizeText);
+        Assert.True(vm.ConfirmCommand.CanExecute(null));
     }
 
     [Fact]
@@ -33,9 +33,9 @@ public sealed class UninstallDialogViewModelTests
         var pending = vm.TotalSizeText;
         vm.ApplyFootprint(second, new UninstallFootprint(2048, 1024));
         Assert.NotEqual(pending, vm.TotalSizeText);
-        Assert.Equal(FileSizeFormatter.FormatParts(2048).Value, vm.TotalSizeText);
+        Assert.Equal(FileSizeFormatter.Format(2048), vm.TotalSizeText);
         vm.IsCompatibilitySelected = true;
-        Assert.Equal(FileSizeFormatter.FormatParts(3072).Value, vm.TotalSizeText);
+        Assert.Equal(FileSizeFormatter.Format(3072), vm.TotalSizeText);
     }
 
     [Fact]
@@ -62,9 +62,11 @@ public sealed class UninstallDialogViewModelTests
         vm.Open(new LauncherStatusSnapshot());
         vm.BeginExecution();
         Assert.True(vm.IsIndeterminate);
-        vm.ApplyProgress(new GameOperationProgress { Stage = GameOperationStage.Uninstalling, Progress = 70 });
-        vm.ApplyProgress(new GameOperationProgress { Stage = GameOperationStage.Uninstalling, Progress = 30 });
+        vm.ApplyProgress(new GameOperationProgress { Stage = GameOperationStage.Uninstalling, Progress = 70, ProcessedEntryCount = 74, TotalEntryCount = 100 });
+        var detail = vm.ProgressDetail;
+        vm.ApplyProgress(new GameOperationProgress { Stage = GameOperationStage.Uninstalling, Progress = 30, ProcessedEntryCount = 32, TotalEntryCount = 100 });
         Assert.Equal(70, vm.ProgressValue);
+        Assert.Equal(detail, vm.ProgressDetail);
         vm.ApplyProgress(new GameOperationProgress { Stage = GameOperationStage.UninstallCleanup, Progress = 95 });
         vm.ApplyProgress(new GameOperationProgress { Stage = GameOperationStage.UninstallScanning, Progress = 0 });
         Assert.Equal(UninstallDialogState.Cleanup, vm.State);
@@ -103,6 +105,49 @@ public sealed class UninstallDialogViewModelTests
         Assert.Equal("E:\\CustomPrefix", vm.KeptPrefixPath);
         await vm.ViewLogsCommand.ExecuteAsync(null);
         Assert.True(logsOpened);
+    }
+
+    [Fact]
+    public async Task CopyLeftoversAsync_WhenClipboardFails_KeepsTheFullListAvailableAndResetsOnCollapse()
+    {
+        var vm = Create();
+        vm.Open(new LauncherStatusSnapshot());
+        vm.BeginExecution();
+        string[] paths = [@"C:\Game\a.bin", @"C:\Game\b.bin"];
+        vm.Complete(new GameOperationResult { Success = true, UninstallDetails = new UninstallResultDetails(paths, null) });
+        Assert.False(vm.IsLeftoversExpanded);
+        Assert.Empty(vm.LeftoverPathsText);
+        vm.IsLeftoversExpanded = true;
+
+        await vm.CopyLeftoversAsync(null);
+        Assert.True(vm.CopyFailed);
+        await vm.CopyLeftoversAsync(_ => throw new InvalidOperationException());
+        Assert.True(vm.CopyFailed);
+        Assert.False(vm.IsCopied);
+        Assert.Equal(string.Join(Environment.NewLine, paths), vm.LeftoverPathsText);
+        vm.IsLeftoversExpanded = false;
+        Assert.False(vm.CopyFailed);
+    }
+
+    [Fact]
+    public async Task CopyLeftoversAsync_WhenClosedDuringWrite_IgnoresLateFeedback()
+    {
+        var vm = Create();
+        vm.Open(new LauncherStatusSnapshot());
+        vm.BeginExecution();
+        vm.Complete(new GameOperationResult { Success = true, UninstallDetails = new UninstallResultDetails(["a", "b"], "kept") });
+        vm.IsLeftoversExpanded = true;
+        var write = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string? copied = null;
+        var task = vm.CopyLeftoversAsync(text => { copied = text; return write.Task; });
+        Assert.Equal($"a{Environment.NewLine}b", copied);
+        vm.CloseCommand.Execute(null);
+        vm.Open(new LauncherStatusSnapshot());
+        write.SetResult();
+        await task;
+        Assert.False(vm.IsCopied);
+        Assert.False(vm.CopyFailed);
+        Assert.False(vm.IsLeftoversExpanded);
     }
 
     [Fact]

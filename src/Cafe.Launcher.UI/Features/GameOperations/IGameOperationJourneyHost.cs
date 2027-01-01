@@ -31,7 +31,7 @@ internal abstract record GameOperationPresentation
     public sealed record RepairConfirmation(string Message) : GameOperationPresentation;
     public sealed record TerminateGameConfirmation(string Message) : GameOperationPresentation;
     public sealed record UninstallConfirmation(long RequestId, LauncherStatusSnapshot Value) : GameOperationPresentation;
-    public sealed record UninstallSize(long RequestId, UninstallFootprint Value) : GameOperationPresentation;
+    public sealed record UninstallSize(long RequestId, UninstallFootprint? Value) : GameOperationPresentation;
     public sealed record UninstallExecuting : GameOperationPresentation;
     public sealed record UninstallCompleted(GameOperationResult Value) : GameOperationPresentation;
     public sealed record Window(GameOperationWindowAction Action) : GameOperationPresentation;

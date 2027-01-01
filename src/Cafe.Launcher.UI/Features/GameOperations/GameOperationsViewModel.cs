@@ -201,7 +201,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         dialogs.RepairConfirm.Confirmed += RepairAsync;
         dialogs.TerminateGameConfirm.Confirmed += TerminateGameAsync;
         Uninstall = new UninstallDialogViewModel(localizer, ConfirmUninstallAsync,
-            () => AsyncEvent.InvokeSequentiallyAsync(OpenLogViewerRequested));
+            () => AsyncEvent.InvokeSequentiallyAsync(OpenLogViewerRequested),
+            journey.OpenGameFolder, journey.MeasureUninstallFootprintAsync);
         Uninstall.PropertyChanged += OnUninstallPresentationChanged;
         dialogs.StopConfirm.Confirmed += PerformStop;
     }

@@ -67,25 +67,27 @@ internal sealed partial class GameOperationJourney
     }
 
     /// <summary>在系统文件管理器中打开已安装的游戏目录。</summary>
-    public void OpenGameFolder(LauncherStatusSnapshot snapshot)
+    public bool OpenGameFolder(LauncherStatusSnapshot snapshot)
     {
         if (!PrepareShellOnly(snapshot))
         {
-            return;
+            return false;
         }
 
         try
         {
-            if (!shortcutService.TryOpenGameFolder(snapshot))
+            if (shortcutService.TryOpenGameFolder(snapshot))
             {
-                toastService.ShowWarning(localizer.T(LocalizationKeys.GameFolderMissing));
+                return true;
             }
+            toastService.ShowWarning(localizer.T(LocalizationKeys.GameFolderMissing));
         }
         catch (Exception exception)
         {
             _ = errorHandling.HandleErrorAsync("Opening the game folder failed.", exception,
                 new ErrorHandlingOptions { ToastMessage = localizer.F(LocalizationKeys.UnexpectedError, exception.Message) });
         }
+        return false;
     }
 
     /// <summary>执行游戏安装或更新流程并呈现最终结果。</summary>
@@ -210,8 +212,19 @@ internal sealed partial class GameOperationJourney
     /// <summary>
     /// 测量游戏目录与可选受管兼容环境的实际占用大小，供确认框展示；与卸载删除目标同源。
     /// </summary>
-    public Task<UninstallFootprint> MeasureUninstallFootprintAsync(LauncherStatusSnapshot snapshot) =>
-        executor.MeasureUninstallFootprintAsync(snapshot);
+    public async Task<UninstallFootprint?> MeasureUninstallFootprintAsync(LauncherStatusSnapshot snapshot)
+    {
+        try
+        {
+            return await executor.MeasureUninstallFootprintAsync(snapshot);
+        }
+        catch (Exception exception)
+        {
+            // 目标可能在文件管理器中发生变化。估算失败不影响卸载时的独立预检。
+            await diagnostics.ErrorAsync("GameUninstall", "Measuring uninstall size failed.", exception);
+            return null;
+        }
+    }
 
     /// <summary>负责卸载准入与预检：先弹出确认框，再异步测量占用空间并回填展示。</summary>
     public async Task RequestUninstallAsync(LauncherStatusSnapshot snapshot)

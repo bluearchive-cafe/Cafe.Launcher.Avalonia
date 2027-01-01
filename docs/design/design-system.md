@@ -8,6 +8,7 @@
 - 避免硬编码色号、`Transparent`、裸圆角与裸间距，统一引用 `Launcher.*` 设计令牌；通过语义 `Classes` 挂接共享样式，不写内联 `Style`。
 - 覆盖层 `ZIndex` 常量取自 `LauncherConstants` 且须写在覆盖层的**直接子项使用点**（写在样式内部根容器无效）；`ESC` 关闭统一走模态栈注册表处理。
 - 确认框复用 [ConfirmDialog](../../src/Cafe.Launcher.UI/Controls/ConfirmDialog.axaml) 和 `DialogSurface`。主操作在左，取消等安全操作在右。危险操作打开时聚焦安全按钮，避免按回车误删数据。
+- [卸载对话框](../../src/Cafe.Launcher.UI/Views/UninstallDialog.axaml)在同一个 `Basic` 表面切换确认、执行和结果页。标题和关闭按钮放在固定的 `Toolbar` 中，省略 `Title` 时不占用默认标题行；正文独立滚动，重新打开时回到顶部。执行期间隐藏关闭按钮，保留最小化操作。
 - 图标按钮要有本地化的无障碍名称；键盘可达的控件要能看清焦点。检查浅色和深色下的默认、悬停、按下、禁用及选中状态。
 - 沿用现有动效开关。减少动态效果时仍要能看清操作结果和进度。快速打开、关闭或切换内容时检查焦点和最终可见性。
 
