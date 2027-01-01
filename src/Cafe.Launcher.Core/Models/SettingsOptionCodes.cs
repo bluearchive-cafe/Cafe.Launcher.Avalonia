@@ -65,6 +65,7 @@ public static class GameRuntimeRunners
 public static class GameWindowModes
 {
     public const string Windowed = "windowed";
+    public const string Fullscreen = "fullscreen";
     public const string Minimized = "minimized";
 }
 

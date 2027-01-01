@@ -152,8 +152,16 @@ public sealed partial class MainWindowHeadlessTests
             .Single(input => AutomationProperties.GetName(input) == context.ViewModel.Shell.I18n[LocalizationKeys.GameWindowHeight]);
         Assert.True(sizeSourceSelect.IsEffectivelyVisible);
         Assert.True(widthInput.IsEffectivelyVisible);
+        modeSelect.SelectedItem = settings.Options.GameWindowMode.Single(o => o.Code == GameWindowModes.Fullscreen);
+        context.Flush();
+        Assert.Equal(GameWindowModes.Fullscreen, settings.Editor.Current.GameWindowMode);
+        Assert.False(sizeSourceSelect.IsEffectivelyVisible);
+        Assert.False(widthInput.IsEffectivelyVisible);
         Assert.True(settings.IsSettingsDirty);
 
+        modeSelect.SelectedItem = settings.Options.GameWindowMode.Single(o => o.Code == GameWindowModes.Windowed);
+        context.Flush();
+        Assert.True(widthInput.IsEffectivelyVisible);
         widthInput.Text = "1600";
         heightInput.Text = "900";
         context.Flush();
@@ -164,8 +172,8 @@ public sealed partial class MainWindowHeadlessTests
         Assert.Equal(GameWindowModes.Windowed, settings.Editor.Current.GameWindowMode);
         Assert.Equal(("1280", "720"), (settings.Editor.Current.GameWindowWidth, settings.Editor.Current.GameWindowHeight));
         Assert.False(settings.IsSettingsDirty);
-        Assert.False(sizeSourceSelect.IsEffectivelyVisible);
-        Assert.False(widthInput.IsEffectivelyVisible);
+        Assert.True(sizeSourceSelect.IsEffectivelyVisible);
+        Assert.True(widthInput.IsEffectivelyVisible);
     }
 
     [AvaloniaFact]

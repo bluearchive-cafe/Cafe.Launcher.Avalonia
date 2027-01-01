@@ -16,8 +16,7 @@ public sealed class LauncherSettings : SettingsModel
     public string LaunchCheckMode { get; set => SetProperty(ref field, value); } = LaunchCheckModes.LocalManifest;
 
     /// <summary>
-    /// 游戏启动时默认窗口化；Windows 还支持启动后将游戏最小化。
-    /// 游戏锁定纵横比，最大化/全屏模式不可用。
+    /// 游戏启动时默认窗口化，也可选择无边框全屏；Windows 还支持启动后将游戏最小化。
     /// </summary>
     [JsonPropertyName("gameWindowMode")]
     public string GameWindowMode { get; set => SetProperty(ref field, value); } = GameWindowModes.Windowed;

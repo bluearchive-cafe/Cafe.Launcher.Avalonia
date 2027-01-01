@@ -135,7 +135,7 @@ public sealed class LauncherSettingsServiceTests : IDisposable
             (await ReadFromGameJsonAsync("""{"schemaVersion":1,"window":{"mode":"minimized"}}""", isWindowsPlatform: () => false)).GameWindowMode);
 
         using var nonWindows = CreateService(isLinuxPlatform: () => true, isWindowsPlatform: () => false);
-        foreach (var mode in new[] { "maximized", "fullscreen", GameWindowModes.Minimized })
+        foreach (var mode in new[] { "maximized", GameWindowModes.Minimized })
         {
             var settings = await nonWindows.ReadAsync();
             settings.GameWindowMode = mode;
@@ -145,6 +145,18 @@ public sealed class LauncherSettingsServiceTests : IDisposable
 
         var kept = await nonWindows.SaveAsync(new LauncherSettings { GameWindowMode = GameWindowModes.Windowed });
         Assert.Equal(GameWindowModes.Windowed, kept.GameWindowMode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FullscreenMode_RoundTripsOnBothPlatforms(bool isWindows)
+    {
+        using var service = CreateService(isLinuxPlatform: () => !isWindows, isWindowsPlatform: () => isWindows);
+        var settings = await service.ReadAsync();
+        settings.GameWindowMode = GameWindowModes.Fullscreen;
+        Assert.Equal(GameWindowModes.Fullscreen, (await service.SaveAsync(settings)).GameWindowMode);
+        Assert.Equal(GameWindowModes.Fullscreen, (await service.ReadAsync()).GameWindowMode);
     }
 
     [Theory]

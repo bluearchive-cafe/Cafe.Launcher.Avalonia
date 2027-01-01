@@ -7,7 +7,7 @@ namespace Cafe.Launcher.Core.Services.GameRuntime;
 
 /// <summary>
 /// 启动器拉起游戏时在内存中附加的 Unity 独立窗口模式参数。
-/// 窗口化启动前还会由 <see cref="GameDeviceOption"/> 更新游戏自己的 DeviceOption 窗口配置；
+/// 切换启动模式前还会由 <see cref="GameDeviceOption"/> 更新游戏自己的 DeviceOption 窗口配置；
 /// 附加参数仅作用于本次启动的进程命令行。
 /// </summary>
 internal static class GameWindowLaunchArguments
@@ -21,9 +21,12 @@ internal static class GameWindowLaunchArguments
     internal const string ScreenFullscreenArgument = "-screen-fullscreen";
     internal const string ScreenWidthArgument = "-screen-width";
     internal const string ScreenHeightArgument = "-screen-height";
+    internal const string WindowModeArgument = "-window-mode";
+    internal const string BorderlessWindowMode = "borderless";
 
     /// <summary>
     /// 在已配置的启动参数后附加内存中的窗口模式开关。
+    /// 全屏模式附加 <c>-screen-fullscreen 1</c> 与 <c>-window-mode borderless</c>，不附加窗口尺寸。
     /// 窗口模式附加 <c>-screen-fullscreen 0</c> 与宽高；最小化模式（仅 Windows）附加
     /// <c>-screen-fullscreen 0</c>。其他模式原样返回配置参数。
     /// </summary>
@@ -36,7 +39,8 @@ internal static class GameWindowLaunchArguments
     {
         var onWindows = isWindowsPlatform ?? OperatingSystem.IsWindows();
         var mode = settings.GameWindowMode;
-        if (mode != GameWindowModes.Windowed && !(onWindows && mode == GameWindowModes.Minimized))
+        if (mode is not (GameWindowModes.Windowed or GameWindowModes.Fullscreen)
+            && !(onWindows && mode == GameWindowModes.Minimized))
         {
             return configuredArguments;
         }
@@ -44,8 +48,13 @@ internal static class GameWindowLaunchArguments
         var arguments = new List<string>(configuredArguments.Count + 8);
         arguments.AddRange(configuredArguments);
         arguments.Add(ScreenFullscreenArgument);
-        arguments.Add("0");
-        if (mode == GameWindowModes.Windowed)
+        arguments.Add(mode == GameWindowModes.Fullscreen ? "1" : "0");
+        if (mode == GameWindowModes.Fullscreen)
+        {
+            arguments.Add(WindowModeArgument);
+            arguments.Add(BorderlessWindowMode);
+        }
+        else if (mode == GameWindowModes.Windowed)
         {
             var (width, height) = ResolveWindowedSize(settings, launcherClientWidth, launcherClientHeight);
             arguments.Add(ScreenWidthArgument);

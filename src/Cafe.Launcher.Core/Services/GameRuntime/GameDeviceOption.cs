@@ -21,7 +21,7 @@ internal static class GameDeviceOption
         (int Width, int Height)? windowSize = null,
         CancellationToken cancellationToken = default)
     {
-        if (mode is not (GameWindowModes.Windowed or GameWindowModes.Minimized) || !File.Exists(path))
+        if (mode is not (GameWindowModes.Windowed or GameWindowModes.Fullscreen or GameWindowModes.Minimized) || !File.Exists(path))
         {
             return;
         }
@@ -44,7 +44,8 @@ internal static class GameDeviceOption
         }
 
         // The game can restore windowRect after Unity has already created the initial window.
-        options["ScreenModeType"] = 1;
+        // DeviceOption uses 0 for fullscreen and 1 for windowed.
+        options["ScreenModeType"] = mode == GameWindowModes.Fullscreen ? 0 : 1;
         options["ScreenRatioType"] = 1;
         if (mode == GameWindowModes.Windowed && windowSize is { } size && options["windowRect"] is JsonObject rect)
         {

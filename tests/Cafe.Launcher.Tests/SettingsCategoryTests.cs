@@ -95,10 +95,10 @@ public sealed class SettingsCategoryTests
 
         Assert.Equal(CategoryCodes, options.SettingsCategories.Select(o => o.Code));
         Assert.Equal(
-            [GameWindowModes.Windowed, GameWindowModes.Minimized],
+            [GameWindowModes.Windowed, GameWindowModes.Fullscreen, GameWindowModes.Minimized],
             new SettingsOptionsViewModel(localizer, isWindowsPlatform: true).GameWindowMode.Select(o => o.Code));
         Assert.Equal(
-            [GameWindowModes.Windowed],
+            [GameWindowModes.Windowed, GameWindowModes.Fullscreen],
             new SettingsOptionsViewModel(localizer, isWindowsPlatform: false).GameWindowMode.Select(o => o.Code));
         Assert.All(options.SettingsCategories, o => Assert.False(string.IsNullOrWhiteSpace(o.DisplayName)));
         Assert.Equal(

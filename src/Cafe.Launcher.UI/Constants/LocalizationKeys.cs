@@ -242,6 +242,7 @@ public enum LocalizationKeys
     GameWindowHeight,
     GameWindowMode,
     GameWindowModeDescription,
+    GameWindowModeFullscreen,
     GameWindowModeMinimized,
     GameWindowModeWindowed,
     GameWindowSize,

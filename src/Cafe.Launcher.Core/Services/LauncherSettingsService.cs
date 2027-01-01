@@ -677,7 +677,7 @@ internal sealed class LauncherSettingsService : ILauncherSettingsService, IDispo
             v => v is LaunchCheckModes.LocalManifest or LaunchCheckModes.RemoteManifest or LaunchCheckModes.None,
             LaunchCheckModes.LocalManifest),
         (s => s.GameWindowMode, (s, v) => s.GameWindowMode = v,
-            v => v is GameWindowModes.Windowed or GameWindowModes.Minimized,
+            v => v is GameWindowModes.Windowed or GameWindowModes.Fullscreen or GameWindowModes.Minimized,
             GameWindowModes.Windowed),
         (s => s.GameWindowSizeMode, (s, v) => s.GameWindowSizeMode = v,
             v => v is GameWindowSizeModes.Custom or GameWindowSizeModes.FollowLauncher,

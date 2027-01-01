@@ -5,6 +5,27 @@ namespace Cafe.Launcher.Tests;
 
 public sealed class GameWindowLaunchArgumentsTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Build_WhenFullscreen_AppendsBorderlessFullscreenWithoutWindowSize(bool isWindows)
+    {
+        var configured = new[] { "BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0" };
+        var settings = new LauncherSettings
+        {
+            GameWindowMode = GameWindowModes.Fullscreen,
+            GameWindowWidth = "1600",
+            GameWindowHeight = "900"
+        };
+
+        var arguments = GameWindowLaunchArguments.Build(configured, settings, isWindowsPlatform: isWindows);
+
+        Assert.Equal(
+            ["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0", "-screen-fullscreen", "1", "-window-mode", "borderless"],
+            arguments);
+        Assert.Equal(["BlueArchive.exe", "-op", "full", "-screen-fullscreen", "0"], configured);
+    }
+
     [Fact]
     public void Build_WhenModeUnknown_ReturnsConfiguredArgumentsUnchanged()
     {

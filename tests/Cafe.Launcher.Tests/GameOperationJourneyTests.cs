@@ -155,6 +155,7 @@ public sealed class GameOperationJourneyTests
 
     [Theory]
     [InlineData(GameWindowModes.Windowed)]
+    [InlineData(GameWindowModes.Fullscreen)]
     [InlineData("maximized")]
     public async Task StartGameAsync_WhenModeNeedsNoWindowStateAction_DoesNotCallWindowStateService(string mode)
     {
