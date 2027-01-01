@@ -10,8 +10,6 @@
             <!-- 设计 Token 定义（间距、圆角、尺寸、动效、排版与语义色） -->
             <x:Double x:Key="Launcher.Spacing.None">0</x:Double>
             <x:Double x:Key="Launcher.Spacing.Xxs">2</x:Double>
-            <x:Double x:Key="Launcher.Component.GameTask.Width">320</x:Double>
-            <x:Double x:Key="Launcher.Component.GameTask.TitleWidth">116</x:Double>
             <x:Double x:Key="Launcher.Spacing.Xs">4</x:Double>
             <x:Double x:Key="Launcher.Spacing.Sm">8</x:Double>
             <x:Double x:Key="Launcher.Spacing.Md">12</x:Double>
@@ -74,13 +72,18 @@
             <Thickness x:Key="Launcher.Component.ResourcePanel.Divider.Margin">56,0,16,0</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Footer.Padding">16,12,16,16</Thickness>
             <Thickness x:Key="Launcher.Component.RemoteSurface.Margin">40,64,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.RemoteSurface.Compact.Margin">40,16,0,16</Thickness>
+            <Thickness x:Key="Launcher.Component.SocialActions.Compact.Margin">0,8,40,0</Thickness>
+            <x:Double x:Key="Launcher.Component.GameTask.Width">320</x:Double>
+            <x:Double x:Key="Launcher.Component.OperationError.Width">440</x:Double>
+            <x:Double x:Key="Launcher.Component.OperationError.Compact.Width">360</x:Double>
             <Thickness x:Key="Launcher.Component.BottomPanel.Padding">40,20,40,24</Thickness>
             <Thickness x:Key="Launcher.Component.BottomPanel.HiddenStatus.Padding">40,20,40,40</Thickness>
             <Thickness x:Key="Launcher.Component.BottomPanel.Status.Margin">0,16,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.BottomPanel.Compact.Padding">40,16</Thickness>
+            <Thickness x:Key="Launcher.Component.BottomPanel.Compact.Status.Margin">0,8,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.ContentRow.Margin">0,0,0,4</Thickness>
             <Thickness x:Key="Launcher.Component.Action.Launcher.Padding">20,0</Thickness>
-            <x:Double x:Key="Launcher.Component.OperationError.Width">440</x:Double>
-            <x:Double x:Key="Launcher.Component.OperationError.Compact.Width">360</x:Double>
             <Thickness x:Key="Launcher.Component.Snackbar.Padding">16,4,8,4</Thickness>
             <x:Double x:Key="Launcher.Component.Snackbar.MinHeight">48</x:Double>
             <Thickness x:Key="Launcher.Component.Snackbar.Host.Margin">16,0,16,16</Thickness>
@@ -160,7 +163,6 @@
             <x:Double x:Key="Launcher.Control.Height.Chip">32</x:Double>
             <x:Double x:Key="Launcher.Control.Height.Field">40</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Title.Height">56</x:Double>
-            <x:Double x:Key="Launcher.Layout.News.Viewport.Height">184</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Confirm.MaxHeight">480</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Confirm.MaxWidth">540</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Confirm.MinWidth">392</x:Double>

@@ -54,6 +54,7 @@ internal partial class MainWindow : Window
     private readonly OperationSurfaceAnimator operationSurfaceAnimator;
     private readonly WindowFilePickerService? filePickerService;
     private readonly WindowMetricsService? windowMetrics;
+    private readonly Size preferredMinimum;
     private readonly Cafe.Launcher.Core.Services.Diagnostics.ILauncherDiagnostics? diagnostics;
 
     /// <summary>
@@ -72,6 +73,10 @@ internal partial class MainWindow : Window
     {
         InitializeComponent();
         OverlayFocusBehavior.RememberFocusWhenCovered(MainContentLayer);
+        preferredMinimum = new Size(MinWidth, MinHeight);
+        Opened += OnWorkAreaChanged;
+        ScalingChanged += OnWorkAreaChanged;
+        Screens.Changed += OnWorkAreaChanged;
         this.filePickerService = filePickerService;
         this.windowMetrics = windowMetrics;
         this.diagnostics = diagnostics;
@@ -299,6 +304,9 @@ internal partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        Screens.Changed -= OnWorkAreaChanged;
+        ScalingChanged -= OnWorkAreaChanged;
+        Opened -= OnWorkAreaChanged;
         UnconfigureViewModel();
         filePickerService?.Detach(this);
         windowMetrics?.Detach(this);
@@ -392,24 +400,51 @@ internal partial class MainWindow : Window
         systemTray = trayService;
     }
 
-    public void ApplySavedWindowState(LauncherSettings settings)
+    public void ApplySavedWindowState(LauncherSettings settings) =>
+        FitWindow(WindowGeometryPolicy.Restore(settings, preferredMinimum.Width, preferredMinimum.Height));
+
+    private void OnWorkAreaChanged(object? sender, EventArgs e)
     {
-        var workingAreas = Screens?.All.Select(screen => screen.WorkingArea).ToArray();
-        var restore = WindowGeometryPolicy.Restore(settings, MinWidth, MinHeight, workingAreas);
-        if (restore.Width is { } width)
+        if (WindowState == WindowState.Normal && IsVisible)
         {
-            Width = width;
+            FitWindow(default);
+        }
+    }
+
+    private void FitWindow(WindowGeometryRestore restore)
+    {
+        // 已拔出的显示器不能决定恢复位置，沿用系统为当前窗口选定的屏幕。
+        var savedScreen = restore.Position is { } point
+            ? Screens.All.FirstOrDefault(screen => screen.Bounds.Contains(point))
+            : null;
+        var screen = savedScreen ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        var geometry = restore.Resolve(new WindowGeometry(Position, Width, Height), savedScreen is not null || screen is null);
+        var area = screen is { Scaling: > 0, WorkingArea: { Width: > 0, Height: > 0 } }
+            ? new WindowWorkArea(screen.WorkingArea, screen.Scaling)
+            : (WindowWorkArea?)null;
+        ApplyGeometry(geometry, area);
+    }
+
+    internal void ApplyGeometry(WindowGeometry geometry, WindowWorkArea? workArea)
+    {
+        if (workArea is { } area)
+        {
+            var minimum = area.Constrain(preferredMinimum);
+            MinWidth = minimum.Width;
+            MinHeight = minimum.Height;
+            geometry = area.Fit(geometry with
+            {
+                Width = Math.Max(minimum.Width, geometry.Width),
+                Height = Math.Max(minimum.Height, geometry.Height)
+            });
         }
 
-        if (restore.Height is { } height)
+        if (Position != geometry.Position)
         {
-            Height = height;
+            Position = geometry.Position;
         }
-
-        if (restore.Position is { } position)
-        {
-            Position = position;
-        }
+        Width = geometry.Width;
+        Height = geometry.Height;
     }
 
     /// <summary>

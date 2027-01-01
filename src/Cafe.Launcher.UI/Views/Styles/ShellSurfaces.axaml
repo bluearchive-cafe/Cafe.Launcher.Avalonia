@@ -26,6 +26,29 @@
         <Setter Property="VerticalAlignment" Value="Top"/>
         <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Xl}"/>
     </Style>
+    <Style Selector="Border.operation-error">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.OperationError.Width}"/>
+    </Style>
+    <!-- 两侧各留 40，资讯宽 500，间隔 16，错误卡宽 440。窄窗口仅收紧错误卡，避免覆盖资讯滚动条。 -->
+    <ContainerQuery Name="HomeWindow" Query="max-width: 1035">
+        <Style Selector="Border.operation-error">
+            <Setter Property="Width" Value="{StaticResource Launcher.Component.OperationError.Compact.Width}"/>
+        </Style>
+    </ContainerQuery>
+    <!-- 矮窗口缩小资讯区上下留白，社交入口横排，给任务和操作反馈留出空间。 -->
+    <ContainerQuery Name="HomeArea" Query="max-height: 439">
+        <Style Selector="Border.remote-surface">
+            <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Size.None}"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Margin" Value="{StaticResource Launcher.Component.RemoteSurface.Compact.Margin}"/>
+        </Style>
+        <Style Selector="StackPanel.social-actions, StackPanel.social-links">
+            <Setter Property="Orientation" Value="Horizontal"/>
+        </Style>
+        <Style Selector="StackPanel.social-actions">
+            <Setter Property="Margin" Value="{StaticResource Launcher.Component.SocialActions.Compact.Margin}"/>
+        </Style>
+    </ContainerQuery>
     <Style Selector="Border.remote-content-card">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Panel.Background}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
@@ -54,7 +77,7 @@
         <Setter Property="VerticalAlignment" Value="Stretch"/>
     </Style>
     <Style Selector="ScrollViewer.remote-content-layout-host">
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Right.Sm}"/>
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
         <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
     </Style>
@@ -84,4 +107,16 @@
     <Style Selector="Border.bottom-panel.status-hidden">
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.BottomPanel.HiddenStatus.Padding}"/>
     </Style>
+    <Style Selector="WrapPanel.bottom-status">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.BottomPanel.Status.Margin}"/>
+    </Style>
+    <!-- 以标题栏下的总高度为准，避免底栏自身的高度变化反复切换密度。 -->
+    <ContainerQuery Name="HomeWindow" Query="max-height: 520">
+        <Style Selector="Border.bottom-panel">
+            <Setter Property="Padding" Value="{StaticResource Launcher.Component.BottomPanel.Compact.Padding}"/>
+        </Style>
+        <Style Selector="WrapPanel.bottom-status">
+            <Setter Property="Margin" Value="{StaticResource Launcher.Component.BottomPanel.Compact.Status.Margin}"/>
+        </Style>
+    </ContainerQuery>
 </Styles>

@@ -15,10 +15,10 @@
         Icon="/Assets/app-icon.ico"
         Title="{Binding Shell.ProductName}"
         FontFamily="{Binding Shell.FontFamily}"
-             Width="{StaticResource Launcher.Layout.Window.Width}"
-             Height="{StaticResource Launcher.Layout.Window.Height}"
-             MinWidth="{StaticResource Launcher.Layout.Window.MinWidth}"
-             MinHeight="{StaticResource Launcher.Layout.Window.MinHeight}"
+        Width="{StaticResource Launcher.Layout.Window.Width}"
+        Height="{StaticResource Launcher.Layout.Window.Height}"
+        MinWidth="{StaticResource Launcher.Layout.Window.MinWidth}"
+        MinHeight="{StaticResource Launcher.Layout.Window.MinHeight}"
         CanResize="True"
         WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True"
@@ -90,7 +90,7 @@
                 </StackPanel>
             </Grid>
 
-            <Grid Grid.Row="1" RowDefinitions="*,Auto">
+            <Grid Grid.Row="1" RowDefinitions="*,Auto" Container.Name="HomeWindow" Container.Sizing="WidthAndHeight">
                 <Grid RowDefinitions="Auto,*">
                     <StackPanel HorizontalAlignment="Left" MaxWidth="{StaticResource Launcher.Component.Dialog.Confirm.Short.MaxWidth}">
                         <controls:InlineMessage Severity="Error" Message="{Binding Shell.StartupError.Reason}"
@@ -110,7 +110,7 @@
                                                 Margin="{StaticResource Launcher.Spacing.Thickness.Lg}"
                                                 IsVisible="{Binding Shell.PreferenceError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     </StackPanel>
-                <Panel Grid.Row="1">
+                <Panel Grid.Row="1" Container.Name="HomeArea" Container.Sizing="Height">
                     <Border Classes="remote-surface"
                             IsVisible="{Binding RemoteContent.IsPanelVisible}">
                     <Panel>
@@ -249,10 +249,6 @@
                                     </TabControl.ItemTemplate>
                                     <TabControl.ContentTemplate>
                                         <DataTemplate x:DataType="models:NewsCategory">
-                                                    <ScrollViewer Classes="news-viewport"
-                                                          MaxHeight="{StaticResource Launcher.Layout.News.Viewport.Height}"
-                                                          HorizontalScrollBarVisibility="Disabled"
-                                                          VerticalScrollBarVisibility="Auto">
                                                 <ItemsControl ItemsSource="{Binding Items}">
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate>
@@ -277,6 +273,7 @@
                                                                                    TextTrimming="CharacterEllipsis"/>
                                                                         <TextBlock Grid.Column="1"
                                                                                    Text="{Binding Subtitle}"
+                                                                                   VerticalAlignment="Center"
                                                                                    HorizontalAlignment="Right"
                                                                                    TextAlignment="Right"
                                                                                    TextTrimming="CharacterEllipsis"
@@ -287,7 +284,6 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-                                            </ScrollViewer>
                                         </DataTemplate>
                                     </TabControl.ContentTemplate>
                                 </TabControl>
@@ -323,7 +319,7 @@
                                   ItemsSource="{Binding RemoteContent.SocialMediaItems}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="Vertical"
+                                <StackPanel Classes="social-links"
                                             Spacing="{StaticResource Launcher.Spacing.Sm}"/>
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
@@ -406,8 +402,7 @@
                                     <views:GameTaskCard HorizontalAlignment="Right" IsVisible="{Binding Operations.IsTaskCardVisible}"/>
                                 </StackPanel>
                             </Canvas>
-                            <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Right"
-                                       Margin="{StaticResource Launcher.Component.BottomPanel.Status.Margin}"
+                            <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Right" Classes="bottom-status"
                                        ItemSpacing="{StaticResource Launcher.Spacing.Lg}" LineSpacing="{StaticResource Launcher.Spacing.Xs}"
                                        IsVisible="{Binding !IsStatusDetailHidden}">
                                 <TextBlock x:Name="GameSessionStatusText"
@@ -433,6 +428,7 @@
         <views:MainWindowLogViewerOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
         <views:MainWindowLogExportOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
         <views:MainWindowDialogsOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"/>
+        <!-- 通知与模态层共享窗口边界，消息切换时不改变对话框的可用空间。 -->
         <views:MainWindowSnackbarOverlay ZIndex="{x:Static constants:LauncherConstants.ZIndexSnackbar}"
                                          IsVisible="{Binding !!Snackbars.ActiveSnackbars.Count}"/>
     </Grid>

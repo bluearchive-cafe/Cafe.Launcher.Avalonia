@@ -131,6 +131,7 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = CreateContext();
         ShowLaunchSplitButton(context);
+        FitCompactDesktop(context);
         var vm = context.ViewModel;
         vm.Operations.OperationError = new("Launch failed", "Runtime unavailable", "Check your runner", "NoRunnerSelected");
         context.Flush();
@@ -172,6 +173,7 @@ public sealed partial class MainWindowHeadlessTests
     {
         using var context = CreateContext();
         OpenSettings(context, SettingsCategoryCodes.Game);
+        FitCompactDesktop(context);
         var vm = context.ViewModel;
         var error = new ErrorDetails("Folder unavailable", "Folder missing", "Select a folder", "GameFolderMissing");
         ((IGameOperationJourneyHost)vm.Operations).Present(new GameOperationPresentation.Issue(error, GameIssueKind.Folder));
@@ -191,11 +193,12 @@ public sealed partial class MainWindowHeadlessTests
     [AvaloniaTheory]
     [InlineData(false, LauncherLanguages.English)]
     [InlineData(true, LauncherLanguages.SimplifiedChinese)]
-    public void Feedback_TaskCardAndLaunchIssueStaySeparate(bool dark, string language)
+    public void Feedback_TaskCardAndLaunchIssueStaySeparate(bool compact, string language)
     {
-        using var theme = ThemeVariantSnapshot.Capture(dark ? ThemeVariant.Dark : ThemeVariant.Light);
+        using var theme = ThemeVariantSnapshot.Capture(compact ? ThemeVariant.Dark : ThemeVariant.Light);
         using var context = CreateContext();
         var split = ShowLaunchSplitButton(context);
+        if (compact) FitCompactDesktop(context);
         var vm = context.ViewModel;
         vm.Shell.ApplyLanguage(language, hasSnapshot: true);
         vm.Operations.BeginTask(GameOperationKind.Repair, false);

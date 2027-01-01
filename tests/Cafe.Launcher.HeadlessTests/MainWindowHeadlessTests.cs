@@ -1,4 +1,5 @@
 using Cafe.Launcher.UI.Features.Settings;
+using Cafe.Launcher.UI.Features.Shell;
 using Cafe.Launcher.Core.Models;
 
 namespace Cafe.Launcher.HeadlessTests;
@@ -58,6 +59,15 @@ public sealed partial class MainWindowHeadlessTests
         }
 
         context.Flush();
+    }
+
+    private static void FitCompactDesktop(TestContext context)
+    {
+        context.Window.SetRenderScaling(2);
+        context.Window.ApplyGeometry(new WindowGeometry(default, 1300, 754),
+            new WindowWorkArea(new PixelRect(0, 0, 1920, 1000), 2));
+        context.Flush();
+        Assert.Equal(new Size(960, 500), context.Window.ClientSize);
     }
 
     private static Rect WindowBounds(TestContext context, Control control) =>

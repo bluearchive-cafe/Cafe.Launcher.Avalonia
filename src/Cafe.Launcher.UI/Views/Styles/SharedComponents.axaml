@@ -14,7 +14,7 @@
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.ContentRow.Margin}"/>
     </Style>
     <Style Selector="Border.content-row.news-content-row">
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Sm}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Compact}"/>
         <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
     <Style Selector="Button.content-link">
@@ -123,9 +123,6 @@
     </Style>
     <Style Selector="Border.inline-message.danger TextBlock.inline-message-message">
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
-    </Style>
-    <Style Selector="Border.operation-error">
-        <Setter Property="Width" Value="{StaticResource Launcher.Component.OperationError.Width}"/>
     </Style>
     <!-- 统一 1 DIP 共享发丝分隔线。 -->
     <Style Selector="Border.m3-divider, Border.settings-row-divider, Border.resource-row-divider, Border.wizard-divider">
@@ -278,7 +275,6 @@
     </Style>
     <!-- 供布局与无头 UI 契约使用的语义标记类。 -->
     <Style Selector="Button.news-row"/>
-    <Style Selector="ScrollViewer.news-viewport"/>
     <Style Selector="Grid.operation-layout"/>
     <Style Selector="Button.primary-operation"/>
 </Styles>
