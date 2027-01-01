@@ -1,10 +1,14 @@
 using Cafe.Launcher.Core.Services.Diagnostics;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cafe.Launcher.UI.Features.Diagnostics;
 
 /// <summary>单条已解析诊断日志的展示模型。</summary>
-internal sealed class LogEntryDisplay
+internal sealed partial class LogEntryDisplay : ObservableObject
 {
+    // 展开状态随记录保存，避免列表重用行容器时把展开状态带到其他记录。
+    [ObservableProperty]
+    private bool isExpanded;
     public CopyFeedback Copy { get; } = new();
 
     /// <summary>获取或设置向用户展示的格式化时间戳。</summary>

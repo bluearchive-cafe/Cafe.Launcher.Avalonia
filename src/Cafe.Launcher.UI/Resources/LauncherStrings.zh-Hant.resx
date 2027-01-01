@@ -279,8 +279,8 @@
   </data>
   <data name="viewDetails" xml:space="preserve"><value>檢視詳細資料</value></data>
   <data name="viewLog" xml:space="preserve"><value>查看日誌</value></data>
-  <data name="viewLogCopyDetails" xml:space="preserve"><value>複製詳情</value></data>
+  <data name="viewLogCopied" xml:space="preserve"><value>已複製日誌詳情。</value></data><data name="viewLogCopyDetails" xml:space="preserve"><value>複製詳情</value></data>
   <data name="viewLogCopyFailed" xml:space="preserve"><value>無法複製日誌詳情。</value></data>
   <data name="viewLogDetails" xml:space="preserve"><value>日誌詳情</value></data>
-  <data name="working" xml:space="preserve"><value>處理中</value></data>
+  <data name="viewTextCollapse" xml:space="preserve"><value>收合</value></data>  <data name="viewTextExpand" xml:space="preserve"><value>展開全部</value></data><data name="working" xml:space="preserve"><value>處理中</value></data>
 </root>

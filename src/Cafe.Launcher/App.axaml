@@ -168,7 +168,6 @@
             <x:Double x:Key="Launcher.Component.Dialog.Confirm.MinWidth">392</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Confirm.Short.MaxWidth">440</x:Double>
             <Thickness x:Key="Launcher.Component.Dialog.Confirm.Short.Content.Padding">24,8,24,12</Thickness>
-            <x:Double x:Key="Launcher.Component.Dialog.Notice.MaxHeight">112</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Update.MaxWidth">620</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Update.MinWidth">480</x:Double>
             <x:Double x:Key="Launcher.Component.Dialog.Update.MinHeight">320</x:Double>
@@ -214,7 +213,6 @@
             <x:Double x:Key="Launcher.Component.RemoteSurface.Width">500</x:Double>
             <x:Double x:Key="Launcher.Component.RemoteSurface.MinHeight">360</x:Double>
             <x:Double x:Key="Launcher.Component.RemoteSurface.MaxHeight">480</x:Double>
-            <x:Double x:Key="Launcher.Component.NoticeCard.MaxHeight">160</x:Double>
             <x:Double x:Key="Launcher.Component.BottomPanel.MinHeight">132</x:Double>
             <x:Double x:Key="Launcher.Component.ControlPanel.MinHeight">156</x:Double>
             <x:Double x:Key="Launcher.Component.ColorSwatch.Preview.Size">16</x:Double>

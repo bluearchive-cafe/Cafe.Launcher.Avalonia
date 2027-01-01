@@ -141,11 +141,16 @@
                                     Classes="remote-content-card notice-card">
                                 <StackPanel Spacing="{StaticResource Launcher.Spacing.Xs}">
                                     <TextBlock Text="{Binding Shell.I18n[notice]}" Classes="panel-title"/>
-                                    <TextBlock Text="{Binding RemoteContent.NoticeText}"
-                                               Classes="body"
-                        MaxHeight="{StaticResource Launcher.Component.Dialog.Notice.MaxHeight}"
-                                               TextWrapping="Wrap"
-                                               TextTrimming="CharacterEllipsis"/>
+                                    <controls:PreviewTextBlock x:Name="NoticePreview" Text="{Binding RemoteContent.NoticeText}"
+                                                               IsExpanded="{Binding #NoticeToggle.IsChecked}" Classes="body"/>
+                                    <ToggleButton x:Name="NoticeToggle" Theme="{StaticResource Launcher.Component.QuietAction.Theme}"
+                                                  IsVisible="{Binding #NoticePreview.CanExpand}"
+                                                  AutomationProperties.Name="{Binding Shell.I18n[notice]}">
+                                        <Panel>
+                                            <TextBlock Text="{Binding Shell.I18n[viewTextExpand]}" IsVisible="{Binding !#NoticeToggle.IsChecked}"/>
+                                            <TextBlock Text="{Binding Shell.I18n[viewTextCollapse]}" IsVisible="{Binding #NoticeToggle.IsChecked}"/>
+                                        </Panel>
+                                    </ToggleButton>
                                 </StackPanel>
                             </Border>
 

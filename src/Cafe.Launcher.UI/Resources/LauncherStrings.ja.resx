@@ -279,8 +279,8 @@ Cafe ダウンロードソースに切り替えますか？</value></data>
   </data>
   <data name="viewDetails" xml:space="preserve"><value>詳細を表示</value></data>
   <data name="viewLog" xml:space="preserve"><value>ログを表示</value></data>
-  <data name="viewLogCopyDetails" xml:space="preserve"><value>詳細をコピー</value></data>
+  <data name="viewLogCopied" xml:space="preserve"><value>ログの詳細をコピーしました。</value></data><data name="viewLogCopyDetails" xml:space="preserve"><value>詳細をコピー</value></data>
   <data name="viewLogCopyFailed" xml:space="preserve"><value>ログの詳細をコピーできませんでした。</value></data>
   <data name="viewLogDetails" xml:space="preserve"><value>ログの詳細</value></data>
-  <data name="working" xml:space="preserve"><value>処理中</value></data>
+  <data name="viewTextCollapse" xml:space="preserve"><value>折りたたむ</value></data>  <data name="viewTextExpand" xml:space="preserve"><value>すべて表示</value></data><data name="working" xml:space="preserve"><value>処理中</value></data>
 </root>

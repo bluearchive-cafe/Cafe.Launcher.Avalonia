@@ -325,7 +325,7 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task FilterAndCopy_CopyDetailsIncludesAllLines()
+    public async Task FilterAndCopy_IncludeLinesBeyondTheCollapsedPreview()
     {
         var details = string.Join('\n', Enumerable.Range(1, 16).Select(i => $"Line {i}"));
         await File.WriteAllTextAsync(logger.LogFilePath,
@@ -335,6 +335,7 @@ public sealed class LogViewerDialogViewModelTests : IDisposable
         vm.FilterText = "Line 16";
         await vm.PendingFilterTask.WaitAsync(TimeSpan.FromSeconds(5));
         var entry = Assert.Single(vm.FilteredEntries);
+        Assert.False(entry.IsExpanded);
         string? copied = null;
         await vm.CopyDetailsAsync(entry, text => { copied = text; return Task.CompletedTask; });
         Assert.Equal(details, copied);

@@ -279,8 +279,8 @@ The custom Prefix path is outside the launcher-managed folder, so it was kept: {
   </data>
   <data name="viewDetails" xml:space="preserve"><value>View details</value></data>
   <data name="viewLog" xml:space="preserve"><value>View Log</value></data>
-  <data name="viewLogCopyDetails" xml:space="preserve"><value>Copy details</value></data>
+  <data name="viewLogCopied" xml:space="preserve"><value>Log details copied.</value></data><data name="viewLogCopyDetails" xml:space="preserve"><value>Copy details</value></data>
   <data name="viewLogCopyFailed" xml:space="preserve"><value>Could not copy the log details.</value></data>
   <data name="viewLogDetails" xml:space="preserve"><value>Log details</value></data>
-  <data name="working" xml:space="preserve"><value>Working</value></data>
+  <data name="viewTextCollapse" xml:space="preserve"><value>Collapse</value></data>  <data name="viewTextExpand" xml:space="preserve"><value>Show all</value></data><data name="working" xml:space="preserve"><value>Working</value></data>
 </root>

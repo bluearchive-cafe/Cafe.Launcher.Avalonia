@@ -18,9 +18,8 @@
             UseDirectContent="True"
             Classes="log-surface motion-surface"
             HorizontalAlignment="Stretch"
-            VerticalAlignment="Center"
+            VerticalAlignment="Stretch"
             MaxWidth="{StaticResource Launcher.Layout.LogViewer.Width}"
-            Height="{StaticResource Launcher.Layout.LogViewer.Height}"
             MaxHeight="{StaticResource Launcher.Layout.LogViewer.Height}"
             Title="{Binding Shell.I18n[logViewerTitle]}"
             CloseCommand="{Binding LogViewer.CloseCommand}"
@@ -60,7 +59,7 @@
                 <Grid RowDefinitions="Auto,Auto,*"
                       Classes="log-content"
                       Margin="{StaticResource Launcher.Component.LogViewer.Body.Padding}">
-                    <controls:InlineMessage Grid.Row="0" Severity="Error" Message="{Binding LogViewer.LoadError}"
+                    <controls:InlineMessage Severity="Error" Message="{Binding LogViewer.LoadError}"
                                             IsVisible="{Binding LogViewer.LoadError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                         <controls:InlineMessage.Actions>
                             <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
@@ -91,19 +90,28 @@
                                                        Foreground="{DynamicResource Launcher.Color.Primary}"/>
                                         </StackPanel>
                                         <TextBlock Text="{Binding Title}" Classes="section-title" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding Details}" Classes="caption" TextWrapping="Wrap"
-                                                   IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                   FontFamily="{StaticResource Launcher.Typography.FontFamily.Monospace}"
-                                                   MaxHeight="{StaticResource Launcher.Component.LogViewer.EntryDetails.MaxHeight}"/>
-                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
-                                                    IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                            <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" Click="OnCopyDetailsClick"
-                                                    AutomationProperties.Name="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogCopyDetails]}">
-                                                <controls:IconLabel IconKind="{Binding Copy.Icon}" Text="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogCopyDetails]}"/>
-                                            </Button>
+                                        <StackPanel IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                    Spacing="{StaticResource Launcher.Spacing.Xs}">
+                                            <controls:PreviewTextBlock x:Name="DetailsPreview" Text="{Binding Details}" Classes="technical-text"
+                                                                       IsExpanded="{Binding IsExpanded}"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                                                <ToggleButton Theme="{StaticResource Launcher.Component.QuietAction.Theme}"
+                                                              IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                                              IsVisible="{Binding #DetailsPreview.CanExpand}"
+                                                              AutomationProperties.Name="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogDetails]}">
+                                                    <Panel>
+                                                        <TextBlock Text="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewTextExpand]}" IsVisible="{Binding !IsExpanded}"/>
+                                                        <TextBlock Text="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewTextCollapse]}" IsVisible="{Binding IsExpanded}"/>
+                                                    </Panel>
+                                                </ToggleButton>
+                                                <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" Click="OnCopyDetailsClick"
+                                                        AutomationProperties.Name="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogCopyDetails]}">
+                                                    <controls:IconLabel IconKind="{Binding Copy.Icon}" Text="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogCopyDetails]}"/>
+                                                </Button>
+                                            </StackPanel>
+                                            <controls:InlineMessage Severity="Error" IsVisible="{Binding Copy.Failed}"
+                                                Message="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogCopyFailed]}"/>
                                         </StackPanel>
-                                        <controls:InlineMessage Severity="Error" IsVisible="{Binding Copy.Failed}"
-                                            Message="{Binding #LogViewerRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[viewLogCopyFailed]}"/>
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>

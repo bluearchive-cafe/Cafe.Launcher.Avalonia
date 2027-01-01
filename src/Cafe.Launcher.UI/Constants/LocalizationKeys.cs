@@ -726,8 +726,11 @@ public enum LocalizationKeys
     VideoBackgroundVolumeDescription,
     ViewDetails,
     ViewLog,
+    ViewLogCopied,
     ViewLogCopyDetails,
     ViewLogCopyFailed,
     ViewLogDetails,
+    ViewTextCollapse,
+    ViewTextExpand,
     Working,
 }
