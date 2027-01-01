@@ -42,7 +42,7 @@ public sealed partial class MainWindowHeadlessTests
             hasSnapshot: false);
         // 应用默认的 M3 动态配色方案，使导航选中态的视觉表现与真实应用初始化一致。
         provider.GetRequiredService<ThemeApplier>().ApplyScheme(
-            Color.Parse("#FF2E7DF6"));
+            Color.Parse("#FF2E7DF6"), isDark: Application.Current?.ActualThemeVariant == ThemeVariant.Dark);
         var window = new MainWindow { DataContext = viewModel };
         window.ConfigureViewModel(viewModel);
         return new TestContext(directory, provider, window, viewModel);

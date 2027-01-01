@@ -59,9 +59,6 @@ jobs:
           path: |
             TestResults/**/*.trx
             TestResults/Coverage/**/*.cobertura.xml
-            # 基准截图断言失败时会在此写入 <name>-actual.png / <name>-diff.png。
-            # 这类基线受运行环境影响，产物可用于在 CI 中直接排查，无需先在本地复现。
-            TestResults/Golden/*.png
 
       # Debug 与 Release 存在真实行为差异（例如 UnifiedLogger 的级别开关在 #if DEBUG 下取
       # Verbose、否则取 Information），因此需在常规 CI 中用 Release 配置运行单元套件，
@@ -160,6 +157,6 @@ jobs:
   # 产品以实验性形态分发 Linux 包，平台相关分支（路径分隔符、.desktop 快捷方式、
   # runner 归一化等）需在随变更触发的 CI 上持续验证，而不只是每周定时运行 linux-tests.yml。
   # 单元套件无 Avalonia 渲染依赖，提交的 lock 固定的无 RID 依赖图在 Linux 上同样成立；
-  # Headless/golden 套件按设计保持 Windows-only。
+  # Headless 套件按设计保持 Windows-only。
   linux-unit-tests:
     uses: ./.github/workflows/linux-tests.yml

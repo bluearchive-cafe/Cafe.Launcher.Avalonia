@@ -15,7 +15,7 @@ flowchart TD
     UpdaterCore["Cafe.Launcher.Updater.Core<br/>(更新计划 / 完整性校验 / 文件替换执行)"]
 
     Tests["Cafe.Launcher.Tests<br/>(xUnit v3 单元测试 + 覆盖率棘轮)"]
-    Headless["Cafe.Launcher.HeadlessTests<br/>(Avalonia Headless UI 集成与基线测试)"]
+    Headless["Cafe.Launcher.HeadlessTests<br/>(Avalonia Headless UI 集成测试)"]
 
     Host --> UI
     Host --> Core
@@ -112,7 +112,7 @@ flowchart LR
 ## 4. 测试分层架构
 
 - **`Cafe.Launcher.Tests`（单元与契约测试）**：基于 `xunit.v3.mtp-v2`（Microsoft.Testing.Platform），覆盖 `Core`、`Updater.Core`、组合根契约、UI 样式契约、本地化资源契约及 `libmpv` 运行时加载测试，并受 `coverage.ps1` 核心覆盖率棘轮约束。
-- **`Cafe.Launcher.HeadlessTests`（无头 UI 测试）**：基于 `Avalonia.Headless.XUnit`，在无真实显示器的环境下验证视图渲染、交互流程与视觉基线回归。
+- **`Cafe.Launcher.HeadlessTests`（无头 UI 测试）**：基于 `Avalonia.Headless.XUnit`，在无真实显示器的环境下验证视图渲染、交互流程、键盘焦点与命中区域。
 
 ## 5. 关联仓库
 

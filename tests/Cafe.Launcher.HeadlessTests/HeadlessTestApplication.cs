@@ -11,7 +11,7 @@ public static class HeadlessTestAppBuilder
             .Configure<Cafe.Launcher.App>()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions
             {
-                // 基准截图需要真实渲染（Skia）以捕获像素精确的画面，因此禁用无头空绘制。
+                // 命中测试依赖真实渲染（Skia）提交的帧，因此禁用无头空绘制。
                 UseHeadlessDrawing = false
             })
             .UseSkia();

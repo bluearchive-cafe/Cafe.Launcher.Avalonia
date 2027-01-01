@@ -4,11 +4,7 @@ namespace Cafe.Launcher.HeadlessTests;
 /// 把 <see cref="Application.RequestedThemeVariant"/> 置为指定值，并在释放时还原为进入前的值。
 /// </summary>
 /// <remarks>
-/// 无头套件共享一个 <see cref="Application"/> 且整套按程序集串行执行（见 AssemblyInfo），
-/// 因此一个用例改完变体不复位，后面每个用例就都跟着它的值渲染——截图截到亮色还是暗色取决于
-/// 执行顺序。凡是**主动改变体**的用例都走这里还原，而不是各写一遍
-/// <c>previousTheme</c> 加 <c>try/finally</c>；golden 那条路径反过来，由
-/// <c>PrepareGoldenWindow</c> 每次显式钉住基线值，与谁先跑无关。
+/// 在创建窗口之前选择明暗模式，确保动态画刷与主题字典使用相同变体。
 /// </remarks>
 internal sealed class ThemeVariantSnapshot : IDisposable
 {

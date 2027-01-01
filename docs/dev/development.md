@@ -44,7 +44,7 @@
 
 - **双测试套件**：
   - `Cafe.Launcher.Tests`：快速单元测试、契约测试与运行时测试（并行执行）。
-  - `Cafe.Launcher.HeadlessTests`：Avalonia Headless UI 渲染、交互与视觉基线测试。若基线截图断言失败，会在 `TestResults/Golden/` 输出 `*-actual.png` 与 `*-diff.png`。
+  - `Cafe.Launcher.HeadlessTests`：Avalonia Headless UI 交互、键盘焦点与命中区域测试。
 - **防挂起守卫**：`test.ps1` 与 `coverage.ps1` 均通过 Microsoft.Testing.Platform 的 `--hangdump` 扩展设置 5 分钟无活动超时，避免异步死锁永久卡住。
 - **核心覆盖率棘轮**：[coverage.ps1](../../coverage.ps1) 仅对核心业务程序集（`Cafe.Launcher.Core` + `Cafe.Launcher.Updater.Core`）执行行覆盖率与分支覆盖率底线检查，不对表现层强制全局高棘轮。
 - **严格数据目录隔离**：所有测试必须通过注入 `LauncherDataRoot` 或测试环境变量隔离目录，不得触碰本机真实 `%LOCALAPPDATA%\cafe-launcher` 或 `~/.local/share/cafe-launcher`。
