@@ -78,7 +78,7 @@ internal sealed partial class ResourcePanelUidService
         savedSettingsWriter.UpdateAsync(settings => settings.ResourcePanelUidSource = uidSource, cancellationToken);
 
     // 来源和实际 UID 必须来自同一份已保存设置。自动回退不改变用户选定的来源。
-    public async Task<(string Source, string Uid)> ResolveUidAsync(CancellationToken cancellationToken = default)
+    public async Task<(string Source, string Uid, string ManualUid)> ResolveUidAsync(CancellationToken cancellationToken = default)
     {
         var settings = await settingsService.ReadAsync(cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
@@ -86,16 +86,12 @@ internal sealed partial class ResourcePanelUidService
         var manualUid = settings.ResourcePanelUid.Trim();
         if (source == ResourcePanelUidSources.Custom && IsValidUid(manualUid))
         {
-            return (source, manualUid);
+            return (source, manualUid, manualUid);
         }
 
         var cookieUid = TryReadCookieUid(settings);
-        if (IsValidUid(cookieUid))
-        {
-            return (source, cookieUid);
-        }
-
-        return (source, IsValidUid(manualUid) ? manualUid : "");
+        var savedUid = IsValidUid(manualUid) ? manualUid : "";
+        return (source, IsValidUid(cookieUid) ? cookieUid : savedUid, savedUid);
     }
 
     public async Task SaveManualUidAsync(string uid, CancellationToken cancellationToken = default)

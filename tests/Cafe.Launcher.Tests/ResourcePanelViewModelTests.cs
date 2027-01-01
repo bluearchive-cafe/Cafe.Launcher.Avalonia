@@ -29,7 +29,7 @@ public sealed class ResourcePanelViewModelTests
 
         var openTask = ctx.ViewModel.OpenResourcePanelCommand.ExecuteAsync(null);
         await WaitUntilAsync(() => ctx.ViewModel.IsResourcePanelBusy
-            && ctx.ViewModel.ResourcePanelMessage == ctx.Localizer.T(LocalizationKeys.ResourcePanelLoading)
+            && ctx.ViewModel.ProgressText == ctx.Localizer.T(LocalizationKeys.ResourcePanelLoading)
             && ctx.ViewModel.ResourcePanelItems.All(i => i.Status == ResourcePanelItemStatus.Loading));
         Assert.True(ctx.ViewModel.IsResourcePanelVisible);
         Assert.False(ctx.ViewModel.IsResourcePanelSaveEnabled);
@@ -39,8 +39,8 @@ public sealed class ResourcePanelViewModelTests
 
         Assert.False(ctx.ViewModel.IsResourcePanelBusy);
         Assert.Equal("UIDTESTA", ctx.ViewModel.ResourcePanelUid);
-        Assert.Equal(ctx.Localizer.F(LocalizationKeys.ResourcePanelCurrentUid, "UIDTESTA"), ctx.ViewModel.ResourcePanelUidText);
-        Assert.Equal(ctx.Localizer.T(LocalizationKeys.StatusNetworkLoaded), ctx.ViewModel.ResourcePanelMessage);
+        Assert.Equal("••••••TA", ctx.ViewModel.ResourcePanelUidText);
+        Assert.Empty(ctx.ViewModel.ResourcePanelMessage);
         Assert.False(ctx.ViewModel.IsResourcePanelMessageError);
 
         var text = GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Text);
@@ -80,7 +80,9 @@ public sealed class ResourcePanelViewModelTests
             (ctx.ViewModel.IsResourcePanelVisible, ctx.ViewModel.IsResourcePanelUidMissing, ctx.ViewModel.IsResourcePanelUidPresent,
              ctx.ViewModel.ResourcePanelUid, ctx.ViewModel.ResourcePanelUidText, ctx.ViewModel.IsResourcePanelSaveEnabled,
              ctx.Transport.StatusListCount, ctx.Transport.ConfigGetCount));
-        Assert.Equal(ctx.Localizer.F(LocalizationKeys.ResourcePanelUidMissing, ctx.Service.CookieLibraryPath), ctx.ViewModel.ResourcePanelMessage);
+        Assert.True(ctx.ViewModel.IsUidPage);
+        Assert.True(ctx.ViewModel.ShowUidInput);
+        Assert.False(ctx.ViewModel.HasResourceData);
     }
 
     [Fact]
@@ -91,7 +93,7 @@ public sealed class ResourcePanelViewModelTests
 
         Assert.False(ctx.ViewModel.IsResourcePanelBusy);
         Assert.True(ctx.ViewModel.IsResourcePanelMessageError);
-        Assert.StartsWith(LocalizedPrefix(ctx.Localizer, LocalizationKeys.ResourcePanelLoadFailed), ctx.ViewModel.ResourcePanelMessage, StringComparison.Ordinal);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelLoadFailed), ctx.ViewModel.ResourcePanelMessage);
         Assert.All(ctx.ViewModel.ResourcePanelItems, item =>
             Assert.Equal((ResourcePanelItemStatus.Failed, "AlertCircle", ctx.Localizer.T(LocalizationKeys.ResourcePanelFailed), "--", "--"),
                 (item.Status, item.StatusIconKind, item.StatusText, item.OfficialVersion, item.LocalizedVersion)));
@@ -111,6 +113,7 @@ public sealed class ResourcePanelViewModelTests
         [
             (ResourcePanelItemStatus.Ready, LocalizationKeys.ResourcePanelReady),
             (ResourcePanelItemStatus.Waiting, LocalizationKeys.ResourcePanelWaiting),
+            (ResourcePanelItemStatus.Unknown, LocalizationKeys.ResourcePanelUnknown),
             (ResourcePanelItemStatus.Loading, LocalizationKeys.ResourcePanelLoading),
             (ResourcePanelItemStatus.Failed, LocalizationKeys.ResourcePanelFailed)
         ];
@@ -144,14 +147,15 @@ public sealed class ResourcePanelViewModelTests
             }
         };
 
+        await ctx.ViewModel.OpenPanelDirectlyAsync();
         ctx.ViewModel.ManualResourcePanelUid = " MANUALAA ";
-        await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
 
         Assert.Equal(("MANUALAA", ResourcePanelUidSources.Custom), Assert.Single(commits));
         Assert.Equal(("MANUALAA", ResourcePanelUidSources.Custom, true, false, false, true),
             (ctx.ViewModel.ResourcePanelUid, ctx.ViewModel.SelectedResourcePanelUidSource, ctx.ViewModel.IsResourcePanelUidSourceCustom,
              ctx.ViewModel.IsResourcePanelUidMissing, ctx.ViewModel.IsResourcePanelUidEditing, ctx.ViewModel.IsResourcePanelUidPresent));
-        Assert.Equal(ctx.Localizer.T(LocalizationKeys.StatusNetworkLoaded), ctx.ViewModel.ResourcePanelMessage);
+        Assert.Empty(ctx.ViewModel.ResourcePanelMessage);
         var saved = await ctx.SettingsService.ReadAsync();
         Assert.Equal(("MANUALAA", ResourcePanelUidSources.Custom, 1, 1),
             (saved.ResourcePanelUid, saved.ResourcePanelUidSource, ctx.Transport.StatusListCount, ctx.Transport.ConfigGetCount));
@@ -165,14 +169,16 @@ public sealed class ResourcePanelViewModelTests
         GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Text).IsEnabled = true;
         GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Voice).IsEnabled = false;
         GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Media).IsEnabled = true;
-        ToastNotification? toast = null;
-        ctx.ToastService.ToastRaised += n => toast = n;
+        var toasts = new List<ToastNotification>();
+        ctx.ToastService.ToastRaised += toasts.Add;
 
         await ctx.ViewModel.SaveResourcePanelCommand.ExecuteAsync(null);
 
         Assert.Equal("?uid=UIDTESTA&text=cn&voice=jp&media=cn", ctx.Transport.LastConfigSetQuery);
-        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelSaved), ctx.ViewModel.ResourcePanelMessage);
-        Assert.Equal(ToastSeverity.Success, Assert.IsType<ToastNotification>(toast).Severity);
+        Assert.Empty(ctx.ViewModel.ResourcePanelMessage);
+        var toast = Assert.Single(toasts);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelSaved), toast.Message);
+        Assert.Equal(ToastSeverity.Success, toast.Severity);
         Assert.False(ctx.ViewModel.IsResourcePanelBusy);
         Assert.False(ctx.ViewModel.IsResourcePanelSaveEnabled);
     }
@@ -182,6 +188,7 @@ public sealed class ResourcePanelViewModelTests
     {
         using var ctx = await CreateContextAsync("UIDTESTA", t => t.ConfigSetStatusCode = HttpStatusCode.InternalServerError, applyCafeSettings: true);
         await ctx.ViewModel.OpenResourcePanelCommand.ExecuteAsync(null);
+        ctx.ViewModel.ResourcePanelItems[0].IsEnabled = true;
         var toastCount = 0;
         ctx.ToastService.ToastRaised += _ => toastCount++;
 
@@ -189,23 +196,40 @@ public sealed class ResourcePanelViewModelTests
 
         Assert.Equal((1, 0, true, 1, false),
             (ctx.Transport.ConfigSetCount, toastCount, ctx.ViewModel.IsResourcePanelMessageError, ctx.ErrorHandling.HandleErrorCount, ctx.ViewModel.IsResourcePanelBusy));
-        Assert.StartsWith(LocalizedPrefix(ctx.Localizer, LocalizationKeys.ResourcePanelSaveFailed), ctx.ViewModel.ResourcePanelMessage, StringComparison.Ordinal);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelSaveFailed), ctx.ViewModel.ResourcePanelMessage);
         Assert.Equal("Resource panel save failed.", ctx.ErrorHandling.LastContext);
-        Assert.Equal(ctx.ViewModel.ResourcePanelMessage, ctx.ErrorHandling.LastOptions?.ToastMessage);
+        Assert.False(ctx.ErrorHandling.LastOptions?.ShowToast);
+        Assert.True(ctx.ViewModel.ResourcePanelItems[0].IsEnabled);
+        Assert.True(ctx.ViewModel.IsResourcePanelSaveEnabled);
+        ctx.Transport.ConfigSetStatusCode = null;
+        await ctx.ViewModel.SaveResourcePanelCommand.ExecuteAsync(null);
+        Assert.False(ctx.ViewModel.HasUnsavedChanges);
+        Assert.Empty(ctx.ViewModel.ResourcePanelMessage);
     }
 
     [Fact]
-    public async Task SetUidSource_WhenUserSelectsCustom_PersistsPreferenceAndReloads()
+    public async Task UidSource_UsesSavedManualValueAndDoesNotPersistOrReloadUntilApplied()
     {
         using var ctx = await CreateContextAsync("UIDTESTA", applyCafeSettings: true);
+        await ctx.SavedSettings.SeedAsync(new LauncherSettings { ResourcePanelUid = "MANUALAA" });
         await ctx.ViewModel.OpenResourcePanelCommand.ExecuteAsync(null);
         Assert.Equal(1, ctx.Transport.ConfigGetCount);
 
+        ctx.ViewModel.BeginEditResourcePanelUidCommand.Execute(null);
         ctx.ViewModel.SelectedResourcePanelUidSource = ResourcePanelUidSources.Custom;
-        await WaitUntilAsync(() => ctx.Transport.ConfigGetCount == 2 && !ctx.ViewModel.IsResourcePanelBusy);
+        Assert.Equal("MANUALAA", ctx.ViewModel.ManualResourcePanelUid);
+        Assert.Equal("UIDTESTA", ctx.ViewModel.ResourcePanelUid);
+        Assert.Equal(ResourcePanelUidSources.Auto, (await ctx.SettingsService.ReadAsync()).ResourcePanelUidSource);
+        Assert.Equal(1, ctx.Transport.ConfigGetCount);
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
 
         Assert.Equal(ResourcePanelUidSources.Custom, (await ctx.SettingsService.ReadAsync()).ResourcePanelUidSource);
         Assert.True(ctx.ViewModel.IsResourcePanelUidSourceCustom);
+        Assert.Equal("MANUALAA", ctx.ViewModel.ResourcePanelUid);
+        Assert.Equal(2, ctx.Transport.ConfigGetCount);
+        ctx.ViewModel.BeginEditResourcePanelUidCommand.Execute(null);
+        ctx.ViewModel.SelectedResourcePanelUidSource = ResourcePanelUidSources.Auto;
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
         Assert.Equal("UIDTESTA", ctx.ViewModel.ResourcePanelUid);
         Assert.False(ctx.ViewModel.IsResourcePanelUidMissing);
     }
@@ -225,13 +249,21 @@ public sealed class ResourcePanelViewModelTests
         ctx.Transport.ConfigGetStatusCode = HttpStatusCode.InternalServerError;
         ctx.Transport.GateStatus = true;
         var refreshTask = ctx.ViewModel.RefreshResourcePanelCommand.ExecuteAsync(null);
-        await WaitUntilAsync(() => ctx.ViewModel.IsResourcePanelBusy && ctx.ViewModel.ResourcePanelItems.All(i => i.Status == ResourcePanelItemStatus.Loading) && ctx.Transport.StatusListCount == 2);
+        await WaitUntilAsync(() => ctx.ViewModel.IsResourcePanelBusy && ctx.Transport.StatusListCount == 2);
+        Assert.False(ctx.ViewModel.CanEditResources);
         Assert.Equal("1.0.0", text.OfficialVersion);
 
         ctx.Transport.ReleaseStatus();
         await refreshTask.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(("1.0.0", ResourcePanelItemStatus.Failed, true, false),
+        Assert.Equal(("1.0.0", ResourcePanelItemStatus.Ready, true, false),
             (text.OfficialVersion, text.Status, ctx.ViewModel.IsResourcePanelMessageError, ctx.ViewModel.IsResourcePanelSaveEnabled));
+        Assert.True(ctx.ViewModel.IsStale);
+        Assert.False(ctx.ViewModel.CanEditResources);
+        Assert.True(text.IsEnabled);
+        ctx.Transport.ConfigGetStatusCode = null;
+        await ctx.ViewModel.RefreshResourcePanelCommand.ExecuteAsync(null);
+        Assert.True(ctx.ViewModel.CanEditResources);
+        Assert.False(ctx.ViewModel.IsStale);
     }
 
     [Fact]
@@ -287,14 +319,16 @@ public sealed class ResourcePanelViewModelTests
         await ctx.ViewModel.OpenPanelDirectlyAsync();
         GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Voice).IsEnabled = true;
 
+        ctx.ViewModel.BeginEditResourcePanelUidCommand.Execute(null);
         ctx.ViewModel.SelectedResourcePanelUidSource = ResourcePanelUidSources.Custom;
+        Assert.False(ctx.ViewModel.DiscardChangesConfirm.IsVisible);
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
         Assert.True(ctx.ViewModel.DiscardChangesConfirm.IsVisible);
-        Assert.Equal(ResourcePanelUidSources.Auto, ctx.ViewModel.SelectedResourcePanelUidSource);
         ctx.ViewModel.CancelDiscardChangesCommand.Execute(null);
         Assert.Equal(ResourcePanelUidSources.Auto, (await ctx.SettingsService.ReadAsync()).ResourcePanelUidSource);
         Assert.True(ctx.ViewModel.HasUnsavedChanges);
 
-        await ctx.ViewModel.SetUidSourceCommand.ExecuteAsync(ResourcePanelUidSources.Custom);
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
         await ctx.ViewModel.DiscardChangesConfirm.ConfirmCommand.ExecuteAsync(null);
         Assert.Equal((ResourcePanelUidSources.Custom, ResourcePanelUidSources.Custom, 0),
             (ctx.ViewModel.SelectedResourcePanelUidSource, (await ctx.SettingsService.ReadAsync()).ResourcePanelUidSource, ctx.Transport.ConfigSetCount));
@@ -319,28 +353,112 @@ public sealed class ResourcePanelViewModelTests
         await ctx.ViewModel.OpenPanelDirectlyAsync();
         GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Voice).IsEnabled = true;
         ctx.ViewModel.BeginEditResourcePanelUidCommand.Execute(null);
+        ctx.ViewModel.SelectedResourcePanelUidSource = ResourcePanelUidSources.Custom;
         ctx.ViewModel.ManualResourcePanelUid = "UIDTESTB";
         Assert.False(ctx.ViewModel.IsResourcePanelSaveEnabled);
 
-        await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
         Assert.True(ctx.ViewModel.DiscardChangesConfirm.IsVisible);
         Assert.Equal("UIDTESTA", ctx.ViewModel.ResourcePanelUid);
         ctx.ViewModel.CancelDiscardChangesCommand.Execute(null);
         Assert.Equal("UIDTESTB", ctx.ViewModel.ManualResourcePanelUid);
         Assert.True(GetItem(ctx.ViewModel, ResourcePanelResourceCodes.Voice).IsEnabled);
 
-        await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
         await ctx.ViewModel.DiscardChangesConfirm.ConfirmCommand.ExecuteAsync(null);
         Assert.Equal(("UIDTESTB", "UIDTESTB", 0, false),
             (ctx.ViewModel.ResourcePanelUid, (await ctx.SettingsService.ReadAsync()).ResourcePanelUid, ctx.Transport.ConfigSetCount, ctx.ViewModel.HasUnsavedChanges));
     }
 
     [Fact]
-    public async Task CloseWhileLoading_CancelsTheLoadAndHidesThePanel()
+    public async Task EscapeFromUidPage_ConfirmsOnlyUidEditsAndKeepsResourceDraft()
     {
-        using var ctx = await CreateContextAsync("UIDTESTA", t => t.GateStatus = true);
+        using var ctx = await CreateContextAsync("UIDTESTA");
+        var vm = ctx.ViewModel;
+        await vm.OpenPanelDirectlyAsync();
+        vm.ResourcePanelItems[1].IsEnabled = true;
+        vm.BeginEditResourcePanelUidCommand.Execute(null);
+        await vm.EscapeResourcePanelCommand.ExecuteAsync(null);
+        Assert.False(vm.IsUidPage);
+        Assert.False(vm.DiscardChangesConfirm.IsVisible);
+
+        vm.BeginEditResourcePanelUidCommand.Execute(null);
+        vm.SelectedResourcePanelUidSource = ResourcePanelUidSources.Custom;
+        vm.ManualResourcePanelUid = "UIDTESTB";
+        await vm.EscapeResourcePanelCommand.ExecuteAsync(null);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelDiscardUid), vm.DiscardChangesConfirm.Message);
+        vm.CancelDiscardChangesCommand.Execute(null);
+        Assert.True(vm.IsUidPage);
+        Assert.Equal("UIDTESTB", vm.ManualResourcePanelUid);
+        await vm.EscapeResourcePanelCommand.ExecuteAsync(null);
+        await vm.DiscardChangesConfirm.ConfirmCommand.ExecuteAsync(null);
+        Assert.False(vm.IsUidPage);
+        Assert.True(vm.IsResourcePanelVisible);
+        Assert.Equal("UIDTESTA", vm.ResourcePanelUid);
+        Assert.True(vm.ResourcePanelItems[1].IsEnabled);
+        Assert.True(vm.SaveResourcePanelCommand.CanExecute(null));
+        Assert.Equal(1, ctx.Transport.ConfigGetCount);
+        Assert.Equal(ResourcePanelUidSources.Auto, (await ctx.SettingsService.ReadAsync()).ResourcePanelUidSource);
+    }
+
+    [Fact]
+    public async Task ChangingUid_WhenLookupFails_NeverShowsPreviousSelectionsOrVersions()
+    {
+        using var ctx = await CreateContextAsync("UIDTESTA", t =>
+        {
+            t.ConfigJson = """{"text":"cn"}""";
+            t.StatusJson = """{"text":{"official":{"version":"old"}}}""";
+        });
+        var vm = ctx.ViewModel;
+        await vm.OpenPanelDirectlyAsync();
+        Assert.True(vm.ResourcePanelItems[0].IsEnabled);
+        vm.ToggleUidVisibilityCommand.Execute(null);
+        Assert.Equal("UIDTESTA", vm.ResourcePanelUidText);
+        vm.BeginEditResourcePanelUidCommand.Execute(null);
+        Assert.False(vm.IsUidRevealed);
+        vm.SelectedResourcePanelUidSource = ResourcePanelUidSources.Custom;
+        vm.ManualResourcePanelUid = "UIDTESTB";
+        vm.ToggleUidVisibilityCommand.Execute(null);
+        ctx.Transport.ConfigGetStatusCode = HttpStatusCode.InternalServerError;
+        await vm.ApplyUidCommand.ExecuteAsync(null);
+        Assert.Equal("••••••TB", vm.ResourcePanelUidText);
+        Assert.True(vm.IsResourcePanelMessageError);
+        Assert.False(vm.HasResourceData);
+        Assert.False(vm.IsStale);
+        Assert.False(vm.CanEditResources);
+        Assert.All(vm.ResourcePanelItems, item => Assert.Equal((false, "--", "--"),
+            (item.IsEnabled, item.OfficialVersion, item.LocalizedVersion)));
+    }
+
+    [Fact]
+    public async Task ReopeningPanel_HidesUidAndCollapsesVersionDetails()
+    {
+        using var ctx = await CreateContextAsync("UIDTESTA");
+        var vm = ctx.ViewModel;
+        await vm.OpenPanelDirectlyAsync();
+        vm.ToggleUidVisibilityCommand.Execute(null);
+        vm.ToggleVersionDetailsCommand.Execute(null);
+        Assert.True(vm.ShowVersionDetails);
+        Assert.True(vm.IsUidRevealed);
+        await vm.CloseResourcePanelCommand.ExecuteAsync(null);
+        Assert.False(vm.IsUidRevealed);
+        await vm.OpenPanelDirectlyAsync();
+        Assert.False(vm.ShowVersionDetails);
+        Assert.Equal("••••••TA", vm.ResourcePanelUidText);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task CloseWhileLoading_CancelsTheLoadAndHidesThePanel(HttpStatusCode? configFailure)
+    {
+        using var ctx = await CreateContextAsync("UIDTESTA", t =>
+        {
+            t.GateStatus = true;
+            t.ConfigGetStatusCode = configFailure;
+        });
         var load = ctx.ViewModel.OpenPanelDirectlyAsync();
-        await WaitUntilAsync(() => ctx.Transport.StatusListCount == 1);
+        await WaitUntilAsync(() => ctx.Transport.ConfigGetCount == 1);
 
         Assert.True(ctx.ViewModel.CloseResourcePanelCommand.CanExecute(null));
         Assert.False(ctx.ViewModel.RefreshResourcePanelCommand.CanExecute(null));
@@ -396,7 +514,7 @@ public sealed class ResourcePanelViewModelTests
 
         ctx.Transport.ReleaseConfigSet();
         await save.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal((true, false, ctx.Localizer.T(LocalizationKeys.ResourcePanelSaved), false),
+        Assert.Equal((true, false, "", false),
             (ctx.ViewModel.IsResourcePanelVisible, ctx.ViewModel.IsResourcePanelBusy, ctx.ViewModel.ResourcePanelMessage, ctx.ViewModel.IsResourcePanelSaveEnabled));
     }
 
@@ -406,9 +524,10 @@ public sealed class ResourcePanelViewModelTests
         using var ctx = await CreateContextAsync(
             configure: t => t.ConfigGetStatusCode = HttpStatusCode.InternalServerError,
             applyCafeSettings: true);
+        await ctx.ViewModel.OpenPanelDirectlyAsync();
         ctx.ViewModel.ManualResourcePanelUid = "ABCDEFGH";
 
-        await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
 
         Assert.False(ctx.ViewModel.IsResourcePanelBusy);
         Assert.True(ctx.ViewModel.IsResourcePanelMessageError);
@@ -424,12 +543,12 @@ public sealed class ResourcePanelViewModelTests
     public async Task SaveManualResourcePanelUid_WhenFormatInvalid_ShowsErrorAndSkipsApi(string invalidUid)
     {
         using var ctx = await CreateContextAsync(applyCafeSettings: true);
+        await ctx.ViewModel.OpenPanelDirectlyAsync();
         ctx.ViewModel.ManualResourcePanelUid = invalidUid;
 
-        await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
 
-        Assert.True(ctx.ViewModel.IsResourcePanelMessageError);
-        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelUidInvalidFormat), ctx.ViewModel.ResourcePanelMessage);
+        Assert.Equal(ctx.Localizer.T(LocalizationKeys.ResourcePanelUidInvalidFormat), ctx.ViewModel.UidError);
         Assert.Empty(ctx.Transport.RequestedUris);
         Assert.Equal("", ctx.ViewModel.ResourcePanelUid);
     }
@@ -438,9 +557,10 @@ public sealed class ResourcePanelViewModelTests
     public async Task SaveManualResourcePanelUid_WhenUidHasSurroundingWhitespace_TrimsAndPersists()
     {
         using var ctx = await CreateContextAsync(applyCafeSettings: true);
+        await ctx.ViewModel.OpenPanelDirectlyAsync();
         ctx.ViewModel.ManualResourcePanelUid = "  ABCDEFGH  ";
 
-        await ctx.ViewModel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+        await ctx.ViewModel.ApplyUidCommand.ExecuteAsync(null);
 
         Assert.Equal("ABCDEFGH", ctx.ViewModel.ResourcePanelUid);
         Assert.Equal("ABCDEFGH", ctx.ViewModel.ManualResourcePanelUid);
@@ -453,12 +573,13 @@ public sealed class ResourcePanelViewModelTests
     public async Task SaveResourcePanel_WhenUidMissing_PromptsForManualUidWithoutCallingApi()
     {
         using var ctx = await CreateContextAsync(applyCafeSettings: true);
+        await ctx.ViewModel.OpenPanelDirectlyAsync();
 
         await ctx.ViewModel.SaveResourcePanelCommand.ExecuteAsync(null);
 
         Assert.True(ctx.ViewModel.IsResourcePanelUidMissing);
         Assert.Empty(ctx.Transport.RequestedUris);
-        Assert.StartsWith(LocalizedPrefix(ctx.Localizer, LocalizationKeys.ResourcePanelUidMissing), ctx.ViewModel.ResourcePanelMessage, StringComparison.Ordinal);
+        Assert.False(ctx.ViewModel.SaveResourcePanelCommand.CanExecute(null));
     }
 
     [Fact]
@@ -490,25 +611,18 @@ public sealed class ResourcePanelViewModelTests
         await WaitUntilAsync(() => ctx.ViewModel.IsResourcePanelBusy);
 
         Assert.False(ctx.ViewModel.RefreshResourcePanelCommand.CanExecute(null));
-        Assert.False(ctx.ViewModel.SetUidSourceCommand.CanExecute(ResourcePanelUidSources.Custom));
-        Assert.False(ctx.ViewModel.SaveManualResourcePanelUidCommand.CanExecute(null));
+        Assert.False(ctx.ViewModel.BeginEditResourcePanelUidCommand.CanExecute(null));
+        Assert.False(ctx.ViewModel.ApplyUidCommand.CanExecute(null));
 
         ctx.Transport.ReleaseStatus();
         await openTask;
 
         Assert.True(ctx.ViewModel.RefreshResourcePanelCommand.CanExecute(null));
-        Assert.True(ctx.ViewModel.SetUidSourceCommand.CanExecute(ResourcePanelUidSources.Custom));
-        Assert.True(ctx.ViewModel.SaveManualResourcePanelUidCommand.CanExecute(null));
+        Assert.True(ctx.ViewModel.BeginEditResourcePanelUidCommand.CanExecute(null));
+        Assert.True(ctx.ViewModel.ApplyUidCommand.CanExecute(null));
     }
 
     private static ResourcePanelItem GetItem(ResourcePanelViewModel vm, string code) => vm.ResourcePanelItems.First(i => i.Code == code);
-
-    private static string LocalizedPrefix(LocalizationService localizer, LocalizationKeys key)
-    {
-        var template = localizer.T(key);
-        var idx = template.IndexOf("{0}", StringComparison.Ordinal);
-        return idx < 0 ? template : template[..idx];
-    }
 
     private static Task WaitUntilAsync(Func<bool> condition) =>
         TestWait.UntilAsync(condition, TimeSpan.FromSeconds(5), "Resource panel state did not settle.");

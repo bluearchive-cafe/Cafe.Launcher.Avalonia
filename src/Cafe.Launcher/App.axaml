@@ -174,11 +174,10 @@
             <x:Double x:Key="Launcher.Component.LogViewer.EntryDetails.MaxHeight">120</x:Double>
             <x:Double x:Key="Launcher.Layout.LogExport.Width">560</x:Double>
             <x:Double x:Key="Launcher.Layout.LogExport.MaxHeight">640</x:Double>
-            <!-- 资源面板 M3 重设计度量：分段按钮段宽、状态 chip 与条目行密度。 -->
+            <!-- 分段按钮与资源列表行。 -->
             <x:Double x:Key="Launcher.Component.Segmented.Segment.MinWidth">96</x:Double>
             <x:Double x:Key="Launcher.Component.Segmented.Divider.Width">1</x:Double>
-            <x:Double x:Key="Launcher.Component.ResourcePanel.StatusChip.Height">24</x:Double>
-            <Thickness x:Key="Launcher.Component.ResourcePanel.StatusChip.Padding">8,0</Thickness>
+            <x:Double x:Key="Launcher.Component.ResourcePanel.Row.MinHeight">72</x:Double>
             <x:Double x:Key="Launcher.Component.SetupWizard.Select.MinWidth">280</x:Double>
             <Thickness x:Key="Launcher.Component.Dialog.Content.BottomMargin">0,0,0,8</Thickness>
             <x:Double x:Key="Launcher.Component.Settings.Row.Content.MinWidth">0</x:Double>

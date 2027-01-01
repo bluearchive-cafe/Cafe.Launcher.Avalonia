@@ -42,6 +42,31 @@ public partial class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task ShowTask_FromUidEditor_ClosesThePanelAndProtectsResourceDrafts()
+    {
+        using var settings = new SavedSettingsTestRig(tempDir.Sub(LauncherPaths.LauncherSettingsFileName));
+        await settings.SeedAsync(new LauncherSettings
+        {
+            ResourcePanelUid = "UIDTESTA", ResourcePanelUidSource = ResourcePanelUidSources.Custom
+        });
+        var api = new ResourcePanelApiClient(LauncherProfiles.Cafe, CreateResourcePanelTransport());
+        using var vm = await CreateViewModelAsync(new CountingCoreService(CreateSnapshot()), settings, resourcePanelApiClient: api);
+        vm.Operations.ApplyProgress(new GameOperationProgress { OperationKind = GameOperationKind.Download, Stage = GameOperationStage.Downloading });
+        Assert.True(vm.Operations.HasTask);
+        await vm.ResourcePanel.OpenPanelDirectlyAsync();
+        vm.ResourcePanel.ResourcePanelItems[1].IsEnabled = true;
+        Assert.True(vm.ResourcePanel.HasUnsavedChanges);
+        vm.ResourcePanel.BeginEditResourcePanelUidCommand.Execute(null);
+        vm.Operations.ShowTaskCommand.Execute(null);
+        Assert.True(vm.ResourcePanel.DiscardChangesConfirm.IsVisible);
+        vm.ResourcePanel.CancelDiscardChangesCommand.Execute(null);
+        Assert.True(vm.ResourcePanel.IsUidPage);
+        vm.Operations.ShowTaskCommand.Execute(null);
+        await vm.ResourcePanel.DiscardChangesConfirm.ConfirmCommand.ExecuteAsync(null);
+        Assert.False(vm.ResourcePanel.IsResourcePanelVisible);
+    }
+
+    [Fact]
     public async Task OpenResourcePanelAsync_WhenSourceIsNotCafe_ShowsConfirmBeforeOpening()
     {
         var cookiePath = Path.Combine(tempDir, "Library");
@@ -158,16 +183,16 @@ public partial class MainWindowViewModelTests
         using var viewModel = await CreateViewModelAsync(coreService, savedSettings, uidService, apiClient);
         viewModel.ResourcePanel.ApplySettings(new LauncherSettings { PatchUrlGroup = PatchUrlGroups.Cafe });
         await viewModel.ResourcePanel.OpenResourcePanelCommand.ExecuteAsync(null);
-        viewModel.ResourcePanel.ResourcePanelItems.First(item => item.Code == ResourcePanelResourceCodes.Text).IsEnabled = true;
-        viewModel.ResourcePanel.ResourcePanelItems.First(item => item.Code == ResourcePanelResourceCodes.Voice).IsEnabled = false;
-        viewModel.ResourcePanel.ResourcePanelItems.First(item => item.Code == ResourcePanelResourceCodes.Media).IsEnabled = true;
+        viewModel.ResourcePanel.ResourcePanelItems.First(item => item.Code == ResourcePanelResourceCodes.Text).IsEnabled = false;
+        viewModel.ResourcePanel.ResourcePanelItems.First(item => item.Code == ResourcePanelResourceCodes.Voice).IsEnabled = true;
+        viewModel.ResourcePanel.ResourcePanelItems.First(item => item.Code == ResourcePanelResourceCodes.Media).IsEnabled = false;
 
         await viewModel.ResourcePanel.SaveResourcePanelCommand.ExecuteAsync(null);
 
         var setRequest = Assert.Single(
             transport.RequestedUris,
             uri => uri.AbsolutePath == "/config/set");
-        Assert.Equal("/config/set?uid=UIDTESTA&text=cn&voice=jp&media=cn", setRequest.PathAndQuery);
+        Assert.Equal("/config/set?uid=UIDTESTA&text=jp&voice=cn&media=jp", setRequest.PathAndQuery);
         Assert.Equal(1, CountRequests(transport, "/config/set"));
     }
 
@@ -213,11 +238,12 @@ public partial class MainWindowViewModelTests
             uidService,
             apiClient);
         viewModel.ResourcePanel.ApplySettings(new LauncherSettings { PatchUrlGroup = PatchUrlGroups.Cafe });
+        await viewModel.ResourcePanel.OpenPanelDirectlyAsync();
         viewModel.ResourcePanel.ManualResourcePanelUid = "   ";
 
-        await viewModel.ResourcePanel.SaveManualResourcePanelUidCommand.ExecuteAsync(null);
+        await viewModel.ResourcePanel.ApplyUidCommand.ExecuteAsync(null);
 
-        Assert.Equal(viewModel.Shell.I18n["resourcePanelUidEmpty"], viewModel.ResourcePanel.ResourcePanelMessage);
+        Assert.Equal(viewModel.Shell.I18n["resourcePanelUidEmpty"], viewModel.ResourcePanel.UidError);
         Assert.Equal(0, CountRequests(transport, "/status/list"));
         Assert.Equal(0, CountRequests(transport, "/config/get"));
         Assert.Equal(0, CountRequests(transport, "/config/set"));

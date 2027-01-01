@@ -27,10 +27,7 @@ internal sealed class ResourcePanelService
         this.diagnostics = diagnostics;
     }
 
-    /// <summary>用于本地化错误提示的 Cookie 库文件路径。</summary>
-    public string CookieLibraryPath => uidService.CookieLibraryPath;
-
-    public Task<(string Source, string Uid)> ResolveUidAsync(CancellationToken cancellationToken = default) =>
+    public Task<(string Source, string Uid, string ManualUid)> ResolveUidAsync(CancellationToken cancellationToken = default) =>
         uidService.ResolveUidAsync(cancellationToken);
 
     public Task SaveUidSourceAsync(string uidSource, CancellationToken cancellationToken = default) =>
@@ -100,7 +97,7 @@ internal sealed class ResourcePanelService
             OfficialVersion = officialDisplay,
             LocalizedVersion = localizedDisplay,
             IsEnabled = configMode == ResourcePanelResourceModes.Chinese,
-            IsReady = string.Equals(officialDisplay, localizedDisplay, StringComparison.Ordinal),
+            Status = ResourcePanelItem.CompareVersions(officialDisplay, localizedDisplay),
         };
     }
 
@@ -116,5 +113,5 @@ internal sealed class ResourcePanelItemData
     public string OfficialVersion { get; init; } = "--";
     public string LocalizedVersion { get; init; } = "--";
     public bool IsEnabled { get; init; }
-    public bool IsReady { get; init; }
+    public ResourcePanelItemStatus Status { get; init; }
 }
