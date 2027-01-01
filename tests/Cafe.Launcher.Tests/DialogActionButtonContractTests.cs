@@ -17,6 +17,10 @@ public sealed class DialogActionButtonContractTests
             "{StaticResource Launcher.Typography.FontSize.Body.Md}",
             setters["FontSize"]);
         Assert.DoesNotContain("FontWeight", setters);
+        var icon = GetStyleSetters(document, "materialIcons|MaterialIcon.icon-label-icon");
+        Assert.Equal("{StaticResource Launcher.Icon.Md}", icon["Width"]);
+        Assert.Equal(icon["Width"], icon["Height"]);
+        Assert.Equal("{StaticResource Launcher.Spacing.Sm}", GetStyleSetters(document, "StackPanel.button-content")["Spacing"]);
         Assert.DoesNotContain(
             document.Descendants(),
             element =>
@@ -113,10 +117,10 @@ public sealed class DialogActionButtonContractTests
                     icon =>
                     {
                         Assert.Equal(
-                            "{StaticResource Launcher.Icon.Sm}",
+                            "{StaticResource Launcher.Icon.Md}",
                             icon.Attribute("Width")?.Value);
                         Assert.Equal(
-                            "{StaticResource Launcher.Icon.Sm}",
+                            "{StaticResource Launcher.Icon.Md}",
                             icon.Attribute("Height")?.Value);
                     });
             });

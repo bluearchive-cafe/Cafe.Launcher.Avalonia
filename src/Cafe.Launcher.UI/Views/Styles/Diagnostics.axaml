@@ -3,9 +3,15 @@
     <Style Selector="Grid.log-filter-bar">
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.LogViewer.FilterBar.Margin}"/>
     </Style>
+    <Style Selector="TextBlock.chip-text">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Label}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
     <Style Selector=":is(TextBlock).technical-text">
         <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>

@@ -32,7 +32,7 @@
         </Panel>
     </ControlTemplate>
     <ControlTemplate x:Key="Launcher.Component.About.ProductName.Template" TargetType="Button">
-        <Panel>
+        <Panel Background="{TemplateBinding Background}">
             <ContentPresenter Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"
                               Padding="{TemplateBinding Padding}"
@@ -61,6 +61,7 @@
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="TextBlock.LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
         <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
@@ -90,6 +91,7 @@
     <!-- 低强调文本操作的共享主题（MD3 Text Button）：用于向导跳过和复核页修改，保持命中区、焦点预留和状态层一致。 -->
     <ControlTheme x:Key="Launcher.Component.QuietAction.Theme" TargetType="Button">
         <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Size.None}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
@@ -119,11 +121,11 @@
         </Style>
     </ControlTheme>
     <!-- 图标与关闭按钮的共享主题（MD3 Standard Icon Button）：统一正圆命中区、2 DIP 焦点预留与中性状态层；
-         语义类（dialog-close / toast-close / icon-button / chrome）仅覆写尺寸或表面配色差异。 -->
+         语义类（dialog-close / snackbar-close / icon-button / chrome）仅覆写尺寸或表面配色差异。 -->
     <ControlTheme x:Key="Launcher.Component.IconButton.Theme" TargetType="Button">
         <Setter Property="Template" Value="{StaticResource LauncherBorderButtonTemplate}"/>
-        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.IconButton.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.IconButton.Size}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
@@ -255,7 +257,7 @@
                                               VerticalContentAlignment="Center"/>
                             <materialIcons:MaterialIcon x:Name="SettingsExpanderChevron" Grid.Column="1"
                                                         Kind="ChevronDown" Foreground="{TemplateBinding Foreground}"
-                                                        Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
+                                                        Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"
                                                         VerticalAlignment="Center"
                                                         RenderTransformOrigin="50%,50%"
                                                         RenderTransform="rotate(0deg)"/>
@@ -341,8 +343,8 @@
                                 AutomationProperties.Name="{Binding Shell.I18n[gameManagement]}">
                             <materialIcons:MaterialIcon x:Name="LaunchSplitChevron"
                                                         Kind="ChevronDown"
-                                                        Width="{StaticResource Launcher.Icon.Lg}"
-                                                        Height="{StaticResource Launcher.Icon.Lg}"
+                                                        Width="{StaticResource Launcher.Icon.Xxl}"
+                                                        Height="{StaticResource Launcher.Icon.Xxl}"
                                                         RenderTransformOrigin="50%,50%"
                                                         RenderTransform="rotate(0deg)"/>
                         </Button>

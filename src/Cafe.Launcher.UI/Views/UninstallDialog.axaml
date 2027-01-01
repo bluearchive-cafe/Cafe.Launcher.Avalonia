@@ -18,7 +18,7 @@
             <!-- 标题与操作区固定，长路径和残留列表共用正文滚动区。 -->
             <controls:DialogSurface.Toolbar>
                 <Grid ColumnDefinitions="*,Auto" Margin="{StaticResource Launcher.Component.Dialog.Basic.Head.Padding}">
-                    <TextBlock Classes="dialog-title" Text="{Binding Operations.Uninstall.Title}"
+                    <TextBlock Classes="dialog-title basic-title" Text="{Binding Operations.Uninstall.Title}"
                                TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
                     <Button x:Name="UninstallCloseButton" Grid.Column="1" Classes="dialog-close"
                             IsVisible="{Binding !Operations.Uninstall.IsExecuting}"

@@ -69,8 +69,8 @@
     </Style>
     <Style Selector="ComboBox:not(:disabled) /template/ PathIcon#DropDownGlyph">
         <Setter Property="Template" Value="{StaticResource Launcher.Component.Select.Chevron.Template}"/>
-        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Md}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Md}"/>
         <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
         <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
         <Setter Property="RenderTransform" Value="rotate(0deg)"/>
@@ -80,8 +80,8 @@
     </Style>
     <Style Selector="ComboBox:disabled /template/ PathIcon#DropDownGlyph">
         <Setter Property="Template" Value="{StaticResource Launcher.Component.Select.Chevron.Template}"/>
-        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Md}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Md}"/>
         <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, DataType={x:Type ComboBox}}"/>
     </Style>
     <Style Selector="ComboBox /template/ Border#PopupBorder:not(:disabled)">
@@ -159,6 +159,7 @@
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.ToolTip.MinHeight}"/>
         <Setter Property="MaxWidth" Value="{StaticResource Launcher.Component.ToolTip.MaxWidth}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="TextBlock.LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Label}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
     </Style>
     <Style Selector="MenuFlyoutPresenter, ContextMenu">

@@ -25,7 +25,7 @@
             MaxWidth="{StaticResource Launcher.Layout.Settings.MaxWidth}"
             MaxHeight="{StaticResource Launcher.Layout.Settings.MaxHeight}">
             <controls:DialogSurface.Content>
-                <Grid Classes="settings-workspace" ColumnDefinitions="Auto,*">
+                <Grid Classes="settings-workspace" ColumnDefinitions="Auto,*" Container.Name="SettingsWorkspace" Container.Sizing="Height">
                     <Grid Classes="settings-navigation-pane"
                           Width="{StaticResource Launcher.Component.Settings.Navigation.Width}"
                           RowDefinitions="Auto,*">
@@ -46,15 +46,15 @@
                              IsEnabled="{Binding Settings.IsSaving, Converter={x:Static BoolConverters.Not}}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="models:SettingOption">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                     <materialIcons:MaterialIcon Kind="{Binding IconKind}"
-                                                                Width="{StaticResource Launcher.Icon.Md}"
-                                                                Height="{StaticResource Launcher.Icon.Md}"
+                                                                Width="{StaticResource Launcher.Icon.Xxl}"
+                                                                Height="{StaticResource Launcher.Icon.Xxl}"
                                                                 VerticalAlignment="Center"
                                                                 Classes="settings-navigation-icon-outline"/>
                                     <materialIcons:MaterialIcon Kind="{Binding SelectedIconKind}"
-                                                                Width="{StaticResource Launcher.Icon.Md}"
-                                                                Height="{StaticResource Launcher.Icon.Md}"
+                                                                Width="{StaticResource Launcher.Icon.Xxl}"
+                                                                Height="{StaticResource Launcher.Icon.Xxl}"
                                                                 VerticalAlignment="Center"
                                                                 Classes="settings-navigation-icon-filled"/>
                                     <TextBlock Grid.Column="1"
@@ -85,7 +85,7 @@
                                         ToolTip.Tip="{Binding Shell.I18n[close]}"
                                         AutomationProperties.Name="{Binding Shell.I18n[close]}"
                                         VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                                    <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}"/>
                                 </Button>
                             </Grid>
                             <ScrollViewer x:Name="SettingsContentScroll" Grid.Row="1"
@@ -98,7 +98,7 @@
                                                DataContext="{Binding SelectedItem, ElementName=SettingsNavigation}"
                                                x:DataType="models:SettingOption"
                                                Text="{Binding Description}"
-                                               Classes="caption" TextWrapping="Wrap"/>
+                                               Classes="body"/>
 
                                     <!-- 入场锚点由 MotionEntrance 单次触发并在快速档时长后摘除：
                                          若把 motion-enter 绑成常驻类，运行期重新开启动效会让当前分类整体重播淡入动画。 -->

@@ -3,7 +3,18 @@
     <Style Selector="Border.game-task-card">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Background}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Md}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Md}"/>
         <Setter Property="BoxShadow" Value="{helpers:BoxShadows {StaticResource Launcher.Elevation.Shadow.Dialog}}"/>
     </Style>
+    <Style Selector="StackPanel.game-task-content">
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+    </Style>
+    <ContainerQuery Name="HomeWindow" Query="max-height: 520">
+        <Style Selector="Border.game-task-card">
+            <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Compact}"/>
+        </Style>
+        <Style Selector="StackPanel.game-task-content">
+            <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Xs}"/>
+        </Style>
+    </ContainerQuery>
 </Styles>

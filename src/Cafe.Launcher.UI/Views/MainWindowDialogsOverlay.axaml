@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cafe.Launcher.UI.ViewModels"
              xmlns:converters="using:Cafe.Launcher.UI.Converters"
-             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:controls="using:Cafe.Launcher.UI.Controls"
              xmlns:constants="using:Cafe.Launcher.Core.Constants"
              xmlns:views="using:Cafe.Launcher.UI.Views"
@@ -168,18 +167,12 @@
                                 IsVisible="{Binding !Dialogs.LauncherUpdate.IsReadyToRestart}"
                                 AutomationProperties.Name="{Binding Dialogs.LauncherUpdate.PrimaryActionText}">
                             <!-- 单一 Content 内按是否支持应用内更新切换形态：下载（应用内）/ 前往发布页（浏览器交接）。 -->
-                            <StackPanel Classes="button-content">
-                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
-                                            IsVisible="{Binding Dialogs.LauncherUpdate.SupportsInAppApply}">
-                                    <materialIcons:MaterialIcon Kind="Download" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[launcherUpdateDownload]}"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
-                                            IsVisible="{Binding !Dialogs.LauncherUpdate.SupportsInAppApply}">
-                                    <materialIcons:MaterialIcon Kind="OpenInNew" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                                    <TextBlock Text="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"/>
-                                </StackPanel>
-                            </StackPanel>
+                            <Panel>
+                                <controls:IconLabel IconKind="Download" Text="{Binding Shell.I18n[launcherUpdateDownload]}"
+                                                    IsVisible="{Binding Dialogs.LauncherUpdate.SupportsInAppApply}"/>
+                                <controls:IconLabel IconKind="OpenInNew" Text="{Binding Shell.I18n[launcherUpdateOpenReleasePage]}"
+                                                    IsVisible="{Binding !Dialogs.LauncherUpdate.SupportsInAppApply}"/>
+                            </Panel>
                         </Button>
                         <Button Classes="primary-action dialog-action"
                                 Command="{Binding Dialogs.LauncherUpdate.ConfirmCommand}"

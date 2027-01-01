@@ -1,14 +1,17 @@
 <Styles xmlns="https://github.com/avaloniaui">
     <Style Selector="TextBlock.caption">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Caption}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
     </Style>
     <Style Selector="TextBlock.value">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     </Style>
     <Style Selector="TextBlock.body">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
@@ -17,6 +20,13 @@
         <Setter Property="TextElement.FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Md}"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
         <Setter Property="TextElement.FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+    </Style>
+    <Style Selector="TextBlock.dialog-title, TextBlock.category-title, TextBlock.about-product-name, TextBlock.titlebar-brand, TextBlock.progress-title">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Title}"/>
+    </Style>
+    <Style Selector="TextBlock.basic-title">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Lg}"/>
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Headline}"/>
     </Style>
     <Style Selector="TextBlock.titlebar-brand">
         <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome}"/>
@@ -30,6 +40,7 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="TextBlock.titlebar-version">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Label}"/>
         <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnChrome.Muted}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Normal}"/>
@@ -42,7 +53,8 @@
     </Style>
     <Style Selector="TextBlock.on-dark-caption">
         <Setter Property="Foreground" Value="{StaticResource Launcher.Text.OnDark}"/>
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Caption}"/>
     </Style>
     <Style Selector="StackPanel.titlebar-brand-row">
         <Setter Property="Orientation" Value="Horizontal"/>

@@ -22,9 +22,11 @@
                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
             <materialIcons:MaterialIcon Kind="Check" Classes="segment-check"
-                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                        Height="{StaticResource Launcher.Icon.Sm}"/>
+                                        Width="{StaticResource Launcher.Icon.Md}"
+                                        Height="{StaticResource Launcher.Icon.Md}"
+                                        VerticalAlignment="Center"/>
             <ContentPresenter Content="{TemplateBinding Content}"
+                              VerticalAlignment="Center"
                               ContentTemplate="{TemplateBinding ContentTemplate}"/>
           </StackPanel>
         </Border>
@@ -65,10 +67,10 @@
   <Style Selector="RadioButton.segment-option">
     <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
     <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
-    <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+    <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
     <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
     <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Segmented.Segment.MinWidth}"/>
-    <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Chip}"/>
+    <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Segmented.Segment.MinHeight}"/>
     <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>

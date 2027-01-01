@@ -22,6 +22,7 @@
             <controls:InlineMessage Severity="Error" RevealOnShow="True" Message="{Binding Settings.GamePathError}"
                                     IsVisible="{Binding Settings.GamePathError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
+
             <controls:SettingSelect Title="{Binding Shell.I18n[launchCheck]}"
                                     Description="{Binding Shell.I18n[launchCheckDescription]}"
                                     AutomationName="{Binding Shell.I18n[launchCheck]}"
@@ -60,14 +61,6 @@
                     </Grid>
                 </controls:SettingRow.Action>
             </controls:SettingRow>
-            <controls:InlineMessage Severity="Error" IsVisible="{Binding Settings.GameRuntime.StatusFailed}"
-                                    Message="{Binding Settings.GameRuntime.StatusSummary}">
-                <controls:InlineMessage.Actions>
-                    <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
-                            Content="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}"
-                            Command="{Binding Settings.GameRuntime.RefreshStatusCommand}"/>
-                </controls:InlineMessage.Actions>
-            </controls:InlineMessage>
         </controls:SettingsCardGroup>
 
         <controls:SettingsCardGroup Header="{Binding Shell.I18n[activityTitle]}">
@@ -76,7 +69,7 @@
                                     Description="{Binding Shell.I18n[activityDescription]}"
                                     AutomationName="{Binding Shell.I18n[recordActivity]}"
                                     IsChecked="{Binding Settings.Editor.Current.RecordActivity, Mode=TwoWay}"/>
-            <Border Classes="settings-row-divider settings-card-divider"/>
+            <Border Classes="settings-row-divider settings-card-divider action-divider"/>
             <controls:SettingActionRow IconKind="ChartBoxOutline"
                                        Title="{Binding Shell.I18n[showActivity]}"
                                        Command="{Binding Tools.OpenReportPanelCommand}"
@@ -91,7 +84,7 @@
                     <WrapPanel ItemSpacing="{StaticResource Launcher.Spacing.Sm}" LineSpacing="{StaticResource Launcher.Spacing.Sm}" VerticalAlignment="Center" IsEnabled="{Binding !Settings.HasGamePathChanges}">
                         <Button Classes="flat-action" Command="{Binding Operations.OpenGameFolderCommand}"
                                 AutomationProperties.Name="{Binding Shell.I18n[gameOpenFolder]}">
-                            <controls:IconLabel IconKind="FolderOpen" Text="{Binding Shell.I18n[gameOpenFolder]}"/>
+                            <controls:IconLabel IconKind="FolderOpenOutline" Text="{Binding Shell.I18n[gameOpenFolder]}"/>
                         </Button>
                         <Button Classes="flat-action" Command="{Binding Operations.RequestRepairCommand}"
                                 AutomationProperties.Name="{Binding Shell.I18n[repair]}"
@@ -101,7 +94,7 @@
                         <Button Classes="danger-action" Command="{Binding Operations.RequestUninstallCommand}"
                                 AutomationProperties.Name="{Binding Shell.I18n[uninstall]}"
                                 IsEnabled="{Binding Shell.IsBusy, Converter={x:Static BoolConverters.Not}}">
-                            <controls:IconLabel IconKind="TrashCanOutline" Text="{Binding Shell.I18n[uninstall]}"/>
+                            <controls:IconLabel IconKind="DeleteOutline" Text="{Binding Shell.I18n[uninstall]}"/>
                         </Button>
                     </WrapPanel>
                 </controls:SettingRow.Action>
@@ -150,7 +143,7 @@
                                  Width="{StaticResource Launcher.Component.Settings.Control.MinWidth}"
                                  Text="{Binding Settings.Editor.Current.GameRuntime.PrefixPath, Mode=TwoWay}"
                                  PlaceholderText="{Binding Shell.I18n[gameRuntimePrefixPathPlaceholder]}"
-                                 AutomationProperties.Name="{Binding Shell.I18n[gameRuntimePrefixPath]}"/>
+                                  AutomationProperties.Name="{Binding Shell.I18n[gameRuntimePrefixPath]}"/>
                         <controls:InlineMessage Severity="Error" Message="{Binding Shell.I18n[filePickerFailed]}"
                                                 IsVisible="{Binding Settings.GameRuntime.PrefixPickerFailed}"/>
                         <Button Classes="flat-action" Command="{Binding Settings.GameRuntime.ChoosePrefixPathCommand}"
@@ -170,7 +163,7 @@
                                  Width="{StaticResource Launcher.Component.Settings.Control.MinWidth}"
                                  Text="{Binding Settings.Editor.Current.GameRuntime.ProtonPath, Mode=TwoWay}"
                                  PlaceholderText="{Binding Shell.I18n[gameRuntimeProtonPathPlaceholder]}"
-                                 AutomationProperties.Name="{Binding Shell.I18n[gameRuntimeProtonPath]}"/>
+                                  AutomationProperties.Name="{Binding Shell.I18n[gameRuntimeProtonPath]}"/>
                         <controls:InlineMessage Severity="Error" Message="{Binding Shell.I18n[filePickerFailed]}"
                                                 IsVisible="{Binding Settings.GameRuntime.ProtonPickerFailed}"/>
                         <Button Classes="flat-action" Command="{Binding Settings.GameRuntime.ChooseProtonPathCommand}"

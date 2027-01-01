@@ -4,41 +4,44 @@
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cafe.Launcher.UI.Views.GameTaskCard" x:DataType="vm:MainWindowViewModel"
              Width="{StaticResource Launcher.Component.GameTask.Width}">
-    <Border x:Name="FloatingTaskCard" Classes="game-task-card">
-        <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Xs}">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="{StaticResource Launcher.Spacing.Sm}">
-                    <TextBlock Text="{Binding Operations.CompactTaskTitle}" Classes="progress-title" MaxWidth="{StaticResource Launcher.Component.GameTask.TitleWidth}"
+    <Border x:Name="FloatingTaskCard" Classes="game-task-card" AutomationProperties.LiveSetting="Polite"
+            AutomationProperties.Name="{Binding Operations.CompactTaskTitle}">
+        <StackPanel Classes="game-task-content">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                    <TextBlock Text="{Binding Operations.CompactTaskTitle}" Classes="progress-title"
                                TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Operations.CompactTaskTitle}"/>
-                    <TextBlock Text="{Binding Operations.ProgressValue, StringFormat={}{0}%}" Classes="caption"
+                    <TextBlock Grid.Column="1" Text="{Binding Operations.ProgressValue, StringFormat={}{0}%}" Classes="section-title"
                                IsVisible="{Binding Operations.ShowTaskPercent}" VerticalAlignment="Center"/>
+                </Grid>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                    <Button Classes="icon-button" IsVisible="{Binding Operations.CanPauseOperation}"
+                            Command="{Binding Operations.PauseResumeCommand}" ToolTip.Tip="{Binding Operations.PauseResumeText}"
+                            AutomationProperties.Name="{Binding Operations.PauseResumeText}">
+                        <materialIcons:MaterialIcon Kind="{Binding Operations.PauseResumeIcon}" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                    </Button>
+                    <Button Classes="icon-button" IsVisible="{Binding Operations.IsTaskFailed}"
+                            Command="{Binding Dialogs.ErrorDetails.ShowCommand}" CommandParameter="{Binding Operations.TaskError}"
+                            ToolTip.Tip="{Binding Shell.I18n[viewDetails]}" AutomationProperties.Name="{Binding Shell.I18n[viewDetails]}">
+                        <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                    </Button>
+                    <Button Classes="icon-button" IsVisible="{Binding Operations.CanRetryTask}"
+                            Command="{Binding Operations.RetryTaskCommand}" ToolTip.Tip="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}">
+                        <materialIcons:MaterialIcon Kind="Refresh" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                    </Button>
+                    <Button Classes="icon-button" IsVisible="{Binding Operations.IsTaskExecuting}" IsEnabled="{Binding Operations.CanStopTask}"
+                            Command="{Binding Operations.RequestStopCommand}" ToolTip.Tip="{Binding Shell.I18n[stop]}" AutomationProperties.Name="{Binding Shell.I18n[stop]}">
+                        <materialIcons:MaterialIcon Kind="Stop" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                    </Button>
+                    <Button Classes="icon-button" Command="{Binding Operations.ViewTaskLogCommand}"
+                            ToolTip.Tip="{Binding Shell.I18n[viewLog]}" AutomationProperties.Name="{Binding Shell.I18n[viewLog]}">
+                        <materialIcons:MaterialIcon Kind="FileDocumentOutline" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                    </Button>
+                    <Button Classes="icon-button" IsVisible="{Binding Operations.HasTaskResult}"
+                            Command="{Binding Operations.CloseTaskCommand}" ToolTip.Tip="{Binding Shell.I18n[close]}" AutomationProperties.Name="{Binding Shell.I18n[close]}">
+                        <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
+                    </Button>
                 </StackPanel>
-                <Button Grid.Column="1" Classes="icon-button" IsVisible="{Binding Operations.CanPauseOperation}"
-                        Command="{Binding Operations.PauseResumeCommand}" ToolTip.Tip="{Binding Operations.PauseResumeText}"
-                        AutomationProperties.Name="{Binding Operations.PauseResumeText}">
-                    <materialIcons:MaterialIcon Kind="{Binding Operations.PauseResumeIcon}" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                </Button>
-                <Button Grid.Column="2" Classes="icon-button" IsVisible="{Binding Operations.IsTaskFailed}"
-                        Command="{Binding Dialogs.ErrorDetails.ShowCommand}" CommandParameter="{Binding Operations.TaskError}"
-                        ToolTip.Tip="{Binding Shell.I18n[viewDetails]}" AutomationProperties.Name="{Binding Shell.I18n[viewDetails]}">
-                    <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                </Button>
-                <Button Grid.Column="3" Classes="icon-button" IsVisible="{Binding Operations.CanRetryTask}"
-                        Command="{Binding Operations.RetryTaskCommand}" ToolTip.Tip="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}">
-                    <materialIcons:MaterialIcon Kind="Refresh" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                </Button>
-                <Button Grid.Column="3" Classes="icon-button" IsVisible="{Binding Operations.IsTaskExecuting}" IsEnabled="{Binding Operations.CanStopTask}"
-                        Command="{Binding Operations.RequestStopCommand}" ToolTip.Tip="{Binding Shell.I18n[stop]}" AutomationProperties.Name="{Binding Shell.I18n[stop]}">
-                    <materialIcons:MaterialIcon Kind="Stop" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                </Button>
-                <Button Grid.Column="4" Classes="icon-button" Command="{Binding Operations.ViewTaskLogCommand}"
-                        ToolTip.Tip="{Binding Shell.I18n[viewLog]}" AutomationProperties.Name="{Binding Shell.I18n[viewLog]}">
-                    <materialIcons:MaterialIcon Kind="FileDocumentOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                </Button>
-                <Button Grid.Column="5" Classes="icon-button" IsVisible="{Binding Operations.HasTaskResult}"
-                        Command="{Binding Operations.CloseTaskCommand}" ToolTip.Tip="{Binding Shell.I18n[close]}" AutomationProperties.Name="{Binding Shell.I18n[close]}">
-                    <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
-                </Button>
             </Grid>
             <CheckBox Classes="setting-checkbox" IsVisible="{Binding Operations.IsTaskExecuting}"
                       IsChecked="{Binding Operations.LaunchWhenFinished, Mode=TwoWay}"

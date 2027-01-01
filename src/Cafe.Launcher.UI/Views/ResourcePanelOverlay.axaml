@@ -105,7 +105,7 @@
                                     <StackPanel Classes="button-content">
                                         <TextBlock Text="{Binding ResourcePanel.VersionDetailsLabel}"/>
                                         <icons:MaterialIcon Classes="version-chevron" Classes.expanded="{Binding ResourcePanel.ShowVersionDetails}"
-                                                            Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                                            Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
                                     </StackPanel>
                                 </Button>
                             </Grid>

@@ -1,14 +1,32 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:helpers="using:Cafe.Launcher.UI.Helpers">
+        xmlns:helpers="using:Cafe.Launcher.UI.Helpers"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+    <!-- IconLabel 与带尾部图标的按钮共用行高、间距和垂直对齐。 -->
+    <Style Selector="StackPanel.button-content">
+        <Setter Property="Orientation" Value="Horizontal"/>
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+    </Style>
+    <Style Selector="StackPanel.button-content > TextBlock">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="StackPanel.button-content > materialIcons|MaterialIcon">
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="materialIcons|MaterialIcon.icon-label-icon">
+        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Md}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Md}"/>
+    </Style>
     <Style Selector="HyperlinkButton.inline-link">
         <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Link}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Size.None}"/>
-        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Size.None}"/>
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Field}"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="TextBlock.TextDecorations" Value="Underline"/>
         <Setter Property="Template" Value="{StaticResource Launcher.Component.About.ProductName.Template}"/>
     </Style>
@@ -29,12 +47,10 @@
     </Style>
     <Style Selector="Button.icon-button">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.IconButton.Theme}"/>
-        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Chip}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Chip}"/>
     </Style>
-    <Style Selector="Button.icon-button.carousel-navigation">
-        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+    <Style Selector="Button.icon-button:not(.carousel-navigation)">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.IconButton.Compact.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.IconButton.Compact.Size}"/>
     </Style>
     <Style Selector="Button.icon-button:pointerover">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
@@ -82,10 +98,10 @@
     </Style>
     <!-- 时钟入口卷轴式展开：按钮自身从图标宽度向右展开，文字随之裁切露出，不另起悬浮涂层。 -->
     <Style Selector="Button.play-time-button">
-        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.IconButton.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.IconButton.Size}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.IconButton.Size}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.IconButton.Size}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
         <Setter Property="ClipToBounds" Value="True"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -179,10 +195,13 @@
     <Style Selector="SplitButton.launcher-control.start">
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Launch}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnPrimary}"/>
+    </Style>
+    <Style Selector="SplitButton.launcher-control StackPanel.button-content > TextBlock">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Title}"/>
     </Style>
     <Style Selector="SplitButton.launcher-control:disabled">
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Disabled.Container}"/>

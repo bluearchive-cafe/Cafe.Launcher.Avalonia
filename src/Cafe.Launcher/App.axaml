@@ -29,13 +29,14 @@
             <Thickness x:Key="Launcher.Spacing.Thickness.Xxl">24</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Horizontal.Md">12,0</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Horizontal.Lg">16,0</Thickness>
+            <Thickness x:Key="Launcher.Spacing.Thickness.Vertical.Xs">0,4</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Right.Sm">0,0,8,0</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Compact">12,8</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Row">16,8</Thickness>
             <Thickness x:Key="Launcher.Spacing.Thickness.Pill">8,4</Thickness>
             <Thickness x:Key="Launcher.Component.Markdown.Quote.BorderThickness">3,0,0,0</Thickness>
-            <Thickness x:Key="Launcher.Component.Tabs.Header.Margin">0,0,0,4</Thickness>
-            <Thickness x:Key="Launcher.Component.Tabs.Indicator.Margin">0,4,0,0</Thickness>
+            <x:Double x:Key="Launcher.Component.NewsTab.MinHeight">40</x:Double>
+            <Thickness x:Key="Launcher.Component.NewsTab.Content.Margin">0,8,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.FilterTab.Padding">12,4</Thickness>
             <!-- 关于分区解剖（M3 无边框色调分组）：应用图标、致谢/法律行与缩进分隔线密度。 -->
             <x:Double x:Key="Launcher.Component.About.AppIcon.Size">56</x:Double>
@@ -43,13 +44,16 @@
             <x:Double x:Key="Launcher.Component.About.LegalRow.MinHeight">56</x:Double>
             <x:Double x:Key="Launcher.Component.About.CreditRow.MinHeight">64</x:Double>
             <x:Double x:Key="Launcher.Component.About.CreditAvatar.Size">40</x:Double>
-            <Thickness x:Key="Launcher.Component.About.Divider.Link.Margin">44,0,16,0</Thickness>
+            <!-- 分隔线对齐正文：16 DIP 行内缩 + 20 DIP 图标（致谢为 40 DIP 头像）+ 12 DIP 间距。 -->
+            <Thickness x:Key="Launcher.Component.About.Divider.Link.Margin">48,0,16,0</Thickness>
             <Thickness x:Key="Launcher.Component.About.Divider.Credit.Margin">68,0,16,0</Thickness>
             <Thickness x:Key="Launcher.Component.WrapAction.Margin">0,0,8,8</Thickness>
             <!-- 过滤栏下边距承担与日志列表的间距：位于固定工具行，不随内容滚动。 -->
             <Thickness x:Key="Launcher.Component.LogViewer.FilterBar.Margin">24,12,24,16</Thickness>
-            <Thickness x:Key="Launcher.Component.Settings.Navigation.Header.Padding">16,16,16,4</Thickness>
-            <x:Double x:Key="Launcher.Component.Settings.Navigation.Width">216</x:Double>
+            <Thickness x:Key="Launcher.Component.Settings.Navigation.Header.Padding">16,16,16,0</Thickness>
+            <x:Double x:Key="Launcher.Component.Settings.Navigation.Width">232</x:Double>
+            <x:Double x:Key="Launcher.Component.Settings.Navigation.Item.MinHeight">44</x:Double>
+            <Thickness x:Key="Launcher.Component.Settings.Navigation.Item.Padding">12,6</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Content.Padding">16,16,0,16</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Content.Scroll.Padding">0,0,16,0</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Navigation.List.Padding">16,8,16,16</Thickness>
@@ -59,8 +63,15 @@
             <Thickness x:Key="Launcher.Component.Dialog.Footer.BorderThickness">0,1,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.Dialog.FooterLeading.Margin">0,0,12,0</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Group.Margin">0,16,0,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Group.Compact.Margin">0,12,0,0</Thickness>
             <!-- 右缩进与 Content.Scroll.Padding 的滚动条槽位同宽，标题行在滚动区之外。 -->
             <Thickness x:Key="Launcher.Component.Settings.ContentHeading.Margin">0,0,16,4</Thickness>
+            <!-- 带 20 DIP 前置图标的动作行：16 内缩 + 20 图标 + 12 间距，分隔线与文案左缘对齐。 -->
+            <Thickness x:Key="Launcher.Component.Settings.ActionDivider.Margin">48,0,16,0</Thickness>
+            <!-- 向导列表内容区内的 36 图标槽 + 12 列间距。 -->
+            <Thickness x:Key="Launcher.Component.Wizard.ListDivider.Margin">48,0,0,0</Thickness>
+            <!-- 资源行 16 内缩 + 24 类别图标 + 16 列间距，右侧保留 16。 -->
+            <Thickness x:Key="Launcher.Component.ResourcePanel.Divider.Margin">56,0,16,0</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Footer.Padding">16,12,16,16</Thickness>
             <Thickness x:Key="Launcher.Component.RemoteSurface.Margin">40,64,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.BottomPanel.Padding">40,20,40,24</Thickness>
@@ -116,10 +127,13 @@
             <!-- 横幅与信息卡无缝拼接：接缝侧平角，外缘保留 Radius.Md（12 DIP）。 -->
             <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedUpper.CornerRadius">12,12,0,0</CornerRadius>
             <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedLower.CornerRadius">0,0,12,12</CornerRadius>
+            <!-- 行内标记 16、带文字的操作 18、工具栏与列表 20、导航和启动主操作 24。 -->
             <x:Double x:Key="Launcher.Icon.Sm">16</x:Double>
             <x:Double x:Key="Launcher.Icon.Md">18</x:Double>
             <x:Double x:Key="Launcher.Icon.Lg">20</x:Double>
             <x:Double x:Key="Launcher.Icon.Xxl">24</x:Double>
+            <x:Double x:Key="Launcher.Component.IconButton.Size">40</x:Double>
+            <x:Double x:Key="Launcher.Component.IconButton.Compact.Size">36</x:Double>
             <x:Double x:Key="Launcher.Control.Height.Setting">36</x:Double>
             <x:Double x:Key="Launcher.Control.Height.Dialog">40</x:Double>
             <x:Double x:Key="Launcher.Control.Height.Launch">56</x:Double>
@@ -134,7 +148,7 @@
             <x:Double x:Key="Launcher.Layout.Settings.MaxWidth">960</x:Double>
             <x:Double x:Key="Launcher.Layout.Settings.MaxHeight">620</x:Double>
             <x:Double x:Key="Launcher.Layout.SetupWizard.Width">920</x:Double>
-            <x:Double x:Key="Launcher.Layout.SetupWizard.Height">480</x:Double>
+            <x:Double x:Key="Launcher.Layout.SetupWizard.Height">520</x:Double>
             <x:Double x:Key="Launcher.Layout.ResourcePanel.Width">720</x:Double>
             <x:Double x:Key="Launcher.Layout.ResourcePanel.Height">592</x:Double>
             <x:Double x:Key="Launcher.Layout.Appearance.Preview.Width">212</x:Double>
@@ -163,7 +177,7 @@
             <x:String x:Key="Launcher.Elevation.Shadow.Menu">0 6 16 0 #260F1222, 0 1 3 0 #140F1222</x:String>
             <x:String x:Key="Launcher.Elevation.Shadow.Snackbar">0 8 20 0 #330F1222, 0 2 6 0 #1A0F1222</x:String>
             <x:Double x:Key="Launcher.Component.Dialog.Badge.Size">32</x:Double>
-            <Thickness x:Key="Launcher.Component.Dialog.Panel.Head.Padding">20,0,12,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Dialog.Panel.Head.Padding">24,0,12,0</Thickness>
             <Thickness x:Key="Launcher.Component.Dialog.Panel.Body.Padding">24,16,24,16</Thickness>
             <Thickness x:Key="Launcher.Component.Dialog.Panel.Footer.Padding">24,16,24,20</Thickness>
             <Thickness x:Key="Launcher.Component.Dialog.Basic.Head.Padding">24,24,24,8</Thickness>
@@ -179,6 +193,8 @@
             <x:Double x:Key="Launcher.Layout.LogExport.MaxHeight">640</x:Double>
             <!-- 分段按钮与资源列表行。 -->
             <x:Double x:Key="Launcher.Component.Segmented.Segment.MinWidth">96</x:Double>
+            <!-- 外框上下各 1 DIP，整组与 40 DIP 输入框等高。 -->
+            <x:Double x:Key="Launcher.Component.Segmented.Segment.MinHeight">38</x:Double>
             <x:Double x:Key="Launcher.Component.Segmented.Divider.Width">1</x:Double>
             <x:Double x:Key="Launcher.Component.ResourcePanel.Row.MinHeight">72</x:Double>
             <x:Double x:Key="Launcher.Component.SetupWizard.Select.MinWidth">280</x:Double>
@@ -205,14 +221,14 @@
             <x:Double x:Key="Launcher.Component.Wizard.Stage.Width">860</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Context.Width">300</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Context.Icon.Size">56</x:Double>
-            <Thickness x:Key="Launcher.Component.Wizard.Header.Padding">24,16</Thickness>
-            <Thickness x:Key="Launcher.Component.Wizard.Body.Margin">0,20,0,16</Thickness>
+            <Thickness x:Key="Launcher.Component.Wizard.Header.Padding">24,12</Thickness>
+            <Thickness x:Key="Launcher.Component.Wizard.Body.Margin">0,16</Thickness>
             <Thickness x:Key="Launcher.Component.Wizard.Footer.Padding">24,0</Thickness>
-            <x:Double x:Key="Launcher.Component.Wizard.Footer.Height">64</x:Double>
+            <x:Double x:Key="Launcher.Component.Wizard.Footer.MinHeight">64</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Progress.Height">3</x:Double>
             <!-- 动作带两枚动作的最小宽度：大于共享 80 DIP，使不同文案与语言下
                  上一步、下一步保持同宽（表面级例外，角色外观仍走共享主题）。 -->
-            <x:Double x:Key="Launcher.Component.Wizard.Action.MinWidth">100</x:Double>
+            <x:Double x:Key="Launcher.Component.Wizard.Action.MinWidth">104</x:Double>
             <!-- 协议步骤：版次 pill 在左引导，同意项固定在文档面板底栏。
                  左右留白与文档阅读器同取 20，保持面板内边距一致。 -->
             <Thickness x:Key="Launcher.Component.Wizard.Agreement.Consent.Padding">20,12</Thickness>
@@ -221,14 +237,16 @@
             <x:Double x:Key="Launcher.Component.Wizard.Summary.Row.MinHeight">56</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Summary.IconChip.Size">36</x:Double>
             <!-- 欢迎页配置概览：五行紧凑清单的行高。 -->
-            <x:Double x:Key="Launcher.Component.Wizard.Welcome.Row.MinHeight">44</x:Double>
+            <x:Double x:Key="Launcher.Component.Wizard.Welcome.Row.MinHeight">52</x:Double>
             <!-- M3 选项行：两行内容（标题 + 说明）的最小命中行高与内容内边距。 -->
             <x:Double x:Key="Launcher.Component.Wizard.Option.MinHeight">64</x:Double>
             <Thickness x:Key="Launcher.Component.Wizard.Option.Padding">16,12</Thickness>
             <x:Double x:Key="Launcher.Component.Wizard.Option.Radio.Size">20</x:Double>
             <x:Double x:Key="Launcher.Component.Wizard.Option.Radio.Dot.Size">10</x:Double>
-            <x:Double x:Key="Launcher.Component.Settings.Row.MinHeight">52</x:Double>
-            <Thickness x:Key="Launcher.Component.Settings.Row.Content.Padding">0,8</Thickness>
+            <x:Double x:Key="Launcher.Component.Settings.Row.MinHeight">56</x:Double>
+            <Thickness x:Key="Launcher.Component.Settings.Row.Content.Padding">0,12</Thickness>
+            <x:Double x:Key="Launcher.Component.Settings.Row.Compact.MinHeight">52</x:Double>
+            <Thickness x:Key="Launcher.Component.Settings.Row.Compact.Content.Padding">0,8</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Expander.CardHeader.Padding">16,12</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.InlineMessage.Margin">16,0,16,12</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.PreviewCard.Margin">16,4,16,12</Thickness>
@@ -246,7 +264,7 @@
             <x:Double x:Key="Launcher.Component.Loading.Bar.Width">120</x:Double>
             <x:Double x:Key="Launcher.Component.Loading.Bar.Height">4</x:Double>
             <x:Double x:Key="Launcher.Component.PlayTime.Chart.Height">120</x:Double>
-            <x:Double x:Key="Launcher.Component.PlayTime.IconSlot.Size">32</x:Double>
+            <x:Double x:Key="Launcher.Component.PlayTime.IconSlot.Size">36</x:Double>
             <x:Double x:Key="Launcher.Component.PlayTime.Expanded.Width">208</x:Double>
             <Thickness x:Key="Launcher.Component.PlayTime.Bar.Margin">2,0</Thickness>
             <x:Double x:Key="Launcher.Component.Progress.Bar.Height">8</x:Double>
@@ -272,17 +290,20 @@
             <!-- StateLayer (选中与禁用态不透明度；悬停/聚焦/按压由 MaterialSchemeGenerator 预混) -->
             <x:Double x:Key="Launcher.StateLayer.Selected">0.24</x:Double>
             <x:Double x:Key="Launcher.StateLayer.Disabled.Content">0.38</x:Double>
-            <!-- M3 桌面 6 档字阶（12 / 13 / 14 / 16 / 18 / 22） -->
+            <!-- M3 桌面字阶和语义行高（DIP） -->
             <x:Double x:Key="Launcher.Typography.FontSize.Label.Md">12</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Body.Sm">13</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Body.Md">14</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Title.Md">16</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Headline.Md">18</x:Double>
+            <x:Double x:Key="Launcher.Typography.FontSize.Headline.Lg">20</x:Double>
             <x:Double x:Key="Launcher.Typography.FontSize.Display">22</x:Double>
             <x:Double x:Key="Launcher.Typography.LineHeight.Label">16</x:Double>
             <x:Double x:Key="Launcher.Typography.LineHeight.Caption">18</x:Double>
             <x:Double x:Key="Launcher.Typography.LineHeight.Body">20</x:Double>
+            <x:Double x:Key="Launcher.Typography.LineHeight.Document">22</x:Double>
             <x:Double x:Key="Launcher.Typography.LineHeight.Title">24</x:Double>
+            <x:Double x:Key="Launcher.Typography.LineHeight.Headline">28</x:Double>
             <FontWeight x:Key="Launcher.Typography.FontWeight.Normal">Normal</FontWeight>
             <FontWeight x:Key="Launcher.Typography.FontWeight.Strong">SemiBold</FontWeight>
             <FontFamily x:Key="Launcher.Typography.FontFamily.Monospace">Consolas</FontFamily>

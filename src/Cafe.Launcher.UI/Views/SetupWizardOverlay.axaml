@@ -75,7 +75,7 @@
                     <Grid MinHeight="{Binding $parent[ScrollViewer].Viewport.Height}">
 
                         <!-- 步骤 0：欢迎 -->
-                        <controls:WizardStepLayout x:Name="WizardStep0"
+                        <controls:WizardStepLayout x:Name="WizardStep0" Classes="wizard-welcome"
                                                    IconKind="HandWave"
                                                    Title="{Binding Shell.I18n[setupWizardWelcomeTitle]}"
                                                    Hint="{Binding Shell.I18n[setupWizardWelcomeText]}">
@@ -87,73 +87,73 @@
                                     <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                         <Border Classes="wizard-welcome-icon">
                                             <materialIcons:MaterialIcon Kind="Translate"
-                                                                       Width="{StaticResource Launcher.Icon.Md}"
-                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Width="{StaticResource Launcher.Icon.Lg}"
+                                                                       Height="{StaticResource Launcher.Icon.Lg}"
                                                                        Foreground="{DynamicResource Launcher.Text.Secondary}"
                                                                        HorizontalAlignment="Center"
                                                                        VerticalAlignment="Center"/>
                                         </Border>
-                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="1">
                                             <TextBlock Text="{Binding Shell.I18n[setupWizardLanguage]}" Classes="wizard-welcome-name"/>
                                             <TextBlock Text="{Binding Shell.I18n[setupWizardLanguageHint]}" Classes="wizard-welcome-desc"/>
                                         </StackPanel>
                                     </Grid>
-                                    <Border Classes="wizard-divider"/>
+                                    <Border Classes="wizard-divider list-divider"/>
                                     <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                         <Border Classes="wizard-welcome-icon">
                                             <materialIcons:MaterialIcon Kind="ScriptText"
-                                                                       Width="{StaticResource Launcher.Icon.Md}"
-                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Width="{StaticResource Launcher.Icon.Lg}"
+                                                                       Height="{StaticResource Launcher.Icon.Lg}"
                                                                        Foreground="{DynamicResource Launcher.Text.Secondary}"
                                                                        HorizontalAlignment="Center"
                                                                        VerticalAlignment="Center"/>
                                         </Border>
-                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="1">
                                             <TextBlock Text="{Binding Shell.I18n[agreementTitle]}" Classes="wizard-welcome-name"/>
                                             <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeAgreementDescription]}" Classes="wizard-welcome-desc"/>
                                         </StackPanel>
                                     </Grid>
-                                    <Border Classes="wizard-divider"/>
+                                    <Border Classes="wizard-divider list-divider"/>
                                     <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                         <Border Classes="wizard-welcome-icon">
                                             <materialIcons:MaterialIcon Kind="FolderSearch"
-                                                                       Width="{StaticResource Launcher.Icon.Md}"
-                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Width="{StaticResource Launcher.Icon.Lg}"
+                                                                       Height="{StaticResource Launcher.Icon.Lg}"
                                                                        Foreground="{DynamicResource Launcher.Text.Secondary}"
                                                                        HorizontalAlignment="Center"
                                                                        VerticalAlignment="Center"/>
                                         </Border>
-                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="1">
                                             <TextBlock Text="{Binding Shell.I18n[setupWizardGamePath]}" Classes="wizard-welcome-name"/>
                                             <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeGamePathDescription]}" Classes="wizard-welcome-desc"/>
                                         </StackPanel>
                                     </Grid>
-                                    <Border Classes="wizard-divider"/>
+                                    <Border Classes="wizard-divider list-divider"/>
                                     <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                         <Border Classes="wizard-welcome-icon">
                                             <materialIcons:MaterialIcon Kind="CloudDownload"
-                                                                       Width="{StaticResource Launcher.Icon.Md}"
-                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Width="{StaticResource Launcher.Icon.Lg}"
+                                                                       Height="{StaticResource Launcher.Icon.Lg}"
                                                                        Foreground="{DynamicResource Launcher.Text.Secondary}"
                                                                        HorizontalAlignment="Center"
                                                                        VerticalAlignment="Center"/>
                                         </Border>
-                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="1">
                                             <TextBlock Text="{Binding Shell.I18n[setupWizardDownloadSource]}" Classes="wizard-welcome-name"/>
                                             <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeDownloadSourceDescription]}" Classes="wizard-welcome-desc"/>
                                         </StackPanel>
                                     </Grid>
-                                    <Border Classes="wizard-divider"/>
+                                    <Border Classes="wizard-divider list-divider"/>
                                     <Grid Classes="wizard-welcome-row" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                         <Border Classes="wizard-welcome-icon">
                                             <materialIcons:MaterialIcon Kind="SwapHorizontal"
-                                                                       Width="{StaticResource Launcher.Icon.Md}"
-                                                                       Height="{StaticResource Launcher.Icon.Md}"
+                                                                       Width="{StaticResource Launcher.Icon.Lg}"
+                                                                       Height="{StaticResource Launcher.Icon.Lg}"
                                                                        Foreground="{DynamicResource Launcher.Text.Secondary}"
                                                                        HorizontalAlignment="Center"
                                                                        VerticalAlignment="Center"/>
                                         </Border>
-                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="1">
                                             <TextBlock Text="{Binding Shell.I18n[setupWizardProxy]}" Classes="wizard-welcome-name"/>
                                             <TextBlock Text="{Binding Shell.I18n[setupWizardWelcomeProxyDescription]}" Classes="wizard-welcome-desc"/>
                                         </StackPanel>
@@ -258,7 +258,7 @@
                                                 Classes="flat-action dialog-action"
                                                 Command="{Binding Dialogs.SetupWizard.BrowseGamePathCommand}"
                                                 AutomationProperties.Name="{Binding Shell.I18n[setupWizardBrowse]}">
-                                            <controls:IconLabel IconKind="FolderOpen" Text="{Binding Shell.I18n[setupWizardBrowse]}"/>
+                                            <controls:IconLabel IconKind="FolderOutline" Text="{Binding Shell.I18n[setupWizardBrowse]}"/>
                                         </Button>
                                     </Grid>
                                 </StackPanel>
@@ -346,12 +346,12 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="wizard:SetupWizardSummaryItem">
                                             <StackPanel>
-                                                <Border Classes="wizard-divider" IsVisible="{Binding HasDivider}"/>
+                                                <Border Classes="wizard-divider list-divider" IsVisible="{Binding HasDivider}"/>
                                                 <Grid Classes="wizard-summary-row" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                                     <Border Classes="wizard-summary-icon">
                                                         <materialIcons:MaterialIcon Kind="{Binding Icon}"
-                                                                                    Width="{StaticResource Launcher.Icon.Md}"
-                                                                                    Height="{StaticResource Launcher.Icon.Md}"
+                                                                                    Width="{StaticResource Launcher.Icon.Lg}"
+                                                                                    Height="{StaticResource Launcher.Icon.Lg}"
                                                                                     Foreground="{DynamicResource Launcher.Text.Secondary}"
                                                                                     HorizontalAlignment="Center"
                                                                                     VerticalAlignment="Center"/>
@@ -406,8 +406,8 @@
                         <StackPanel Classes="button-content">
                             <TextBlock Text="{Binding Shell.I18n[setupWizardNext]}"/>
                             <materialIcons:MaterialIcon Kind="ArrowRight"
-                                                       Width="{StaticResource Launcher.Icon.Sm}"
-                                                       Height="{StaticResource Launcher.Icon.Sm}"/>
+                                                       Width="{StaticResource Launcher.Icon.Md}"
+                                                       Height="{StaticResource Launcher.Icon.Md}"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="FinishButton" Grid.Column="2"
@@ -419,8 +419,8 @@
                         <StackPanel Classes="button-content">
                             <TextBlock Text="{Binding Shell.I18n[setupWizardFinish]}"/>
                             <materialIcons:MaterialIcon Kind="Check"
-                                                       Width="{StaticResource Launcher.Icon.Sm}"
-                                                       Height="{StaticResource Launcher.Icon.Sm}"/>
+                                                       Width="{StaticResource Launcher.Icon.Md}"
+                                                       Height="{StaticResource Launcher.Icon.Md}"/>
                         </StackPanel>
                     </Button>
                     </Grid>

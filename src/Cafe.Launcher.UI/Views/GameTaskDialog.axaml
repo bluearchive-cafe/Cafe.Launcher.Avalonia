@@ -50,18 +50,19 @@
             </controls:DialogSurface.Content>
             <controls:DialogSurface.Footer>
                 <StackPanel Classes="confirm-actions">
-                    <Button Classes="flat-action dialog-action" IsVisible="{Binding Operations.IsInstallPreparing}"
-                            IsEnabled="{Binding Operations.CanChooseInstallPath}"
-                            Content="{Binding Shell.I18n[taskIdentifyInstallation]}" AutomationProperties.Name="{Binding Shell.I18n[taskIdentifyInstallation]}"
-                            Command="{Binding Operations.IdentifyInstalledGameCommand}"
-                            ToolTip.Tip="{Binding Shell.I18n[taskIdentifyInstallationHint]}" ToolTip.ShowOnDisabled="True"
-                            AutomationProperties.HelpText="{Binding Shell.I18n[taskIdentifyInstallationHint]}"/>
+                    <!-- 主操作在左，次要的识别已有安装操作在右。 -->
                     <Button Classes="primary-action dialog-action" IsVisible="{Binding Operations.IsInstallPreparing}"
                             IsEnabled="{Binding Operations.CanStartInstall}"
                             Content="{Binding Shell.I18n[taskStartInstall]}" AutomationProperties.Name="{Binding Shell.I18n[taskStartInstall]}"
                             Command="{Binding Operations.ConfirmInstallCommand}"
                             ToolTip.Tip="{Binding Operations.InstallButtonToolTip}" ToolTip.ShowOnDisabled="True"
                             AutomationProperties.HelpText="{Binding Operations.InstallButtonToolTip}"/>
+                    <Button Classes="flat-action dialog-action" IsVisible="{Binding Operations.IsInstallPreparing}"
+                            IsEnabled="{Binding Operations.CanChooseInstallPath}"
+                            Content="{Binding Shell.I18n[taskIdentifyInstallation]}" AutomationProperties.Name="{Binding Shell.I18n[taskIdentifyInstallation]}"
+                            Command="{Binding Operations.IdentifyInstalledGameCommand}"
+                            ToolTip.Tip="{Binding Shell.I18n[taskIdentifyInstallationHint]}" ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.HelpText="{Binding Shell.I18n[taskIdentifyInstallationHint]}"/>
                 </StackPanel>
             </controls:DialogSurface.Footer>
         </controls:DialogSurface>

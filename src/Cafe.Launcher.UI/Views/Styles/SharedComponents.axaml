@@ -42,6 +42,7 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="TextBlock.dialog-message">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
     </Style>
@@ -80,11 +81,6 @@
     </Style>
     <Style Selector="StackPanel.inline-message-copy">
         <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Xs}"/>
-    </Style>
-    <Style Selector="materialIcons|MaterialIcon.icon-label-icon">
-        <Setter Property="Width" Value="{StaticResource Launcher.Icon.Sm}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Icon.Sm}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="materialIcons|MaterialIcon.inline-message-icon">
         <Setter Property="Width" Value="{StaticResource Launcher.Icon.Lg}"/>

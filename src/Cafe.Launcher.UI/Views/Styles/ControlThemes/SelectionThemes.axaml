@@ -4,7 +4,7 @@
     <!-- 保留 Fluent 的下拉箭头槽位与状态转发，改用共享 Material 图标集渲染。 -->
     <ControlTemplate x:Key="Launcher.Component.Select.Chevron.Template" TargetType="PathIcon">
         <materialIcons:MaterialIcon Kind="ChevronDown"
-                                    Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
+                                    Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"
                                     Foreground="{TemplateBinding Foreground}"
                                     IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
     </ControlTemplate>
@@ -38,8 +38,8 @@
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
         <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Margin}"/>
-        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.MinHeight}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.Settings.Navigation.Item.Padding}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Template">

@@ -26,7 +26,7 @@
                         <Button Classes="flat-action"
                                 Command="{Binding LogViewer.OpenCommand}"
                                 AutomationProperties.Name="{Binding Shell.I18n[viewLog]}">
-                            <controls:IconLabel IconKind="TextBoxOutline" Text="{Binding Shell.I18n[viewLog]}"/>
+                            <controls:IconLabel IconKind="FileDocumentOutline" Text="{Binding Shell.I18n[viewLog]}"/>
                         </Button>
                         <Button Classes="flat-action"
                                 Command="{Binding LogExport.OpenCommand}"

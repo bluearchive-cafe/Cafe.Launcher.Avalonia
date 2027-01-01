@@ -52,7 +52,7 @@
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.Wizard.Header.Padding}"/>
     </Style>
     <Style Selector="Border.wizard-footer">
-        <Setter Property="Height" Value="{StaticResource Launcher.Component.Wizard.Footer.Height}"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Wizard.Footer.MinHeight}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Component.Wizard.Footer.Padding}"/>
         <Setter Property="Background" Value="{DynamicResource Launcher.Color.Dialog.Background}"/>
     </Style>
@@ -63,7 +63,7 @@
     </Style>
     <Style Selector="TextBlock.wizard-skip-label, TextBlock.wizard-summary-edit-label">
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Caption}"/>
     </Style>
     <!-- 七段进度轨：已到达段取主色，其余为弱底；到达状态由后置代码随显示步翻转。 -->
     <Style Selector="Border.wizard-progress-segment">
@@ -123,10 +123,7 @@
     <Style Selector="Border.wizard-agreement-footer">
         <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
     </Style>
-    <!-- 向导沿用共享按钮主题；主动作通过 primary-action 选择角色，不覆盖颜色和轮廓。
-         动作带只有上一步、下一步两枚，最小宽度取 100 以保证任意文案／语言下二者同宽；
-         该值贴近中文动作的自然宽度（约 98），短文案不再被拉出多余空档
-         （表面级布局例外；角色外观仍由共享主题决定）。 -->
+    <!-- 前进和返回操作共享最小宽度，长译文可按内容扩展。 -->
     <Style Selector="Button.wizard-action">
         <Setter Property="Theme" Value="{StaticResource Launcher.Component.Button.Theme}"/>
         <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.Wizard.Action.MinWidth}"/>
@@ -135,12 +132,14 @@
          标题回归中性——原 wizard-complete Success 标题色已退场，不得回归。
          步骤面板的顺序换页由后置代码驱动，不使用声明式动画类。 -->
     <Style Selector="TextBlock.wizard-step-title">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Headline}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Display}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="TextBlock.wizard-step-hint">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
@@ -232,8 +231,20 @@
     </Style>
     <!-- 欢迎页配置概览：五行「图标块 + 名称/说明」，行间发丝线同复核页摘要。
          图标块用 Content.Row 静底而非主色，让右侧清单保持预览语气，不与左栏欢迎徽章争夺焦点。 -->
+    <Style Selector="Border.wizard-divider.list-divider">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.Wizard.ListDivider.Margin}"/>
+    </Style>
+    <Style Selector="Grid.wizard-welcome > Border.wizard-panel">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
+    </Style>
     <Style Selector="Grid.wizard-welcome-row">
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.Wizard.Welcome.Row.MinHeight}"/>
+    </Style>
+    <!-- 长译文换行后仍与上下分隔线各保留 4 DIP。 -->
+    <Style Selector="Grid.wizard-welcome-row > StackPanel">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Vertical.Xs}"/>
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Xxs}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Border.wizard-welcome-icon">
         <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
@@ -246,20 +257,12 @@
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="TextBlock.wizard-welcome-desc">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Caption}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="RadioButton.wizard-option TextBlock">
         <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
-    <Style Selector="TextBlock.wizard-game-path-status.checking">
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Primary}"/>
-    </Style>
-    <Style Selector="TextBlock.wizard-game-path-status.ready">
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success}"/>
-    </Style>
-    <Style Selector="TextBlock.wizard-game-path-status.corrupted, TextBlock.wizard-game-path-status.inaccessible, TextBlock.wizard-game-path-status.notwritable">
-        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
     </Style>
 </Styles>

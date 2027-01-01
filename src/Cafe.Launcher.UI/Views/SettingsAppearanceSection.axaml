@@ -125,7 +125,7 @@
                         <Button Classes="flat-action"
                                 Command="{Binding Settings.ChooseBackgroundFolderCommand}"
                                 AutomationProperties.Name="{Binding Shell.I18n[chooseFolder]}">
-                            <controls:IconLabel IconKind="FolderOpen" Text="{Binding Shell.I18n[chooseFolder]}"/>
+                            <controls:IconLabel IconKind="FolderOutline" Text="{Binding Shell.I18n[chooseFolder]}"/>
                         </Button>
                         <Button Classes="flat-action" Command="{Binding NextWallpaperCommand}"
                                 IsVisible="{Binding Background.CanCycleWallpaper}"
@@ -137,7 +137,7 @@
                                 ToolTip.Tip="{Binding Shell.I18n[clearBackground]}"
                                 AutomationProperties.Name="{Binding Shell.I18n[clearBackground]}"
                                 IsVisible="{Binding Settings.Appearance.IsCustomBackground}">
-                            <materialIcons:MaterialIcon Kind="DeleteOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                            <materialIcons:MaterialIcon Kind="DeleteOutline" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
                         </Button>
                     </WrapPanel>
                 </controls:SettingRow.Action>
@@ -175,7 +175,7 @@
                         <StackPanel Classes="button-content">
                             <Border Classes="color-swatch-preview"
                                     Background="{Binding Settings.Appearance.BackgroundFillColorPreviewBrush}"/>
-                            <materialIcons:MaterialIcon Kind="PaletteOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                            <materialIcons:MaterialIcon Kind="PaletteOutline" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
                             <TextBlock Text="{Binding Shell.I18n[openColorPalette]}"/>
                         </StackPanel>
                     </ColorPicker>
@@ -265,7 +265,7 @@
                                 Command="{Binding Settings.Appearance.RefreshThemeColorPaletteCommand}"
                                 ToolTip.Tip="{Binding Shell.I18n[refreshThemeColorPalette]}"
                                 AutomationProperties.Name="{Binding Shell.I18n[refreshThemeColorPalette]}">
-                            <materialIcons:MaterialIcon Kind="Refresh" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                            <materialIcons:MaterialIcon Kind="Refresh" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
                         </Button>
                     </WrapPanel>
                 </controls:SettingRow.Action>
@@ -280,7 +280,7 @@
                         <StackPanel Classes="button-content">
                             <Border Classes="color-swatch-preview"
                                     Background="{Binding Settings.Appearance.ThemeColorPreviewBrush}"/>
-                            <materialIcons:MaterialIcon Kind="PaletteOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                            <materialIcons:MaterialIcon Kind="PaletteOutline" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"/>
                             <TextBlock Text="{Binding Shell.I18n[openColorPalette]}"/>
                         </StackPanel>
                     </ColorPicker>
@@ -295,7 +295,7 @@
                       AutomationProperties.Name="{Binding Shell.I18n[settingsAdvancedColors]}">
                 <Expander.Header>
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
-                        <materialIcons:MaterialIcon Kind="PaletteOutline" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}" VerticalAlignment="Center"/>
+                        <materialIcons:MaterialIcon Kind="PaletteOutline" Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Classes="dialog-heading-copy">
                             <TextBlock Text="{Binding Shell.I18n[settingsAdvancedColors]}" Classes="group-title"/>
                             <TextBlock Text="{Binding Shell.I18n[settingsAdvancedColorsDescription]}" Classes="caption" TextWrapping="Wrap"/>

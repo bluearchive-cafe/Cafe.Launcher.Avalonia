@@ -73,19 +73,19 @@
                 <StackPanel Grid.Column="1" Classes="titlebar-actions">
                     <Button Classes="chrome" Command="{Binding ResourcePanel.OpenResourcePanelCommand}" ToolTip.Tip="{Binding Shell.I18n[resourcePanel]}"
                             AutomationProperties.Name="{Binding Shell.I18n[resourcePanel]}">
-                        <materialIcons:MaterialIcon Kind="ClipboardText" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                        <materialIcons:MaterialIcon Kind="LayersOutline" Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
                     </Button>
                     <Button Classes="chrome settings" Command="{Binding WindowChrome.ToggleSettingsCommand}" ToolTip.Tip="{Binding Shell.I18n[settings]}"
                             AutomationProperties.Name="{Binding Shell.I18n[settings]}">
-                        <materialIcons:MaterialIcon Kind="CogOutline" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                        <materialIcons:MaterialIcon Kind="CogOutline" Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
                     </Button>
                     <Button Classes="chrome" Command="{Binding WindowChrome.MinimizeCommand}" ToolTip.Tip="{Binding Shell.I18n[minimize]}"
                             AutomationProperties.Name="{Binding Shell.I18n[minimize]}">
-                        <materialIcons:MaterialIcon Kind="Minus" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                        <materialIcons:MaterialIcon Kind="Minus" Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
                     </Button>
                     <Button Classes="chrome close" Command="{Binding WindowChrome.CloseCommand}" ToolTip.Tip="{Binding Shell.I18n[close]}"
                             AutomationProperties.Name="{Binding Shell.I18n[close]}">
-                        <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
+                        <materialIcons:MaterialIcon Kind="Close" Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}" Foreground="{StaticResource Launcher.Text.OnChrome}"/>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -244,7 +244,7 @@
                                             ItemContainerTheme="{StaticResource Launcher.RemoteContent.NewsTabItemTheme}">
                                     <TabControl.ItemTemplate>
                                         <DataTemplate x:DataType="models:NewsCategory">
-                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Label}" Classes="news-tab-label"/>
                                         </DataTemplate>
                                     </TabControl.ItemTemplate>
                                     <TabControl.ContentTemplate>
@@ -316,8 +316,8 @@
                             AutomationProperties.Name="{Binding Shell.I18n[officialSite]}"
                             Command="{Binding WindowChrome.OpenOfficialSiteCommand}">
                         <materialIcons:MaterialIcon Kind="Web"
-                                                    Width="{StaticResource Launcher.Icon.Md}"
-                                                    Height="{StaticResource Launcher.Icon.Md}"/>
+                                                    Width="{StaticResource Launcher.Icon.Lg}"
+                                                    Height="{StaticResource Launcher.Icon.Lg}"/>
                     </Button>
                     <ItemsControl IsVisible="{Binding RemoteContent.HasRemoteContent}"
                                   ItemsSource="{Binding RemoteContent.SocialMediaItems}">
@@ -336,8 +336,8 @@
                                         Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).RemoteContent.OpenExternalUrlCommand}"
                                         CommandParameter="{Binding Url}">
                                     <materialIcons:MaterialIcon Kind="{Binding SocialIconKind}"
-                                                                Width="{StaticResource Launcher.Icon.Md}"
-                                                                Height="{StaticResource Launcher.Icon.Md}"/>
+                                                                Width="{StaticResource Launcher.Icon.Lg}"
+                                                                Height="{StaticResource Launcher.Icon.Lg}"/>
                                 </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -369,12 +369,12 @@
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
                                       VerticalAlignment="Center" ClipToBounds="True"
                                       HorizontalAlignment="Stretch">
-                                    <!-- 36 DIP 按钮扣除 2 DIP 焦点预留边框后内容区为 32 DIP；图标槽同宽，收起态图标居中且展开时不位移。 -->
+                                    <!-- 图标槽等于按钮扣除两侧焦点框后的宽度，收起时居中且展开时不位移。 -->
                                     <Panel Width="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"
                                            Height="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"
                                            VerticalAlignment="Center">
-                                        <materialIcons:MaterialIcon Kind="ClockOutline" Width="{StaticResource Launcher.Icon.Sm}"
-                                                                    Height="{StaticResource Launcher.Icon.Sm}"
+                                        <materialIcons:MaterialIcon Kind="ClockOutline" Width="{StaticResource Launcher.Icon.Lg}"
+                                                                    Height="{StaticResource Launcher.Icon.Lg}"
                                                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Panel>
                                     <TextBlock Grid.Column="1" x:Name="PlayTimeHoverText" Classes="caption play-time-hover-text"

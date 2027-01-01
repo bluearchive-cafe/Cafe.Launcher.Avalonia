@@ -79,7 +79,8 @@ internal partial class SettingRow : UserControl
             lastCopyBottomMargin = copyBottomMargin;
             RowLayout.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : GridLength.Auto;
             RowLayout.ColumnSpacing = stacked ? 0 : spacing;
-            RowLayout.RowSpacing = stacked ? spacing : 0;
+            // 文案下方已有留白，竖排时只补足到目标间距，避免叠加两份间距。
+            RowLayout.RowSpacing = stacked ? System.Math.Max(0, spacing - copyBottomMargin) : 0;
             // 竖排操作复用文案区的底部内缩；横排复位，保持整行垂直居中。
             ActionPresenter.Margin = new Thickness(0, 0, 0, stacked ? copyBottomMargin : 0);
             Grid.SetColumn(ActionPresenter, stacked ? 0 : 1);

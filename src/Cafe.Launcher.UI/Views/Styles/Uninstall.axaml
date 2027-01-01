@@ -1,11 +1,13 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:views="using:Cafe.Launcher.UI.Views">
     <Style Selector="views|UninstallDialog SelectableTextBlock.uninstall-message">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Body}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="views|UninstallDialog SelectableTextBlock.uninstall-path">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Caption}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
         <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>

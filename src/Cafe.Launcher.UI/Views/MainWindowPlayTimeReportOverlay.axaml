@@ -25,8 +25,8 @@
             CloseAutomationName="{Binding Shell.I18n[close]}"
             CloseToolTip="{Binding Shell.I18n[close]}">
             <controls:DialogSurface.Content>
-                <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
-            <TextBlock Text="{Binding Tools.LifetimeSummary}" Classes="caption" TextWrapping="Wrap"/>
+                <StackPanel Spacing="{StaticResource Launcher.Spacing.Lg}">
+            <TextBlock Text="{Binding Tools.LifetimeSummary}" Classes="body"/>
             <controls:SegmentedGroup>
                 <RadioButton Classes="segment-option" GroupName="PlayTimeRange" x:Name="PlayRangeDay"
                              IsChecked="{Binding Tools.PlayRange, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static models:PlayTimeChart.Day}, Mode=TwoWay}"
@@ -51,11 +51,11 @@
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Classes="caption" Text="{Binding Tools.RangeAverageLabel}"/>
-                        <TextBlock Classes="group-title" Text="{Binding Tools.Chart.Average}"/>
+                        <TextBlock Classes="group-title play-time-report-value" Text="{Binding Tools.Chart.Average}"/>
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Classes="caption" Text="{Binding Shell.I18n[playPeak]}"/>
-                        <TextBlock Classes="group-title" Text="{Binding Tools.Chart.Peak}" TextWrapping="Wrap"/>
+                        <TextBlock Classes="group-title play-time-report-value" Text="{Binding Tools.Chart.Peak}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </WrapPanel>
                 <ItemsControl ItemsSource="{Binding Tools.Chart.Bars}" IsVisible="{Binding Tools.Chart.IsWeek}">
@@ -128,7 +128,7 @@
                     </ItemsControl>
                 </Expander>
             </StackPanel>
-            <TextBlock Text="{Binding Tools.TaskHistory}" TextWrapping="Wrap"
+            <TextBlock Text="{Binding Tools.TaskHistory}" Classes="body"
                        IsVisible="{Binding Tools.TaskHistory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <Button Classes="flat-action" HorizontalAlignment="Left" IsVisible="{Binding !Tools.ConfirmingClear}"
                     Content="{Binding Shell.I18n[clearActivity]}" AutomationProperties.Name="{Binding Shell.I18n[clearActivity]}"

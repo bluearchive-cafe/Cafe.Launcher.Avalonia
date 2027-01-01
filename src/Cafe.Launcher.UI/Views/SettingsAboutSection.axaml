@@ -26,7 +26,7 @@
                             <TextBlock Text="{Binding Name}" Classes="group-title" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding Description}" Classes="caption" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
+                        <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="{StaticResource Launcher.Icon.Md}" Height="{StaticResource Launcher.Icon.Md}"
                                                     Foreground="{DynamicResource Launcher.Text.Secondary}" VerticalAlignment="Center"/>
                     </Grid>
                 </Button>

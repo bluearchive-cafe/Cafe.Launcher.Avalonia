@@ -2,6 +2,7 @@
         xmlns:controls="using:Cafe.Launcher.UI.Controls">
     <!-- MarkView 提供 Markdown 结构与提示框变体；此处作用域覆盖将更新日志区域绑定到启动器主题 token。 -->
     <Style Selector="controls|RemoteMarkdownView :is(TextBlock)">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Document}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     </Style>
@@ -10,21 +11,25 @@
         <Setter Property="TextDecorations" Value="Underline"/>
     </Style>
     <Style Selector="controls|RemoteMarkdownView :is(TextBlock).markdown-h1">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Headline}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Display}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     </Style>
     <Style Selector="controls|RemoteMarkdownView :is(TextBlock).markdown-h2">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Title}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     </Style>
     <Style Selector="controls|RemoteMarkdownView :is(TextBlock).markdown-h3">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Title}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     </Style>
     <Style Selector="controls|RemoteMarkdownView :is(TextBlock).markdown-h4">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
@@ -43,6 +48,7 @@
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Sm}"/>
     </Style>
     <Style Selector="controls|RemoteMarkdownView Border.markdown-code-block > TextBlock">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
         <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>

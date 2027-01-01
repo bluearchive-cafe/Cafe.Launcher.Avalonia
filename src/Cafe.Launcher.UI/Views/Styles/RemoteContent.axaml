@@ -50,10 +50,10 @@
             <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
             <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
             <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-            <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+            <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
             <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
             <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Md}"/>
-            <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+            <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.NewsTab.MinHeight}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="Template">
@@ -162,9 +162,7 @@
         <Setter Property="Margin" Value="{StaticResource Launcher.Component.WrapAction.Margin}"/>
     </Style>
     <Style Selector="Button.social-chip.social-action">
-        <Setter Property="Width" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="Height" Value="{StaticResource Launcher.Control.Height.Setting}"/>
-        <Setter Property="MinWidth" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="MinWidth" Value="{StaticResource Launcher.Component.IconButton.Size}"/>
         <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
         <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
@@ -189,11 +187,15 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Disabled.Container}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Disabled.Content}"/>
     </Style>
+    <Style Selector="TextBlock.news-tab-label">
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
     <Style Selector="TabControl.news-tabs">
         <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.NewsTab.Content.Margin}"/>
         <Setter Property="VerticalContentAlignment" Value="Stretch"/>
     </Style>
     <Style Selector="Button.banner-link">

@@ -36,7 +36,8 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock x:Name="PART_TitleTextBlock"
                              Text="{TemplateBinding Title}"
-                             FontSize="{StaticResource Launcher.Typography.FontSize.Title.Md}"
+                             FontSize="{StaticResource Launcher.Typography.FontSize.Headline.Md}"
+                             LineHeight="{StaticResource Launcher.Typography.LineHeight.Title}"
                              FontWeight="{StaticResource Launcher.Typography.FontWeight.Strong}"
                              Foreground="{DynamicResource Launcher.Text.Primary}"
                              VerticalAlignment="Center"
@@ -60,7 +61,7 @@
                       Padding="{StaticResource Launcher.Component.Dialog.Basic.Head.Padding}">
                 <TextBlock x:Name="PART_BasicTitleTextBlock"
                            Text="{TemplateBinding Title}"
-                           FontSize="{StaticResource Launcher.Typography.FontSize.Headline.Md}"
+                           Classes="basic-title"
                            FontWeight="{StaticResource Launcher.Typography.FontWeight.Strong}"
                            Foreground="{DynamicResource Launcher.Text.Primary}"
                            TextWrapping="Wrap"/>
