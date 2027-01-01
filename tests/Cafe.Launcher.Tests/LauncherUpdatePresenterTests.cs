@@ -9,7 +9,7 @@ namespace Cafe.Launcher.Tests;
 
 /// <summary>
 /// 更新结果的 trigger 策略表：启动检查只呈现「有更新」，失败与已最新保持静默；手动检查三态都呈现。
-/// 启动 Snackbar 的动作复用本次结果开对话框，不发起第二次检查。
+/// 版本标记 的动作复用本次结果开对话框，不发起第二次检查。
 /// </summary>
 [Collection(nameof(LocalizationServiceTestIsolation))]
 public sealed class LauncherUpdatePresenterTests : IDisposable
@@ -27,7 +27,9 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
             LauncherUpdateCheckResult.Failed(message: "simulated check failure"),
             LauncherUpdateTrigger.Startup);
 
-        Assert.Empty(context.Snackbars);
+        Assert.False(context.Presenter.HasUpdate);
+        Assert.Null(context.Presenter.CheckError);
+        Assert.Null(context.Presenter.StatusText);
     }
 
     [Fact]
@@ -39,11 +41,13 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
             LauncherUpdateCheckResult.Succeeded("1.0.0", [], isUpdateAvailable: false),
             LauncherUpdateTrigger.Startup);
 
-        Assert.Empty(context.Snackbars);
+        Assert.False(context.Presenter.HasUpdate);
+        Assert.Null(context.Presenter.CheckError);
+        Assert.Null(context.Presenter.StatusText);
     }
 
     [Fact]
-    public async Task Present_StartupUpdateAvailable_ShowsInfoSnackbarWithAction()
+    public async Task Present_StartupUpdateAvailable_KeepsBadgeUntilConfirmedCurrentOrChannelChange()
     {
         var context = CreateContext(LauncherUpdateInAppAvailability.Available);
 
@@ -51,16 +55,26 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
             LauncherUpdateCheckResult.Succeeded("9.9.9", CreateFiles(), isUpdateAvailable: true),
             LauncherUpdateTrigger.Startup);
 
-        var snackbar = Assert.Single(context.Snackbars);
-        Assert.Equal(MessageSeverity.Info, snackbar.Severity);
-        Assert.Contains("9.9.9", snackbar.Message, StringComparison.Ordinal);
-        Assert.NotNull(snackbar.Action);
+        Assert.True(context.Presenter.HasUpdate);
+        Assert.False(context.Dialogs.LauncherUpdate.IsVisible);
+        await context.Presenter.PresentAsync(LauncherUpdateCheckResult.Failed(message: "offline"), LauncherUpdateTrigger.Startup);
+        Assert.Contains("9.9.9", context.Presenter.BadgeText, StringComparison.Ordinal);
+        await context.Presenter.PresentAsync(LauncherUpdateCheckResult.Succeeded("10.0.0", [], true), LauncherUpdateTrigger.Startup);
+        Assert.Contains("10.0.0", context.Presenter.BadgeText, StringComparison.Ordinal);
+        await context.Presenter.PresentAsync(LauncherUpdateCheckResult.Succeeded("10.0.0", [], false), LauncherUpdateTrigger.Manual);
+        Assert.False(context.Presenter.HasUpdate);
+        var old = context.Presenter.BeginCheck(UpdateChannels.Stable);
+        await context.Presenter.PresentAsync(LauncherUpdateCheckResult.Succeeded("9.9.9", [], true), LauncherUpdateTrigger.Startup, old);
+        Assert.True(context.Presenter.HasUpdate);
+        context.Presenter.SetSavedChannel(UpdateChannels.Beta);
+        await context.Presenter.PresentAsync(LauncherUpdateCheckResult.Succeeded("9.9.9", [], true), LauncherUpdateTrigger.Startup, old);
+        Assert.False(context.Presenter.HasUpdate);
     }
 
     [Fact]
     public async Task Present_StartupUpdateAction_OpensDialogFromTheSameResult()
     {
-        // 动作必须复用 Snackbar 对应的结果：再次检查会让「有更新」与随后的失败或「已最新」互相矛盾。
+        // 动作必须复用版本标记 对应的结果：再次检查会让「有更新」与随后的失败或「已最新」互相矛盾。
         var context = CreateContext(LauncherUpdateInAppAvailability.PlatformUnsupported);
 
         await context.Presenter.PresentAsync(
@@ -71,9 +85,7 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
                 releaseNotes: "release notes"),
             LauncherUpdateTrigger.Startup);
 
-        var snackbar = Assert.Single(context.Snackbars);
-        snackbar.Action!.Invoke();
-
+        await context.Presenter.ViewUpdateCommand.ExecuteAsync(null);
         Assert.True(context.Dialogs.LauncherUpdate.IsVisible);
         Assert.Equal("9.9.9", context.Dialogs.LauncherUpdate.Version);
         Assert.Equal("release notes", context.Dialogs.LauncherUpdate.ReleaseNotes);
@@ -82,10 +94,34 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
             LauncherUpdateInAppAvailability.PlatformUnsupported,
             context.Dialogs.LauncherUpdate.UnavailableReason);
         Assert.Equal(1, context.SelfUpdateService.ResolveCallCount);
+        context.Dialogs.LauncherUpdate.CancelCommand.Execute(null);
+        Assert.True(context.Presenter.HasUpdate);
     }
 
     [Fact]
-    public async Task Present_ManualFailure_ShowsErrorSnackbar()
+    public async Task ManualRetry_ReplacesTransientStatusButKeepsTheBadgeUntilAValidResponse()
+    {
+        var presenter = CreateContext(LauncherUpdateInAppAvailability.Available).Presenter;
+        var first = presenter.BeginCheck(UpdateChannels.Stable);
+        await presenter.PresentAsync(LauncherUpdateCheckResult.Succeeded("9.9.9", [], true), LauncherUpdateTrigger.Startup, first);
+        var failed = presenter.BeginCheck(UpdateChannels.Stable);
+        presenter.ReportFailure(new HttpRequestException("private"), failed);
+        Assert.NotNull(presenter.CheckError);
+        Assert.Contains("9.9.9", presenter.BadgeText);
+
+        var retry = presenter.BeginCheck(UpdateChannels.Stable);
+        presenter.ReportFailure(new TimeoutException(), failed);
+        Assert.Null(presenter.CheckError);
+        Assert.Contains("9.9.9", presenter.BadgeText);
+        await presenter.PresentAsync(LauncherUpdateCheckResult.Succeeded("9.9.9", [], false), LauncherUpdateTrigger.Manual, retry);
+        Assert.False(presenter.HasUpdate);
+        Assert.NotNull(presenter.StatusText);
+        presenter.BeginCheck(UpdateChannels.Stable);
+        Assert.Null(presenter.StatusText);
+    }
+
+    [Fact]
+    public async Task Present_ManualFailure_ShowsInlineError()
     {
         var context = CreateContext(LauncherUpdateInAppAvailability.Available);
 
@@ -93,17 +129,13 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
             LauncherUpdateCheckResult.Failed(message: "simulated check failure"),
             LauncherUpdateTrigger.Manual);
 
-        var snackbar = Assert.Single(context.Snackbars);
-        Assert.Equal(MessageSeverity.Error, snackbar.Severity);
-        Assert.Contains("simulated check failure", snackbar.Message, StringComparison.Ordinal);
+        Assert.NotNull(context.Presenter.CheckError);
+        Assert.DoesNotContain("simulated check failure", context.Presenter.CheckError, StringComparison.Ordinal);
     }
 
     private PresenterContext CreateContext(LauncherUpdateInAppAvailability availability)
     {
         var localizer = new LocalizationService();
-        var snackbarService = new SnackbarService();
-        var snackbars = new List<SnackbarMessage>();
-        snackbarService.MessageEnqueued += snackbars.Add;
         var dialogs = new DialogsViewModel(
             LauncherProfiles.Cafe,
             localizer,
@@ -123,12 +155,11 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
         var selfUpdateService = new StubSelfUpdateService(availability);
         var presenter = new LauncherUpdatePresenter(
             localizer,
-            snackbarService,
             dialogs,
             selfUpdateService,
             new StubLauncherUpdateService());
 
-        return new PresenterContext(presenter, snackbars, dialogs, selfUpdateService);
+        return new PresenterContext(presenter, dialogs, selfUpdateService);
     }
 
     private static IReadOnlyList<ReleaseFile> CreateFiles() =>
@@ -143,7 +174,6 @@ public sealed class LauncherUpdatePresenterTests : IDisposable
 
     private sealed record PresenterContext(
         LauncherUpdatePresenter Presenter,
-        IReadOnlyList<SnackbarMessage> Snackbars,
         DialogsViewModel Dialogs,
         StubSelfUpdateService SelfUpdateService);
 

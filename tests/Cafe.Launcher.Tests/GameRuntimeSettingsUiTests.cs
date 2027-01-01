@@ -262,7 +262,7 @@ public sealed class GameRuntimeSettingsUiTests
         var options = new SettingsOptionsViewModel(localizer);
         var filePicker = picker ?? new StubFilePickerService();
         return new(
-            new SettingsCoreServices(null!, null!, null!, null!, null!),
+            new SettingsCoreServices(null!, null!, new LauncherUpdatePresenter(localizer, null!, null!, null!), null!, null!),
             new SettingsFeatureChildren(
                 options,
                 new SettingsAppearanceViewModel(editor, new ThemeApplier()),

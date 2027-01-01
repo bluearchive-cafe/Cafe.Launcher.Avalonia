@@ -249,7 +249,7 @@ public partial class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task InitializeAsync_WhenStartupUpdateCheckEnabledAndUpdateAvailable_ShowsSnackbarThatOpensDialogWithoutRechecking()
+    public async Task InitializeAsync_WhenStartupUpdateCheckEnabledAndUpdateAvailable_ShowsBadgeThatOpensDialogWithoutRechecking()
     {
         var snapshot = CreateSnapshot();
         snapshot.Settings.EnableStartupUpdateCheck = true;
@@ -266,14 +266,10 @@ public partial class MainWindowViewModelTests
         await vm.InitializeAsync();
         await vm.PendingStartupUpdateCheck.WaitAsync(TimeSpan.FromSeconds(2));
 
-        var updateSnackbar = Assert.Single(snackbars, t => t.Message.Contains("99.0.0"));
-        var action = Assert.IsType<SnackbarAction>(updateSnackbar.Action);
-        Assert.Equal("View Update", action.Label);
+        Assert.Empty(snackbars);
+        Assert.Contains("99.0.0", vm.Settings.Updates.BadgeText, StringComparison.Ordinal);
         var callsAfterStartup = transportCalls;
-
-        action.Invoke();
-        await Task.Delay(50);
-
+        await vm.Settings.Updates.ViewUpdateCommand.ExecuteAsync(null);
         Assert.Equal("99.0.0", vm.Dialogs.LauncherUpdate.Version);
         Assert.True(vm.Dialogs.LauncherUpdate.IsVisible);
         Assert.Equal(callsAfterStartup + 1, transportCalls);

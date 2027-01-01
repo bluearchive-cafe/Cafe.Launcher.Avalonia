@@ -127,6 +127,40 @@ public sealed partial class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
+    public async Task Feedback_UpdateBadgeReopensTheSameReleaseAndAboutTracksSavedChannel()
+    {
+        using var context = CreateContext();
+        ShowLaunchSplitButton(context);
+        FitCompactDesktop(context);
+        var vm = context.ViewModel;
+        var updates = vm.Settings.Updates;
+        var badge = context.ByName<Button>("LauncherUpdateBadge");
+        Assert.False(badge.IsEffectivelyVisible);
+        await updates.PresentAsync(LauncherUpdateCheckResult.Succeeded("v3.2.1", [], true, releaseNotes: "Release notes"),
+            LauncherUpdateTrigger.Startup);
+        context.Flush();
+        AssertHit(context, badge);
+        Assert.Null(vm.Snackbars.Current);
+        ClickLaunchPart(context, badge);
+        Assert.Equal(ModalKind.Update, vm.ModalHost.Top?.Kind);
+        Assert.Equal("v3.2.1", vm.Dialogs.LauncherUpdate.Version);
+        vm.Dialogs.LauncherUpdate.MarkFailed();
+        context.Flush();
+        Assert.Contains(context.All<InlineMessage>(), m => m.IsEffectivelyVisible && m.Message == vm.Dialogs.LauncherUpdate.ApplyError);
+        context.PressKey(Key.Escape, PhysicalKey.Escape);
+        Assert.True(badge.IsEffectivelyVisible);
+        OpenSettings(context, SettingsCategoryCodes.About);
+        Assert.Contains(context.All<InlineMessage>(), m => m.IsEffectivelyVisible && m.Message == updates.BadgeText);
+        // 预发布构建的默认值已经是 Beta，测试必须实际切换一次通道。
+        vm.Settings.Editor.Current.UpdateChannel = vm.Settings.Editor.GetSavedSnapshot().UpdateChannel == UpdateChannels.Beta
+            ? UpdateChannels.Stable : UpdateChannels.Beta;
+        Assert.True(updates.HasUpdate);
+        vm.Settings.Editor.ApplySnapshot(vm.Settings.Editor.GetSnapshot());
+        context.Flush();
+        Assert.False(badge.IsVisible);
+    }
+
+    [AvaloniaFact]
     public async Task Feedback_DetailsExpandCopyAndRestoreFocusThroughNestedLogViewer()
     {
         using var context = CreateContext();

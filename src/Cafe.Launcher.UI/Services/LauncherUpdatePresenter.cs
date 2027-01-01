@@ -1,126 +1,94 @@
 using System;
 using System.Threading.Tasks;
-using Cafe.Launcher.UI.Constants;
-using Cafe.Launcher.UI.Models;
-using Cafe.Launcher.UI.ViewModels;
 using Cafe.Launcher.Core;
 using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.ViewModels;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Cafe.Launcher.UI.Services;
 
-/// <summary>触发更新检查的入口，决定检查结果是否向用户呈现。</summary>
-internal enum LauncherUpdateTrigger
+internal enum LauncherUpdateTrigger { Manual, Startup }
+
+/// <summary>标题栏和关于页共享最后一次有效结果。检查按发起顺序编号，防止晚到的旧通道结果覆盖新状态。</summary>
+internal sealed partial class LauncherUpdatePresenter(
+    LocalizationService localizer, DialogsViewModel dialogs, ILauncherSelfUpdateService selfUpdateService,
+    ILauncherUpdateService updateService, LauncherBuildIdentity? buildIdentity = null) : ObservableObject
 {
-    /// <summary>用户手动检查：失败、已是最新与有可用更新均会向用户报告。</summary>
-    Manual,
+    private LauncherUpdateCheckResult? available;
+    private string? savedChannel;
+    private long generation;
+    private bool upToDate;
+    [ObservableProperty] private string? checkError;
 
-    /// <summary>启动时自动检查：仅在有可用更新时提示；失败和已是最新保持静默。</summary>
-    Startup
-}
+    public bool HasUpdate => available is not null;
+    public string BadgeText => available is null ? "" : localizer.F(LocalizationKeys.UpdateBadge,
+        available.LatestVersion.TrimStart('v', 'V'));
+    public string? StatusText => upToDate ? localizer.F(LocalizationKeys.LauncherUpdateUpToDate,
+        buildIdentity?.LauncherVersion ?? "") : null;
 
-/// <summary>
-/// 统一负责将更新检查结果转化为用户可见的提示或对话框。
-/// </summary>
-/// <remarks>
-/// 启动检查的静默分支是产品契约（失败只进诊断日志，已最新不打扰），不是遗漏：
-/// trigger 决定「是否呈现」，不只是措辞。启动 Snackbar 的动作复用本次结果开对话框，
-/// 不重新检查——再次请求会让「有更新」的提示与随后的失败或「已最新」互相矛盾。
-/// </remarks>
-internal sealed class LauncherUpdatePresenter
-{
-    private readonly LocalizationService localizer;
-    private readonly SnackbarService snackbarService;
-    private readonly DialogsViewModel dialogs;
-    private readonly ILauncherSelfUpdateService selfUpdateService;
-    private readonly ILauncherUpdateService updateService;
-    private readonly LauncherBuildIdentity? buildIdentity;
-
-    public LauncherUpdatePresenter(
-        LocalizationService localizer,
-        SnackbarService snackbarService,
-        DialogsViewModel dialogs,
-        ILauncherSelfUpdateService selfUpdateService,
-        ILauncherUpdateService updateService,
-        LauncherBuildIdentity? buildIdentity = null)
+    public void SetSavedChannel(string channel)
     {
-        this.localizer = localizer;
-        this.snackbarService = snackbarService;
-        this.dialogs = dialogs;
-        this.selfUpdateService = selfUpdateService;
-        this.updateService = updateService;
-        this.buildIdentity = buildIdentity;
+        if (channel == savedChannel) return;
+        savedChannel = channel;
+        generation++;
+        available = null;
+        upToDate = false;
+        CheckError = null;
+        RefreshText();
     }
 
-    /// <summary>根据触发来源与检查结果决定显示 Snackbar、打开更新弹窗或静默忽略。</summary>
-    public async Task PresentAsync(LauncherUpdateCheckResult result, LauncherUpdateTrigger trigger)
+    public void RefreshText()
     {
-        ArgumentNullException.ThrowIfNull(result);
+        OnPropertyChanged(nameof(HasUpdate));
+        OnPropertyChanged(nameof(BadgeText));
+        OnPropertyChanged(nameof(StatusText));
+    }
 
-        if (!result.IsSuccessful)
-        {
-            if (trigger == LauncherUpdateTrigger.Manual)
-            {
-                snackbarService.Show(BuildFailureMessage(result), MessageSeverity.Error);
-            }
-
-            return;
-        }
-
-        if (!result.IsUpdateAvailable)
-        {
-            if (trigger == LauncherUpdateTrigger.Manual)
-            {
-                snackbarService.Show(
-                    localizer.F(
-                        LocalizationKeys.LauncherUpdateUpToDate,
-                        buildIdentity?.LauncherVersion ?? ""),
-                    MessageSeverity.Success);
-            }
-
-            return;
-        }
-
+    public long BeginCheck(string channel, LauncherUpdateTrigger trigger = LauncherUpdateTrigger.Manual)
+    {
+        SetSavedChannel(channel);
         if (trigger == LauncherUpdateTrigger.Manual)
         {
-            await ShowUpdateDialogAsync(result);
+            // 按钮显示检查中；上一次发现的版本仍可通过标记访问。
+            CheckError = null;
+            upToDate = false;
+            OnPropertyChanged(nameof(StatusText));
+        }
+        return ++generation;
+    }
+
+    public void ReportFailure(Exception? exception, long request)
+    {
+        if (request != generation) return;
+        upToDate = false;
+        OnPropertyChanged(nameof(StatusText));
+        CheckError = ErrorDiagnostics.UserMessage(localizer, LocalizationKeys.LauncherUpdateCheckFailed, exception);
+    }
+
+    public async Task PresentAsync(LauncherUpdateCheckResult result, LauncherUpdateTrigger trigger, long? request = null)
+    {
+        if (request.HasValue && request != generation) return;
+        if (!result.IsSuccessful)
+        {
+            if (trigger == LauncherUpdateTrigger.Manual) ReportFailure(result.FailureException, generation);
             return;
         }
 
-        snackbarService.Show(
-            localizer.F(LocalizationKeys.StartupUpdateAvailable, result.LatestVersion),
-            MessageSeverity.Info,
-            new SnackbarAction(
-                localizer.T(LocalizationKeys.LauncherUpdateView),
-                () =>
-                {
-                    // 弹窗先出现，说明正文随后加载；Snackbar 不等待网络请求。
-                    _ = ShowUpdateDialogAsync(result);
-                }));
+        CheckError = null;
+        available = result.IsUpdateAvailable ? result : null;
+        upToDate = !HasUpdate && trigger == LauncherUpdateTrigger.Manual;
+        RefreshText();
+        if (HasUpdate && trigger == LauncherUpdateTrigger.Manual) await ViewUpdateAsync();
     }
 
-    private async Task ShowUpdateDialogAsync(LauncherUpdateCheckResult result)
+    [RelayCommand]
+    private async Task ViewUpdateAsync()
     {
-        dialogs.LauncherUpdate.Show(
-            result.LatestVersion,
-            result.Files,
-            selfUpdateService.ResolveInAppAvailability(result.Files),
-            result.ReleaseNotes);
+        if (available is not { } result || dialogs.LauncherUpdate.IsVisible) return;
+        dialogs.LauncherUpdate.Show(result.LatestVersion, result.Files,
+            selfUpdateService.ResolveInAppAvailability(result.Files), result.ReleaseNotes);
         await dialogs.LauncherUpdate.LoadReleaseNotesAsync(updateService);
-    }
-
-    private string BuildFailureMessage(LauncherUpdateCheckResult result)
-    {
-        var operationMessage = localizer.T(LocalizationKeys.LauncherUpdateCheckFailed);
-        if (result.FailureException is not null)
-        {
-            return ErrorDiagnostics.UserMessage(
-                localizer,
-                LocalizationKeys.LauncherUpdateCheckFailed,
-                result.FailureException);
-        }
-
-        return string.IsNullOrWhiteSpace(result.FailureMessage)
-            ? operationMessage
-            : $"{operationMessage}：{result.FailureMessage}";
     }
 }

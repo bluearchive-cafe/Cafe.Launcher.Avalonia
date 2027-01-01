@@ -200,7 +200,7 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
         CloseBehaviorPrompt.Show(initialBehavior);
     }
 
-    /// <summary>窗口会话结束时取消更新横幅仍在加载的说明。</summary>
+    /// <summary>窗口会话结束时取消更新对话框仍在加载的说明。</summary>
     public void Dispose() => LauncherUpdate.Dispose();
 
     [RelayCommand]

@@ -465,7 +465,7 @@ public partial class MainWindowViewModelTests
             new SettingsCoreServices(
                 saved.Writer,
                 updateService,
-                new LauncherUpdatePresenter(localizer, snackbarService, dialogs,
+                new LauncherUpdatePresenter(localizer, dialogs,
                     new LauncherSelfUpdateService(new LauncherUpdateDownloader(new StubRemoteHttpTransport()), new LauncherUpdateHostInfoProvider(),
                         new StubLauncherUpdateApplier(), TestDataRoot.ForDirectory(Path.Combine(tempDir, "update-root")), new LocalDiagnostics()), updateService),
                 testLogger,

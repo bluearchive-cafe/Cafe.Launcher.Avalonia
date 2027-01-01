@@ -62,7 +62,10 @@
                         <Button Classes="primary-action"
                                 Command="{Binding Settings.CheckForUpdatesCommand}"
                                 AutomationProperties.Name="{Binding Shell.I18n[checkUpdates]}">
-                            <controls:IconLabel IconKind="Update" Text="{Binding Shell.I18n[checkUpdates]}"/>
+                            <Panel>
+                                <controls:IconLabel IconKind="Update" Text="{Binding Shell.I18n[checkUpdates]}" IsVisible="{Binding !Settings.CheckForUpdatesCommand.IsRunning}"/>
+                                <controls:IconLabel IconKind="TimerSand" Text="{Binding Shell.I18n[checkingUpdates]}" IsVisible="{Binding Settings.CheckForUpdatesCommand.IsRunning}"/>
+                            </Panel>
                         </Button>
                         <Button Classes="flat-action"
                                 Command="{Binding WindowChrome.OpenHelpDocsCommand}"
@@ -76,6 +79,23 @@
                             <controls:IconLabel IconKind="HeartOutline" Text="{Binding Shell.I18n[sponsorSupport]}"/>
                         </Button>
                     </WrapPanel>
+                    <controls:InlineMessage Severity="Info" IsVisible="{Binding Settings.Updates.HasUpdate}" Message="{Binding Settings.Updates.BadgeText}">
+                        <controls:InlineMessage.Actions>
+                            <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
+                                    Content="{Binding Shell.I18n[launcherUpdateView]}" AutomationProperties.Name="{Binding Shell.I18n[launcherUpdateView]}"
+                                    Command="{Binding Settings.Updates.ViewUpdateCommand}"/>
+                        </controls:InlineMessage.Actions>
+                    </controls:InlineMessage>
+                    <controls:InlineMessage Severity="Success" Message="{Binding Settings.Updates.StatusText}"
+                                            IsVisible="{Binding Settings.Updates.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <controls:InlineMessage Severity="Error" Message="{Binding Settings.Updates.CheckError}"
+                                            IsVisible="{Binding Settings.Updates.CheckError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <controls:InlineMessage.Actions>
+                            <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" HorizontalAlignment="Right"
+                                    Content="{Binding Shell.I18n[retry]}" AutomationProperties.Name="{Binding Shell.I18n[retry]}"
+                                    Command="{Binding Settings.CheckForUpdatesCommand}"/>
+                        </controls:InlineMessage.Actions>
+                    </controls:InlineMessage>
                 </StackPanel>
             </Border>
         </StackPanel>

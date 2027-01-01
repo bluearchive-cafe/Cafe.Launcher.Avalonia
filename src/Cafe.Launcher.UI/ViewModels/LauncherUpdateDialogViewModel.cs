@@ -14,7 +14,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Cafe.Launcher.UI.ViewModels;
 
 /// <summary>
-/// 启动器更新横幅：呈现远端可见版本、声明本机能否应用内更新，并承载
+/// 启动器更新对话框：呈现远端可见版本、声明本机能否应用内更新，并承载
 /// 「下载 → 校验完成 → 待重启」三段状态机与发布说明的延迟加载。
 /// 更新检查与文件信任判定不在其中——检查结果由 <c>LauncherUpdatePresenter</c>
 /// 转译后调用 <see cref="Show"/>。
@@ -70,7 +70,7 @@ internal sealed partial class LauncherUpdateDialogViewModel
 
     /// <summary>
     /// 对话框改为引导至版本发布页而非应用内更新的原因；当可直接应用内更新，或已尝试更新但失败时
-    /// 为 <see langword="null"/>（失败会通过 Toast 提示，不属于能力缺失）。
+    /// 为 <see langword="null"/>（失败会在本对话框提示，不属于能力缺失）。
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInAppUnavailable), nameof(InAppUnavailableNoticeText))]
@@ -173,7 +173,7 @@ internal sealed partial class LauncherUpdateDialogViewModel
         IsVisible = true;
     }
 
-    /// <summary>横幅先呈现版本和动作，再加载缺失的正文；关闭或切换版本使旧结果失效。</summary>
+    /// <summary>先呈现版本和动作，再加载缺失的正文；关闭或切换版本使旧结果失效。</summary>
     public Task LoadReleaseNotesAsync(ILauncherUpdateService service)
     {
         if (HasReleaseNotes || !IsVisible) return Task.CompletedTask;

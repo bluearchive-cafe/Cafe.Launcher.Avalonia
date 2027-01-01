@@ -69,6 +69,10 @@
                     <Border Classes="titlebar-version-badge">
                         <TextBlock Text="{Binding Shell.TitleBarVersionText}" Classes="titlebar-version"/>
                     </Border>
+                    <Button x:Name="LauncherUpdateBadge" Classes="flat-action update-badge" IsVisible="{Binding Settings.Updates.HasUpdate}"
+                            Command="{Binding Settings.Updates.ViewUpdateCommand}" AutomationProperties.Name="{Binding Settings.Updates.BadgeText}">
+                        <controls:IconLabel IconKind="ArrowUp" Text="{Binding Settings.Updates.BadgeText}"/>
+                    </Button>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Classes="titlebar-actions">
                     <Button Classes="chrome" Command="{Binding ResourcePanel.OpenResourcePanelCommand}" ToolTip.Tip="{Binding Shell.I18n[resourcePanel]}"

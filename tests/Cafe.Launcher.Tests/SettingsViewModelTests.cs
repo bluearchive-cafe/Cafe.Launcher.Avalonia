@@ -44,21 +44,21 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        var snackbar = Assert.Single(raisedSnackbars);
-        Assert.Equal(MessageSeverity.Error, snackbar.Severity);
+        Assert.Empty(raisedSnackbars);
+        Assert.NotNull(settings.Updates.CheckError);
         Assert.Contains(
             localizer.T(LocalizationKeys.LauncherUpdateCheckFailed),
-            snackbar.Message,
+            settings.Updates.CheckError,
             StringComparison.Ordinal);
         Assert.Contains(
             localizer.T(LocalizationKeys.ErrorNetworkUnavailable),
-            snackbar.Message,
+            settings.Updates.CheckError,
             StringComparison.Ordinal);
-        Assert.DoesNotContain("simulated update endpoint outage", snackbar.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("simulated update endpoint outage", settings.Updates.CheckError, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task CheckForUpdatesCommand_WhenNonNetworkFailure_ShowsErrorSnackbarWithoutExceptionDetail()
+    public async Task CheckForUpdatesCommand_WhenNonNetworkFailure_ShowsInlineErrorWithoutExceptionDetail()
     {
         var localizer = new LocalizationService();
         var transport = new StubRemoteHttpTransport(
@@ -67,17 +67,17 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        var snackbar = Assert.Single(raisedSnackbars);
-        Assert.Equal(MessageSeverity.Error, snackbar.Severity);
+        Assert.Empty(raisedSnackbars);
+        Assert.NotNull(settings.Updates.CheckError);
         Assert.Contains(
             localizer.T(LocalizationKeys.LauncherUpdateCheckFailed),
-            snackbar.Message,
+            settings.Updates.CheckError,
             StringComparison.Ordinal);
-        Assert.DoesNotContain("simulated update payload corruption", snackbar.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("simulated update payload corruption", settings.Updates.CheckError, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task CheckForUpdatesCommand_WhenNoReleaseMetadata_ShowsErrorSnackbarWithFailureMessage()
+    public async Task CheckForUpdatesCommand_WhenNoReleaseMetadata_ShowsInlineError()
     {
         var localizer = new LocalizationService();
         var transport = new StubRemoteHttpTransport(_ => "[]");
@@ -85,17 +85,17 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        var snackbar = Assert.Single(raisedSnackbars);
-        Assert.Equal(MessageSeverity.Error, snackbar.Severity);
+        Assert.Empty(raisedSnackbars);
+        Assert.NotNull(settings.Updates.CheckError);
         Assert.Contains(
             localizer.T(LocalizationKeys.LauncherUpdateCheckFailed),
-            snackbar.Message,
+            settings.Updates.CheckError,
             StringComparison.Ordinal);
-        Assert.Contains("No release metadata was returned.", snackbar.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("No release metadata was returned.", settings.Updates.CheckError, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task CheckForUpdatesCommand_WhenLatestMatchesCurrentVersion_ShowsUpToDateSnackbar()
+    public async Task CheckForUpdatesCommand_WhenLatestMatchesCurrentVersion_ShowsUpToDateStatus()
     {
         var localizer = new LocalizationService();
         var transport = CreateReleasesTransport(BuildInfo.LauncherVersion);
@@ -103,11 +103,10 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await settings.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        var snackbar = Assert.Single(raisedSnackbars);
-        Assert.Equal(MessageSeverity.Success, snackbar.Severity);
+        Assert.Empty(raisedSnackbars);
         Assert.Equal(
             localizer.F(LocalizationKeys.LauncherUpdateUpToDate, BuildInfo.LauncherVersion),
-            snackbar.Message);
+            settings.Updates.StatusText);
     }
 
     [Fact]
@@ -421,7 +420,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 null!,
                 updateService,
                 new LauncherUpdatePresenter(
-                    localizer, snackbarService, dialogsViewModel, selfUpdateService, updateService, BuildInfo.Identity),
+                    localizer, dialogsViewModel, selfUpdateService, updateService, BuildInfo.Identity),
                 null!,
                 new GameInstallationPath(LauncherProfiles.BlueArchiveJapan)),
             new SettingsFeatureChildren(

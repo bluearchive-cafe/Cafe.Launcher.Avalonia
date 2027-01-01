@@ -49,11 +49,12 @@ internal sealed class ShellStartupUpdateChecker
         try
         {
             var savedSettings = settingsEditor.GetSavedSnapshot();
+            var request = updatePresenter.BeginCheck(savedSettings.UpdateChannel, LauncherUpdateTrigger.Startup);
             var result = await launcherUpdateService.CheckForUpdateAsync(
                 savedSettings.UpdateChannel,
                 cancellationToken);
 
-            await updatePresenter.PresentAsync(result, LauncherUpdateTrigger.Startup);
+            await updatePresenter.PresentAsync(result, LauncherUpdateTrigger.Startup, request);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

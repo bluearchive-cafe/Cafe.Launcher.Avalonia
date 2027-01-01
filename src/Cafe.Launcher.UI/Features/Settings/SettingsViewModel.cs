@@ -45,7 +45,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     private readonly LocalizationService localizer;
     private readonly SnackbarService snackbarService;
     private readonly ILauncherUpdateService launcherUpdateService;
-    private readonly LauncherUpdatePresenter updatePresenter;
+    public LauncherUpdatePresenter Updates { get; }
     [ObservableProperty] private string? saveError;
     [ObservableProperty] private string? gamePathError;
     [ObservableProperty] private string? previewError;
@@ -92,7 +92,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         localizer = presentation.Localizer;
         snackbarService = presentation.SnackbarService;
         launcherUpdateService = core.LauncherUpdateService;
-        updatePresenter = core.UpdatePresenter;
+        Updates = core.UpdatePresenter;
         dialogs = presentation.Dialogs;
         unifiedLogger = core.UnifiedLogger;
         gameInstallationPath = core.GameInstallationPath;
@@ -119,6 +119,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
         if (e.PropertyName == nameof(SettingsEditor.Current))
         {
             // Current 实例会被整体替换（保存后草稿换成归一化值），展示值须随之重算。
+            Updates.SetSavedChannel(editor.GetSavedSnapshot().UpdateChannel);
             SaveError = GamePathError = null;
             OnPropertyChanged(nameof(GamePathDisplay));
             OnPropertyChanged(nameof(HasGamePathChanges));
@@ -235,6 +236,7 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     /// <inheritdoc cref="ILanguageAwarePresentation.RefreshLocalizedText"/>
     public void RefreshLocalizedText()
     {
+        Updates.RefreshText();
         Options.RefreshDisplayNames();
         OnPropertyChanged(nameof(SaveButtonText));
         OnPropertyChanged(nameof(SaveStatusText));
@@ -257,11 +259,18 @@ internal partial class SettingsViewModel : ObservableObject, IDisposable, IModal
     [RelayCommand]
     private async Task CheckForUpdatesAsync()
     {
-        var savedSettings = editor.GetSavedSnapshot();
-        var result = await launcherUpdateService.CheckForUpdateAsync(
-            savedSettings.UpdateChannel);
-
-        await updatePresenter.PresentAsync(result, LauncherUpdateTrigger.Manual);
+        var channel = editor.GetSavedSnapshot().UpdateChannel;
+        var request = Updates.BeginCheck(channel);
+        try
+        {
+            var result = await launcherUpdateService.CheckForUpdateAsync(channel);
+            await Updates.PresentAsync(result, LauncherUpdateTrigger.Manual, request);
+        }
+        catch (Exception exception)
+        {
+            Updates.ReportFailure(exception, request);
+            await errorHandling.RecordAsync("Launcher update check failed.", exception);
+        }
     }
 
     /// <summary>打开共享的启动器设置重置确认弹窗（由壳层执行实际重置）。</summary>
