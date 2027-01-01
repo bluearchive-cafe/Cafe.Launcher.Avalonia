@@ -174,15 +174,16 @@ public sealed class SponsorPromptTests
         Assert.False(vm.IsVisible);
         Assert.Equal(0, (await stateService.ReadAsync()).PromptCount);
 
-        // 前台空闲时自动弹出并记录一次。
+        // 前台空闲时在首页显示一次提示，用户仍可直接操作启动器。
         var shown = await vm.TryAutoPromptAsync(eligibleActivity, () => true);
         Assert.True(shown);
-        Assert.True(vm.IsVisible);
-        Assert.True(vm.IsAutoPrompt);
+        Assert.False(vm.IsVisible);
+        Assert.True(vm.IsReminderVisible);
         Assert.Equal(1, (await stateService.ReadAsync()).PromptCount);
 
-        // 点击稍后再说仅关闭弹窗，不永久静默。
+        // 点击稍后再说仅关闭提示，不永久静默。
         vm.CloseCommand.Execute(null);
+        Assert.False(vm.IsReminderVisible);
         Assert.False(vm.IsVisible);
         Assert.False((await stateService.ReadAsync()).DismissedPermanently);
 
@@ -209,7 +210,7 @@ public sealed class SponsorPromptTests
 
         vm.ShowManual();
         Assert.True(vm.IsVisible);
-        Assert.False(vm.IsAutoPrompt);
+        Assert.False(vm.IsReminderVisible);
     }
 
     [Fact]

@@ -39,16 +39,6 @@
                                TextWrapping="Wrap"/>
                 </StackPanel>
             </controls:DialogSurface.Content>
-            <controls:DialogSurface.FooterLeading>
-                <Button x:Name="DontRemindButton"
-                        Classes="flat-action dialog-action"
-                        IsVisible="{Binding Dialogs.Sponsor.IsAutoPrompt}"
-                        Command="{Binding Dialogs.Sponsor.DismissPermanentlyCommand}"
-                        ToolTip.Tip="{Binding Shell.I18n[sponsorDialogDontRemind]}"
-                        AutomationProperties.Name="{Binding Shell.I18n[sponsorDialogDontRemind]}">
-                    <TextBlock Text="{Binding Shell.I18n[sponsorDialogDontRemind]}"/>
-                </Button>
-            </controls:DialogSurface.FooterLeading>
             <controls:DialogSurface.Footer>
                 <StackPanel Classes="confirm-actions">
                     <Button x:Name="PrimaryActionButton"
@@ -58,17 +48,8 @@
                             AutomationProperties.Name="{Binding Shell.I18n[sponsorDialogOpenPage]}">
                         <controls:IconLabel IconKind="HeartOutline" Text="{Binding Shell.I18n[sponsorDialogOpenPage]}"/>
                     </Button>
-                    <Button x:Name="LaterActionButton"
-                            Classes="flat-action dialog-action confirm-dialog-action"
-                            IsVisible="{Binding Dialogs.Sponsor.IsAutoPrompt}"
-                            Command="{Binding Dialogs.Sponsor.CloseCommand}"
-                            ToolTip.Tip="{Binding Shell.I18n[sponsorDialogLater]}"
-                            AutomationProperties.Name="{Binding Shell.I18n[sponsorDialogLater]}">
-                        <TextBlock Text="{Binding Shell.I18n[sponsorDialogLater]}"/>
-                    </Button>
                     <Button x:Name="CloseActionButton"
                             Classes="flat-action dialog-action confirm-dialog-action"
-                            IsVisible="{Binding !Dialogs.Sponsor.IsAutoPrompt}"
                             Command="{Binding Dialogs.Sponsor.CloseCommand}"
                             ToolTip.Tip="{Binding Shell.I18n[close]}"
                             AutomationProperties.Name="{Binding Shell.I18n[close]}">

@@ -11,8 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Cafe.Launcher.UI.ViewModels;
 
 /// <summary>
-/// 赞助弹窗状态模型：区分「从关于页手动打开」与「游戏会话结束后低频自动弹出」两种形态，
-/// 并负责按 <see cref="SponsorPromptPolicy"/> 判定自动弹出与持久化静默/冷却状态。
+/// 赞助说明由用户主动打开。游戏会话结束后的首页提示沿用 <see cref="SponsorPromptPolicy"/> 的静默与冷却规则。
 /// </summary>
 internal sealed partial class SponsorDialogViewModel : ObservableObject
 {
@@ -47,7 +46,7 @@ internal sealed partial class SponsorDialogViewModel : ObservableObject
     private bool isVisible;
 
     [ObservableProperty]
-    private bool isAutoPrompt;
+    private bool isReminderVisible;
 
     /// <summary>用户点击「前往赞助」后请求打开赞助页外部链接。</summary>
     public event Action<string>? OpenSponsorPageRequested;
@@ -55,12 +54,12 @@ internal sealed partial class SponsorDialogViewModel : ObservableObject
     /// <summary>由用户主动点击关于页入口打开赞助弹窗。</summary>
     public void ShowManual()
     {
-        IsAutoPrompt = false;
+        IsReminderVisible = false;
         IsVisible = true;
     }
 
     /// <summary>
-    /// 在一次游戏会话结束后尝试按策略自动弹出赞助弹窗。
+    /// 在一次游戏会话结束后尝试按策略显示首页提示。
     /// 仅当 <paramref name="canShowOnUiThread"/> 在 UI 线程上返回 <see langword="true"/>
     /// （主窗口前台可见且处于空闲无其他模态状态）且满足 <see cref="SponsorPromptPolicy"/> 时才展示。
     /// </summary>
@@ -89,13 +88,12 @@ internal sealed partial class SponsorDialogViewModel : ObservableObject
             var shown = false;
             await invokeOnUiAsync(() =>
             {
-                if (cancellationToken.IsCancellationRequested || IsVisible || !canShowOnUiThread())
+                if (cancellationToken.IsCancellationRequested || IsVisible || IsReminderVisible || !canShowOnUiThread())
                 {
                     return;
                 }
 
-                IsAutoPrompt = true;
-                IsVisible = true;
+                IsReminderVisible = true;
                 shown = true;
             }).ConfigureAwait(false);
 
@@ -125,7 +123,7 @@ internal sealed partial class SponsorDialogViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenSponsorPageAsync()
     {
-        IsVisible = false;
+        Close();
         if (!string.IsNullOrWhiteSpace(productProfile.SponsorUrl))
         {
             OpenSponsorPageRequested?.Invoke(productProfile.SponsorUrl);
@@ -142,12 +140,16 @@ internal sealed partial class SponsorDialogViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Close() => IsVisible = false;
+    private void Close()
+    {
+        IsVisible = false;
+        IsReminderVisible = false;
+    }
 
     [RelayCommand]
     private async Task DismissPermanentlyAsync()
     {
-        IsVisible = false;
+        Close();
         try
         {
             await stateService.MarkDismissedPermanentlyAsync(CancellationToken.None).ConfigureAwait(false);

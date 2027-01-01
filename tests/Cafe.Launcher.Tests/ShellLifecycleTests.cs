@@ -437,14 +437,16 @@ public sealed class ShellLifecycleTests : IDisposable
         // 旧的补充加载无视取消，并在第二次刷新完成后才释放。
         await fixture.Lifecycle.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(2));
 
-        Assert.Equal("fresh second notice", fixture.Dialogs.NoticeDialogContent);
+        Assert.Equal("fresh second notice", fixture.RemoteContent.NoticeText);
+        Assert.False(fixture.Dialogs.IsNoticeDialogVisible);
         Assert.False(fixture.RemoteContent.IsLoading);
 
         core.ReleaseFirst.TrySetResult();
         await core.FirstFinished.Task.WaitAsync(TimeSpan.FromSeconds(2));
         await fixture.Lifecycle.PrepareForShutdownAsync().WaitAsync(TimeSpan.FromSeconds(2));
 
-        Assert.Equal("fresh second notice", fixture.Dialogs.NoticeDialogContent);
+        Assert.Equal("fresh second notice", fixture.RemoteContent.NoticeText);
+        Assert.False(fixture.Dialogs.IsNoticeDialogVisible);
         Assert.False(fixture.RemoteContent.IsLoading);
     }
 

@@ -166,7 +166,7 @@ public sealed class DialogsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task ShowNoticeDialogIfNeededAsync_WhenNoticeWasNotShown_ShowsAndPersistsNotice()
+    public async Task ShowNoticeDialogIfNeededAsync_OnlyExitNoticeRequiresAcknowledgementAndPersistsOnce()
     {
         var stateService = new NoticeStateService(tempDir.DataRoot);
         var viewModel = new DialogsViewModel(LauncherProfiles.Cafe, 
@@ -185,6 +185,11 @@ public sealed class DialogsViewModelTests : IDisposable
             NoticeContent = "notice-content"
         };
 
+        await viewModel.ShowNoticeDialogIfNeededAsync(config, CancellationToken.None);
+
+        Assert.False(viewModel.IsNoticeDialogVisible);
+        Assert.Empty(await stateService.ReadShownNoticesAsync());
+        config.ExitLauncherOpen = true;
         await viewModel.ShowNoticeDialogIfNeededAsync(config, CancellationToken.None);
 
         Assert.True(viewModel.IsNoticeDialogVisible);

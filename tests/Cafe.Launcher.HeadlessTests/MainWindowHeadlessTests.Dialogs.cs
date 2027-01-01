@@ -133,7 +133,7 @@ public sealed partial class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
-    public async Task SponsorDialog_AutoPrompt_ShowsDontRemindAndLaterButtons()
+    public async Task SponsorReminder_LeavesHomeInteractiveAndKeepsDismissOptions()
     {
         using var context = CreateContext();
         context.Window.Show();
@@ -145,8 +145,16 @@ public sealed partial class MainWindowHeadlessTests
         context.Flush();
 
         Assert.True(shown);
-        Assert.True(context.Single<Button>(b => b.Name == "DontRemindButton").IsEffectivelyVisible);
-        Assert.True(context.Single<Button>(b => b.Name == "LaterActionButton").IsEffectivelyVisible);
-        Assert.False(context.Single<Button>(b => b.Name == "CloseActionButton").IsEffectivelyVisible);
+        Assert.Null(context.ViewModel.ModalHost.Top);
+        Assert.True(context.ByName<Grid>("MainContentLayer").IsEffectivelyEnabled);
+        // 弹窗未打开时，模板中的页脚按钮可能尚未创建。直接验证首页提示和可操作的入口。
+        Assert.False(context.ViewModel.Dialogs.Sponsor.IsVisible);
+        Assert.DoesNotContain(context.All<Button>(), b => b.Name == "CloseActionButton" && b.IsEffectivelyVisible);
+        AssertHit(context, context.ByName<Button>("DontRemindButton"));
+        AssertHit(context, context.Single<Button>(b => b.IsEffectivelyVisible && b.Command == context.ViewModel.Dialogs.ShowSponsorDialogCommand));
+        var later = context.ByName<Button>("LaterActionButton");
+        AssertHit(context, later);
+        ClickLaunchPart(context, later);
+        Assert.False(context.ViewModel.Dialogs.Sponsor.IsReminderVisible);
     }
 }

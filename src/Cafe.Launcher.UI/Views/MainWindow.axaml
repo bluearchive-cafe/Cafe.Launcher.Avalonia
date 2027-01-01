@@ -113,6 +113,23 @@
                         <controls:InlineMessage Severity="Error" Message="{Binding Shell.PreferenceError}"
                                                 Margin="{StaticResource Launcher.Spacing.Thickness.Lg}"
                                                 IsVisible="{Binding Shell.PreferenceError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <controls:InlineMessage Severity="Info" IconKind="HeartOutline" Title="{Binding Shell.I18n[sponsorDialogTitle]}"
+                                                Margin="{StaticResource Launcher.Spacing.Thickness.Lg}"
+                                                Message="{Binding Shell.I18n[sponsorDialogVoluntaryNote]}"
+                                                IsVisible="{Binding Dialogs.Sponsor.IsReminderVisible}">
+                            <controls:InlineMessage.Actions>
+                                <WrapPanel HorizontalAlignment="Right">
+                                    <Button x:Name="DontRemindButton" Theme="{StaticResource Launcher.Component.QuietAction.Theme}"
+                                            Command="{Binding Dialogs.Sponsor.DismissPermanentlyCommand}"
+                                            Content="{Binding Shell.I18n[sponsorDialogDontRemind]}" AutomationProperties.Name="{Binding Shell.I18n[sponsorDialogDontRemind]}"/>
+                                    <Button x:Name="LaterActionButton" Theme="{StaticResource Launcher.Component.QuietAction.Theme}"
+                                            Command="{Binding Dialogs.Sponsor.CloseCommand}"
+                                            Content="{Binding Shell.I18n[sponsorDialogLater]}" AutomationProperties.Name="{Binding Shell.I18n[sponsorDialogLater]}"/>
+                                    <Button Theme="{StaticResource Launcher.Component.QuietAction.Theme}" Command="{Binding Dialogs.ShowSponsorDialogCommand}"
+                                            Content="{Binding Shell.I18n[sponsorSupport]}" AutomationProperties.Name="{Binding Shell.I18n[sponsorSupport]}"/>
+                                </WrapPanel>
+                            </controls:InlineMessage.Actions>
+                        </controls:InlineMessage>
                     </StackPanel>
                 <Panel Grid.Row="1" Container.Name="HomeArea" Container.Sizing="Height">
                     <Border Classes="remote-surface"

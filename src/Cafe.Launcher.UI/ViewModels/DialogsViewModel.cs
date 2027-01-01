@@ -215,7 +215,8 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
 
     public async Task ShowNoticeDialogIfNeededAsync(BaseConfigResponse? baseConfig, CancellationToken cancellationToken)
     {
-        if (baseConfig?.NoticePopOpen != true
+        // 普通公告已出现在首页资讯区。只有要求退出启动器的公告需要阻断操作。
+        if (baseConfig is not { NoticePopOpen: true, ExitLauncherOpen: true }
             || string.IsNullOrWhiteSpace(baseConfig.NoticeContent))
         {
             return;
@@ -233,10 +234,8 @@ internal partial class DialogsViewModel : ObservableObject, IModalContentViewMod
             await invokeOnUiAsync(() =>
             {
                 NoticeDialogContent = baseConfig.NoticeContent;
-                NoticeDialogConfirmText = baseConfig.ExitLauncherOpen
-                    ? localizer.T(LocalizationKeys.NoticeExit)
-                    : localizer.T(LocalizationKeys.NoticeConfirm);
-                closeOnNoticeDismiss = baseConfig.ExitLauncherOpen;
+                NoticeDialogConfirmText = localizer.T(LocalizationKeys.NoticeExit);
+                closeOnNoticeDismiss = true;
                 IsNoticeDialogVisible = true;
             });
             await noticeStateService.SaveShownNoticeAsync(noticeHash, CancellationToken.None);
