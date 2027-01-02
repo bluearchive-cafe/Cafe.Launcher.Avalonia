@@ -252,4 +252,35 @@ public sealed partial class MainWindowHeadlessTests
         context.PressKey(Key.Escape, PhysicalKey.Escape);
         Assert.False(context.ViewModel.LogViewer.IsVisible);
     }
+
+    [AvaloniaFact]
+    public void MainWindow_SocialActions_AlignLeftWithRemoteSurfaceAndSitLeftOfPlayTimeButton()
+    {
+        using var context = CreateContext();
+        context.SetSize(1024, 640);
+        context.ViewModel.Settings.Editor.ApplySnapshot(new LauncherSettings());
+        context.ViewModel.RemoteContent.IsPanelVisible = true;
+        context.ViewModel.RemoteContent.HasRemoteContent = true;
+        context.ViewModel.RemoteContent.SocialMediaItems.Add(new RemoteContentItem
+        {
+            Title = "YouTube",
+            Url = "https://example.invalid/yt",
+            SocialIconKind = "Youtube"
+        });
+        context.ShowAndFlush();
+
+        var remoteSurface = context.Window.GetVisualDescendants().OfType<Border>()
+            .Single(b => b.Classes.Contains("remote-surface"));
+        var socialActions = context.Window.GetVisualDescendants().OfType<StackPanel>()
+            .Single(p => p.Classes.Contains("social-actions"));
+        var playTimeButton = context.ByName<Button>("PlayTimeButton");
+
+        var remoteLeft = remoteSurface.TranslatePoint(new Point(0, 0), context.Window)!.Value.X;
+        var socialOrigin = socialActions.TranslatePoint(new Point(0, 0), context.Window)!.Value;
+        var playTimeOrigin = playTimeButton.TranslatePoint(new Point(0, 0), context.Window)!.Value;
+
+        Assert.Equal(Avalonia.Layout.Orientation.Horizontal, socialActions.Orientation);
+        Assert.Equal(remoteLeft, socialOrigin.X, precision: 1);
+        Assert.True(socialOrigin.X + socialActions.Bounds.Width <= playTimeOrigin.X);
+    }
 }

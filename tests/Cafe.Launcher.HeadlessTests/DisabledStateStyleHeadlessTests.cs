@@ -197,8 +197,8 @@ public sealed class DisabledStateStyleHeadlessTests
         Assert.Equal(disabledContent.Color, Assert.IsType<SolidColorBrush>(optionDesc.Foreground).Color);
 
         Assert.Equal(1d, socialChip.Opacity);
-        Assert.Equal((byte)0, Assert.IsType<SolidColorBrush>(socialChip.Background).Color.A);
-        Assert.Equal(disabledContainer.Color, Assert.IsType<SolidColorBrush>(socialChip.BorderBrush).Color);
+        Assert.Equal(disabledContainer.Color, Assert.IsType<SolidColorBrush>(socialChip.Background).Color);
+        Assert.Equal((byte)0, Assert.IsType<SolidColorBrush>(socialChip.BorderBrush).Color.A);
         Assert.Equal(disabledContent.Color, Assert.IsType<SolidColorBrush>(socialChip.Foreground).Color);
 
         var selectedPipe = FindDescendant<Border>(selectedTab, "PART_SelectedPipe");

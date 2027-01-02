@@ -330,41 +330,6 @@
                                                   Text="{Binding Shell.I18n[remoteContentLoading]}"/>
                     </Panel>
                     </Border>
-                <StackPanel Classes="social-actions" Spacing="{StaticResource Launcher.Spacing.Sm}">
-                    <Button Classes="social-chip social-action official-site"
-                            Cursor="Hand"
-                            IsVisible="{Binding RemoteContent.HasRemoteContent}"
-                            ToolTip.Tip="{Binding Shell.I18n[officialSite]}"
-                            AutomationProperties.Name="{Binding Shell.I18n[officialSite]}"
-                            Command="{Binding WindowChrome.OpenOfficialSiteCommand}">
-                        <materialIcons:MaterialIcon Kind="Web"
-                                                    Width="{StaticResource Launcher.Icon.Lg}"
-                                                    Height="{StaticResource Launcher.Icon.Lg}"/>
-                    </Button>
-                    <ItemsControl IsVisible="{Binding RemoteContent.HasRemoteContent}"
-                                  ItemsSource="{Binding RemoteContent.SocialMediaItems}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Classes="social-links"
-                                            Spacing="{StaticResource Launcher.Spacing.Sm}"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:RemoteContentItem">
-                                <Button Classes="social-chip social-action"
-                                        Cursor="Hand"
-                                        ToolTip.Tip="{Binding Title}"
-                                        AutomationProperties.Name="{Binding Title}"
-                                        Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).RemoteContent.OpenExternalUrlCommand}"
-                                        CommandParameter="{Binding Url}">
-                                    <materialIcons:MaterialIcon Kind="{Binding SocialIconKind}"
-                                                                Width="{StaticResource Launcher.Icon.Lg}"
-                                                                Height="{StaticResource Launcher.Icon.Lg}"/>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
                 </Panel>
                 </Grid>
 
@@ -375,11 +340,46 @@
                     <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
                     <Border x:Name="OperationControlState" Classes="operation-state bottom-panel control-panel"
                             Classes.status-hidden="{Binding IsStatusDetailHidden}">
-                        <Grid Classes="operation-layout" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+                        <Grid Classes="operation-layout" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto"
                               VerticalAlignment="Bottom"
                               ColumnSpacing="{StaticResource Launcher.Spacing.Xl}"
                               RowSpacing="{StaticResource Launcher.Spacing.None}">
-                            <Button x:Name="PlayTimeButton" Classes="flat-action play-time-button"
+                            <StackPanel Classes="social-actions" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                                <Button Classes="social-chip social-action official-site"
+                                        Cursor="Hand"
+                                        IsVisible="{Binding RemoteContent.HasRemoteContent}"
+                                        ToolTip.Tip="{Binding Shell.I18n[officialSite]}"
+                                        AutomationProperties.Name="{Binding Shell.I18n[officialSite]}"
+                                        Command="{Binding WindowChrome.OpenOfficialSiteCommand}">
+                                    <materialIcons:MaterialIcon Kind="Web"
+                                                                Width="{StaticResource Launcher.Icon.Lg}"
+                                                                Height="{StaticResource Launcher.Icon.Lg}"/>
+                                </Button>
+                                <ItemsControl IsVisible="{Binding RemoteContent.HasRemoteContent}"
+                                              ItemsSource="{Binding RemoteContent.SocialMediaItems}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Classes="social-links"
+                                                        Spacing="{StaticResource Launcher.Spacing.Sm}"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:RemoteContentItem">
+                                            <Button Classes="social-chip social-action"
+                                                    Cursor="Hand"
+                                                    ToolTip.Tip="{Binding Title}"
+                                                    AutomationProperties.Name="{Binding Title}"
+                                                    Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).RemoteContent.OpenExternalUrlCommand}"
+                                                    CommandParameter="{Binding Url}">
+                                                <materialIcons:MaterialIcon Kind="{Binding SocialIconKind}"
+                                                                            Width="{StaticResource Launcher.Icon.Lg}"
+                                                                            Height="{StaticResource Launcher.Icon.Lg}"/>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <Button Grid.Column="1" x:Name="PlayTimeButton" Classes="flat-action play-time-button"
                                     HorizontalAlignment="Right" VerticalAlignment="Center"
                                     IsVisible="{Binding Tools.ShowPlayTime}"
                                     Command="{Binding OpenPlayTimeCommand}" ToolTip.Tip="{Binding Tools.ToolTipText}"
@@ -405,8 +405,8 @@
                                                VerticalAlignment="Center"/>
                                 </Grid>
                             </Button>
-                            <controls:GameOperationsSplitButton Grid.Column="1" VerticalAlignment="Center"/>
-                            <Canvas Grid.Column="1" VerticalAlignment="Top" Height="{StaticResource Launcher.Spacing.None}">
+                            <controls:GameOperationsSplitButton Grid.Column="2" VerticalAlignment="Center"/>
+                            <Canvas Grid.Column="2" VerticalAlignment="Top" Height="{StaticResource Launcher.Spacing.None}">
                                 <StackPanel Canvas.Right="{StaticResource Launcher.Spacing.None}" Canvas.Bottom="{StaticResource Launcher.Spacing.Lg}"
                                             Spacing="{StaticResource Launcher.Spacing.Sm}">
                                     <controls:InlineMessage Classes="operation-error" HorizontalAlignment="Right"
@@ -428,7 +428,7 @@
                                     <views:GameTaskCard HorizontalAlignment="Right" IsVisible="{Binding Operations.IsTaskCardVisible}"/>
                                 </StackPanel>
                             </Canvas>
-                            <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Right" Classes="bottom-status"
+                            <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" HorizontalAlignment="Right" Classes="bottom-status"
                                        ItemSpacing="{StaticResource Launcher.Spacing.Lg}" LineSpacing="{StaticResource Launcher.Spacing.Xs}"
                                        IsVisible="{Binding !IsStatusDetailHidden}">
                                 <TextBlock x:Name="GameSessionStatusText"

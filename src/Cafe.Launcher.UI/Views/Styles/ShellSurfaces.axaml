@@ -21,10 +21,13 @@
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.RemoteSurface.MinHeight}"/>
         <Setter Property="MaxHeight" Value="{StaticResource Launcher.Component.RemoteSurface.MaxHeight}"/>
     </Style>
+    <Style Selector="StackPanel.social-actions, StackPanel.social-links">
+        <Setter Property="Orientation" Value="Horizontal"/>
+    </Style>
     <Style Selector="StackPanel.social-actions">
-        <Setter Property="HorizontalAlignment" Value="Right"/>
-        <Setter Property="VerticalAlignment" Value="Top"/>
-        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Xl}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
     </Style>
     <Style Selector="Border.operation-error">
         <Setter Property="Width" Value="{StaticResource Launcher.Component.OperationError.Width}"/>
@@ -35,18 +38,12 @@
             <Setter Property="Width" Value="{StaticResource Launcher.Component.OperationError.Compact.Width}"/>
         </Style>
     </ContainerQuery>
-    <!-- 矮窗口缩小资讯区上下留白，社交入口横排，给任务和操作反馈留出空间。 -->
+    <!-- 矮窗口缩小资讯区上下留白，给任务和操作反馈留出空间。 -->
     <ContainerQuery Name="HomeArea" Query="max-height: 439">
         <Style Selector="Border.remote-surface">
             <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Size.None}"/>
             <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="Margin" Value="{StaticResource Launcher.Component.RemoteSurface.Compact.Margin}"/>
-        </Style>
-        <Style Selector="StackPanel.social-actions, StackPanel.social-links">
-            <Setter Property="Orientation" Value="Horizontal"/>
-        </Style>
-        <Style Selector="StackPanel.social-actions">
-            <Setter Property="Margin" Value="{StaticResource Launcher.Component.SocialActions.Compact.Margin}"/>
         </Style>
     </ContainerQuery>
     <Style Selector="Border.remote-content-card">

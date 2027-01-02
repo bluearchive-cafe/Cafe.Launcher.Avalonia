@@ -73,7 +73,6 @@
             <Thickness x:Key="Launcher.Component.Settings.Footer.Padding">16,12,16,16</Thickness>
             <Thickness x:Key="Launcher.Component.RemoteSurface.Margin">40,64,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.RemoteSurface.Compact.Margin">40,16,0,16</Thickness>
-            <Thickness x:Key="Launcher.Component.SocialActions.Compact.Margin">0,8,40,0</Thickness>
             <x:Double x:Key="Launcher.Component.GameTask.Width">320</x:Double>
             <x:Double x:Key="Launcher.Component.OperationError.Width">440</x:Double>
             <x:Double x:Key="Launcher.Component.OperationError.Compact.Width">360</x:Double>
