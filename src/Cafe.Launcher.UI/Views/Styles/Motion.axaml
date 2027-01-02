@@ -467,4 +467,8 @@
             </Transitions>
         </Setter>
     </Style>
+    <!-- 平滑滚轮滚动：沿用主壳层的 motion-enabled 状态，通过可继承附加属性覆盖主应用所有直接与模板内 ScrollViewer。 -->
+    <Style Selector="Grid.motion-shell.motion-enabled">
+        <Setter Property="controls:SmoothScrollBehavior.IsEnabled" Value="True"/>
+    </Style>
 </Styles>
