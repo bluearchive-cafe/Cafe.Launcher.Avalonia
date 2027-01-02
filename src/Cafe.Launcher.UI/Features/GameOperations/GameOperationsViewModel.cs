@@ -26,7 +26,9 @@ internal sealed record GameOperationBackends(
     IGameShortcutService ShortcutService,
     IGameSessionMonitor SessionMonitor,
     ILauncherSettingsService? SettingsService = null,
-    IGameWindowStateService? WindowStateService = null);
+    IGameWindowStateService? WindowStateService = null,
+    GameMigrationService? Migration = null,
+    SettingsEditor? MigrationEditor = null);
 
 /// <summary>游戏操作表现层与宿主环境协作者聚合。</summary>
 internal sealed record GameOperationPresentationServices(
@@ -165,7 +167,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
     /// </summary>
     public event Action? ShowRequested;
 
-    bool IGameOperationJourneyHost.IsBusy => journey.IsShuttingDown || shell.IsBusy || IsTaskExecuting || IsInstallPathBusy;
+    bool IGameOperationJourneyHost.IsBusy => journey.IsShuttingDown || shell.IsBusy || IsTaskExecuting || IsInstallPathBusy || IsMigrating;
 
     LauncherStatusSnapshot? IGameOperationJourneyHost.CurrentSnapshot => currentSnapshot;
 
@@ -180,6 +182,8 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         shell = presentation.Shell;
         windowMetrics = presentation.WindowMetrics;
         settingsService = backends.SettingsService;
+        migration = backends.Migration;
+        migrationEditor = backends.MigrationEditor;
         shell.PropertyChanged += OnShellTaskStateChanged;
         sessionMonitor = backends.SessionMonitor;
         progressFormatter = new GameOperationProgressFormatter(localizer);
@@ -714,6 +718,7 @@ internal partial class GameOperationsViewModel : ObservableObject, IGameOperatio
         }
 
         disposed = true;
+        migrationCancellation?.Cancel();
         activityTracker.Dispose();
         installSizeCancellation?.Cancel();
         shell.PropertyChanged -= OnShellTaskStateChanged;

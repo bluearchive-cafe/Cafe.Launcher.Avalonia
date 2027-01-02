@@ -96,6 +96,30 @@
                     </WrapPanel>
                 </controls:SettingRow.Action>
             </controls:SettingRow>
+            <controls:SettingRow Title="{Binding Shell.I18n[migrationTitle]}">
+                <controls:SettingRow.Action>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                        <Button Classes="flat-action" Command="{Binding Operations.ChooseMigrationCommand}"
+                                IsVisible="{Binding Operations.CanChooseMigration}" IsEnabled="{Binding !Settings.IsSettingsDirty}"
+                                AutomationProperties.Name="{Binding Shell.I18n[migrationTitle]}">
+                            <controls:IconLabel IconKind="FolderOutline" Text="{Binding Shell.I18n[migrationTitle]}"/>
+                        </Button>
+                        <Button Classes="flat-action" Command="{Binding Operations.ConfirmMigrationCommand}"
+                                IsVisible="{Binding Operations.AwaitingMigration}" IsEnabled="{Binding !Settings.IsSettingsDirty}"
+                                Content="{Binding Shell.I18n[migrationConfirm]}" AutomationProperties.Name="{Binding Shell.I18n[migrationConfirm]}"/>
+                        <Button Classes="flat-action" Command="{Binding Operations.CancelMigrationCommand}"
+                                IsVisible="{Binding Operations.IsMigrating}" Content="{Binding Shell.I18n[cancel]}"
+                                AutomationProperties.Name="{Binding Shell.I18n[cancel]}"/>
+                        <Button Classes="flat-action" Command="{Binding Operations.CancelMigrationCommand}"
+                                IsVisible="{Binding Operations.AwaitingMigration}" Content="{Binding Shell.I18n[cancel]}"
+                                AutomationProperties.Name="{Binding Shell.I18n[cancel]}"/>
+                    </StackPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+            <TextBlock Text="{Binding Operations.MigrationStatus}" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite"/>
+            <ProgressBar Value="{Binding Operations.MigrationProgress}" Maximum="100"
+                         IsVisible="{Binding Operations.IsMigrating}" AutomationProperties.Name="{Binding Shell.I18n[migrationTitle]}"/>
             <controls:InlineBanner Severity="Warning"
                                    IconKind="AlertCircleOutline"
                                    Message="{Binding Shell.I18n[settingsGamePathPending]}"

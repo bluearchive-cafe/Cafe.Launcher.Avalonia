@@ -166,6 +166,8 @@ public sealed class AssemblySplitContractTests
             "ThemeModes", "UninstallFootprint", "UninstallProgress", "UninstallScope", "UninstallStage",
             "UpdateChannels", "YostarGameProfile",
             // Cafe.Launcher.Core.Services
+            // 设置页跨程序集请求迁移预检、展示估算并在用户确认后执行复制。
+            "GameMigrationService", "MigrationEstimate",
             "BestHttpCookieLibraryService", "DiskSpaceCheckResult", "DiskSpaceService", "GameOperationStopIntent",
             "IActivityStore", "IDownloadTransport", "IDownloadTransportSource", "IGameInstallationPath",
             "ILauncherSelfUpdateService", "ILauncherSettingsService",

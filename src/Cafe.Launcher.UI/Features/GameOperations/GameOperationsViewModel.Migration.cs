@@ -1,0 +1,141 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Threading;
+using Cafe.Launcher.Core.Helpers;
+using Cafe.Launcher.Core.Models;
+using Cafe.Launcher.Core.Services;
+using Cafe.Launcher.UI.Constants;
+using Cafe.Launcher.UI.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Cafe.Launcher.UI.Features.GameOperations;
+
+internal partial class GameOperationsViewModel
+{
+    private readonly GameMigrationService? migration;
+    private readonly SettingsEditor? migrationEditor;
+    private CancellationTokenSource? migrationCancellation;
+    private MigrationEstimate? pendingMigration;
+
+    [ObservableProperty] private string migrationStatus = "";
+    [ObservableProperty] private double migrationProgress;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanChooseMigration))] private bool isMigrating;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanChooseMigration))] private bool awaitingMigration;
+
+    public bool CanChooseMigration => !IsMigrating && !AwaitingMigration;
+
+    [RelayCommand]
+    private void CancelMigration()
+    {
+        migrationCancellation?.Cancel();
+        pendingMigration = null;
+        AwaitingMigration = false;
+        MigrationStatus = localizer.T(LocalizationKeys.MigrationCancelled);
+    }
+
+    [RelayCommand]
+    private Task ChooseMigrationAsync() => RunMigrationAsync(null);
+
+    [RelayCommand]
+    private Task ConfirmMigrationAsync() =>
+        pendingMigration is { } plan ? RunMigrationAsync(plan) : Task.CompletedTask;
+
+    private async Task RunMigrationAsync(MigrationEstimate? plan)
+    {
+        if (IsMigrating) return;
+        AwaitingMigration = false;
+        pendingMigration = null;
+        if (migrationEditor?.IsDirty == true || !CanUninstallGame || IsInstallPathBusy || IsInstallPreparing || IsDownloadRunning
+            || IsGameSessionActive || journey.IsShuttingDown || Uninstall.IsVisible
+            || currentSnapshot is not { LocalGame.Kind: LocalInstallationStateKind.Valid } snapshot
+            || migration == null || settingsService == null || PickInstallPathAsync == null
+            || (plan != null && !GamePathValidator.PathComparer.Equals(plan.Source, GameManagementPath)))
+        {
+            MigrationStatus = localizer.T(LocalizationKeys.MigrationBusy);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
+        migrationCancellation = cancellation;
+        IsMigrating = true;
+        shell.IsBusy = true;
+        MigrationProgress = 0;
+        MigrationStatus = localizer.T(LocalizationKeys.MigrationChecking);
+        var committed = false;
+        try
+        {
+            var source = snapshot.LocalGame.GamePath;
+            if (await executor.FindRunningGameProcessesAsync(snapshot, token) is not { Count: 0 })
+            {
+                MigrationStatus = localizer.T(LocalizationKeys.MigrationBusy);
+                return;
+            }
+
+            if (plan == null)
+            {
+                var target = await PickInstallPathAsync(source);
+                if (string.IsNullOrWhiteSpace(target))
+                {
+                    CancelMigration();
+                    return;
+                }
+                var estimate = await Task.Run(() => migration.EstimateAsync(source, target, snapshot.Settings, token), token);
+                token.ThrowIfCancellationRequested();
+                MigrationStatus = localizer.F(LocalizationKeys.MigrationPlan, source, target, estimate.Bytes,
+                    FileSizeFormatter.Format(estimate.Available));
+                if (estimate.Bytes > estimate.Available)
+                {
+                    MigrationStatus += Environment.NewLine + localizer.T(LocalizationKeys.MigrationSpace);
+                    return;
+                }
+                pendingMigration = estimate;
+                AwaitingMigration = true;
+                return;
+            }
+
+            MigrationStatus = localizer.T(LocalizationKeys.MigrationCopy);
+            var last = -1;
+            void Report(double value)
+            {
+                if ((int)value == last) return;
+                last = (int)value;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (migrationCancellation == cancellation) MigrationProgress = value;
+                });
+            }
+
+            async Task<bool> CanCommitAsync() =>
+                await executor.FindRunningGameProcessesAsync(snapshot, token) is { Count: 0 }
+                && migrationEditor?.IsDirty != true && !executor.IsDownloadRunning && !journey.IsShuttingDown && !IsGameSessionActive;
+
+            async Task<bool> SourceSavedAsync()
+            {
+                var (saved, readable) = await settingsService.ReadForEditingAsync();
+                return readable && GamePathValidator.PathComparer.Equals(saved.GamePath, snapshot.Settings.GamePath);
+            }
+
+            await Task.Run(() => migration.MoveAsync(plan, snapshot.Settings, Report, CanCommitAsync, SourceSavedAsync, token), token);
+            committed = true;
+            MigrationStatus = localizer.F(LocalizationKeys.MigrationDone, plan.Target);
+            await RefreshAndReportAsync(GameOperationsRefreshMode.SkipPersistedResume);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested && !committed)
+        {
+            MigrationStatus = localizer.T(LocalizationKeys.MigrationCancelled);
+        }
+        catch (Exception)
+        {
+            if (!committed) MigrationStatus = localizer.T(LocalizationKeys.MigrationFailed);
+        }
+        finally
+        {
+            migrationCancellation = null;
+            IsMigrating = false;
+            shell.IsBusy = false;
+        }
+    }
+}
