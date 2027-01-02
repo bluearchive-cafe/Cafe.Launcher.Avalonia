@@ -26,11 +26,11 @@ internal sealed class OperationSurfaceAnimator
     private const double DipOpacity = 0.58;
 
     /// <summary>
-    /// 下沉恢复完成的进度点 = 快速档/标准档时长比（167ms/250ms），其后平尾保持到收尾。
+    /// 下沉恢复完成的进度点 = M3 short3/medium1 时长比（150ms/250ms），其后平尾保持到收尾。
     /// 由动效 token 派生，时长档调整时恢复点自动跟随。
     /// </summary>
     private static readonly double DipRecoveryCue =
-        MotionTokens.FastDuration.TotalMilliseconds / MotionTokens.NormalDuration.TotalMilliseconds;
+        MotionTokens.Short3Duration.TotalMilliseconds / MotionTokens.Medium1Duration.TotalMilliseconds;
 
     private CancellationTokenSource? transitionCts;
     private readonly Cafe.Launcher.Core.Services.Diagnostics.ILauncherDiagnostics? diagnostics;
@@ -138,10 +138,10 @@ internal sealed class OperationSurfaceAnimator
 
     private static Animation CreateHeightAnimation(double fromHeight, double targetHeight) => new()
     {
-        Duration = MotionTokens.NormalDuration,
+        Duration = MotionTokens.Medium1Duration,
         Easing = MotionResourceLookup.GetEasing(
-            "Launcher.Motion.Easing.PointToPoint",
-            static () => new SplineEasing { X1 = 0.55, Y1 = 0.55, X2 = 0, Y2 = 1 }),
+            "Launcher.Motion.Easing.Standard",
+            static () => new SplineEasing { X1 = 0.2, Y1 = 0, X2 = 0, Y2 = 1 }),
         FillMode = FillMode.Forward,
         Children =
         {
@@ -160,15 +160,15 @@ internal sealed class OperationSurfaceAnimator
 
     /// <summary>
     /// 透明度下沉的恢复段：切换瞬间容器已写入 0.58 下沉值（见
-    /// <see cref="OperationSurfaceAnimator.Transition"/>），本动画以 167ms 进入曲线拉回全
-    /// 不透明，随后保持到标准档收尾，使恢复段与高度形变同拍结算，避免动画提前释放后
+    /// <see cref="OperationSurfaceAnimator.Transition"/>），本动画以 150ms 进入曲线拉回全
+    /// 不透明，随后保持到 medium1 档收尾，使恢复段与高度形变同拍结算，避免动画提前释放后
     /// 回落为下沉值。
     /// </summary>
     private static Animation CreateDipAnimation() => new()
     {
-        Duration = MotionTokens.NormalDuration,
+        Duration = MotionTokens.Medium1Duration,
         Easing = MotionResourceLookup.GetEasing(
-            "Launcher.Motion.Easing.Enter",
+            "Launcher.Motion.Easing.StandardDecelerate",
             static () => new SplineEasing { X1 = 0, Y1 = 0, X2 = 0, Y2 = 1 }),
         FillMode = FillMode.Forward,
         Children =
@@ -180,7 +180,7 @@ internal sealed class OperationSurfaceAnimator
             },
             new KeyFrame
             {
-                // 167ms/250ms：快速档处即恢复完成，其后平尾保持。
+                // 150ms/250ms：short3 档处即恢复完成，其后平尾保持。
                 Cue = new Cue(DipRecoveryCue),
                 Setters = { new Setter { Property = Visual.OpacityProperty, Value = 1d } },
             },

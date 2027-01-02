@@ -176,6 +176,37 @@ public sealed class MaterialSchemeGeneratorTests
         var greenBrushes = MaterialSchemeGenerator.BuildRoleBrushes(MaterialSchemeGenerator.CreateScheme(Color.Parse("#FF2E9E46"), ThemeColorVariants.TonalSpot, false), true);
         Assert.NotEqual(blueBrushes["Launcher.Color.Dialog.Header"].Color, greenBrushes["Launcher.Color.Dialog.Header"].Color);
         Assert.NotEqual(blueBrushes["Launcher.Color.Dialog.Close.Pressed"].Color, greenBrushes["Launcher.Color.Dialog.Close.Pressed"].Color);
+        Assert.NotEqual(blueBrushes["Launcher.Color.Card.Background"].Color, greenBrushes["Launcher.Color.Card.Background"].Color);
+        Assert.NotEqual(blueBrushes["Launcher.Color.Content.Row"].Color, greenBrushes["Launcher.Color.Content.Row"].Color);
+        Assert.NotEqual(blueBrushes["Launcher.Color.Panel.Background"].Color, greenBrushes["Launcher.Color.Panel.Background"].Color);
+        Assert.NotEqual(blueBrushes["Launcher.Color.Card.Border"].Color, greenBrushes["Launcher.Color.Card.Border"].Color);
+        Assert.NotEqual(blueBrushes["Launcher.Color.Dialog.Section.Divider"].Color, greenBrushes["Launcher.Color.Dialog.Section.Divider"].Color);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void BuildRoleBrushes_SurfaceContainerHierarchy_IsMonotonicAcrossThemesAndStrategies(bool isDark, bool seedFollowing)
+    {
+        var scheme = MaterialSchemeGenerator.CreateScheme(DefaultSeed, ThemeColorVariants.TonalSpot, isDark);
+        var brushes = MaterialSchemeGenerator.BuildRoleBrushes(scheme, seedFollowing, isDark);
+        var levels = new[]
+        {
+            "Launcher.Color.SurfaceContainerLow",
+            "Launcher.Color.SurfaceContainer",
+            "Launcher.Color.SurfaceContainerHigh",
+            "Launcher.Color.SurfaceContainerHighest"
+        }.Select(k => RelativeLuminance(brushes[k].Color)).ToArray();
+
+        for (var i = 0; i < levels.Length - 1; i++)
+        {
+            if (isDark)
+                Assert.True(levels[i] < levels[i + 1], $"Dark SurfaceContainer[{i}] ({levels[i]:F4}) should be darker than [{i + 1}] ({levels[i + 1]:F4}).");
+            else
+                Assert.True(levels[i] > levels[i + 1], $"Light SurfaceContainer[{i}] ({levels[i]:F4}) should be lighter than [{i + 1}] ({levels[i + 1]:F4}).");
+        }
     }
 
     [Fact]
@@ -189,6 +220,13 @@ public sealed class MaterialSchemeGeneratorTests
         foreach (var isDark in new[] { false, true })
         {
             var brushes = MaterialSchemeGenerator.BuildRoleBrushes(MaterialSchemeGenerator.CreateScheme(DefaultSeed, ThemeColorVariants.TonalSpot, isDark), false, isDark);
+            foreach (var state in new[] { "", ".Hover", ".Pressed" })
+            {
+                var ratio = ColorUtils.GetContrastRatio(brushes["Launcher.Color.OnPrimary"].Color, brushes[$"Launcher.Color.Primary{state}"].Color);
+                Assert.True(ratio >= 4.5, $"Primary{state} contrast was {ratio:F2}:1.");
+            }
+            Assert.NotEqual(brushes["Launcher.Color.Primary"].Color, brushes["Launcher.Color.Primary.Hover"].Color);
+            Assert.NotEqual(brushes["Launcher.Color.Primary.Hover"].Color, brushes["Launcher.Color.Primary.Pressed"].Color);
             foreach (var key in new[] { "Launcher.Color.Error", "Launcher.Color.Error.Hover", "Launcher.Color.Error.Pressed", "Launcher.Color.OnError" })
                 Assert.Contains(key, brushes.Keys);
             foreach (var state in new[] { "", ".Hover", ".Pressed" })
@@ -283,7 +321,7 @@ public sealed class MaterialSchemeGeneratorTests
                     Assert.Equal(1, wash.Opacity);
                     Assert.Equal(0x24, wash.Color.A);
                     var segFg = brushes["Launcher.Color.Segmented.Selected.Foreground"].Color;
-                    foreach (var bg in new[] { brushes["Launcher.Color.Dialog.Background"].Color, Color.Parse(isDark ? "#FF202733" : "#FFFAFCFF") })
+                    foreach (var bg in new[] { brushes["Launcher.Color.Dialog.Background"].Color, brushes["Launcher.Color.Card.Background"].Color })
                         Assert.True(ColorUtils.GetContrastRatio(segFg, BlendOver(wash.Color, bg)) >= 4.5, $"{variant}/{seed}/{isDark}/{seedFollowing}: segmented");
 
                     foreach (var (suffix, bgKey) in new[] { ("", "Launcher.Color.Dialog.Background"), (".Hover", "Launcher.Color.Button.Secondary.Hover"), (".Pressed", "Launcher.Color.Button.Secondary.Pressed") })
@@ -295,6 +333,17 @@ public sealed class MaterialSchemeGeneratorTests
                         if (ColorUtils.GetContrastRatio(primary, painted) >= 4.5) Assert.Equal(primary, fg);
                     }
                 }
+    }
+
+    private static double RelativeLuminance(Color color)
+    {
+        static double Channel(byte value)
+        {
+            var s = value / 255d;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+
+        return (0.2126 * Channel(color.R)) + (0.7152 * Channel(color.G)) + (0.0722 * Channel(color.B));
     }
 
     private static Color BlendOver(Color wash, Color bg)

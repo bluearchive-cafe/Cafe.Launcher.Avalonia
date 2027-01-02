@@ -19,8 +19,8 @@ namespace Cafe.Launcher.UI.Controls;
 /// </summary>
 internal static class MotionEntrance
 {
-    /// <summary>当前触发面（设置分类、Snackbar）的入场动画均为快速档，锚点窗期与之对齐。</summary>
-    private static readonly TimeSpan AnchorDuration = MotionTokens.FastDuration;
+    /// <summary>当前触发面（设置分类、Snackbar）的入场动画均为 M3 short3 档，锚点窗期与之对齐。</summary>
+    private static readonly TimeSpan AnchorDuration = MotionTokens.Short3Duration;
 
     public static readonly AttachedProperty<bool> IsTriggeredProperty =
         AvaloniaProperty.RegisterAttached<MotionEntranceOwner, Control, bool>("IsTriggered");

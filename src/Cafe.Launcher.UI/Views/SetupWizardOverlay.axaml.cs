@@ -17,7 +17,7 @@ namespace Cafe.Launcher.UI.Views;
 
 /// <summary>
 /// 设置向导覆盖层：步骤切换采用顺序换页动效——
-/// 空间档 333ms 对半分，旧内容先以退出加速曲线淡出（无位移），中点瞬时换内容并把滚动复位到
+/// 空间档 350ms（M3 medium3）对半分，旧内容先以退出加速曲线淡出（无位移），中点瞬时换内容并把滚动复位到
 /// 顶部，起势帧消化目标面板的首次布局后，新内容再以进入减速曲线同步淡入并按方向滑入 ±14px，
 /// 收尾多留一拍缓冲再结算；壳层（步骤进度与动作钮）在换面中点随显示步翻转，不先于内容跳变。
 /// 最新状态优先、可中断、不排队；降动效、未附着或无可见面板时直接换内容定格。
@@ -26,8 +26,8 @@ internal partial class SetupWizardOverlay : UserControl
 {
     private const string StepForwardOffsetKey = "Launcher.Motion.Offset.StepForward";
     private const string StepBackwardOffsetKey = "Launcher.Motion.Offset.StepBackward";
-    private const string EnterEasingKey = "Launcher.Motion.Easing.Enter";
-    private const string ExitEasingKey = "Launcher.Motion.Easing.Exit";
+    private const string EnterEasingKey = "Launcher.Motion.Easing.StandardDecelerate";
+    private const string ExitEasingKey = "Launcher.Motion.Easing.StandardAccelerate";
 
     /// <summary>起势帧额外让出的时间：Render 优先级排空后再等约一帧，确保初始姿态已呈现。</summary>
     private static readonly TimeSpan PoseFrameDelay = TimeSpan.FromMilliseconds(16);
@@ -254,9 +254,9 @@ internal partial class SetupWizardOverlay : UserControl
         try
         {
             var token = cancellation.Token;
-            // 空间档 333ms 对半分（向导属空间连续动效）；
-            // 250ms 档的半程在前载 Enter 曲线下可见运动只摊约 3 帧，观感顿挫。
-            var half = TimeSpan.FromTicks(MotionTokens.SpatialDuration.Ticks / 2);
+            // 空间档 350ms（M3 medium3）对半分（向导属空间连续动效）；
+            // 250ms 档的半程在前载 StandardDecelerate 曲线下可见运动只摊约 3 帧，观感顿挫。
+            var half = TimeSpan.FromTicks(MotionTokens.Medium3Duration.Ticks / 2);
             var forward = toIndex > fromIndex;
             var enterOffset = MotionResourceLookup.GetDouble(
                 forward ? StepForwardOffsetKey : StepBackwardOffsetKey,
@@ -266,7 +266,7 @@ internal partial class SetupWizardOverlay : UserControl
                 static () => new SplineEasing { X1 = 0, Y1 = 0, X2 = 0, Y2 = 1 });
             var exitEasing = MotionResourceLookup.GetEasing(
                 ExitEasingKey,
-                static () => new SplineEasing { X1 = 1, Y1 = 0, X2 = 1, Y2 = 1 });
+                static () => new SplineEasing { X1 = 0.3, Y1 = 0, X2 = 1, Y2 = 1 });
 
             // 阶段一：旧内容淡出（无位移），期间禁用命中测试。
             if (fromIndex >= 0)

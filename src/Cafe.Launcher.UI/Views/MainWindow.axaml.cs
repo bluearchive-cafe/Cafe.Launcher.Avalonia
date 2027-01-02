@@ -122,7 +122,7 @@ internal partial class MainWindow : Window
     /// </summary>
     private void RetireOperationSurfaceEntranceAnchor()
     {
-        var timer = new DispatcherTimer { Interval = MotionTokens.NormalDuration };
+        var timer = new DispatcherTimer { Interval = MotionTokens.Medium1Duration };
         timer.Tick += (sender, _) =>
         {
             if (sender is DispatcherTimer oneShot)
@@ -153,7 +153,7 @@ internal partial class MainWindow : Window
     /// </summary>
     private void RetireShellEntranceAnchor()
     {
-        var timer = new DispatcherTimer { Interval = MotionTokens.FastDuration };
+        var timer = new DispatcherTimer { Interval = MotionTokens.Short3Duration };
         timer.Tick += (sender, _) =>
         {
             if (sender is DispatcherTimer oneShot)
@@ -211,9 +211,9 @@ internal partial class MainWindow : Window
 
         var fadeOut = new Animation
         {
-            Duration = MotionTokens.NormalDuration,
+            Duration = MotionTokens.Medium1Duration,
             Easing = MotionResourceLookup.GetEasing(
-                "Launcher.Motion.Easing.Enter",
+                "Launcher.Motion.Easing.StandardDecelerate",
                 static () => new SplineEasing { X1 = 0, Y1 = 0, X2 = 0, Y2 = 1 }),
             FillMode = FillMode.Forward,
             Children =

@@ -51,7 +51,7 @@
             <Thickness x:Key="Launcher.Component.Settings.Navigation.Header.Padding">16,16,16,0</Thickness>
             <x:Double x:Key="Launcher.Component.Settings.Navigation.Width">232</x:Double>
             <x:Double x:Key="Launcher.Component.Settings.Navigation.Item.MinHeight">44</x:Double>
-            <Thickness x:Key="Launcher.Component.Settings.Navigation.Item.Padding">12,6</Thickness>
+            <Thickness x:Key="Launcher.Component.Settings.Navigation.Item.Padding">16,6</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Content.Padding">16,16,0,16</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Content.Scroll.Padding">0,0,16,0</Thickness>
             <Thickness x:Key="Launcher.Component.Settings.Navigation.List.Padding">16,8,16,16</Thickness>
@@ -130,7 +130,7 @@
             <!-- 横幅与信息卡无缝拼接：接缝侧平角，外缘保留 Radius.Md（12 DIP）。 -->
             <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedUpper.CornerRadius">12,12,0,0</CornerRadius>
             <CornerRadius x:Key="Launcher.Component.RemoteContent.JoinedLower.CornerRadius">0,0,12,12</CornerRadius>
-            <!-- 行内标记 16、带文字的操作 18、工具栏与列表 20、导航和启动主操作 24。 -->
+            <!-- 行内标记 16、带文字的操作 18、工具栏/列表与导航 20、启动主操作与轮播 24。 -->
             <x:Double x:Key="Launcher.Icon.Sm">16</x:Double>
             <x:Double x:Key="Launcher.Icon.Md">18</x:Double>
             <x:Double x:Key="Launcher.Icon.Lg">20</x:Double>
@@ -278,11 +278,7 @@
             <x:Double x:Key="Launcher.Motion.Offset.StepForward">14</x:Double>
             <x:Double x:Key="Launcher.Motion.Offset.StepBackward">-14</x:Double>
             <x:Double x:Key="Launcher.Motion.Offset.CarouselManual">18</x:Double>
-            <!-- Windows 语义曲线（与已确认的原型一致）：进入减速 / 退出加速 / 点到点位移。 -->
-            <SplineEasing x:Key="Launcher.Motion.Easing.Enter" X1="0" Y1="0" X2="0" Y2="1"/>
-            <SplineEasing x:Key="Launcher.Motion.Easing.Exit" X1="1" Y1="0" X2="1" Y2="1"/>
-            <SplineEasing x:Key="Launcher.Motion.Easing.PointToPoint" X1="0.55" Y1="0.55" X2="0" Y2="1"/>
-            <!-- Material 3 标准组件动效曲线：Standard (0.2, 0, 0, 1) / StandardDecelerate (0, 0, 0, 1) / StandardAccelerate (0.3, 0, 1, 1)。 -->
+            <!-- Material 3 标准动效曲线：Standard (0.2, 0, 0, 1) / StandardDecelerate (0, 0, 0, 1) / StandardAccelerate (0.3, 0, 1, 1)。 -->
             <SplineEasing x:Key="Launcher.Motion.Easing.Standard" X1="0.2" Y1="0" X2="0" Y2="1"/>
             <SplineEasing x:Key="Launcher.Motion.Easing.StandardDecelerate" X1="0" Y1="0" X2="0" Y2="1"/>
             <SplineEasing x:Key="Launcher.Motion.Easing.StandardAccelerate" X1="0.3" Y1="0" X2="1" Y2="1"/>
@@ -395,10 +391,10 @@
                     <SolidColorBrush x:Key="Launcher.Text.Link" Color="#FF313233"/>
                     <SolidColorBrush x:Key="Launcher.Color.Panel.Background" Color="#EAF6FAFE"/>
                     <SolidColorBrush x:Key="Launcher.Color.Panel.Bottom.Background" Color="#F2F8FBFF"/>
-                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerLow" Color="#FFF4F7FB"/>
-                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainer" Color="#FFEBF1FA"/>
-                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHigh" Color="#FFECF1FA"/>
-                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHighest" Color="#FFE9EFF9"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerLow" Color="#FFF7FAFD"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainer" Color="#FFF2F6FC"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHigh" Color="#FFEDF2FA"/>
+                    <SolidColorBrush x:Key="Launcher.Color.SurfaceContainerHighest" Color="#FFE8EFF9"/>
                     <SolidColorBrush x:Key="Launcher.Color.About.IdentityAction.Background" Color="#FFFFFFFF"/>
                     <SolidColorBrush x:Key="Launcher.Color.Card.Background" Color="#FFFAFCFF"/>
                     <SolidColorBrush x:Key="Launcher.Color.Card.Border" Color="#FFD6E2EE"/>

@@ -23,7 +23,7 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
     private readonly RemoteImageStore remoteImageStore;
     private readonly BannerImagePreloader bannerImagePreloader;
     private readonly BannerCarouselController carouselController;
-    private BannerCarouselTransition bannerTransition = new(MotionTokens.NormalDuration);
+    private BannerCarouselTransition bannerTransition = new(MotionTokens.Medium1Duration);
     private bool showRemoteContentCard = true;
     private bool disposed;
 
@@ -152,7 +152,7 @@ internal partial class RemoteContentViewModel : ObservableObject, IDisposable, I
     {
         if (disposed) return;
         bannerTransition = new BannerCarouselTransition(
-            reduceMotion ? TimeSpan.Zero : MotionTokens.NormalDuration);
+            reduceMotion ? TimeSpan.Zero : MotionTokens.Medium1Duration);
         CarouselTransition = bannerTransition;
         carouselController.SetMotionReduced(reduceMotion);
     }

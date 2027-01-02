@@ -48,13 +48,13 @@
                             <DataTemplate x:DataType="models:SettingOption">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Md}">
                                     <materialIcons:MaterialIcon Kind="{Binding IconKind}"
-                                                                Width="{StaticResource Launcher.Icon.Xxl}"
-                                                                Height="{StaticResource Launcher.Icon.Xxl}"
+                                                                Width="{StaticResource Launcher.Icon.Lg}"
+                                                                Height="{StaticResource Launcher.Icon.Lg}"
                                                                 VerticalAlignment="Center"
                                                                 Classes="settings-navigation-icon-outline"/>
                                     <materialIcons:MaterialIcon Kind="{Binding SelectedIconKind}"
-                                                                Width="{StaticResource Launcher.Icon.Xxl}"
-                                                                Height="{StaticResource Launcher.Icon.Xxl}"
+                                                                Width="{StaticResource Launcher.Icon.Lg}"
+                                                                Height="{StaticResource Launcher.Icon.Lg}"
                                                                 VerticalAlignment="Center"
                                                                 Classes="settings-navigation-icon-filled"/>
                                     <TextBlock Grid.Column="1"

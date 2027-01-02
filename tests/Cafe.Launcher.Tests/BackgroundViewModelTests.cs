@@ -483,7 +483,7 @@ public sealed class BackgroundViewModelTests : IDisposable
         var fading = Assert.Single(fadingOut);
 
         await TestWait.HoldsForAsync(
-            MotionTokens.NormalDuration,
+            MotionTokens.Medium1Duration,
             () => !fading.IsDisposed,
             "ViewModel 在覆盖层仍持有旧图时释放了位图；渲染帧会读到已释放位图。");
 

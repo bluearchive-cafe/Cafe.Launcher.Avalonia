@@ -25,8 +25,8 @@ public sealed class BannerCarouselTransition : IPageTransition
 
     private const string ManualSlideOffsetKey = "Launcher.Motion.Offset.CarouselManual";
     private const double ManualSlideOffsetFallback = 18;
-    private const string EnterEasingKey = "Launcher.Motion.Easing.Enter";
-    private const string ExitEasingKey = "Launcher.Motion.Easing.Exit";
+    private const string EnterEasingKey = "Launcher.Motion.Easing.StandardDecelerate";
+    private const string ExitEasingKey = "Launcher.Motion.Easing.StandardAccelerate";
 
     public BannerCarouselTransition(TimeSpan duration) => Duration = duration;
 
@@ -131,7 +131,7 @@ public sealed class BannerCarouselTransition : IPageTransition
         return new Animation
         {
             Duration = Duration,
-            Easing = MotionResourceLookup.GetEasing(ExitEasingKey, () => new Easings.SplineEasing { X1 = 1, Y1 = 0, X2 = 1, Y2 = 1 }),
+            Easing = MotionResourceLookup.GetEasing(ExitEasingKey, () => new Easings.SplineEasing { X1 = 0.3, Y1 = 0, X2 = 1, Y2 = 1 }),
             FillMode = FillMode.Forward,
             Children =
             {

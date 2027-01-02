@@ -122,13 +122,13 @@
     <Style Selector="Button.play-time-button.play-time-expanded TextBlock.play-time-hover-text">
         <Setter Property="Opacity" Value="1"/>
     </Style>
-    <!-- 167ms 快速档：宽度以点到点曲线卷开/收起，文字随展开/收起同步淡入淡出，图标始终不透明；降动效时瞬时定格。 -->
+    <!-- 150ms M3 short3 档：宽度以 Standard 曲线卷开/收起，文字随展开/收起同步淡入淡出，图标始终不透明；降动效时瞬时定格。 -->
     <Style Selector="Button.play-time-button.motion-enabled">
         <Setter Property="Transitions">
             <Transitions>
                 <DoubleTransition Property="Width"
-                                  Duration="{x:Static helpers:MotionTokens.FastDuration}"
-                                  Easing="{StaticResource Launcher.Motion.Easing.PointToPoint}"/>
+                                  Duration="{x:Static helpers:MotionTokens.Short3Duration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
                 <BrushTransition Property="Background"
                                  Duration="{x:Static helpers:MotionTokens.Short2Duration}"
                                  Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
@@ -145,8 +145,8 @@
         <Setter Property="Transitions">
             <Transitions>
                 <DoubleTransition Property="Opacity"
-                                  Duration="{x:Static helpers:MotionTokens.FastDuration}"
-                                  Easing="{StaticResource Launcher.Motion.Easing.Enter}"/>
+                                  Duration="{x:Static helpers:MotionTokens.Short3Duration}"
+                                  Easing="{StaticResource Launcher.Motion.Easing.StandardDecelerate}"/>
             </Transitions>
         </Setter>
     </Style>

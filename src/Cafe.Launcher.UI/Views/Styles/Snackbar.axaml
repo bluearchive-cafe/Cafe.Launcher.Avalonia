@@ -13,11 +13,11 @@
         <Setter Property="ClipToBounds" Value="True"/>
         <Setter Property="BoxShadow" Value="{helpers:BoxShadows {StaticResource Launcher.Elevation.Shadow.Snackbar}}"/>
     </Style>
-    <!-- Snackbar 进入：透明度走进入减速曲线，下方短距滑入走点到点曲线，均为 167ms 快速档。
+    <!-- Snackbar 进入：透明度走 M3 StandardDecelerate 曲线，下方短距滑入走 Standard 曲线，均为 150ms short3 档。
          motion-enter 是 MotionEntrance 的一次性锚点：摘除后重开动效不会重播入场。 -->
     <Style Selector="Border.snackbar-card.motion-enabled.motion-enter:not(.motion-exit)">
         <Style.Animations>
-            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Enter}">
+            <Animation Duration="{x:Static helpers:MotionTokens.Short3Duration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.StandardDecelerate}">
                 <KeyFrame Cue="0%">
                     <Setter Property="Opacity" Value="0"/>
                 </KeyFrame>
@@ -25,7 +25,7 @@
                     <Setter Property="Opacity" Value="1"/>
                 </KeyFrame>
             </Animation>
-            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.PointToPoint}">
+            <Animation Duration="{x:Static helpers:MotionTokens.Short3Duration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Standard}">
                 <KeyFrame Cue="0%">
                     <Setter Property="TranslateTransform.Y" Value="{StaticResource Launcher.Motion.Offset.Snackbar}"/>
                 </KeyFrame>
@@ -37,7 +37,7 @@
     </Style>
     <Style Selector="Border.snackbar-card.motion-enabled.motion-exit">
         <Style.Animations>
-            <Animation Duration="{x:Static helpers:MotionTokens.FastDuration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.Exit}">
+            <Animation Duration="{x:Static helpers:MotionTokens.Short3Duration}" FillMode="Forward" Easing="{StaticResource Launcher.Motion.Easing.StandardAccelerate}">
                 <KeyFrame Cue="0%">
                     <Setter Property="Opacity" Value="1"/>
                     <Setter Property="TranslateTransform.Y" Value="0"/>

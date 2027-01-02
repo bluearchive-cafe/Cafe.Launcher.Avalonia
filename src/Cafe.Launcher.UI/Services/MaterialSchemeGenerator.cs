@@ -61,20 +61,16 @@ internal static class MaterialSchemeGenerator
         var result = new Dictionary<string, SolidColorBrush>(StringComparer.Ordinal);
         var primary = MaterialColorMapper.ToAvaloniaColor(scheme.Primary);
 
-        // 强调色族与派生状态色。
+        // 强调色族与派生状态色：按 M3 状态层规格向 OnPrimary 预混（8% hover / 12% pressed）。
+        var onPrimary = CafeColorUtils.GetReadableOnAccentColor(primary);
         result["Launcher.Color.Primary"] = new SolidColorBrush(primary);
-        result["Launcher.Color.Primary.Hover"] = new SolidColorBrush(CafeColorUtils.AdjustColor(primary, 1.15));
-        result["Launcher.Color.Primary.Pressed"] = new SolidColorBrush(CafeColorUtils.AdjustColor(primary, 0.85));
+        result["Launcher.Color.Primary.Hover"] = new SolidColorBrush(Blend(primary, onPrimary, 0.08));
+        result["Launcher.Color.Primary.Pressed"] = new SolidColorBrush(Blend(primary, onPrimary, 0.12));
         result["Launcher.Color.Primary.Soft"] = new SolidColorBrush(Color.FromArgb(0x24, primary.R, primary.G, primary.B));
         result["Launcher.Color.Primary.Border"] = new SolidColorBrush(Color.FromArgb(0x80, primary.R, primary.G, primary.B));
-        result["Launcher.Color.OnPrimary"] = new SolidColorBrush(CafeColorUtils.GetReadableOnAccentColor(primary));
-        result["Launcher.Color.FocusRing"] = new SolidColorBrush(Color.FromArgb(0x99, primary.R, primary.G, primary.B));
+        result["Launcher.Color.OnPrimary"] = new SolidColorBrush(onPrimary);
         // 轮播图当前指示点是叠在图片上的固定装饰色，而非动态强调色角色，跨主题与种子色始终保持白色。
         result["Launcher.Color.Carousel.Dot.Active"] = new SolidColorBrush(Colors.White);
-        // 社交链接芯片直接悬浮在壁纸之上，半透明状态层会透出背景，因此将状态层预混到不透明的 Content.Row 底色上。
-        var socialChipBase = Color.Parse(isDark ? "#FF202833" : "#FFF1F5F9");
-        result["Launcher.Color.SocialChip.Hover"] = new SolidColorBrush(Blend(socialChipBase, primary, 0.08));
-        result["Launcher.Color.SocialChip.Pressed"] = new SolidColorBrush(Blend(socialChipBase, primary, 0.19));
 
         var error = MaterialColorMapper.ToAvaloniaColor(scheme.Error);
         var onError = MaterialColorMapper.ToAvaloniaColor(scheme.OnError);
@@ -135,11 +131,21 @@ internal static class MaterialSchemeGenerator
         if (seedFollowingNeutrals)
         {
             var container = MaterialColorMapper.ToAvaloniaColor(neutralScheme.SurfaceContainerHigh);
+            var surfaceLow = MaterialColorMapper.ToAvaloniaColor(neutralScheme.SurfaceContainerLow);
+            var surface = MaterialColorMapper.ToAvaloniaColor(neutralScheme.Surface);
             var onSurface = MaterialColorMapper.ToAvaloniaColor(neutralScheme.OnSurface);
-            result["Launcher.Color.SurfaceContainerLow"] = MaterialColorMapper.ToBrush(neutralScheme.SurfaceContainerLow);
+            result["Launcher.Color.SurfaceContainerLow"] = new SolidColorBrush(surfaceLow);
             result["Launcher.Color.SurfaceContainer"] = MaterialColorMapper.ToBrush(neutralScheme.SurfaceContainer);
             result["Launcher.Color.SurfaceContainerHigh"] = new SolidColorBrush(container);
             result["Launcher.Color.SurfaceContainerHighest"] = MaterialColorMapper.ToBrush(neutralScheme.SurfaceContainerHighest);
+            result["Launcher.Color.Panel.Background"] = new SolidColorBrush(
+                Color.FromArgb(isDark ? (byte)0xE8 : (byte)0xEA, surfaceLow.R, surfaceLow.G, surfaceLow.B));
+            result["Launcher.Color.Panel.Bottom.Background"] = new SolidColorBrush(
+                Color.FromArgb(0xF2, surface.R, surface.G, surface.B));
+            result["Launcher.Color.Card.Background"] = new SolidColorBrush(surfaceLow);
+            result["Launcher.Color.Card.Border"] = MaterialColorMapper.ToBrush(neutralScheme.OutlineVariant);
+            result["Launcher.Color.Content.Row"] = MaterialColorMapper.ToBrush(neutralScheme.SurfaceContainer);
+            result["Launcher.Color.Dialog.Section.Divider"] = MaterialColorMapper.ToBrush(neutralScheme.OutlineVariant);
             result["Launcher.Color.About.IdentityAction.Background"] = MaterialColorMapper.ToBrush(
                 isDark ? neutralScheme.SurfaceContainerHighest : neutralScheme.SurfaceContainerLowest);
             result["Launcher.Color.Dialog.Background"] = new SolidColorBrush(container);
@@ -166,6 +172,11 @@ internal static class MaterialSchemeGenerator
                 result[key] = new SolidColorBrush(Color.Parse(isDark ? dark : light));
             }
         }
+
+        // 社交链接芯片直接悬浮在壁纸之上，半透明状态层会透出背景，因此将状态层预混到当前中性策略的 Content.Row 底色上。
+        var socialChipBase = result["Launcher.Color.Content.Row"].Color;
+        result["Launcher.Color.SocialChip.Hover"] = new SolidColorBrush(Blend(socialChipBase, primary, 0.08));
+        result["Launcher.Color.SocialChip.Pressed"] = new SolidColorBrush(Blend(socialChipBase, primary, 0.19));
 
         // 在 BrandBlue 与 SeedFollowing 两种策略下，列表行、图标按钮和可交互表面统一使用中性 OnSurface 状态层（8% hover / 12% pressed）。
         var flatStateInk = result["Launcher.Text.Primary"].Color;
@@ -223,7 +234,7 @@ internal static class MaterialSchemeGenerator
         foreach (var background in new[]
                  {
                      result["Launcher.Color.Dialog.Background"].Color,
-                     Color.Parse(isDark ? "#FF202733" : "#FFFAFCFF")
+                     result["Launcher.Color.Card.Background"].Color
                  })
         {
             segmentForeground = ReadableContainerForeground(segmentForeground,
@@ -249,10 +260,16 @@ internal static class MaterialSchemeGenerator
 
     internal static readonly (string Key, string Light, string Dark)[] NeutralContentDefaults =
     [
-        ("Launcher.Color.SurfaceContainerLow", "#FFF4F7FB", "#FF1D2430"),
-        ("Launcher.Color.SurfaceContainer", "#FFEBF1FA", "#FF232C3B"),
-        ("Launcher.Color.SurfaceContainerHigh", "#FFECF1FA", "#FF283242"),
-        ("Launcher.Color.SurfaceContainerHighest", "#FFE9EFF9", "#FF303B4D"),
+        ("Launcher.Color.SurfaceContainerLow", "#FFF7FAFD", "#FF1D2430"),
+        ("Launcher.Color.SurfaceContainer", "#FFF2F6FC", "#FF232C3B"),
+        ("Launcher.Color.SurfaceContainerHigh", "#FFEDF2FA", "#FF283242"),
+        ("Launcher.Color.SurfaceContainerHighest", "#FFE8EFF9", "#FF303B4D"),
+        ("Launcher.Color.Panel.Background", "#EAF6FAFE", "#E819202A"),
+        ("Launcher.Color.Panel.Bottom.Background", "#F2F8FBFF", "#F219202A"),
+        ("Launcher.Color.Card.Background", "#FFFAFCFF", "#FF202733"),
+        ("Launcher.Color.Card.Border", "#FFD6E2EE", "#FF344150"),
+        ("Launcher.Color.Content.Row", "#FFF1F5F9", "#FF202833"),
+        ("Launcher.Color.Dialog.Section.Divider", "#FFE0E3EB", "#FF2C3844"),
         ("Launcher.Color.About.IdentityAction.Background", "#FFFFFFFF", "#FF303744"),
         ("Launcher.Text.Primary", "#FF232A31", "#FFE8EEF6"),
         ("Launcher.Text.Secondary", "#FF646D79", "#FFA8B3C2"),
