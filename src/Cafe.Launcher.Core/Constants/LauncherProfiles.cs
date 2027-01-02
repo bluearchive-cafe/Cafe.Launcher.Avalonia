@@ -63,6 +63,7 @@ public static class LauncherProfiles
         PackageAssetPrefix = "/prod/BlueArchive_JP/launcher_background_img/",
         RuntimeId = "blue-archive-jp",
         OfficialWebsiteUrl = "https://bluearchive.jp/",
+        DeviceOptionSegments = ["AppData", "LocalLow", "YostarJP", "BlueArchive", "DeviceOption"],
         CookieLibraryRelativeSegments =
             ["AppData", "LocalLow", "YostarJP", "BlueArchive", "Cookies", "Library"]
     };

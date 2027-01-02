@@ -24,6 +24,7 @@ internal sealed partial class CoreJsonContext : JsonSerializerContext;
 
 /// <summary>Yostar 官方协议文件（manifest.json 与 game-launcher-config.json），字段顺序与格式保持原样。</summary>
 [JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(System.Text.Json.Nodes.JsonObject))]
 [JsonSerializable(typeof(LocalManifest))]
 [JsonSerializable(typeof(GameLauncherConfig))]
 internal sealed partial class CoreStorageJsonContext : JsonSerializerContext;

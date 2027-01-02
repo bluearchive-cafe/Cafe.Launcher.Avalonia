@@ -64,7 +64,14 @@ internal sealed class GameLaunchService : IGameLaunchService
             ExecutablePath: target.ExecutablePath,
             WorkingDirectory: target.WorkingDirectory,
             Arguments: GameWindowLaunchArguments.Build(
-                target.Arguments, snapshot.Settings, snapshot.LauncherClientWidth, snapshot.LauncherClientHeight));
+                target.Arguments, snapshot.Settings, snapshot.LauncherClientWidth, snapshot.LauncherClientHeight))
+        {
+            WindowMode = snapshot.Settings.GameWindowMode,
+            WindowSize = snapshot.Settings.GameWindowMode == GameWindowModes.Windowed
+                ? GameWindowLaunchArguments.ResolveWindowedSize(
+                    snapshot.Settings, snapshot.LauncherClientWidth, snapshot.LauncherClientHeight)
+                : null
+        };
 
         GameRuntimeLaunchResult launchResult;
         try

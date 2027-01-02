@@ -167,7 +167,10 @@ public static class LauncherCoreServiceCollectionExtensions
             sp.GetRequiredService<GameCompatibilityPaths>(),
             sp.GetRequiredService<RunnerOutputCapture>(),
             sp.GetRequiredService<CompatibilityEnvironmentPrecheck>(),
-            sp.GetRequiredService<PrefixMetadataStore>()));
+            sp.GetRequiredService<PrefixMetadataStore>())
+        {
+            DeviceOptionPath = GameDeviceOption.ResolvePath(gameProfile)
+        });
         services.TryAddSingleton<ManifestValidationService>();
         services.TryAddSingleton<IGameLaunchService, GameLaunchService>();
         services.TryAddSingleton<IGameWindowStateService>(sp =>
