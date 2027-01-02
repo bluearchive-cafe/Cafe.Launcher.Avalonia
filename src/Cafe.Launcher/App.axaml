@@ -70,6 +70,7 @@
             <Thickness x:Key="Launcher.Component.BottomPanel.Status.Margin">0,16,0,0</Thickness>
             <Thickness x:Key="Launcher.Component.ContentRow.Margin">0,0,0,4</Thickness>
             <Thickness x:Key="Launcher.Component.Action.Launcher.Padding">20,0</Thickness>
+            <Thickness x:Key="Launcher.Component.Action.Compact.Padding">12,0</Thickness>
             <Thickness x:Key="Launcher.Component.Toast.Host.Margin">0,56,16,0</Thickness>
             <!-- 横向条目行共享面板（主壳内容行 / 外观色板行）；值经 StaticResource 引用间距刻度。 -->
             <ItemsPanelTemplate x:Key="Launcher.Component.RowPanel.Sm">
