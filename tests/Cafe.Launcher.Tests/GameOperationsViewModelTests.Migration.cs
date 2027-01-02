@@ -8,6 +8,12 @@ public sealed partial class GameOperationsViewModelTests
 {
     [Theory]
     [InlineData("success")]
+    [InlineData("keep")]
+    [InlineData("empty")]
+    [InlineData("changed")]
+    [InlineData("replaced")]
+    [InlineData("redirected")]
+    [InlineData("copyFailure")]
     [InlineData("cancel")]
     [InlineData("running")]
     [InlineData("corrupt")]
@@ -18,7 +24,7 @@ public sealed partial class GameOperationsViewModelTests
     [InlineData("save")]
     [InlineData("interrupt")]
     [InlineData("link")]
-    public async Task Migration_RequiresConfirmationAndPreservesOriginal(string scenario)
+    public async Task Migration_OnlyReleasesVerifiedOriginalsAfterCommit(string scenario)
     {
         var profile = LauncherProfiles.BlueArchiveJapan;
         var paths = new GameInstallationPath(profile);
@@ -35,7 +41,8 @@ public sealed partial class GameOperationsViewModelTests
         Directory.CreateDirectory(Path.Combine(source, "bin"));
         var file = Path.Combine(source, "bin", "game.exe");
         File.WriteAllText(file, "123456789");
-        File.WriteAllText(Path.Combine(source, "personal.txt"), "private");
+        var personal = Path.Combine(source, "personal.txt");
+        if (scenario != "empty") File.WriteAllText(personal, "private");
         Directory.CreateDirectory(Path.Combine(source, "StreamingAssets"));
         File.WriteAllText(Path.Combine(source, "StreamingAssets", "extra.bin"), "download");
         var hash = await new Crc64Service().ComputeFileAsync(file);
@@ -66,6 +73,33 @@ public sealed partial class GameOperationsViewModelTests
         await vm.ChooseMigrationCommand.ExecuteAsync(null);
         Assert.Equal(source, (await rig.SettingsService.ReadAsync()).GamePath);
         Assert.Equal(scenario is not ("same" or "nested" or "space" or "occupied" or "link"), vm.AwaitingMigration);
+        Assert.True(vm.DeleteMigratedFiles);
+        if (scenario == "keep") vm.DeleteMigratedFiles = false;
+        if (scenario == "copyFailure")
+        {
+            var parent = Path.GetDirectoryName(target)!;
+            Directory.CreateDirectory(Path.GetDirectoryName(parent)!);
+            File.WriteAllText(parent, "blocked");
+        }
+        var copied = Path.Combine(target, "bin", "game.exe");
+        var originalPresentAtCommit = false;
+        rig.Editor.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != nameof(rig.Editor.Current) || rig.Editor.Current.GamePath != target) return;
+            originalPresentAtCommit = File.Exists(file);
+            if (scenario == "changed") File.WriteAllText(file, "changed01");
+            if (scenario == "replaced")
+            {
+                File.Move(copied, copied + ".bak");
+                File.WriteAllText(copied, "replaced1");
+            }
+            if (scenario == "redirected")
+            {
+                var folder = Path.GetDirectoryName(copied)!;
+                Directory.Move(folder, folder + ".bak");
+                TestSymlinks.CreateDirectorySymbolicLinkOrSkip(folder, Path.GetDirectoryName(file)!);
+            }
+        };
         if (scenario == "running") ctx.Backend.FindRunningGameResult = ["game.exe"];
         if (scenario == "corrupt") File.WriteAllText(file, "987654321");
         if (scenario == "save")
@@ -84,13 +118,21 @@ public sealed partial class GameOperationsViewModelTests
         else await vm.ConfirmMigrationCommand.ExecuteAsync(null);
 
         Assert.False(ctx.Shell.IsBusy);
-        Assert.True(File.Exists(file));
-        Assert.Equal("private", File.ReadAllText(Path.Combine(source, "personal.txt")));
-        if (scenario == "success")
+        Assert.Equal(scenario is not ("success" or "empty"), File.Exists(file));
+        if (scenario != "empty") Assert.Equal("private", File.ReadAllText(personal));
+        if (scenario is "success" or "keep" or "empty" or "changed" or "replaced" or "redirected")
         {
+            Assert.True(originalPresentAtCommit);
+            Assert.Equal(scenario != "empty", Directory.Exists(source));
+            Assert.Equal(scenario == "keep", File.Exists(Path.Combine(source, "StreamingAssets", "extra.bin")));
+            if (scenario is "changed" or "replaced" or "redirected")
+            {
+                Assert.Contains(Path.Combine("bin", "game.exe"), vm.MigrationStatus);
+                Assert.Equal(scenario == "changed" ? "changed01" : "123456789", File.ReadAllText(file));
+            }
             Assert.Equal(target, (await rig.SettingsService.ReadAsync()).GamePath);
             Assert.Equal(LocalInstallationStateKind.Valid, (await store.ReadAsync(target)).Kind);
-            Assert.Equal("123456789", File.ReadAllText(Path.Combine(target, "bin", "game.exe")));
+            Assert.Equal(scenario == "replaced" ? "replaced1" : "123456789", File.ReadAllText(copied));
             Assert.Equal("download", File.ReadAllText(Path.Combine(target, "StreamingAssets", "extra.bin")));
             Assert.False(File.Exists(Path.Combine(target, "personal.txt")));
         }

@@ -21,6 +21,7 @@ internal partial class GameOperationsViewModel
 
     [ObservableProperty] private string migrationStatus = "";
     [ObservableProperty] private double migrationProgress;
+    [ObservableProperty] private bool deleteMigratedFiles = true;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanChooseMigration))] private bool isMigrating;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanChooseMigration))] private bool awaitingMigration;
 
@@ -29,7 +30,11 @@ internal partial class GameOperationsViewModel
     [RelayCommand]
     private void CancelMigration()
     {
-        migrationCancellation?.Cancel();
+        if (migrationCancellation != null)
+        {
+            migrationCancellation.Cancel();
+            return;
+        }
         pendingMigration = null;
         AwaitingMigration = false;
         MigrationStatus = localizer.T(LocalizationKeys.MigrationCancelled);
@@ -79,7 +84,7 @@ internal partial class GameOperationsViewModel
                 var target = await PickInstallPathAsync(source);
                 if (string.IsNullOrWhiteSpace(target))
                 {
-                    CancelMigration();
+                    MigrationStatus = localizer.T(LocalizationKeys.MigrationCancelled);
                     return;
                 }
                 var estimate = await Task.Run(() => migration.EstimateAsync(source, target, snapshot.Settings, token), token);
@@ -91,6 +96,7 @@ internal partial class GameOperationsViewModel
                     MigrationStatus += Environment.NewLine + localizer.T(LocalizationKeys.MigrationSpace);
                     return;
                 }
+                DeleteMigratedFiles = true;
                 pendingMigration = estimate;
                 AwaitingMigration = true;
                 return;
@@ -118,9 +124,33 @@ internal partial class GameOperationsViewModel
                 return readable && GamePathValidator.PathComparer.Equals(saved.GamePath, snapshot.Settings.GamePath);
             }
 
-            await Task.Run(() => migration.MoveAsync(plan, snapshot.Settings, Report, CanCommitAsync, SourceSavedAsync, token), token);
+            async Task<bool> TargetActiveAsync()
+            {
+                var (saved, readable) = await settingsService.ReadForEditingAsync(token);
+                return readable && GamePathValidator.PathComparer.Equals(saved.GamePath, plan.Target)
+                    && await CanCommitAsync();
+            }
+
+            var cleaning = localizer.T(LocalizationKeys.MigrationCleaning);
+            void ReportCleanup(double value)
+            {
+                if (value == 0 && last != 0)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (migrationCancellation == cancellation && !committed) MigrationStatus = cleaning;
+                    });
+                }
+                Report(value);
+            }
+
+            var release = DeleteMigratedFiles;
+            var left = await Task.Run(() => migration.MoveAsync(plan, snapshot.Settings, Report, CanCommitAsync,
+                SourceSavedAsync, token, release ? TargetActiveAsync : null, release ? ReportCleanup : null), token);
             committed = true;
-            MigrationStatus = localizer.F(LocalizationKeys.MigrationDone, plan.Target);
+            MigrationStatus = left.Count > 0
+                ? localizer.F(LocalizationKeys.MigrationLeft, plan.Target, source, left.Count, string.Join(Environment.NewLine, left))
+                : localizer.F(release ? LocalizationKeys.MigrationCleaned : LocalizationKeys.MigrationDone, plan.Target);
             await RefreshAndReportAsync(GameOperationsRefreshMode.SkipPersistedResume);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested && !committed)

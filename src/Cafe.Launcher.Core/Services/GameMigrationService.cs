@@ -116,8 +116,9 @@ public sealed class GameMigrationService(
         return new(source, target, entries.Sum(e => e.Length), space.GetAvailableBytes(target) ?? throw new IOException());
     }
 
-    public async Task MoveAsync(MigrationEstimate plan, LauncherSettings settings, Action<double> progress,
-        Func<Task<bool>> canCommit, Func<Task<bool>> isSourceStillSaved, CancellationToken token)
+    public async Task<IReadOnlyList<string>> MoveAsync(MigrationEstimate plan, LauncherSettings settings, Action<double> progress,
+        Func<Task<bool>> canCommit, Func<Task<bool>> isSourceStillSaved, CancellationToken token,
+        Func<Task<bool>>? targetActive = null, Action<double>? cleanupProgress = null)
     {
         var (source, target, bytes, _) = plan;
         Validate(source, target, settings);
@@ -131,6 +132,7 @@ public sealed class GameMigrationService(
         var work = Path.Combine(parent, $".cafe-{Guid.NewGuid():N}");
         if (Path.Exists(work)) throw new IOException();
         Directory.CreateDirectory(work);
+        var verified = new List<Verified>();
         var created = new List<string>();
         var cleanup = true;
         try
@@ -146,6 +148,7 @@ public sealed class GameMigrationService(
                 var input = GamePathValidator.GetSafeFilePath(source, entry.Relative);
                 var output = GamePathValidator.GetSafeFilePath(work, entry.Relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                var stamp = Stamp.Read(input);
                 var hash = Crc64Service.InitialValue;
                 await using (var from = File.OpenRead(input))
                 await using (var to = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -165,6 +168,7 @@ public sealed class GameMigrationService(
                 if ((entry.Hash != null && expected != entry.Hash) || new FileInfo(output).Length != entry.Length
                     || await crc.ComputeFileAsync(output, cancellationToken: token).ConfigureAwait(false) != expected)
                     throw new InvalidDataException();
+                verified.Add(new(entry.Relative, expected, stamp, Stamp.Read(output)));
                 done += entry.Length;
                 progress(done * 50d / bytes);
             }
@@ -182,11 +186,13 @@ public sealed class GameMigrationService(
             cleanup = false;
             try
             {
-                await writer.UpdateAsync(current =>
+                var persisted = await writer.UpdateAsync(current =>
                 {
                     Validate(source, target, current);
                     current.GamePath = target;
                 }, token).ConfigureAwait(false);
+                if (!GamePathValidator.PathComparer.Equals(persisted.GamePath, target))
+                    throw new IOException();
             }
             catch
             {
@@ -198,6 +204,117 @@ public sealed class GameMigrationService(
         {
             if (cleanup) Cleanup(work, created);
         }
+
+        if (targetActive == null || cleanupProgress == null) return [];
+        return await ReleaseAsync(plan, verified, targetActive, cleanupProgress, token).ConfigureAwait(false);
+    }
+
+    // The receipt exists only for this invocation. Never rebuild a deletion list
+    // by walking the source or reading a possibly changed manifest after commit.
+    private readonly record struct Stamp(long Length, DateTime Created, DateTime Written)
+    {
+        public static Stamp Read(string path)
+        {
+            var file = new FileInfo(path);
+            return new(file.Length, file.CreationTimeUtc, file.LastWriteTimeUtc);
+        }
+    }
+
+    private sealed record Verified(string Relative, string Crc, Stamp Original, Stamp Copy);
+
+    private static async Task<bool> DeleteMatchingAsync(MigrationEstimate plan, Verified item,
+        byte[] original, byte[] copy, CancellationToken token)
+    {
+        var source = GamePathValidator.GetSafeFilePath(plan.Source, item.Relative);
+        var target = GamePathValidator.GetSafeFilePath(plan.Target, item.Relative);
+
+        bool Matches()
+        {
+            CheckPath(source);
+            CheckPath(target);
+            return Stamp.Read(source) == item.Original && Stamp.Read(target) == item.Copy;
+        }
+
+        if (!Matches()) return false;
+        // Keep the destination open without write/delete sharing through unlink.
+        await using var destination = File.OpenRead(target);
+        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        if (input.Length != item.Original.Length || destination.Length != input.Length) return false;
+        var crc = Crc64Service.InitialValue;
+        for (long remaining = input.Length; remaining > 0;)
+        {
+            var length = (int)Math.Min(remaining, original.Length);
+            await input.ReadExactlyAsync(original.AsMemory(0, length), token).ConfigureAwait(false);
+            await destination.ReadExactlyAsync(copy.AsMemory(0, length), token).ConfigureAwait(false);
+            if (!original.AsSpan(0, length).SequenceEqual(copy.AsSpan(0, length))) return false;
+            crc = Crc64Service.Update(crc, original.AsSpan(0, length));
+            remaining -= length;
+        }
+        if (Crc64Service.Finalize(crc) != item.Crc || !Matches()) return false;
+        token.ThrowIfCancellationRequested();
+        File.Delete(source);
+        return true;
+    }
+
+    private async Task<IReadOnlyList<string>> ReleaseAsync(MigrationEstimate plan, List<Verified> verified,
+        Func<Task<bool>> targetActive, Action<double> report, CancellationToken token)
+    {
+        var remaining = new List<string>();
+        var directories = new HashSet<string>(GamePathValidator.PathComparer);
+        var index = 0;
+        try
+        {
+            report(0);
+            GamePathValidator.EnsureGameDirectoryName(plan.Source, profile.GameFolderName);
+            if (!await targetActive().ConfigureAwait(false))
+                return verified.Select(item => item.Relative).ToArray();
+
+            var original = new byte[1024 * 1024];
+            var copy = new byte[original.Length];
+            while (index < verified.Count)
+            {
+                token.ThrowIfCancellationRequested();
+                var item = verified[index];
+                try
+                {
+                    if (await DeleteMatchingAsync(plan, item, original, copy, token).ConfigureAwait(false))
+                    {
+                        var path = Path.Combine(plan.Source, item.Relative);
+                        for (var parent = Path.GetDirectoryName(path); parent != null && Within(parent, plan.Source); parent = Path.GetDirectoryName(parent))
+                            if (!directories.Add(parent)) break;
+                    }
+                    else remaining.Add(item.Relative);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    remaining.Add(item.Relative);
+                }
+                index++;
+                report(index * 100d / verified.Count);
+            }
+
+            // Only remove empty parents of deleted files, up to the validated game root.
+            foreach (var directory in directories.OrderByDescending(d => d.Length))
+            {
+                if (token.IsCancellationRequested) break;
+                try
+                {
+                    CheckPath(directory);
+                    Directory.Delete(directory, recursive: false);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    // A non-empty directory (including user additions) must survive.
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // The new installation is already active. Cancellation or loss of a
+            // safety check stops cleanup without retrying or rolling it back.
+            remaining.AddRange(verified.Skip(index).Select(item => item.Relative));
+        }
+        return remaining;
     }
 
     private static void Cleanup(string work, List<string> created)

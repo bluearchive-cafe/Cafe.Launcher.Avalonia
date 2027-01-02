@@ -118,6 +118,10 @@
             </controls:SettingRow>
             <TextBlock Text="{Binding Operations.MigrationStatus}" TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Polite"/>
+            <controls:SettingCheckBox Title="{Binding Shell.I18n[migrationDelete]}"
+                                      AutomationName="{Binding Shell.I18n[migrationDelete]}"
+                                      IsVisible="{Binding Operations.AwaitingMigration}"
+                                      IsChecked="{Binding Operations.DeleteMigratedFiles, Mode=TwoWay}"/>
             <ProgressBar Value="{Binding Operations.MigrationProgress}" Maximum="100"
                          IsVisible="{Binding Operations.IsMigrating}" AutomationProperties.Name="{Binding Shell.I18n[migrationTitle]}"/>
             <controls:InlineBanner Severity="Warning"

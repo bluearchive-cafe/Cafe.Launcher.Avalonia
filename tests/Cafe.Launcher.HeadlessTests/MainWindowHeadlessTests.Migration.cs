@@ -37,6 +37,13 @@ public sealed partial class MainWindowHeadlessTests
         await vm.Operations.ChooseMigrationCommand.ExecutionTask!;
         context.Flush();
         Assert.Contains(target, vm.Operations.MigrationStatus);
+        var release = section.GetVisualDescendants().OfType<SettingCheckBox>()
+            .Single(row => row.Title == vm.Shell.I18n[LocalizationKeys.MigrationDelete]);
+        Assert.True(release.IsVisible);
+        Assert.True(release.IsChecked);
+        release.GetVisualDescendants().OfType<CheckBox>().Single().IsChecked = false;
+        context.Flush();
+        Assert.False(vm.Operations.DeleteMigratedFiles);
         Assert.True(buttons.Single(b => b.Command == vm.Operations.ConfirmMigrationCommand).IsVisible);
         buttons.Single(b => b.Command == vm.Operations.CancelMigrationCommand && b.IsVisible).Command!.Execute(null);
         Assert.False(vm.Operations.AwaitingMigration);
