@@ -98,6 +98,7 @@ public static class LauncherCoreServiceCollectionExtensions
 
         TryAddSingletonWithInterface<ICrc64Service, Crc64Service>(services);
         services.TryAddSingleton<DiskSpaceService>();
+        services.TryAddSingleton<GameMigrationService>();
         TryAddSingletonWithInterface<ILocalInstallationStateStore, LocalInstallationStateStore>(services);
         services.TryAddSingleton<AuthorizationHeaderFactory>();
         services.TryAddSingleton<BestHttpCookieLibraryService>();

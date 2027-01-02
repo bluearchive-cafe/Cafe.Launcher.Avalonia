@@ -74,7 +74,7 @@ internal partial class GameOperationsViewModel : IModalContentViewModel
     public bool IsTaskResultVisible => HasTaskResult && !IsInstallPreparing;
     public bool IsTaskFailed => taskResult is { Success: false, ErrorCode: not GameOperationErrorCode.Stopped };
     public bool CanStopTask => IsTaskExecuting && !IsTaskStopping;
-    public bool CanManageGame => !shell.IsBusy && !IsTaskExecuting && !IsUninstallExecuting;
+    public bool CanManageGame => !IsMigrating && !shell.IsBusy && !IsTaskExecuting && !IsUninstallExecuting;
     public bool IsGameSessionActive => sessionMonitor.State is GameSessionState.Starting or GameSessionState.Running;
     public bool CanTerminateGame => CanManageGame && currentSnapshot is not null;
     public bool CanRepairGame => CanManageGame && currentSnapshot is { } snapshot
