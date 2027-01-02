@@ -1,16 +1,158 @@
-<Styles xmlns="https://github.com/avaloniaui">
-    <!-- 独立游戏报告面板样式，前缀限定在 play-time-report-*；共享 Expander 规则位于 SharedComponents.axaml。 -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+    <!-- 独立游戏报告面板样式，前缀限定在 play-time-report-* / play-time-*；共享 Expander 与 dialog-card 规则位于 SharedComponents.axaml。 -->
+    <Style Selector="Border.play-time-toolbar">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Component.PlayTime.Toolbar.Padding}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}"/>
+    </Style>
+    <Style Selector="Border.play-time-live-chip">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Success.Soft}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Pill}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.play-time-live-chip-text">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Label}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="materialIcons|MaterialIcon.play-time-live-chip-icon">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.play-time-kpi-card">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
+    </Style>
     <Style Selector="TextBlock.play-time-report-total">
         <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Headline}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Display}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
     </Style>
     <Style Selector="TextBlock.play-time-report-value">
-        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Md}"/>
         <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Title}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="TextBlock.play-time-chart-readout">
+        <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.play-time-gridline">
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Footer.BorderThickness}"/>
+    </Style>
+    <Style Selector="Border.play-time-gridline.bottom">
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Field.ActiveIndicator.Thickness}"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+    </Style>
+    <Style Selector="Border.play-time-bar-slot">
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.PlayTime.Bar.TopRadius}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Component.PlayTime.Bar.Margin}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Soft}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Launcher.Color.Transparent}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Border.Thickness.Focus}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="Border.play-time-bar-slot:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerHighest}"/>
+    </Style>
+    <Style Selector="Border.play-time-bar-slot:focus-visible">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerHighest}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.FocusRing}"/>
+    </Style>
+    <Style Selector="Border.play-time-bar-fill">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Component.PlayTime.Bar.TopRadius}"/>
+    </Style>
+    <Style Selector="Border.play-time-bar-slot:pointerover Border.play-time-bar-fill, Border.play-time-bar-slot:focus-visible Border.play-time-bar-fill">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Primary.Hover}"/>
+    </Style>
+    <Style Selector="StackPanel.play-time-empty-state">
+        <Setter Property="Spacing" Value="{StaticResource Launcher.Spacing.Sm}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Xxl}"/>
+    </Style>
+    <Style Selector="Border.play-time-empty-badge">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerHigh}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="materialIcons|MaterialIcon.play-time-empty-icon">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.play-time-details-card">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="Grid.play-time-detail-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Horizontal.Lg}"/>
     </Style>
     <Style Selector="TextBlock.play-time-report-duration">
         <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
         <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Body}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="Border.play-time-tasks-card">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="Border.play-time-task-row">
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.PlayTime.TaskRow.MinHeight}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Row}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
+        <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Footer.BorderThickness}"/>
+    </Style>
+    <Style Selector="Border.play-time-task-icon-badge">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"/>
+        <Setter Property="Height" Value="{StaticResource Launcher.Component.PlayTime.IconSlot.Size}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="materialIcons|MaterialIcon.play-time-task-icon">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.play-time-status-chip">
+        <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Pill}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SurfaceContainerHigh}"/>
+    </Style>
+    <Style Selector="Border.play-time-status-chip.success">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Success.Soft}"/>
+    </Style>
+    <Style Selector="Border.play-time-status-chip.stopped">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Warning.Background}"/>
+    </Style>
+    <Style Selector="Border.play-time-status-chip.failed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Danger.Soft}"/>
+    </Style>
+    <Style Selector="TextBlock.play-time-status-chip-text">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
+        <Setter Property="LineHeight" Value="{StaticResource Launcher.Typography.LineHeight.Label}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="Border.play-time-status-chip.success TextBlock.play-time-status-chip-text">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
+    </Style>
+    <Style Selector="Border.play-time-status-chip.stopped TextBlock.play-time-status-chip-text">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Warning}"/>
+    </Style>
+    <Style Selector="Border.play-time-status-chip.failed TextBlock.play-time-status-chip-text">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
     </Style>
 </Styles>

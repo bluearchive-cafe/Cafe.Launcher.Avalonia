@@ -25,17 +25,26 @@ public sealed class PlayTimeChartTests
         Assert.Equal("00:01:01", hours.Bars[^1].Duration);
         Assert.Equal(1, hours.Bars[0].Fraction);
         Assert.Equal(0, hours.Bars[1].Fraction);
+        Assert.True(hours.Bars[0].HasPlayTime);
+        Assert.True(hours.Bars[0].IsPeak);
+        Assert.False(hours.Bars[1].HasPlayTime);
+        Assert.Equal(3, hours.ActiveBars.Length);
+        Assert.NotEmpty(hours.MidLabel);
 
         var week = PlayTimeChart.Build(PlayTimeChart.Week, now, records, live);
         Assert.Equal(7, week.Bars.Length);
         Assert.Equal(9000, week.Bars[^2].Seconds);
         Assert.Equal(1861, week.Bars[^1].Seconds);
         Assert.Equal(week.Bars[^2].Detail, week.Peak);
+        Assert.Equal(week.Bars[^2], week.PeakBar);
+        Assert.Equal(2, week.ActiveBars.Length);
 
         var month = PlayTimeChart.Build(PlayTimeChart.Month, now, records, live);
         Assert.Equal(30, month.Bars.Length);
         Assert.Equal(week.Seconds + 12, month.Seconds);
         Assert.Equal("00:06:02", month.Average);
+        Assert.Equal(3, month.ActiveBars.Length);
+        Assert.NotEmpty(month.MidLabel);
         Assert.Equal("125:01:01", PlayTimeChart.Format(450061));
     }
 }

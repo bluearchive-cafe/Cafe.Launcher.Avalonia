@@ -123,6 +123,9 @@ public partial class MainWindowViewModelTests
             case ModalKind.SettingsResetConfirmation:
                 viewModel.Dialogs.SettingsResetConfirm.Show();
                 break;
+            case ModalKind.ClearActivityConfirmation:
+                viewModel.Tools.RequestClearCommand.Execute(null);
+                break;
             case ModalKind.RepairConfirmation:
                 viewModel.Dialogs.RepairConfirm.Show("repair");
                 break;

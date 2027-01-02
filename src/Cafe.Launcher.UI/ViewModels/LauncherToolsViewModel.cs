@@ -19,6 +19,7 @@ using Cafe.Launcher.UI.Models;
 using Cafe.Launcher.UI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Material.Icons;
 
 namespace Cafe.Launcher.UI.ViewModels;
 
@@ -30,6 +31,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     private readonly IActivityStore activityStore;
     private readonly PresentationEnvironment environment;
     private readonly LocalizationService text;
+    private readonly SnackbarService snackbarService;
     private readonly SettingsEditor editor;
     private readonly SettingsViewModel settings;
     private readonly IFilePickerService picker;
@@ -51,8 +53,42 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     [ObservableProperty] private string rangeAverageLabel = "";
     [ObservableProperty] private string lifetimeSummary = "";
     [ObservableProperty] private string taskHistory = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActivityError))]
+    [NotifyPropertyChangedFor(nameof(CanClearActivity))]
+    private string activityError = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanClearActivity))]
+    private bool hasActivityData;
+    [ObservableProperty] private bool isLiveSession;
+    [ObservableProperty] private string rangeTotalDisplay = "—";
+    [ObservableProperty] private string rangeAverageDisplay = "—";
+    [ObservableProperty] private string rangePeakDisplay = "—";
+    [ObservableProperty] private string rangePeakCaption = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChartReadoutText))]
+    private string chartPeakScaleText = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChartReadoutText))]
+    private PlayTimeBar? hoveredBar;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecentTasks))]
+    private ActivityTaskItem[] recentTasks = [];
 
-    partial void OnPlayRangeChanged(string value) => RefreshPlayTime();
+    /// <summary>指示活动统计当前是否处于加载或清空失败状态。</summary>
+    public bool HasActivityError => !string.IsNullOrEmpty(ActivityError);
+    /// <summary>指示是否存在近期安装、更新或修复任务记录。</summary>
+    public bool HasRecentTasks => RecentTasks.Length > 0;
+    /// <summary>指示底栏「清空记录」按钮是否可用（有已存数据或需重置损坏文件时可用）。</summary>
+    public bool CanClearActivity => HasActivityData || HasActivityError;
+    /// <summary>图表卡右上角实时读数：悬停或聚焦柱体时显示该桶详情，否则显示峰值刻度。</summary>
+    public string ChartReadoutText => HoveredBar is { } bar ? bar.Detail : ChartPeakScaleText;
+
+    partial void OnPlayRangeChanged(string value)
+    {
+        HoveredBar = null;
+        RefreshPlayTime();
+    }
     [ObservableProperty] private bool showPlayTime;
     [ObservableProperty] private bool playTimeHoverExpanded;
     [ObservableProperty] private bool isReportPanelVisible;
@@ -101,17 +137,63 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         var now = environment.GetLocalNow();
         PlayInterval? live = start is { } time
             ? new PlayInterval(PlayInterval.Timestamp(time), PlayInterval.Timestamp(now)) : null;
-        Chart = PlayTimeChart.Build(PlayRange, now, data.Intervals, live);
+        var built = PlayTimeChart.Build(PlayRange, now, data.Intervals, live);
+        Chart = built;
+        ActivityError = "";
+        IsLiveSession = live.HasValue;
         RangeAverageLabel = text.T(PlayRange == PlayTimeChart.Day ? LocalizationKeys.PlayHourlyAverage : LocalizationKeys.PlayDailyAverage);
+        RangeTotalDisplay = FormatNaturalDuration(built.Seconds);
+        RangeAverageDisplay = FormatNaturalDuration(built.AverageSeconds);
+        if (built.PeakBar is { } peak)
+        {
+            RangePeakDisplay = FormatNaturalDuration(peak.Seconds);
+            RangePeakCaption = peak.Label;
+            ChartPeakScaleText = text.F(LocalizationKeys.PlayChartPeakScale, peak.Duration);
+        }
+        else
+        {
+            RangePeakDisplay = "—";
+            RangePeakCaption = "";
+            ChartPeakScaleText = "";
+        }
         var total = data.Seconds + (live is { } span ? Math.Max(0, span.End - span.Start) : 0);
         LifetimeSummary = text.F(LocalizationKeys.PlaySummary, total / 3600, total / 60 % 60,
             data.Sessions + (live.HasValue ? 1 : 0));
+        HasActivityData = total > 0 || data.Sessions > 0 || data.Recent.Length > 0 || live.HasValue;
+        RecentTasks = data.Recent.Select(item =>
+        {
+            var timestamp = item.At.ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+            var operation = text.T(item.Repair ? LocalizationKeys.Repair : LocalizationKeys.ActivityDownload);
+            var outcome = text.T(item.Success ? LocalizationKeys.ActivitySuccess :
+                item.Stopped ? LocalizationKeys.ActivityStopped : LocalizationKeys.ActivityFailed);
+            var icon = item.Repair ? MaterialIconKind.WrenchOutline : MaterialIconKind.DownloadOutline;
+            return new ActivityTaskItem(
+                timestamp,
+                operation,
+                outcome,
+                icon,
+                item.Success,
+                !item.Success && item.Stopped,
+                !item.Success && !item.Stopped,
+                $"{operation} {outcome} {timestamp}");
+        }).ToArray();
         TaskHistory = string.Join(Environment.NewLine, data.Recent.Select(item =>
             $"{item.At:g}   "
             + text.T(item.Repair ? LocalizationKeys.Repair : LocalizationKeys.ActivityDownload)
             + "   "
             + text.T(item.Success ? LocalizationKeys.ActivitySuccess :
                 item.Stopped ? LocalizationKeys.OperationStopped : LocalizationKeys.ActivityFailed)));
+    }
+
+    private string FormatNaturalDuration(long seconds)
+    {
+        if (seconds <= 0) return "—";
+        if (seconds < 60) return text.T(LocalizationKeys.PlayDurationLessThanMinute);
+        var hours = seconds / 3600;
+        var minutes = seconds / 60 % 60;
+        if (hours > 0 && minutes > 0) return text.F(LocalizationKeys.PlayDurationHoursMinutes, hours, minutes);
+        if (hours > 0) return text.F(LocalizationKeys.PlayDurationHours, hours);
+        return text.F(LocalizationKeys.PlayDurationMinutes, minutes);
     }
 
     /// <inheritdoc cref="ILanguageAwarePresentation.RefreshLocalizedText"/>
@@ -136,14 +218,15 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     /// <summary>初始化本地活动、网络诊断与便携偏好呈现模型并订阅会话与任务事件。</summary>
     public LauncherToolsViewModel(GameOperationsViewModel operations, IGameSessionMonitor monitor,
         IActivityStore activityStore, PresentationEnvironment environment, LocalizationService text,
-        SettingsEditor editor, SettingsViewModel settings, IFilePickerService picker, IRemoteHttpTransport transport,
-        LauncherProductProfile product, YostarGameProfile game, LauncherBuildIdentity build)
+        SnackbarService snackbarService, SettingsEditor editor, SettingsViewModel settings, IFilePickerService picker,
+        IRemoteHttpTransport transport, LauncherProductProfile product, YostarGameProfile game, LauncherBuildIdentity build)
     {
         this.operations = operations;
         this.monitor = monitor;
         this.activityStore = activityStore;
         this.environment = environment;
         this.text = text;
+        this.snackbarService = snackbarService;
         this.editor = editor;
         this.settings = settings;
         this.picker = picker;
@@ -303,13 +386,15 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         }
         if (await reset is null)
         {
-            Chart = null;
-            TaskHistory = "";
-            LifetimeSummary = text.T(LocalizationKeys.ToolsFailed);
+            ClearReportDisplayWithError();
         }
         else
         {
             await ShowActivityAsync();
+            if (!disposed && !HasActivityError)
+            {
+                snackbarService.Show(text.T(LocalizationKeys.ActivityCleared));
+            }
         }
     }
 
@@ -318,6 +403,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
     {
         if (disposed) return;
         PlayTimeHoverExpanded = false;
+        HoveredBar = null;
         IsReportPanelVisible = true;
         await ShowActivityAsync();
     }
@@ -328,6 +414,7 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         if (disposed) return;
         IsReportPanelVisible = false;
         ConfirmingClear = false;
+        HoveredBar = null;
     }
 
     [RelayCommand]
@@ -339,12 +426,27 @@ internal sealed partial class LauncherToolsViewModel : ObservableObject, IDispos
         if (await read is null)
         {
             lock (gate) savedActivity = null;
-            Chart = null;
-            TaskHistory = "";
-            LifetimeSummary = text.T(LocalizationKeys.ToolsFailed);
+            ClearReportDisplayWithError();
             return;
         }
         RefreshPlayTime();
+    }
+
+    private void ClearReportDisplayWithError()
+    {
+        Chart = null;
+        HoveredBar = null;
+        RecentTasks = [];
+        TaskHistory = "";
+        LifetimeSummary = "";
+        IsLiveSession = false;
+        HasActivityData = false;
+        RangeTotalDisplay = "—";
+        RangeAverageDisplay = "—";
+        RangePeakDisplay = "—";
+        RangePeakCaption = "";
+        ChartPeakScaleText = "";
+        ActivityError = text.T(LocalizationKeys.ToolsFailed);
     }
 
     [RelayCommand]

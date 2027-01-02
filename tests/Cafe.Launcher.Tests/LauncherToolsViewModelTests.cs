@@ -148,8 +148,12 @@ public sealed class LauncherToolsViewModelTests
         {
             await File.WriteAllTextAsync(dir.DataRoot.ActivityPath, broken);
             await tools.ShowActivityCommand.ExecuteAsync(null);
-            Assert.Equal(graph.Get<LocalizationService>().T(LocalizationKeys.ToolsFailed), tools.LifetimeSummary);
+            Assert.Equal(graph.Get<LocalizationService>().T(LocalizationKeys.ToolsFailed), tools.ActivityError);
+            Assert.True(tools.HasActivityError);
+            Assert.True(tools.CanClearActivity);
+            Assert.Equal("", tools.LifetimeSummary);
             Assert.Equal("", tools.TaskHistory);
+            Assert.Empty(tools.RecentTasks);
             tools.RequestClearCommand.Execute(null);
             tools.CancelClearCommand.Execute(null);
             await tools.ClearActivityCommand.ExecuteAsync(null);
@@ -161,7 +165,7 @@ public sealed class LauncherToolsViewModelTests
     }
 
     [Fact]
-    public async Task ClearActivity_WhenResetFails_ReportsErrorInLifetimeSummary()
+    public async Task ClearActivity_WhenResetFails_ReportsErrorInActivityError()
     {
         using var dir = TestDirectory.Create();
         using var graph = LauncherTestGraph.Create(dir.DataRoot, alterProductionRegistrations:
@@ -173,9 +177,70 @@ public sealed class LauncherToolsViewModelTests
         tools.RequestClearCommand.Execute(null);
         await tools.ClearActivityCommand.ExecuteAsync(null);
 
-        Assert.Equal(graph.Get<LocalizationService>().T(LocalizationKeys.ToolsFailed), tools.LifetimeSummary);
+        Assert.Equal(graph.Get<LocalizationService>().T(LocalizationKeys.ToolsFailed), tools.ActivityError);
+        Assert.True(tools.HasActivityError);
+        Assert.Equal("", tools.LifetimeSummary);
         Assert.Null(tools.Chart);
         Assert.Equal("", tools.TaskHistory);
+        Assert.Empty(tools.RecentTasks);
+    }
+
+    [Fact]
+    public async Task ReportPresentation_ComputesNaturalDurationsReadoutTasksAndSnackbar()
+    {
+        using var dir = TestDirectory.Create();
+        var now = new DateTime(2026, 12, 26, 18, 0, 0);
+        var stamp = PlayInterval.Timestamp(now.AddHours(-2));
+        await WriteActivityAsync(dir.DataRoot.ActivityPath, new ActivityData
+        {
+            Seconds = 5400,
+            Sessions = 2,
+            Intervals = [new(stamp, stamp + 5400)],
+            Recent =
+            [
+                new(now.AddMinutes(-30), Repair: true, Success: true, Stopped: false),
+                new(now.AddMinutes(-20), Repair: false, Success: false, Stopped: true),
+                new(now.AddMinutes(-10), Repair: false, Success: false, Stopped: false)
+            ]
+        });
+        using var graph = LauncherTestGraph.Create(dir.DataRoot, new() { GetLocalNow = () => now });
+        var localizer = graph.Get<LocalizationService>();
+        var tools = graph.MainWindow.Tools;
+
+        await tools.OpenReportPanelCommand.ExecuteAsync(null);
+
+        Assert.Equal(localizer.F(LocalizationKeys.PlayDurationHoursMinutes, 1L, 30L), tools.RangeTotalDisplay);
+        Assert.Equal(localizer.F(LocalizationKeys.PlayDurationMinutes, 12L), tools.RangeAverageDisplay);
+        Assert.Equal(localizer.F(LocalizationKeys.PlayDurationHoursMinutes, 1L, 30L), tools.RangePeakDisplay);
+        Assert.Equal("12/26", tools.RangePeakCaption);
+        Assert.Equal(localizer.F(LocalizationKeys.PlayChartPeakScale, "01:30:00"), tools.ChartReadoutText);
+        Assert.True(tools.HasRecentTasks);
+        Assert.Equal(3, tools.RecentTasks.Length);
+        Assert.True(tools.RecentTasks[0].IsSuccess);
+        Assert.True(tools.RecentTasks[1].IsStopped);
+        Assert.True(tools.RecentTasks[2].IsFailed);
+
+        var bar = tools.Chart!.Bars[^1];
+        tools.HoveredBar = bar;
+        Assert.Equal(bar.Detail, tools.ChartReadoutText);
+
+        tools.PlayRange = PlayTimeChart.Month;
+        Assert.Null(tools.HoveredBar);
+        Assert.Equal(localizer.F(LocalizationKeys.PlayDurationMinutes, 3L), tools.RangeAverageDisplay);
+
+        var snackbar = graph.Get<SnackbarService>();
+        string? shownMessage = null;
+        snackbar.MessageEnqueued += item => shownMessage = item.Message;
+
+        tools.RequestClearCommand.Execute(null);
+        await tools.ClearActivityCommand.ExecuteAsync(null);
+
+        Assert.Equal(localizer.T(LocalizationKeys.ActivityCleared), shownMessage);
+        Assert.False(tools.HasActivityData);
+        Assert.False(tools.CanClearActivity);
+        Assert.Equal("—", tools.RangeTotalDisplay);
+        Assert.Equal("—", tools.RangePeakDisplay);
+        Assert.Equal("", tools.RangePeakCaption);
     }
 
     [Fact]

@@ -265,5 +265,15 @@
                                 ConfirmText="{Binding Shell.I18n[resetSettingsConfirm]}"
                                 ConfirmCommand="{Binding Dialogs.SettingsResetConfirm.ConfirmCommand}"
                                 IsDangerConfirm="True"/>
+        <controls:ConfirmDialog IsOpen="{Binding Tools.ConfirmingClear}"
+                                Classes="short-confirmation"
+                                ZIndex="{x:Static constants:LauncherConstants.ZIndexDialog}"
+                                Title="{Binding Shell.I18n[clearActivityTitle]}"
+                                Message="{Binding Shell.I18n[clearActivityMessage]}"
+                                CancelText="{Binding Shell.I18n[cancel]}"
+                                CancelCommand="{Binding Tools.CancelClearCommand}"
+                                ConfirmText="{Binding Shell.I18n[confirmClearActivity]}"
+                                ConfirmCommand="{Binding Tools.ClearActivityCommand}"
+                                IsDangerConfirm="True"/>
     </Grid>
 </UserControl>

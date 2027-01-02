@@ -132,6 +132,13 @@ internal static class ShellModalCatalog
             Confirmation(ModalKind.TerminateGameConfirmation, dialogs.TerminateGameConfirm, dialogs),
             Confirmation(ModalKind.ResourcePanelSourceConfirmation, dialogs.ResourcePanelSourceConfirm, dialogs),
             Confirmation(ModalKind.SettingsResetConfirmation, dialogs.SettingsResetConfirm, dialogs),
+            new ModalRegistration(
+                ModalKind.ClearActivityConfirmation,
+                family.Tools,
+                nameof(LauncherToolsViewModel.ConfirmingClear),
+                () => family.Tools.ConfirmingClear,
+                family.Tools,
+                family.Tools.CancelClearCommand),
             Confirmation(ModalKind.SetupWizardExitConfirmation, dialogs.SetupWizardExitConfirm, dialogs)
         ];
     }
