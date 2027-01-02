@@ -21,9 +21,10 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
         await savedSettings.SeedAsync(new LauncherSettings { ResourcePanelUid = "SETTINGA" });
         var service = new ResourcePanelUidService(LauncherProfiles.BlueArchiveJapan, new BestHttpCookieLibraryService(), savedSettings.SettingsService, savedSettings.Writer, cookiePath);
 
-        var (_, uid) = await service.ResolveUidAsync();
+        var (_, uid, manualUid) = await service.ResolveUidAsync();
 
         Assert.Equal("COOKIEAA", uid);
+        Assert.Equal("SETTINGA", manualUid);
     }
 
     [Fact]
@@ -37,7 +38,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
             savedSettings.Writer,
             Path.Combine(tempDir, "missing"));
 
-        var (_, uid) = await service.ResolveUidAsync();
+        var (_, uid, _) = await service.ResolveUidAsync();
 
         Assert.Equal("SETTINGA", uid);
     }
@@ -51,7 +52,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
         await savedSettings.SeedAsync(new LauncherSettings { ResourcePanelUid = "SETTINGA" });
         var service = new ResourcePanelUidService(LauncherProfiles.BlueArchiveJapan, new BestHttpCookieLibraryService(), savedSettings.SettingsService, savedSettings.Writer, cookiePath);
 
-        var (_, uid) = await service.ResolveUidAsync();
+        var (_, uid, _) = await service.ResolveUidAsync();
 
         Assert.Equal("SETTINGA", uid);
     }
@@ -68,7 +69,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
             savedSettings.Writer,
             cookiePath);
 
-        var (_, uid) = await service.ResolveUidAsync();
+        var (_, uid, _) = await service.ResolveUidAsync();
 
         Assert.Equal("", uid);
     }
@@ -98,7 +99,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
         await savedSettings.SeedAsync(new LauncherSettings { ResourcePanelUid = "SETTINGA" });
         var service = new ResourcePanelUidService(LauncherProfiles.BlueArchiveJapan, new BestHttpCookieLibraryService(), savedSettings.SettingsService, savedSettings.Writer, cookiePath);
 
-        var (_, uid) = await service.ResolveUidAsync();
+        var (_, uid, _) = await service.ResolveUidAsync();
 
         Assert.Equal("SETTINGA", uid);
     }
@@ -112,7 +113,7 @@ public sealed class ResourcePanelUidServiceTests : IDisposable
         await savedSettings.SeedAsync(new LauncherSettings { ResourcePanelUid = "also-bad" });
         var service = new ResourcePanelUidService(LauncherProfiles.BlueArchiveJapan, new BestHttpCookieLibraryService(), savedSettings.SettingsService, savedSettings.Writer, cookiePath);
 
-        var (_, uid) = await service.ResolveUidAsync();
+        var (_, uid, _) = await service.ResolveUidAsync();
 
         Assert.Equal("", uid);
     }

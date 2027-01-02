@@ -41,7 +41,7 @@ internal static class ShellModalCatalog
                 nameof(ResourcePanelViewModel.IsResourcePanelVisible),
                 () => family.ResourcePanel.IsResourcePanelVisible,
                 family.ResourcePanel,
-                family.ResourcePanel.CloseResourcePanelCommand),
+                family.ResourcePanel.EscapeResourcePanelCommand),
             new ModalRegistration(
                 ModalKind.LogViewer,
                 family.LogViewer,

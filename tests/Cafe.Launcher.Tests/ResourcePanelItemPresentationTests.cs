@@ -1,55 +1,40 @@
 namespace Cafe.Launcher.Tests;
 
-// 状态 chip 的类映射布尔属性测试：验证视图层消费的只读展示属性与 Status 枚举保持一致。
 public sealed class ResourcePanelItemPresentationTests
 {
-    [Fact]
-    public void StatusFlags_MirrorTheStatusEnum_ExactlyOneAtATime()
+    [Theory]
+    [InlineData("--", "--")]
+    [InlineData("1", "--")]
+    [InlineData("--", "1")]
+    [InlineData("", "1")]
+    [InlineData("1", " ")]
+    public void MissingVersion_IsUnknownAndSelectable(string official, string localized)
     {
-        foreach (var status in new[]
-                 {
-                     ResourcePanelItemStatus.Loading,
-                     ResourcePanelItemStatus.Ready,
-                     ResourcePanelItemStatus.Waiting,
-                     ResourcePanelItemStatus.Failed
-                 })
+        var item = new ResourcePanelItem(ResourcePanelResourceCodes.Text)
         {
-            var item = new ResourcePanelItem(ResourcePanelResourceCodes.Text) { Status = status };
-
-            Assert.Equal(status == ResourcePanelItemStatus.Loading, item.IsStatusLoading);
-            Assert.Equal(status == ResourcePanelItemStatus.Ready, item.IsStatusReady);
-            Assert.Equal(status == ResourcePanelItemStatus.Waiting, item.IsStatusWaiting);
-            Assert.Equal(status == ResourcePanelItemStatus.Failed, item.IsStatusFailed);
-        }
+            OfficialVersion = official,
+            LocalizedVersion = localized,
+            Status = ResourcePanelItem.CompareVersions(official, localized)
+        };
+        Assert.False(item.IsVersionAligned);
+        Assert.Equal(ResourcePanelItemStatus.Unknown, item.Status);
+        Assert.Equal("HelpCircleOutline", item.StatusIconKind);
+        Assert.True(item.IsOperable);
     }
 
     [Fact]
-    public void StatusFlags_RaiseChangeNotifications_WhenStatusChanges()
+    public void StatusChange_UpdatesIconAndOperability()
     {
         var item = new ResourcePanelItem(ResourcePanelResourceCodes.Text);
         var reported = new List<string?>();
-        item.PropertyChanged += (_, eventArgs) => reported.Add(eventArgs.PropertyName);
-
+        item.PropertyChanged += (_, e) => reported.Add(e.PropertyName);
+        Assert.False(item.IsOperable);
         item.Status = ResourcePanelItemStatus.Ready;
-
         Assert.Contains(nameof(ResourcePanelItem.IsOperable), reported);
-        Assert.Contains(nameof(ResourcePanelItem.IsStatusLoading), reported);
-        Assert.Contains(nameof(ResourcePanelItem.IsStatusReady), reported);
-        Assert.Contains(nameof(ResourcePanelItem.IsStatusWaiting), reported);
-        Assert.Contains(nameof(ResourcePanelItem.IsStatusFailed), reported);
-    }
-
-    [Fact]
-    public void IsVersionAligned_WhenVersionsArePlaceholders_IsFalse()
-    {
-        // "--" 占位不会被判成「版本一致」，未加载状态应走两列展示分支。
-        var item = new ResourcePanelItem(ResourcePanelResourceCodes.Text)
-        {
-            OfficialVersion = "--",
-            LocalizedVersion = "--"
-        };
-
-        Assert.False(item.IsVersionAligned);
+        Assert.Contains(nameof(ResourcePanelItem.StatusIconKind), reported);
+        Assert.Equal("CheckCircle", item.StatusIconKind);
+        Assert.True(item.IsOperable);
+        item.Status = ResourcePanelItemStatus.Failed;
+        Assert.False(item.IsOperable);
     }
 }
-

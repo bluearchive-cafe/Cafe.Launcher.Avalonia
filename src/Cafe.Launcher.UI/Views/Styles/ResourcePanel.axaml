@@ -1,77 +1,78 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:helpers="using:Cafe.Launcher.UI.Helpers"
-        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
-  <!-- 资源面板 M3 结构化视觉契约：
-       骨架由 DialogSurface 承担；本文件只描述面板正文内的布局与样式：
-       UID 单卡三态、资源单卡三行与状态 chip。
-       分段来源按钮的共享视觉契约位于 Segmented.axaml；提示条与状态条复用 Controls/InlineBanner。 -->
-
-  <!-- 资源卡片与 UID 卡片复用统一 dialog-card（12 DIP 无边框 SurfaceContainerLow）；
-       resource-card 清零内边距让内部行与分隔线贴边。 -->
-  <Style Selector="Border.resource-card">
-    <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
-  </Style>
-
-  <!-- UID 展示值：等宽 + 字距，八位大写字形便于核对 O/0、I/1。 -->
-  <Style Selector="TextBlock.uid-value">
-    <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
-    <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Headline.Md}"/>
-    <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
-    <Setter Property="LetterSpacing" Value="{StaticResource Launcher.Typography.LetterSpacing.Lg}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-
-  <!-- 资源条目行：标题 + 状态 chip + 版本支撑行 + trailing CheckBox；行内边距对齐 4dp 网格（16 DIP）。 -->
-  <Style Selector="Border.resource-row">
-    <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
-  </Style>
-
-  <!-- 状态 chip（pill：底色 + 图标 + 文案，不只靠颜色）。Ready=Success、
-       Waiting/Loading=Secondary、Failed=Danger；映射由条目上的四个表象布尔驱动。 -->
-  <Style Selector="Border.status-chip">
-    <Setter Property="Height" Value="{StaticResource Launcher.Component.ResourcePanel.StatusChip.Height}"/>
-    <Setter Property="Padding" Value="{StaticResource Launcher.Component.ResourcePanel.StatusChip.Padding}"/>
-    <Setter Property="CornerRadius" Value="{StaticResource Launcher.Radius.Full}"/>
-    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Content.Row}"/>
-    <Setter Property="HorizontalAlignment" Value="Left"/>
-  </Style>
-  <Style Selector="materialIcons|MaterialIcon.status-chip-icon">
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="TextBlock.status-chip-text">
-    <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Label.Md}"/>
-    <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Border.status-chip.ready">
-    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Success.Soft}"/>
-  </Style>
-  <Style Selector="Border.status-chip.ready materialIcons|MaterialIcon.status-chip-icon">
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
-  </Style>
-  <Style Selector="Border.status-chip.ready TextBlock.status-chip-text">
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Success.OnSoft}"/>
-  </Style>
-  <Style Selector="Border.status-chip.failed">
-    <Setter Property="Background" Value="{DynamicResource Launcher.Color.Danger.Soft}"/>
-  </Style>
-  <Style Selector="Border.status-chip.failed materialIcons|MaterialIcon.status-chip-icon">
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
-  </Style>
-  <Style Selector="Border.status-chip.failed TextBlock.status-chip-text">
-    <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
-  </Style>
-  <Style Selector="Grid.motion-shell.motion-enabled Border.status-chip">
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Background"
-                         Duration="{x:Static helpers:MotionTokens.Short4Duration}"
-                         Easing="{StaticResource Launcher.Motion.Easing.Standard}"/>
-      </Transitions>
-    </Setter>
-  </Style>
+        xmlns:icons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+    <Style Selector="TextBlock.uid-value">
+        <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Title.Md}"/>
+        <Setter Property="LetterSpacing" Value="{StaticResource Launcher.Typography.LetterSpacing.Lg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBox.uid-input">
+        <Setter Property="Width" Value="{StaticResource Launcher.Component.Input.MinWidth}"/>
+    </Style>
+    <Style Selector="icons|MaterialIcon.uid-eye">
+        <Setter Property="Kind" Value="EyeOutline"/>
+    </Style>
+    <Style Selector="icons|MaterialIcon.uid-eye.revealed">
+        <Setter Property="Kind" Value="EyeOffOutline"/>
+    </Style>
+    <Style Selector="icons|MaterialIcon.version-chevron">
+        <Setter Property="Kind" Value="ChevronDown"/>
+    </Style>
+    <Style Selector="icons|MaterialIcon.version-chevron.expanded">
+        <Setter Property="Kind" Value="ChevronUp"/>
+    </Style>
+    <Style Selector="Border.resource-card">
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>
+    </Style>
+    <Style Selector="CheckBox.resource-option">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="MinHeight" Value="{StaticResource Launcher.Component.ResourcePanel.Row.MinHeight}"/>
+        <Setter Property="Padding" Value="{StaticResource Launcher.Spacing.Thickness.Lg}"/>
+    </Style>
+    <Style Selector="CheckBox.resource-option /template/ Panel#CheckIndicator">
+        <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.Right.Sm}"/>
+    </Style>
+    <Style Selector="CheckBox.resource-option:checked">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer}"/>
+    </Style>
+    <Style Selector="CheckBox.resource-option:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
+    </Style>
+    <Style Selector="CheckBox.resource-option:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Pressed}"/>
+    </Style>
+    <Style Selector="CheckBox.resource-option:checked:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Hover}"/>
+    </Style>
+    <Style Selector="CheckBox.resource-option:checked:pressed">
+        <Setter Property="Background" Value="{DynamicResource Launcher.Color.SecondaryContainer.Pressed}"/>
+    </Style>
+    <Style Selector="icons|MaterialIcon.resource-icon">
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.resource-name">
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
+        <Setter Property="FontWeight" Value="{StaticResource Launcher.Typography.FontWeight.Strong}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
+    </Style>
+    <Style Selector="TextBlock.resource-version">
+        <Setter Property="FontFamily" Value="{StaticResource Launcher.Typography.FontFamily.Monospace}"/>
+        <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Sm}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Secondary}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <!-- 行前景色只用于正文、类别和状态图标，勾号的颜色由复选框主题控制。 -->
+    <Style Selector="CheckBox.resource-option:checked TextBlock, CheckBox.resource-option:checked icons|MaterialIcon.resource-icon">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer}"/>
+    </Style>
+    <Style Selector="CheckBox.resource-option:checked:pointerover TextBlock, CheckBox.resource-option:checked:pointerover icons|MaterialIcon.resource-icon">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Hover}"/>
+    </Style>
+    <Style Selector="CheckBox.resource-option:checked:pressed TextBlock, CheckBox.resource-option:checked:pressed icons|MaterialIcon.resource-icon">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Launcher.Color.OnSecondaryContainer.Pressed}"/>
+    </Style>
 </Styles>

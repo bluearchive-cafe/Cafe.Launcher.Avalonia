@@ -167,7 +167,7 @@ public sealed class LocalizationTerminologyTests
         var resourceKeys = new[]
         {
             "resourcePanelLocalizedVersion",
-            "resourcePanelVersionAligned",
+            "resourcePanelSelect",
             "setupWizardDownloadSourceCafeDescription",
             "setupWizardDownloadSourceCafeRecommendationReason"
         };

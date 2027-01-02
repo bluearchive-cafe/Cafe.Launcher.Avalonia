@@ -9,6 +9,7 @@ internal enum ResourcePanelItemStatus
     Loading,
     Ready,
     Waiting,
+    Unknown,
     Failed
 }
 
@@ -73,6 +74,13 @@ internal sealed partial class ResourcePanelItem : ObservableObject
 
     public string Code { get; }
 
+    public string CategoryIconKind => Code switch
+    {
+        ResourcePanelResourceCodes.Text => "Translate",
+        ResourcePanelResourceCodes.Voice => "MicrophoneOutline",
+        _ => "ImageOutline"
+    };
+
     [ObservableProperty]
     private string displayName = "";
 
@@ -91,39 +99,36 @@ internal sealed partial class ResourcePanelItem : ObservableObject
     [ObservableProperty]
     private ResourcePanelItemStatus status;
 
-    public bool IsOperable => Status is ResourcePanelItemStatus.Ready or ResourcePanelItemStatus.Waiting;
+    public bool IsOperable => Status is ResourcePanelItemStatus.Ready or ResourcePanelItemStatus.Waiting or ResourcePanelItemStatus.Unknown;
 
-    /// <summary>
-    /// 获取供视图映射到状态胶囊样式类的四个分状态展示标志。
-    /// 这些属性均由 <see cref="Status"/> 派生，状态机本身只写入枚举值。
-    /// </summary>
-    public bool IsStatusLoading => Status == ResourcePanelItemStatus.Loading;
-
-    public bool IsStatusReady => Status == ResourcePanelItemStatus.Ready;
-
-    public bool IsStatusWaiting => Status == ResourcePanelItemStatus.Waiting;
-
-    public bool IsStatusFailed => Status == ResourcePanelItemStatus.Failed;
+    public string StatusIconKind => Status switch
+    {
+        ResourcePanelItemStatus.Ready => "CheckCircle",
+        ResourcePanelItemStatus.Waiting => "ClockOutline",
+        ResourcePanelItemStatus.Unknown => "HelpCircleOutline",
+        ResourcePanelItemStatus.Failed => "AlertCircle",
+        _ => "Sync"
+    };
 
     partial void OnStatusChanged(ResourcePanelItemStatus value)
     {
         OnPropertyChanged(nameof(IsOperable));
-        OnPropertyChanged(nameof(IsStatusLoading));
-        OnPropertyChanged(nameof(IsStatusReady));
-        OnPropertyChanged(nameof(IsStatusWaiting));
-        OnPropertyChanged(nameof(IsStatusFailed));
+        OnPropertyChanged(nameof(StatusIconKind));
     }
-
-    [ObservableProperty]
-    private string statusIconKind = "";
 
     /// <summary>
     /// 获取官方版本与汉化版本是否具有相同的有效值，用于将两列版本对比折叠为单行显示。
     /// </summary>
-    public bool IsVersionAligned =>
-        !string.IsNullOrWhiteSpace(OfficialVersion)
-        && OfficialVersion != "--"
-        && string.Equals(OfficialVersion, LocalizedVersion, StringComparison.Ordinal);
+    public bool IsVersionAligned => CompareVersions(OfficialVersion, LocalizedVersion) == ResourcePanelItemStatus.Ready;
+
+    public static ResourcePanelItemStatus CompareVersions(string official, string localized)
+    {
+        if (string.IsNullOrWhiteSpace(official) || string.IsNullOrWhiteSpace(localized) || official == "--" || localized == "--")
+            return ResourcePanelItemStatus.Unknown;
+
+        return string.Equals(official, localized, StringComparison.Ordinal)
+            ? ResourcePanelItemStatus.Ready : ResourcePanelItemStatus.Waiting;
+    }
 
     partial void OnOfficialVersionChanged(string value) => OnPropertyChanged(nameof(IsVersionAligned));
 

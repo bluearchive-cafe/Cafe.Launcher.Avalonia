@@ -110,7 +110,7 @@
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Color.Danger.OnSoft}"/>
     </Style>
     <!-- 统一 1 DIP 共享发丝分隔线。 -->
-    <Style Selector="Border.m3-divider, Border.settings-row-divider, Border.uid-section-divider, Border.resource-row-divider, Border.wizard-divider">
+    <Style Selector="Border.m3-divider, Border.settings-row-divider, Border.resource-row-divider, Border.wizard-divider">
         <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Color.Dialog.Section.Divider}"/>
         <Setter Property="BorderThickness" Value="{StaticResource Launcher.Component.Dialog.Footer.BorderThickness}"/>
         <Setter Property="Margin" Value="{StaticResource Launcher.Spacing.Thickness.None}"/>

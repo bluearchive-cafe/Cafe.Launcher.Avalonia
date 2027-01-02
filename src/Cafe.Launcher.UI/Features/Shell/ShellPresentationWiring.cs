@@ -213,7 +213,12 @@ internal sealed class ShellPresentationWiring : IDisposable
         while (family.ModalHost.Top is { } top && top.Kind is ModalKind.Settings or ModalKind.ResourcePanel
             or ModalKind.LogViewer or ModalKind.LogExport or ModalKind.PlayTimeReport or ModalKind.EventCalendar)
         {
-            if (!modalRegistrar.TryDispatchEscape(top.Kind) || ReferenceEquals(top, family.ModalHost.Top)) break;
+            // 资源面板的 Escape 可能只返回资源列表；切换到任务时需要请求关闭整个面板。
+            if (top.Kind == ModalKind.ResourcePanel)
+                family.ResourcePanel.CloseResourcePanelCommand.Execute(null);
+            else if (!modalRegistrar.TryDispatchEscape(top.Kind))
+                break;
+            if (ReferenceEquals(top, family.ModalHost.Top)) break;
         }
     }
 

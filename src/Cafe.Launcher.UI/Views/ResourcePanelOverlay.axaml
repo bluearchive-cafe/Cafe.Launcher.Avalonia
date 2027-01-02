@@ -4,59 +4,47 @@
              xmlns:models="using:Cafe.Launcher.UI.Models"
              xmlns:coreModels="using:Cafe.Launcher.Core.Models"
              xmlns:converters="using:Cafe.Launcher.UI.Converters"
-             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:icons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:controls="using:Cafe.Launcher.UI.Controls"
              x:Class="Cafe.Launcher.UI.Views.ResourcePanelOverlay"
              x:Name="ResourcePanelRoot"
              x:DataType="vm:MainWindowViewModel">
-    <!-- 中文资源面板覆盖层：模态交互门与表面档案由 MainWindowDialogsOverlay 同层编排 -->
     <UserControl.Resources>
-        <!-- 资源条目行（单卡三行的共享模板）：标题 + 状态 chip + 版本说明行 +
-             右侧 CheckBox；三行由显式分隔线相连（与向导复核列表一致）。 -->
+        <!-- 一行就是一个复选框，名称、状态、版本和尾部勾选框共享同一个点击区域与焦点。 -->
         <DataTemplate x:Key="ResourcePanelItemRowTemplate" x:DataType="models:ResourcePanelItem">
-            <Border Classes="resource-row">
-                <Grid ColumnDefinitions="*,Auto"
-                      RowDefinitions="Auto,Auto"
-                      RowSpacing="{StaticResource Launcher.Spacing.Xs}"
-                      ColumnSpacing="{StaticResource Launcher.Spacing.Lg}">
-                <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}">
-                    <TextBlock Text="{Binding DisplayName}" Classes="section-title" VerticalAlignment="Center"/>
-                    <Border Classes="status-chip"
-                            Classes.loading="{Binding IsStatusLoading}"
-                            Classes.ready="{Binding IsStatusReady}"
-                            Classes.waiting="{Binding IsStatusWaiting}"
-                            Classes.failed="{Binding IsStatusFailed}">
-                        <StackPanel Classes="status-chip-content" Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}">
-                            <materialIcons:MaterialIcon Kind="{Binding StatusIconKind}"
-                                                        Classes="status-chip-icon"
-                                                        Width="{StaticResource Launcher.Icon.Sm}"
-                                                        Height="{StaticResource Launcher.Icon.Sm}"/>
-                            <TextBlock Text="{Binding StatusText}" Classes="status-chip-text"/>
+            <CheckBox Classes="setting-checkbox trailing resource-option"
+                      IsEnabled="{Binding IsOperable}"
+                      IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                      AutomationProperties.Name="{Binding DisplayName}"
+                      AutomationProperties.HelpText="{Binding StatusText}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Lg}">
+                    <icons:MaterialIcon Classes="resource-icon" Kind="{Binding CategoryIconKind}"
+                                        Width="{StaticResource Launcher.Icon.Xxl}" Height="{StaticResource Launcher.Icon.Xxl}"
+                                        AutomationProperties.AccessibilityView="Raw"/>
+                    <StackPanel Grid.Column="1" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                        <TextBlock Text="{Binding DisplayName}" Classes="resource-name" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                            <icons:MaterialIcon Classes="resource-icon" Kind="{Binding StatusIconKind}"
+                                                Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"
+                                                AutomationProperties.AccessibilityView="Raw"/>
+                            <TextBlock Text="{Binding StatusText}" Classes="caption" VerticalAlignment="Center"/>
                         </StackPanel>
-                    </Border>
-                </StackPanel>
-                <!-- 版本一致时折叠为单行结论，避免两列相同哈希的重复噪音。 -->
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
-                            IsVisible="{Binding IsVersionAligned}">
-                    <TextBlock Text="{Binding #ResourcePanelRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[resourcePanelVersionAligned]}" Classes="caption" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding OfficialVersion}" Classes="value" VerticalAlignment="Center"/>
-                </StackPanel>
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}"
-                            IsVisible="{Binding !IsVersionAligned}">
-                    <TextBlock Text="{Binding #ResourcePanelRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[resourcePanelOfficialVersion]}" Classes="caption" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding OfficialVersion}" Classes="value" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding #ResourcePanelRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[resourcePanelLocalizedVersion]}" Classes="caption" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding LocalizedVersion}" Classes="value" VerticalAlignment="Center"/>
-                </StackPanel>
-                <!-- 条目选择在保存时统一提交，使用独立多选语义。 -->
-                <CheckBox Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
-                          Classes="setting-checkbox"
-                          IsChecked="{Binding IsEnabled, Mode=TwoWay}"
-                          IsEnabled="{Binding IsOperable}"
-                          AutomationProperties.Name="{Binding DisplayName}"
-                          VerticalAlignment="Center"/>
+                        <Grid Classes="resource-versions" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto"
+                              ColumnSpacing="{StaticResource Launcher.Spacing.Sm}" RowSpacing="{StaticResource Launcher.Spacing.Xs}"
+                              IsVisible="{Binding #ResourcePanelRoot.((vm:MainWindowViewModel)DataContext).ResourcePanel.ShowVersionDetails}">
+                            <TextBlock Text="{Binding #ResourcePanelRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[resourcePanelVersion]}"
+                                       Classes="caption" IsVisible="{Binding IsVersionAligned}"/>
+                            <TextBlock Text="{Binding #ResourcePanelRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[resourcePanelOfficialVersion]}"
+                                       Classes="caption" IsVisible="{Binding !IsVersionAligned}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding OfficialVersion}" Classes="resource-version"/>
+                            <TextBlock Grid.Row="1" Classes="caption" IsVisible="{Binding !IsVersionAligned}"
+                                       Text="{Binding #ResourcePanelRoot.((vm:MainWindowViewModel)DataContext).Shell.I18n[resourcePanelLocalizedVersion]}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LocalizedVersion}" Classes="resource-version"
+                                       IsVisible="{Binding !IsVersionAligned}"/>
+                        </Grid>
+                    </StackPanel>
                 </Grid>
-            </Border>
+            </CheckBox>
         </DataTemplate>
     </UserControl.Resources>
     <Grid Classes="dialog-overlay motion-overlay"
@@ -64,157 +52,146 @@
           Classes.motion-enabled="{Binding IsMotionEnabled}"
           controls:MotionVisibility.IsOpen="{Binding ResourcePanel.IsResourcePanelVisible}"
           controls:MotionVisibility.IsMotionEnabled="{Binding IsMotionEnabled}">
-        <!-- Panel 形态：按内容自适应尺寸并以布局 token 封顶，而非固定宽高。 -->
-        <controls:DialogSurface
-            Form="Panel"
-            Classes="motion-surface"
-            HorizontalAlignment="Stretch"
-            VerticalAlignment="Center"
-            MaxWidth="{StaticResource Launcher.Layout.ResourcePanel.Width}"
-            MaxHeight="{StaticResource Launcher.Layout.ResourcePanel.Height}"
-            Title="{Binding Shell.I18n[resourcePanel]}"
-            CloseCommand="{Binding ResourcePanel.CloseResourcePanelCommand}"
-            CloseAutomationName="{Binding Shell.I18n[close]}"
-            CloseToolTip="{Binding Shell.I18n[close]}">
+        <controls:DialogSurface x:Name="ResourceSurface" Form="Panel" Classes="motion-surface"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                MaxWidth="{StaticResource Launcher.Layout.ResourcePanel.Width}"
+                                MaxHeight="{StaticResource Launcher.Layout.ResourcePanel.Height}"
+                                Title="{Binding ResourcePanel.PanelTitle}"
+                                CloseCommand="{Binding ResourcePanel.CloseResourcePanelCommand}"
+                                CloseAutomationName="{Binding Shell.I18n[close]}" CloseToolTip="{Binding Shell.I18n[close]}">
+            <controls:DialogSurface.Toolbar>
+                <StackPanel IsVisible="{Binding ResourcePanel.IsResourcePanelBusy}" Spacing="{StaticResource Launcher.Spacing.Xs}">
+                    <TextBlock Text="{Binding ResourcePanel.ProgressText}" Classes="caption" HorizontalAlignment="Center"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <ProgressBar Height="{StaticResource Launcher.Component.Progress.Bar.Height}"
+                                 IsVisible="{Binding IsMotionEnabled}" AutomationProperties.Name="{Binding ResourcePanel.ProgressText}">
+                        <ProgressBar.IsIndeterminate>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="IsMotionEnabled"/>
+                                <Binding Path="ResourcePanel.IsResourcePanelBusy"/>
+                            </MultiBinding>
+                        </ProgressBar.IsIndeterminate>
+                    </ProgressBar>
+                </StackPanel>
+            </controls:DialogSurface.Toolbar>
             <controls:DialogSurface.Content>
-                <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
-                    <!-- ① 提示条（Info 语调）：常驻说明行，不提供关闭按钮。 -->
-                    <controls:InlineBanner Severity="Info"
-                                           Message="{Binding Shell.I18n[resourcePanelUidGenerationHint]}"/>
-
-                    <!-- ② 消息条（中性 / 危险两语调；前导图标提供非颜色线索）。 -->
-                    <StackPanel IsVisible="{Binding ResourcePanel.ResourcePanelMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                        <controls:InlineBanner IconKind="CheckCircle"
-                                               Message="{Binding ResourcePanel.ResourcePanelMessage}"
-                                               IsVisible="{Binding !ResourcePanel.IsResourcePanelMessageError}"
-                                               AutomationProperties.LiveSetting="Polite"/>
-                        <controls:InlineBanner Severity="Danger"
-                                               IconKind="AlertCircle"
-                                               Message="{Binding ResourcePanel.ResourcePanelMessage}"
+                <Grid>
+                    <StackPanel IsVisible="{Binding !ResourcePanel.IsUidPage}" Spacing="{StaticResource Launcher.Spacing.Md}">
+                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
+                              IsVisible="{Binding ResourcePanel.IsResourcePanelUidPresent}">
+                            <TextBlock Classes="body" Text="{Binding Shell.I18n[resourcePanelUid]}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Classes="uid-value" Text="{Binding ResourcePanel.ResourcePanelUidText}"/>
+                            <Button Grid.Column="2" Classes="icon-button" Command="{Binding ResourcePanel.ToggleUidVisibilityCommand}"
+                                    IsEnabled="{Binding !ResourcePanel.IsResourcePanelBusy}"
+                                    ToolTip.Tip="{Binding ResourcePanel.UidVisibilityLabel}" AutomationProperties.Name="{Binding ResourcePanel.UidVisibilityLabel}">
+                                <icons:MaterialIcon Classes="uid-eye" Classes.revealed="{Binding ResourcePanel.IsUidRevealed}"
+                                                    Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}"/>
+                            </Button>
+                            <Button x:Name="ManageUidButton" Grid.Column="4" Classes="flat-action dialog-action"
+                                    Command="{Binding ResourcePanel.BeginEditResourcePanelUidCommand}"
+                                    AutomationProperties.Name="{Binding Shell.I18n[resourcePanelManageUid]}">
+                                <controls:IconLabel IconKind="PencilOutline" Text="{Binding Shell.I18n[resourcePanelManageUid]}"/>
+                            </Button>
+                        </Grid>
+                        <controls:InlineBanner Severity="Danger" IconKind="AlertCircle" AutomationProperties.LiveSetting="Polite"
                                                IsVisible="{Binding ResourcePanel.IsResourcePanelMessageError}"
-                                               AutomationProperties.LiveSetting="Polite"/>
+                                               Message="{Binding ResourcePanel.ResourcePanelMessage}"/>
+                        <TextBlock Text="{Binding Shell.I18n[resourcePanelStale]}" Classes="body" IsVisible="{Binding ResourcePanel.IsStale}"/>
+                        <StackPanel IsVisible="{Binding ResourcePanel.HasResourceData}" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}">
+                                <TextBlock Classes="body" Text="{Binding Shell.I18n[resourcePanelSelect]}" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Classes="flat-action dialog-action" Command="{Binding ResourcePanel.ToggleVersionDetailsCommand}"
+                                        AutomationProperties.Name="{Binding ResourcePanel.VersionDetailsLabel}">
+                                    <StackPanel Classes="button-content">
+                                        <TextBlock Text="{Binding ResourcePanel.VersionDetailsLabel}"/>
+                                        <icons:MaterialIcon Classes="version-chevron" Classes.expanded="{Binding ResourcePanel.ShowVersionDetails}"
+                                                            Width="{StaticResource Launcher.Icon.Sm}" Height="{StaticResource Launcher.Icon.Sm}"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                            <Border Classes="dialog-card resource-card" IsEnabled="{Binding ResourcePanel.CanEditResources}">
+                                <StackPanel>
+                                    <ContentControl Content="{Binding ResourcePanel.ResourcePanelItems[0]}" ContentTemplate="{StaticResource ResourcePanelItemRowTemplate}"/>
+                                    <Border Classes="resource-row-divider"/>
+                                    <ContentControl Content="{Binding ResourcePanel.ResourcePanelItems[1]}" ContentTemplate="{StaticResource ResourcePanelItemRowTemplate}"/>
+                                    <Border Classes="resource-row-divider"/>
+                                    <ContentControl Content="{Binding ResourcePanel.ResourcePanelItems[2]}" ContentTemplate="{StaticResource ResourcePanelItemRowTemplate}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
 
-                    <!-- ③ UID 单卡三态：缺失 / 编辑 / 展示互斥，共用同一份
-                         ManualResourcePanelUid；互斥性由 ViewModel 的三个标志保证。 -->
-                    <Border Classes="dialog-card uid-card">
-                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}">
-                            <!-- 展示态：标签 + 等宽 UID 值，右侧「修改 UID」；发丝线下是来源分段按钮。 -->
-                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}"
-                                        IsVisible="{Binding ResourcePanel.IsResourcePanelUidPresent}">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Lg}">
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Md}" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Shell.I18n[resourcePanelUid]}" Classes="caption" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding ResourcePanel.ResourcePanelUid}" Classes="uid-value"/>
-                                    </StackPanel>
-                                    <Button Grid.Column="1" Classes="flat-action dialog-action"
-                                            Command="{Binding ResourcePanel.BeginEditResourcePanelUidCommand}"
-                                            AutomationProperties.Name="{Binding Shell.I18n[resourcePanelChangeUid]}"
-                                            IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                                        <controls:IconLabel IconKind="Pencil" Text="{Binding Shell.I18n[resourcePanelChangeUid]}"/>
-                                    </Button>
-                                </Grid>
-                                <Border Classes="uid-section-divider"/>
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Launcher.Spacing.Lg}">
-                                    <TextBlock Text="{Binding Shell.I18n[resourcePanelUidSource]}" Classes="group-title"
-                                               VerticalAlignment="Center"/>
-                                    <!-- 分段按钮替代 ComboBox：两项互斥常显，单击直达；busy 时整组禁用。 -->
-                                    <controls:SegmentedGroup Grid.Column="1"
-                                            IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                                        <RadioButton Classes="segment-option"
-                                                     GroupName="ResourcePanelUidSource"
-                                                     IsChecked="{Binding ResourcePanel.SelectedResourcePanelUidSource, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:ResourcePanelUidSources.Auto}, Mode=TwoWay}"
-                                                     Content="{Binding Shell.I18n[resourcePanelUidSourceAuto]}"
-                                                     AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUidSourceAuto]}"/>
-                                        <RadioButton Classes="segment-option"
-                                                     GroupName="ResourcePanelUidSource"
-                                                     IsChecked="{Binding ResourcePanel.SelectedResourcePanelUidSource, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:ResourcePanelUidSources.Custom}, Mode=TwoWay}"
-                                                     Content="{Binding Shell.I18n[resourcePanelUidSourceCustom]}"
-                                                     AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUidSourceCustom]}"/>
-                                    </controls:SegmentedGroup>
-                                </Grid>
-                            </StackPanel>
-
-                            <!-- 编辑态：点「修改 UID」后原位换面，取消 / 保存右对齐（确认在右）。 -->
-                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}"
-                                        IsVisible="{Binding ResourcePanel.IsResourcePanelUidEditing}">
-                                <TextBlock Text="{Binding Shell.I18n[resourcePanelEditUid]}" Classes="group-title"/>
-                                <TextBox Classes="field-input uid-input"
-                                         Text="{Binding ResourcePanel.ManualResourcePanelUid, Mode=TwoWay}"
-                                         PlaceholderText="{Binding Shell.I18n[resourcePanelUid]}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUid]}"
-                                         IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Launcher.Spacing.Md}">
-                                    <Button Classes="flat-action dialog-action"
-                                            Command="{Binding ResourcePanel.CancelEditResourcePanelUidCommand}"
-                                            AutomationProperties.Name="{Binding Shell.I18n[cancel]}"
-                                            IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                                        <controls:IconLabel IconKind="CloseCircle" Text="{Binding Shell.I18n[cancel]}"/>
-                                    </Button>
-                                    <Button Classes="primary-action dialog-action"
-                                            Command="{Binding ResourcePanel.SaveManualResourcePanelUidCommand}"
-                                            AutomationProperties.Name="{Binding Shell.I18n[resourcePanelSaveUid]}"
-                                            IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                                        <controls:IconLabel IconKind="ContentSave" Text="{Binding Shell.I18n[resourcePanelSaveUid]}"/>
+                    <StackPanel IsVisible="{Binding ResourcePanel.IsUidPage}" IsEnabled="{Binding !ResourcePanel.IsResourcePanelBusy}"
+                                Spacing="{StaticResource Launcher.Spacing.Lg}">
+                        <controls:InlineBanner Severity="Info" IsVisible="{Binding ResourcePanel.IsResourcePanelUidMissing}"
+                                               Title="{Binding Shell.I18n[resourcePanelUidMissing]}"
+                                               Message="{Binding Shell.I18n[resourcePanelUidGenerationHint]}"/>
+                        <StackPanel IsVisible="{Binding ResourcePanel.IsResourcePanelUidEditing}" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                            <TextBlock Text="{Binding Shell.I18n[resourcePanelUidSource]}" Classes="body"/>
+                            <controls:SegmentedGroup>
+                                <RadioButton x:Name="AutoUidButton" Classes="segment-option" GroupName="ResourcePanelUidSource"
+                                             IsChecked="{Binding ResourcePanel.SelectedResourcePanelUidSource, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:ResourcePanelUidSources.Auto}, Mode=TwoWay}"
+                                             Content="{Binding Shell.I18n[resourcePanelUidSourceAuto]}" AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUidSourceAuto]}"/>
+                                <RadioButton x:Name="CustomUidButton" Classes="segment-option" GroupName="ResourcePanelUidSource"
+                                             IsChecked="{Binding ResourcePanel.SelectedResourcePanelUidSource, Converter={x:Static converters:SegmentOptionConverter.Instance}, ConverterParameter={x:Static coreModels:ResourcePanelUidSources.Custom}, Mode=TwoWay}"
+                                             Content="{Binding Shell.I18n[resourcePanelUidSourceCustom]}" AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUidSourceCustom]}"/>
+                            </controls:SegmentedGroup>
+                            <TextBlock Text="{Binding Shell.I18n[resourcePanelAutoHint]}" Classes="body" IsVisible="{Binding !ResourcePanel.ShowUidInput}"/>
+                        </StackPanel>
+                        <StackPanel Spacing="{StaticResource Launcher.Spacing.Sm}">
+                            <StackPanel IsVisible="{Binding ResourcePanel.ShowUidInput}" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                                <TextBlock Text="{Binding Shell.I18n[resourcePanelUid]}" Classes="body"/>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                                    <TextBox x:Name="ManualUidInput" Classes="field-input uid-input" PasswordChar="•"
+                                             RevealPassword="{Binding ResourcePanel.IsUidRevealed, Mode=OneWay}"
+                                             Text="{Binding ResourcePanel.ManualResourcePanelUid, Mode=TwoWay}"
+                                             AutomationProperties.Name="{Binding Shell.I18n[resourcePanelManualUid]}"
+                                             AutomationProperties.HelpText="{Binding Shell.I18n[resourcePanelUidHint]}"/>
+                                    <Button Classes="icon-button" Command="{Binding ResourcePanel.ToggleUidVisibilityCommand}"
+                                            ToolTip.Tip="{Binding ResourcePanel.UidVisibilityLabel}" AutomationProperties.Name="{Binding ResourcePanel.UidVisibilityLabel}">
+                                        <icons:MaterialIcon Classes="uid-eye" Classes.revealed="{Binding ResourcePanel.IsUidRevealed}"
+                                                            Width="{StaticResource Launcher.Icon.Lg}" Height="{StaticResource Launcher.Icon.Lg}"/>
                                     </Button>
                                 </StackPanel>
+                                <TextBlock Text="{Binding Shell.I18n[resourcePanelUidHint]}" Classes="caption" TextWrapping="Wrap"/>
                             </StackPanel>
-
-                            <!-- 缺失态：无法从 Cookie 读出 UID 时就地手动输入。 -->
-                            <StackPanel Spacing="{StaticResource Launcher.Spacing.Md}"
-                                        IsVisible="{Binding ResourcePanel.IsResourcePanelUidMissing}">
-                                <TextBlock Text="{Binding Shell.I18n[resourcePanelManualUid]}" Classes="group-title"/>
-                                <TextBox Classes="field-input uid-input"
-                                         Text="{Binding ResourcePanel.ManualResourcePanelUid, Mode=TwoWay}"
-                                         PlaceholderText="{Binding Shell.I18n[resourcePanelUid]}"
-                                         AutomationProperties.Name="{Binding Shell.I18n[resourcePanelUid]}"
-                                         IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Launcher.Spacing.Md}">
-                                    <Button Classes="primary-action dialog-action"
-                                            Command="{Binding ResourcePanel.SaveManualResourcePanelUidCommand}"
-                                            AutomationProperties.Name="{Binding Shell.I18n[resourcePanelSaveUid]}"
-                                            IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                                        <controls:IconLabel IconKind="ContentSave" Text="{Binding Shell.I18n[resourcePanelSaveUid]}"/>
-                                    </Button>
-                                </StackPanel>
-                            </StackPanel>
+                            <controls:InlineBanner Severity="Danger" IconKind="AlertCircle" Message="{Binding ResourcePanel.UidError}"
+                                                   IsVisible="{Binding ResourcePanel.UidError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                   AutomationProperties.LiveSetting="Polite"/>
                         </StackPanel>
-                    </Border>
-
-                    <!-- ④ 资源单卡三行：条目集合按位对齐恒为三项，行模板共享、分隔线显式。 -->
-                    <Border Classes="dialog-card resource-card" IsEnabled="{Binding !ResourcePanel.IsResourcePanelBusy}">
-                        <StackPanel>
-                            <ContentControl Content="{Binding ResourcePanel.ResourcePanelItems[0]}"
-                                            ContentTemplate="{StaticResource ResourcePanelItemRowTemplate}"/>
-                            <Border Classes="resource-row-divider"/>
-                            <ContentControl Content="{Binding ResourcePanel.ResourcePanelItems[1]}"
-                                            ContentTemplate="{StaticResource ResourcePanelItemRowTemplate}"/>
-                            <Border Classes="resource-row-divider"/>
-                            <ContentControl Content="{Binding ResourcePanel.ResourcePanelItems[2]}"
-                                            ContentTemplate="{StaticResource ResourcePanelItemRowTemplate}"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                    </StackPanel>
+                </Grid>
             </controls:DialogSurface.Content>
             <controls:DialogSurface.FooterLeading>
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Md}">
-                    <Button Classes="flat-action dialog-action" Command="{Binding ResourcePanel.RefreshResourcePanelCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[resourcePanelRefresh]}"
-                            IsEnabled="{Binding ResourcePanel.IsResourcePanelBusy, Converter={x:Static BoolConverters.Not}}">
-                        <controls:IconLabel IconKind="Refresh" Text="{Binding Shell.I18n[resourcePanelRefresh]}"/>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Md}" IsVisible="{Binding !ResourcePanel.IsResourcePanelUidEditing}">
+                    <Button x:Name="RefreshResourcesButton" Classes="flat-action dialog-action" Command="{Binding ResourcePanel.RefreshResourcePanelCommand}"
+                            AutomationProperties.Name="{Binding ResourcePanel.RefreshLabel}">
+                        <controls:IconLabel IconKind="Refresh" Text="{Binding ResourcePanel.RefreshLabel}"/>
                     </Button>
                     <TextBlock Text="{Binding Shell.I18n[unsavedChanges]}" Classes="caption" VerticalAlignment="Center"
-                               ToolTip.Tip="{Binding Shell.I18n[resourcePanelUnsavedChanges]}"
-                               IsVisible="{Binding ResourcePanel.HasUnsavedChanges}" AutomationProperties.LiveSetting="Polite"/>
+                               ToolTip.Tip="{Binding Shell.I18n[resourcePanelUnsavedChanges]}" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="ResourcePanel.HasResourceData"/>
+                                <Binding Path="ResourcePanel.HasUnsavedChanges"/>
+                            </MultiBinding>
+                        </TextBlock.IsVisible>
+                    </TextBlock>
                 </StackPanel>
             </controls:DialogSurface.FooterLeading>
             <controls:DialogSurface.Footer>
                 <StackPanel Classes="confirm-actions">
                     <Button Classes="primary-action dialog-action" Command="{Binding ResourcePanel.SaveResourcePanelCommand}"
-                            AutomationProperties.Name="{Binding Shell.I18n[resourcePanelSave]}"
-                            IsEnabled="{Binding ResourcePanel.IsResourcePanelSaveEnabled}">
+                            IsVisible="{Binding !ResourcePanel.IsUidPage}" AutomationProperties.Name="{Binding Shell.I18n[resourcePanelSave]}">
                         <controls:IconLabel IconKind="ContentSave" Text="{Binding Shell.I18n[resourcePanelSave]}"/>
                     </Button>
+                    <Button Classes="primary-action dialog-action" Command="{Binding ResourcePanel.ApplyUidCommand}"
+                            IsVisible="{Binding ResourcePanel.IsUidPage}" AutomationProperties.Name="{Binding Shell.I18n[resourcePanelApplyUid]}">
+                        <controls:IconLabel IconKind="Check" Text="{Binding Shell.I18n[resourcePanelApplyUid]}"/>
+                    </Button>
+                    <Button Classes="flat-action dialog-action" Command="{Binding ResourcePanel.CancelEditResourcePanelUidCommand}"
+                            IsVisible="{Binding ResourcePanel.IsResourcePanelUidEditing}" IsEnabled="{Binding !ResourcePanel.IsResourcePanelBusy}"
+                            AutomationProperties.Name="{Binding Shell.I18n[cancel]}" Content="{Binding Shell.I18n[cancel]}"/>
                 </StackPanel>
             </controls:DialogSurface.Footer>
         </controls:DialogSurface>

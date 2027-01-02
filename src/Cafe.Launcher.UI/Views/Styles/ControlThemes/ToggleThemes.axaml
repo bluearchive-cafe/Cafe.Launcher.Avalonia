@@ -4,6 +4,7 @@
     <!-- MD3 CheckBox 共享主题：18×18 方框 + 2 DIP 圆角 + 2 DIP 描边 + 36 DIP 圆形状态层 + 2 DIP 焦点环；
          保留 NormalRectangle 命名兼容现有过渡与契约。 -->
     <ControlTheme x:Key="Launcher.Component.CheckBox.Theme" TargetType="CheckBox">
+        <Setter Property="Background" Value="{StaticResource Launcher.Color.Transparent}"/>
         <Setter Property="MinHeight" Value="{StaticResource Launcher.Control.Height.Setting}"/>
         <Setter Property="Foreground" Value="{DynamicResource Launcher.Text.Primary}"/>
         <Setter Property="FontSize" Value="{StaticResource Launcher.Typography.FontSize.Body.Md}"/>
@@ -15,9 +16,9 @@
         <Setter Property="FocusAdorner" Value="{x:Null}"/>
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Launcher.Spacing.Sm}"
-                      Background="{StaticResource Launcher.Color.Transparent}">
-                    <Panel Width="{StaticResource Launcher.Component.CheckBox.StateLayer.Size}"
+                <DockPanel HorizontalSpacing="{StaticResource Launcher.Spacing.Sm}"
+                           Background="{TemplateBinding Background}">
+                    <Panel x:Name="CheckIndicator" Width="{StaticResource Launcher.Component.CheckBox.StateLayer.Size}"
                            Height="{StaticResource Launcher.Component.CheckBox.StateLayer.Size}"
                            VerticalAlignment="Center">
                         <Border x:Name="CheckStateLayer"
@@ -67,16 +68,18 @@
                         </Border>
                     </Panel>
                     <ContentPresenter x:Name="PART_ContentPresenter"
-                                      Grid.Column="1"
                                       Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
                                       Padding="{TemplateBinding Padding}"
                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                       RecognizesAccessKey="True"/>
-                </Grid>
+                </DockPanel>
             </ControlTemplate>
         </Setter>
+        <Style Selector="^.trailing /template/ Panel#CheckIndicator">
+            <Setter Property="DockPanel.Dock" Value="Right"/>
+        </Style>
         <Style Selector="^:pointerover /template/ Border#CheckStateLayer">
             <Setter Property="Background" Value="{DynamicResource Launcher.Color.Button.Flat.Hover}"/>
         </Style>

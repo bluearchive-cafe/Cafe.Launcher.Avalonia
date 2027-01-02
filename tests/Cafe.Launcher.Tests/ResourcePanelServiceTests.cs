@@ -84,15 +84,15 @@ public sealed class ResourcePanelServiceTests : IDisposable
         // 文本：版本一致 → 就绪；配置为 cn → 已启用。
         Assert.Equal("1.0.0", result[0].OfficialVersion);
         Assert.Equal("1.0.0", result[0].LocalizedVersion);
-        Assert.True(result[0].IsReady);
+        Assert.Equal(ResourcePanelItemStatus.Ready, result[0].Status);
         Assert.True(result[0].IsEnabled);
         // 语音：官方与本地化版本不同 → 等待中。
-        Assert.False(result[1].IsReady);
+        Assert.Equal(ResourcePanelItemStatus.Waiting, result[1].Status);
         Assert.False(result[1].IsEnabled);
-        // 媒体：空版本映射为 "--" 占位，两个占位按 Ordinal 相等 → 视为就绪（实现契约）。
+        // 缺失值仅用于占位，不能证明两个版本一致。
         Assert.Equal("--", result[2].OfficialVersion);
         Assert.Equal("--", result[2].LocalizedVersion);
-        Assert.True(result[2].IsReady);
+        Assert.Equal(ResourcePanelItemStatus.Unknown, result[2].Status);
         Assert.False(result[2].IsEnabled);
     }
 
@@ -173,7 +173,8 @@ public sealed class ResourcePanelServiceTests : IDisposable
             cookieUid: "COOKIEAA",
             settings: new LauncherSettings { ResourcePanelUid = savedUid, ResourcePanelUidSource = source });
 
-        Assert.Equal((source, expectedUid), await service.ResolveUidAsync());
+        var result = await service.ResolveUidAsync();
+        Assert.Equal((source, expectedUid), (result.Source, result.Uid));
     }
 
     [Fact]
@@ -182,10 +183,10 @@ public sealed class ResourcePanelServiceTests : IDisposable
         var service = await CreateServiceAsync(new StubRemoteHttpTransport());
 
         await service.SaveManualUidAsync("MANUALAA");
-        Assert.Equal((ResourcePanelUidSources.Custom, "MANUALAA"), await service.ResolveUidAsync());
+        Assert.Equal((ResourcePanelUidSources.Custom, "MANUALAA", "MANUALAA"), await service.ResolveUidAsync());
 
         await service.SaveUidSourceAsync(ResourcePanelUidSources.Auto);
-        Assert.Equal((ResourcePanelUidSources.Auto, "MANUALAA"), await service.ResolveUidAsync());
+        Assert.Equal((ResourcePanelUidSources.Auto, "MANUALAA", "MANUALAA"), await service.ResolveUidAsync());
     }
 
     [Fact]
