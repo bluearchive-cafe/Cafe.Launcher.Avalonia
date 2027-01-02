@@ -1401,7 +1401,8 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
     private TestContext CreateContext(
         LocalDiagnostics? diagnostics = null,
         ILauncherSettingsService? settingsService = null,
-        IWindowMetricsService? windowMetrics = null)
+        IWindowMetricsService? windowMetrics = null,
+        GameMigrationService? migration = null)
     {
         diagnostics ??= new LocalDiagnostics();
         var localizer = new LocalizationService();
@@ -1419,7 +1420,7 @@ public sealed partial class GameOperationsViewModelTests : IDisposable
         var sessionMonitor = new FakeGameSessionMonitor();
         var shortcutService = new TestGameShortcutService();
         var viewModel = new GameOperationsViewModel(
-            new GameOperationBackends(backend, shortcutService, sessionMonitor, settingsService),
+            new GameOperationBackends(backend, shortcutService, sessionMonitor, settingsService, Migration: migration),
             new GameOperationPresentationServices(
                 localizer, snackbarService, diagnostics, shell, dialogs,
                 new ErrorDiagnostics(diagnostics),

@@ -37,6 +37,7 @@ Reuse an existing game directory from the official launcher or install from scra
 ## Key Features
 
 - **Game management**: Reuse an existing game directory from the official launcher or install from scratch. Update incrementally, verify and repair files with CRC64, launch the game, and create shortcuts.
+- **Move game folder**. In Game settings, select a destination parent folder, check the paths and free space, then choose “Copy and switch”. The launcher verifies manifest files, installation records and StreamingAssets. After saving and switching paths, it rechecks both copies and removes matching originals by default. Clear the checkbox to keep them. Files that could not be removed are listed. Unrelated files and the compatibility environment stay in place.
 - **Downloads and network**: Choose between the Official and Cafe download sources; pause, resume, and limit transfer speed. Free space is checked before downloading, and both system proxies and direct connections are supported.
 - **Chinese-localized resources**: With the Cafe download source selected, manage game text, main story voices, images, and videos in the Resource Panel, and link preferences through an eight-letter uppercase localization UID.
 - **Appearance and language**: Supports Material 3 dynamic color, light and dark themes, and image or video backgrounds. The interface is available in Simplified Chinese, Traditional Chinese, English, and Japanese.

@@ -107,6 +107,32 @@
                             Command="{Binding Dialogs.ErrorDetails.ShowCommand}" CommandParameter="{Binding Operations.ManagementError}"/>
                 </controls:InlineMessage.Actions>
             </controls:InlineMessage>
+            <controls:SettingRow Title="{Binding Shell.I18n[migrationTitle]}">
+                <controls:SettingRow.Action>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Launcher.Spacing.Sm}">
+                        <Button Classes="flat-action" Command="{Binding Operations.ChooseMigrationCommand}"
+                                IsVisible="{Binding Operations.CanChooseMigration}" IsEnabled="{Binding !Settings.IsSettingsDirty}"
+                                AutomationProperties.Name="{Binding Shell.I18n[migrationTitle]}">
+                            <controls:IconLabel IconKind="FolderOutline" Text="{Binding Shell.I18n[migrationTitle]}"/>
+                        </Button>
+                        <Button Classes="flat-action" Command="{Binding Operations.ConfirmMigrationCommand}"
+                                IsVisible="{Binding Operations.AwaitingMigration}" IsEnabled="{Binding !Settings.IsSettingsDirty}"
+                                Content="{Binding Shell.I18n[migrationConfirm]}" AutomationProperties.Name="{Binding Shell.I18n[migrationConfirm]}"/>
+                        <Button Classes="flat-action" Command="{Binding Operations.CancelMigrationCommand}"
+                                IsVisible="{Binding !Operations.CanChooseMigration}" Content="{Binding Shell.I18n[cancel]}"
+                                AutomationProperties.Name="{Binding Shell.I18n[cancel]}"/>
+                    </StackPanel>
+                </controls:SettingRow.Action>
+            </controls:SettingRow>
+            <controls:InlineMessage Severity="{Binding Operations.MigrationSeverity}" RevealOnShow="True"
+                                    IsVisible="{Binding Operations.HasMigrationStatus}"
+                                    Message="{Binding Operations.MigrationStatus}" AutomationProperties.LiveSetting="Polite"/>
+            <controls:SettingCheckBox Title="{Binding Shell.I18n[migrationDelete]}"
+                                      AutomationName="{Binding Shell.I18n[migrationDelete]}"
+                                      IsVisible="{Binding Operations.AwaitingMigration}"
+                                      IsChecked="{Binding Operations.DeleteMigratedFiles, Mode=TwoWay}"/>
+            <ProgressBar Value="{Binding Operations.MigrationProgress}" Maximum="100"
+                         IsVisible="{Binding Operations.IsMigrating}" AutomationProperties.Name="{Binding Shell.I18n[migrationTitle]}"/>
             <controls:InlineMessage Severity="Warning"
                                    IconKind="AlertCircleOutline"
                                    Message="{Binding Shell.I18n[settingsGamePathPending]}"

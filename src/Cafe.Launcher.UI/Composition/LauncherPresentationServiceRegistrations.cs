@@ -140,7 +140,9 @@ public static class LauncherPresentationServiceRegistrations
                 sp.GetRequiredService<IGameShortcutService>(),
                 sp.GetRequiredService<IGameSessionMonitor>(),
                 sp.GetRequiredService<ILauncherSettingsService>(),
-                sp.GetRequiredService<IGameWindowStateService>()),
+                sp.GetRequiredService<IGameWindowStateService>(),
+                sp.GetRequiredService<GameMigrationService>(),
+                sp.GetRequiredService<SettingsEditor>()),
             new GameOperationPresentationServices(
                 sp.GetRequiredService<LocalizationService>(),
                 sp.GetRequiredService<SnackbarService>(),
