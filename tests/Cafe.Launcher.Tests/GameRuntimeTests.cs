@@ -37,6 +37,33 @@ public sealed class GameRuntimeTests
             probe ?? ((_, _, _, _) => Task.FromResult(RuntimeProbeResult.Success("9.0", 0, "", ""))),
             capture, precheck, metadata);
 
+    [Theory]
+    [InlineData(GameWindowModes.Windowed, true, true)]
+    [InlineData(GameWindowModes.Default, true, false)]
+    [InlineData(GameWindowModes.Windowed, false, false)]
+    public async Task LaunchAsync_OnlyExplicitNativeModeUpdatesDeviceOption(string mode, bool native, bool change)
+    {
+        using var directory = TestDirectory.Create();
+        var path = directory.Sub("DeviceOption");
+        const string original = """{"ScreenModeType":0,"ScreenRatioType":3}""";
+        await File.WriteAllTextAsync(path, original);
+        var launcher = new RecordingProcessLauncher();
+        var runtime = new GameRuntime([native ? Native() : Wine()], launcher, new RecordingProcessTracker(),
+            new GameCompatibilityPaths(directory.DataRoot), (_, _) => "/usr/bin/wine",
+            (_, _, _, _) => Task.FromResult(RuntimeProbeResult.Success("9.0", 0, "", "")))
+        {
+            DeviceOptionPath = path
+        };
+        var result = await runtime.LaunchAsync(CreateRequest() with { WindowMode = mode }, new GameRuntimeConfiguration());
+        Assert.True(result.Success);
+        Assert.Single(launcher.StartInfos);
+        var text = await File.ReadAllTextAsync(path);
+        if (!change) Assert.Equal(original, text);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        Assert.Equal(change ? 1 : 0, json["ScreenModeType"]!.GetValue<int>());
+        Assert.Equal(3, json["ScreenRatioType"]!.GetValue<int>());
+    }
+
     [Fact]
     public void FromSettings_MapsAllFieldsAndRunnerPinning()
     {

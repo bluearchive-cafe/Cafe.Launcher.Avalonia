@@ -56,6 +56,9 @@ public sealed record YostarGameProfile
     /// </summary>
     public required string RuntimeId { get; init; }
 
+    /// <summary>Windows 用户目录下的游戏窗口偏好文件。未配置的游戏只使用启动参数。</summary>
+    internal string[]? DeviceOptionSegments { get; init; }
+
     /// <summary>游戏官网。</summary>
     public required string OfficialWebsiteUrl { get; init; }
 

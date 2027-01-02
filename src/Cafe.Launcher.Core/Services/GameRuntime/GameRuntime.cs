@@ -23,6 +23,7 @@ internal sealed class GameRuntime : IGameRuntime
     private readonly RunnerOutputCapture? runnerOutputCapture;
     private readonly CompatibilityEnvironmentPrecheck? environmentPrecheck;
     private readonly PrefixMetadataStore? prefixMetadata;
+    internal string? DeviceOptionPath { get; init; }
 
     public GameRuntime(
         IEnumerable<GameRunnerDefinition> runners,
@@ -128,6 +129,12 @@ internal sealed class GameRuntime : IGameRuntime
             GameProcess process;
             try
             {
+                if (runner.EnvironmentStyle == GameRuntimeEnvironmentStyle.Native && DeviceOptionPath is { } path)
+                {
+                    await GameDeviceOption.ApplyAsync(path, request.WindowMode, request.WindowSize, cancellationToken)
+                        .ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
                 process = Start(runner, request, runnerConfiguration);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)

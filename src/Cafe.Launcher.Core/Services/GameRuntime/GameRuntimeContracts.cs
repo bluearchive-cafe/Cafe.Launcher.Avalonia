@@ -38,7 +38,11 @@ public sealed record GameLaunchRequest(
     string GameId,
     string ExecutablePath,
     string WorkingDirectory,
-    IReadOnlyList<string> Arguments);
+    IReadOnlyList<string> Arguments)
+{
+    internal string WindowMode { get; init; } = string.Empty;
+    internal (int Width, int Height)? WindowSize { get; init; }
+}
 
 /// <summary>已启动游戏宿主进程的可跟踪句柄。</summary>
 public sealed record GameProcess(Process HostProcess, string RunnerId)

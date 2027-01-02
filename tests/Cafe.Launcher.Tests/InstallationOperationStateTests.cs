@@ -164,6 +164,8 @@ public sealed class InstallationOperationStateTests : IDisposable
 
         Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
         Assert.Equal(["BlueArchive.exe"], launchedRequest!.Arguments);
+        Assert.Equal(GameWindowModes.Default, launchedRequest.WindowMode);
+        Assert.Null(launchedRequest.WindowSize);
     }
 
     [Fact]
@@ -187,7 +189,7 @@ public sealed class InstallationOperationStateTests : IDisposable
     }
 
     [Fact]
-    public async Task StartAsync_WhenWindowedWithCustomSize_AppendsWindowArgumentsOnlyToInMemoryRequest()
+    public async Task StartAsync_WhenWindowedWithCustomSize_PassesWindowSizeAndUnityArguments()
     {
         var gamePath = CreateGameDir(createExe: true);
         var snapshot = ReadySnapshot(gamePath);
@@ -201,6 +203,8 @@ public sealed class InstallationOperationStateTests : IDisposable
         var (result, launchedRequest) = await LaunchWithCaptureAsync(snapshot);
 
         Assert.True(Assert.IsType<GameLaunchResult.RuntimeCompleted>(result).Success);
+        Assert.Equal(GameWindowModes.Windowed, launchedRequest!.WindowMode);
+        Assert.Equal((1600, 900), launchedRequest.WindowSize);
         Assert.Equal(
             ["BlueArchive.exe", "-screen-fullscreen", "0", "-screen-width", "1600", "-screen-height", "900"],
             launchedRequest!.Arguments);
